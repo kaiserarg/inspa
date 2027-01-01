@@ -43,8 +43,8 @@ const fn k(menu: &'static str, item: &'static str, key: Option<&'static str>) ->
     MenuKey { menu, item, key }
 }
 
-/// Every item of the shell's native menu on macOS and the key it binds: Tauri's default menu (tauri 2.12.5
-/// `Menu::default`, with muda 0.20.0's `PredefinedMenuItemType::accelerator` for macOS) plus updater.rs's "Check for
+/// Every item of the shell's native menu on macOS and the key it binds: Tauri's default menu (tauri 2.13.1
+/// `Menu::default`, with muda 0.22.3's `PredefinedMenuItemType::accelerator` for macOS) plus updater.rs's "Check for
 /// Updates…" and lib.rs's "Install / Remove the inspa command" (#1670), none with a key, after a separator (which has
 /// none either). The test below pins those crate versions: a bump means doing this audit again.
 pub const MACOS_MENU: &[MenuKey] = &[
@@ -220,8 +220,8 @@ mod tests {
     #[test]
     fn the_table_is_for_the_locked_tauri_and_muda() {
         let lock = include_str!("../Cargo.lock");
-        assert!(lock.contains("name = \"tauri\"\nversion = \"2.12.5\"\n"), "tauri moved: re-read Menu::default and update MACOS_MENU");
-        assert!(lock.contains("name = \"muda\"\nversion = \"0.20.0\"\n"), "muda moved: re-read PredefinedMenuItemType::accelerator and update MACOS_MENU");
+        assert!(lock.contains("name = \"tauri\"\nversion = \"2.13.1\"\n"), "tauri moved: re-read Menu::default and update MACOS_MENU");
+        assert!(lock.contains("name = \"muda\"\nversion = \"0.22.3\"\n"), "muda moved: re-read PredefinedMenuItemType::accelerator and update MACOS_MENU");
     }
 
     /// The shell's own menu code adds only keyless items to the default menu: "Check for Updates…" (updater.rs) and

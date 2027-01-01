@@ -32,6 +32,7 @@ pub mod system;
 pub mod update_config;
 pub mod update_state;
 mod updater;
+pub mod window_place;
 #[cfg(windows)]
 mod winjob;
 
@@ -43,13 +44,17 @@ use std::time::{Duration, Instant};
 use tauri::ipc::CapabilityBuilder;
 use tauri::webview::{NewWindowResponse, WebviewWindowBuilder};
 use tauri::window::Color;
-use tauri::{AppHandle, Manager, RunEvent, Theme, WebviewUrl};
+use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, PhysicalPosition, Position, RunEvent, Theme, WebviewUrl, WebviewWindow};
 use tauri_plugin_deep_link::DeepLinkExt;
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
+use tauri_plugin_window_state::{AppHandleExt, StateFlags};
 
 const START_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// What is kept of the window (tauri-plugin-window-state); window_place.rs says where it opens.
+const KEPT: StateFlags = StateFlags::SIZE.union(StateFlags::POSITION).union(StateFlags::MAXIMIZED);
 
 struct Shell {
     life: Mutex<Lifecycle>,
@@ -230,6 +235,7 @@ fn dispatch(app: &AppHandle, event: Event) -> bool {
                 });
             }
             Action::HideWindow => {
+                remember_window(app);
                 if let Some(w) = app.get_webview_window("main") {
                     let _ = w.hide();
                 }
@@ -333,6 +339,63 @@ fn dispatch(app: &AppHandle, event: Event) -> bool {
         }
     }
     prevent
+}
+
+/// Write the window's place now: the plugin also does on exit, which the Windows installer and a system that ends the
+/// app don't always wait for.
+fn remember_window(app: &AppHandle) {
+    let h = app.clone();
+    // On the main thread, where the plugin's own window events run.
+    let _ = app.run_on_main_thread(move || {
+        if let Err(e) = h.save_window_state(KEPT) {
+            eprintln!("[shell] could not save where the window is: {e}");
+        }
+    });
+}
+
+/// Put the built, still hidden window where it was left, on the screens there are now (window_place.rs). True when it
+/// did. The page has no part in this: no capability names the window-state plugin.
+fn restore_window(app: &AppHandle, window: &WebviewWindow) -> bool {
+    let Ok(folder) = app.path().app_config_dir() else { return false };
+    let Some(saved) = std::fs::read_to_string(folder.join(app.filename())).ok().and_then(|json| window_place::parse(&json)) else {
+        return false;
+    };
+    let primary = window.primary_monitor().ok().flatten();
+    let mut monitors = window.available_monitors().unwrap_or_default();
+    monitors.sort_by_key(|m| Some(m.position()) != primary.as_ref().map(|p| p.position()));
+    let screens: Vec<window_place::Screen> = monitors
+        .iter()
+        .map(|m| {
+            let (area, scale) = (m.work_area(), m.scale_factor());
+            // Global units: macOS lays screens out in logical px, the others in physical px.
+            let (saved_per_unit, per_logical) = if cfg!(target_os = "macos") { (scale, 1.0) } else { (1.0, scale) };
+            window_place::Screen {
+                x: f64::from(area.position.x) / saved_per_unit,
+                y: f64::from(area.position.y) / saved_per_unit,
+                width: f64::from(area.size.width) / saved_per_unit,
+                height: f64::from(area.size.height) / saved_per_unit,
+                saved_per_unit,
+                per_logical,
+            }
+        })
+        .collect();
+    let frame = match (window.outer_size(), window.inner_size(), window.scale_factor()) {
+        (Ok(outer), Ok(inner), Ok(scale)) => (f64::from(outer.width.saturating_sub(inner.width)) / scale, f64::from(outer.height.saturating_sub(inner.height)) / scale),
+        _ => (0.0, 0.0),
+    };
+    let Some(to) = window_place::place(&saved, &screens, frame, system::WINDOW_MIN) else { return false };
+    eprintln!("[shell] window back at {to:?}");
+    let position: Position = if cfg!(target_os = "macos") { LogicalPosition::new(to.x, to.y).into() } else { PhysicalPosition::new(to.x, to.y).into() };
+    // The place twice: Windows rescales a window that moves to a screen of another scale, macOS may move one it resizes.
+    let moved = window
+        .set_position(position)
+        .and_then(|()| window.set_size(LogicalSize::new(to.width, to.height)))
+        .and_then(|()| window.set_position(position))
+        .and_then(|()| if to.maximized { window.maximize() } else { Ok(()) });
+    if let Err(e) = moved {
+        eprintln!("[shell] could not put the window back: {e}");
+    }
+    true
 }
 
 /// Paths the "Inspa stopped" panel navigates to; the navigation handler acts on them (only in that state) and cancels.
@@ -468,7 +531,19 @@ fn open_window(app: &AppHandle) -> tauri::Result<()> {
     if matches!(window.theme(), Ok(Theme::Dark)) {
         let _ = window.set_background_color(Some(color(system::background(true))));
     }
-    window.show()?;
+    if restore_window(app, &window) && cfg!(target_os = "macos") {
+        // macOS moves and sizes a window only on the main queue's next turn, and shows it at once: show it after that.
+        let h = app.clone();
+        std::thread::spawn(move || {
+            let _ = h.run_on_main_thread(move || {
+                if let Err(e) = window.show() {
+                    eprintln!("[shell] could not show the window: {e}");
+                }
+            });
+        });
+    } else {
+        window.show()?;
+    }
     Ok(())
 }
 
@@ -531,6 +606,7 @@ fn stop_now(app: &AppHandle) {
 
 /// The Windows installer replaces the app's files, so nothing may run from them.
 fn stop_for_update(app: &AppHandle) {
+    remember_window(app);
     app.state::<Shell>().updating.store(true, Ordering::SeqCst);
     stop_now(app);
 }
@@ -618,6 +694,8 @@ pub fn run() {
             }
         }))
         .plugin(tauri_plugin_deep_link::init())
+        // Keeps the window's place. It restores nothing itself: restore_window does, clamped to the screens.
+        .plugin(tauri_plugin_window_state::Builder::new().with_state_flags(KEPT).skip_initial_state("main").build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         // Notifications (#961): the app's `notify`, and the plugin's web `Notification` (see `open_window`).
