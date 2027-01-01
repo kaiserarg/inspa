@@ -277,6 +277,13 @@ describe("inspa check", () => {
     expect(json.summary).toEqual({ findings: 1, errors: 0, warnings: 1 });
   });
 
+  it("--format markdown replaces a class's value, not the same digits inside another class", async () => {
+    const { app, root } = makeRepo({ "app/src/tokens.css": ":root {\n  --radius-card: 12px;\n}\n" });
+    write(root, "app/src/Badge.tsx", 'export const Badge = () => <b className="p-[17px] rounded-[7px]">Paid</b>;\n');
+    const { out } = await check(app, "--base", "HEAD", "--format", "markdown");
+    expect(out).toContain('```suggestion\nexport const Badge = () => <b className="p-[17px] rounded-[var(--radius-card)]">Paid</b>;\n```');
+  });
+
   it("--format markdown has a table and GitHub suggestion blocks", async () => {
     const { app, root } = makeRepo();
     write(root, "app/src/Card.css", BASE_CSS.replace("var(--color-accent)", "#d92d21").replace("var(--space-4)", "16px 13px"));
