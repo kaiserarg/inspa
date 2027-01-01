@@ -13,12 +13,12 @@ There is no design file to keep in step with the product, because there is no de
 ## Where to start
 
 - **New here?** The [quickstart](quickstart.html) takes you from nothing to your first change.
-- **Coming from Figma?** [Your words, and what they are here](from-figma.html).
-- **Want feedback on a design?** [Share a link](share.html).
-- **Got a pull request from inspa?** [For engineers](for-engineers.html).
-- **Wondering if it opens your app?** See [supported apps](supported-apps.html).
-- **Want to chat with it?** [Set up your AI](agents.html), on a plan you already have or with your own key.
-- **Need to know what leaves your computer?** Read [privacy and security](security.html).
+- __Coming from Figma?__ [Your words, and what they are here](from-figma.html).
+- __Want feedback on a design?__ [Share a link](share.html).
+- __Got a pull request from inspa?__ [For engineers](for-engineers.html).
+- __Wondering if it opens your app?__ See [supported apps](supported-apps.html).
+- __Want to chat with it?__ [Set up your AI](agents.html), on a plan you already have or with your own key.
+- __Need to know what leaves your computer?__ Read [privacy and security](security.html).
 
 ## What it costs
 

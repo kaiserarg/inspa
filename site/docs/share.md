@@ -61,11 +61,11 @@ Under **Settings** you can change **What should people look at?** when it is the
 
 You need no account. Open it and click through the design. If it asks for a password, ask the person who sent it.
 
-- **Comment on a part.** Press **Comment**, then click the part you mean or drag over an area. Write your name the first time, then your comment, and press **Send**.
-- **Comment on the whole design.** Open the list of comments and press **Comment on the whole design**.
-- **Say what you think.** Press **Looks good** or **Needs changes**.
-- **See every page.** **All pages** shows them next to each other. The buttons beside it try the design at tablet and phone size.
-- **Compare versions.** If the link has earlier versions to show, press the **Version** button at the top left, then **Compare**. Drag the line to see one over the other.
+- __Comment on a part.__ Press **Comment**, then click the part you mean or drag over an area. Write your name the first time, then your comment, and press **Send**.
+- __Comment on the whole design.__ Open the list of comments and press __Comment on the whole design__.
+- __Say what you think.__ Press **Looks good** or **Needs changes**.
+- __See every page.__ __All pages__ shows them next to each other. The buttons beside it try the design at tablet and phone size.
+- __Compare versions.__ If the link has earlier versions to show, press the **Version** button at the top left, then **Compare**. Drag the line to see one over the other.
 
 Everyone who opens the link can read the comments and the names on them. You can answer a comment, and edit or delete your own.
 

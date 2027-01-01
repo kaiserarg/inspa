@@ -36,7 +36,7 @@ Pick a page on the canvas and press [[⇧S]]. Its states spread out in a row. Pr
 
 No backend on your computer? Press **Fill with sample data** on a page that has nothing to show or asks for a sign-in. Or use the last button in the tool bar, **Fill your pages with sample data**.
 
-- **Your AI** can write it. Say what it's about, such as "a flower shop in Lisbon", and choose **Write it with** your AI. **Stop** ends it early and keeps nothing it wrote.
+- __Your AI__ can write it. Say what it's about, such as "a flower shop in Lisbon", and choose **Write it with** your AI. **Stop** ends it early and keeps nothing it wrote.
 - **Use generic data** is instant and needs no AI, but isn't about your app.
 
 A page that asks for a sign-in gets a made-up person signed in.

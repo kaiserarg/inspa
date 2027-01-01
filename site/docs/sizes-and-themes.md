@@ -4,7 +4,7 @@ description: Change how a page looks on phones only, or in dark only, or everywh
 section: Design
 order: 25
 ---
-A change you make [by hand](edit-by-hand.html) goes to **every screen size** unless you say otherwise. That is also true while you look at the page at phone size.
+A change you make [by hand](edit-by-hand.html) goes to __every screen size__ unless you say otherwise. That is also true while you look at the page at phone size.
 
 ## See a page at another size
 
@@ -16,16 +16,16 @@ On the canvas, each page has the same menu above it. It also lists your app's br
 
 ![A phone sized home page with its heading picked, and the switch All sizes or Phone only in the panel on the right](app-sizes)
 
-Pick something on a phone or tablet sized page. Under its name, at the top of the right panel, is a switch: **All sizes**, or for this size only, such as **Phone only**.
+Pick something on a phone or tablet sized page. Under its name, at the top of the right panel, is a switch: **All sizes**, or for this size only, such as __Phone only__.
 
-The switch names what you would really change. If your app's only breakpoint is at 900, it reads **Under 900 wide**, because tablets get that change too.
+The switch names what you would really change. If your app's only breakpoint is at 900, it reads __Under 900 wide__, because tablets get that change too.
 
 For other choices, open **More** at the end of the **Design** tab and find **Changes apply at**. It reads something like `all sizes · light` and offers:
 
 - **All sizes**
-- a breakpoint **and up**, such as **md and up**
+- a breakpoint **and up**, such as __md and up__
 - a breakpoint **only**
-- **Light only** (or **Dark only**), or **Light and dark**
+- __Light only__ (or __Dark only__), or **Light and dark**
 
 Your pick stays with that page at that size until you change it.
 
@@ -54,7 +54,7 @@ From your app:
 
 1. Open the page with [[F]] and choose **Phone** in the bar at the top.
 2. Press [[E]] and click the heading.
-3. Under its name, choose **Phone only**.
+3. Under its name, choose __Phone only__.
 4. Under **Text**, set **Size** to 30 and press [[↵]].
 
 The heading is smaller. Choose **Desktop** again and it is as big as before.
@@ -90,6 +90,6 @@ An app without a dark theme has no circle.
 
 ## What doesn't work yet
 
-- **The Changes apply at menu can open below the bottom of the window**, where you can't reach it. This happens because it sits at the end of the panel. The switch under the name still works for phone and tablet sizes, and color changes in dark still go to dark.
-- **Tailwind apps that only write `dark:` classes**, with nothing in their CSS that says how dark is turned on, get no circle while your computer is set to light.
-- **One size in dark only, in plain CSS**, isn't written directly. The bar at the bottom says it needs the chat. Tailwind does it.
+- __The Changes apply at menu can open below the bottom of the window__, where you can't reach it. This happens because it sits at the end of the panel. The switch under the name still works for phone and tablet sizes, and color changes in dark still go to dark.
+- __Tailwind apps that only write `dark:` classes__, with nothing in their CSS that says how dark is turned on, get no circle while your computer is set to light.
+- __One size in dark only, in plain CSS__, isn't written directly. The bar at the bottom says it needs the chat. Tailwind does it.
