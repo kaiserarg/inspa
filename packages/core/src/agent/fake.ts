@@ -19,9 +19,10 @@ import type { EditPlan, EditPlanRequest } from "../edit-plan.js";
 import { writeFileAtomic } from "../atomic-write.js";
 import { applyMediaRule, parseMediaStyles } from "../breakpoints.js";
 import { applyStateRule } from "../state-rules.js";
-import { fakeSampleData, parseFixturesBrief, writeFakeFixtures } from "@inspa/agents";
+import { ADD_PART_TOOL, fakeSampleData, parseFixturesBrief, writeFakeFixtures } from "@inspa/agents";
 import { fakeDrawing, fakeOpenEdit, fakeOpenPlan } from "@inspa/agents";
 import { formatOpenPlan } from "@inspa/agents";
+import { fakeToolCall } from "./fake-mcp.js";
 import { addUnionMember, copyVariantRules, parseAddVariant } from "../add-variant.js";
 
 /** Fallback colours for `--inspa-fake-<letter>`, by variant index (cycles). */
@@ -776,6 +777,12 @@ export class FakeAgent implements AgentAdapter {
         mode: "open",
         announced: true,
       };
+    }
+    // A prompt with `library: <part>` makes it ask Inspa for that part with its tool, over MCP as a real agent does.
+    for (const [, name = ""] of opts.look ? task.prompt.matchAll(/\blibrary:\s*(\S+)/gi) : []) {
+      opts.onEvent?.({ type: "tool", tool: ADD_PART_TOOL, message: `${ADD_PART_TOOL} ${name}` });
+      opts.onEvent?.({ type: "text", message: await fakeToolCall(opts.look!, ADD_PART_TOOL, { name }, opts.signal) });
+      throwIfAborted(opts.signal);
     }
     const result = await this.runModes(task, opts);
     // #1592: every write was announced first, unless this run plays an adapter that cannot.

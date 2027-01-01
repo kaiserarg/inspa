@@ -3,9 +3,11 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import WebSocket from "ws";
 import { start, type Session } from "./index.js";
+import { addFrom, SeenPlans } from "./library-add-from.js";
+import { installListed } from "./part-packages.js";
 
 /** The ports whose pages may show the app, as each app proxy was told. */
 const framedBy = vi.hoisted((): number[] => []);
@@ -17,7 +19,7 @@ vi.mock("./app-proxy.js", async (original) => {
   };
 });
 /** Whether the first change's design is made ahead, as it is for a Next.js app. */
-const first = vi.hoisted(() => ({ ahead: false }));
+const first = vi.hoisted(() => ({ ahead: false, install: undefined as ((root: string, noScripts: boolean) => Promise<string | null>) | undefined }));
 vi.mock("./designs-api.js", async (original) => {
   const real = await original<typeof import("./designs-api.js")>();
   return { ...real, createDesignsApi: (o: Parameters<typeof real.createDesignsApi>[0]) => real.createDesignsApi({ ...o, ...first }) };
@@ -90,6 +92,7 @@ afterEach(async () => {
   await inspa?.stop();
   inspa = undefined;
   first.ahead = false;
+  first.install = undefined;
   rmSync(top, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
@@ -454,6 +457,103 @@ it("puts a design in the user's own files and takes it out, leaving their other 
   expect(await shown(inspa!.appUrl)).toBe("Mine");
   expect((await api("POST", "/api/designs/put-in", { slug: "one", picks: { "index.html": "design" } })).status).toBe(200);
   expect(await shown(inspa!.appUrl)).toBe("From one");
+});
+
+describe("a design that needs packages", () => {
+  const PKG = {
+    name: "site",
+    version: "1.0.0",
+    private: true,
+    type: "module",
+    dependencies: { react: "^19.0.0", "react-dom": "^19.0.0", tailwindcss: "^4.0.0" },
+  };
+  const PUT_IN = ["index.html", "package.json", "site.css"];
+  let installs: [string, boolean][];
+  const inDesign = (file: string) => join(root, ".inspa/worktrees/designs/one/site", file);
+  const json = (file: string) => JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
+  const list = (file: string, name: string) => {
+    const pkg = json(file) as typeof PKG;
+    writeFileSync(
+      file,
+      `${JSON.stringify({ ...pkg, dependencies: Object.fromEntries(Object.entries({ ...pkg.dependencies, [name]: "^1.0.0" }).sort()) as typeof pkg.dependencies }, null, 2)}\n`,
+    );
+  };
+  /** Adds a part that brings only styles and a package, as a person does. */
+  const addPart = async (to = inDesign("")) => {
+    const part = { name: "shine", type: "registry:ui", dependencies: ["motion"], css: { "@keyframes shine": { to: { opacity: "0" } } } };
+    const plans = new SeenPlans(to, async () => ({ status: 200, type: "application/json", body: JSON.stringify(part) }));
+    const { id } = await plans.look("https://parts.example/r/{name}.json", "shine");
+    await addFrom(to, plans.find(id)!, async () => (list(join(to, "package.json"), "motion"), null));
+  };
+  const put = async (picks = {}) => {
+    // A change in Inspa: the design's steps hold what was written in its folder before it.
+    await retitle("From one");
+    return api<{ files: string[] }>("POST", "/api/designs/put-in", { slug: "one", picks });
+  };
+  const takeOut = () => api("POST", "/api/designs/take-out", { slug: "one" });
+
+  beforeEach(async () => {
+    writeFileSync(join(root, "package.json"), `${JSON.stringify(PKG, null, 2)}\n`);
+    writeFileSync(join(root, "site.css"), '@import "tailwindcss";\n');
+    git("add", "site/package.json", "site/site.css");
+    git("commit", "-qm", "packages");
+    installs = [];
+    first.install = async (dir, noScripts) => (installs.push([dir, noScripts]), null);
+    await launch();
+    await api("POST", "/api/designs", { name: "One" });
+    await api("POST", "/api/designs/open", { slug: "one" });
+  });
+
+  it("installs as ever when no part of a library brought one", { timeout: 60_000 }, async () => {
+    list(inDesign("package.json"), "zod");
+    expect((await put()).body).toEqual({ ok: true, files: ["index.html", "package.json"] });
+    expect((await takeOut()).status).toBe(200);
+    expect(installs).toEqual([
+      [root, false],
+      [root, false],
+    ]);
+  });
+
+  it("runs no install script while a package of a library's part is in the list", { timeout: 60_000 }, async () => {
+    await addPart();
+    list(inDesign("package.json"), "zod");
+    expect((await put()).body.files.toSorted()).toEqual(PUT_IN);
+    expect(json(join(root, "package.json")).dependencies).toMatchObject({ motion: "^1.0.0", zod: "^1.0.0" });
+    expect(installs).toEqual([[root, true]]);
+    // Nothing of the part is left to install.
+    expect((await takeOut()).status).toBe(200);
+    expect(json(join(root, "package.json"))).toEqual(PKG);
+    expect(installs.slice(1)).toEqual([[root, false]]);
+  });
+
+  it("nor when a design without one is put in or taken out of an app that has one", { timeout: 60_000 }, async () => {
+    list(inDesign("package.json"), "zod");
+    await put();
+    installs = [];
+    // The app gets a part of its own meanwhile.
+    await addPart(root);
+    expect((await takeOut()).status).toBe(200);
+    expect((await put()).status).toBe(200);
+    expect(installs).toEqual([
+      [root, true],
+      [root, true],
+    ]);
+  });
+
+  it("nor in a design made later, whose first install is of everything", { timeout: 60_000 }, async () => {
+    await addPart();
+    await put();
+    await api("POST", "/api/designs/delete", { slug: "one", stop: true });
+    expect(existsSync(inDesign("package.json"))).toBe(false);
+    installs = [];
+    const two = join(root, ".inspa/worktrees/designs/two/site");
+    git("add", "site");
+    git("commit", "-qm", "one is in");
+    await api("POST", "/api/designs", { name: "Two" });
+    expect(json(join(two, "package.json")).dependencies).toHaveProperty("motion");
+    await installListed(two, ["package.json"], first.install);
+    expect(installs).toEqual([[two, true]]);
+  });
 });
 
 it("puts a design in a project Inspa started as a step of that project's History", { timeout: 120_000 }, async () => {

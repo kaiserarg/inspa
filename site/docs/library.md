@@ -59,6 +59,8 @@ Libraries in shadcn's format, where you copy a component's code into your projec
 
 You see the library's name, link, how many components it lists and what adding does. **Add** keeps the library in your project's library settings, and under `registries` in `components.json` when you have that file. It copies no component, unless what you pasted names one, and then only that one. You can undo this in History.
 
+To build new pages with it, open it in the list and press **Use for new pages**. The chat then knows its components and copies the ones a page needs, as part of that change. Your existing pages keep what they use. When Settings says to ask before installing packages, a change that needs one waits for your yes.
+
 What the library has and your project doesn't yet is listed under its name in **Assets** and in the library. Drag one onto a page, or press **Add to a page**: Inspa copies it in and places it, and one undo takes back both. The first time for each library, it lists the files and packages and asks.
 
 To take a library out again, open it in the list and press **Remove**. Components you copied stay.
