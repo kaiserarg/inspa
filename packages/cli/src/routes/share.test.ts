@@ -178,4 +178,25 @@ describe("share links", () => {
     cloud.token = "another";
     expect(await state()).toMatchObject({ account: null, problem: "You've been signed out of Inspa Cloud. Sign in again." });
   });
+
+  it("sends what people should look at, and an update that says nothing keeps it", async () => {
+    await signIn();
+    cloud.about = "";
+    const made = await call("POST", "/links", { pages: [page("/")], about: "The checkout" });
+    expect(made.json.link).toMatchObject({ about: "The checkout" });
+    expect(cloud.published[0]).toMatchObject({ about: "The checkout" });
+    await call("POST", "/links", { pages: [page("/")], link: LINK, note: "Warmer" });
+    expect(cloud.published[1]).not.toHaveProperty("about");
+    expect((await state()).links[0]!.about).toBe("The checkout");
+    expect((await call("PATCH", `/links/${LINK}`, { about: "" })).json.about).toBe("");
+    expect(cloud.changed).toEqual([{ about: "" }]);
+    expect((await call("PATCH", `/links/${LINK}`, { about: "x".repeat(301) })).status).toBe(400);
+  });
+
+  it("hears nothing of it from a server that keeps none", async () => {
+    await signIn();
+    const made = await call("POST", "/links", { pages: [page("/")] });
+    expect(made.json.link).not.toHaveProperty("about");
+    expect(cloud.published[0]).not.toHaveProperty("about");
+  });
 });

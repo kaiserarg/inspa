@@ -225,6 +225,8 @@ export interface ExportCommands {
 /** What can be changed about a link that is there. */
 export interface LinkChange {
   title?: string;
+  /** What people should look at; empty takes it off. */
+  about?: string;
   off?: boolean;
   /** Null takes it off. */
   password?: string | null;

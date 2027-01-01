@@ -15,7 +15,8 @@ The first time, press **Sign in to Inspa Cloud**, allow it on the page that open
 1. Under **Who can open it**, choose **Anyone with the link** or **With a password** (6 characters or more).
 2. With more than one page, keep all of them or press **Choose pages**.
 3. Leave **Allow comments** ticked if you want to hear back.
-4. Press **Create link**, then **Copy link**.
+4. If you see **What should people look at?**, you can say what you want feedback on, in up to 300 characters.
+5. Press **Create link**, then **Copy link**.
 
 It can take a minute, and you can close the menu while it works. **Share link…** in a page's menu opens the same menu.
 
@@ -50,7 +51,7 @@ Under **Versions**, **Show this one** puts an earlier version back in front of p
 
 ## Settings, turning off and deleting
 
-Under **Settings** you can rename the link, give it a last day, turn comments off, hide earlier versions or add and remove the password.
+Under **Settings** you can change **What should people look at?** when it is there, or empty it. It stays when you update the link. You can also rename the link, give it a last day, turn comments off, hide earlier versions or add and remove the password.
 
 **Turn the link off** stops it from opening until you turn it on again. **Delete link** removes the link for good, with its comments.
 
