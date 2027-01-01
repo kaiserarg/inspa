@@ -234,7 +234,7 @@
   flex: 1 1 100%;
 }
 
-/* IN-3: the scope menu, placed under its chip in window coordinates. */
+/* IN-3: the scope menu, placed under or above its chip in window coordinates. */
 /* Its rows are <button>s: the label starts at the left whatever a page's button rules say. */
 .ed-insp-menu {
   position: fixed;

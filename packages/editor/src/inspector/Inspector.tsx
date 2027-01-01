@@ -569,13 +569,21 @@ function ScopeMenu({
   const ref = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
-  const [at, setAt] = useState<{ left: number; top: number } | null>(null);
-  // Under the chip, inside the window (the inspector clips what overflows it, so the menu sits outside it).
+  const [at, setAt] = useState<{ left: number; top: number; transformOrigin: string } | null>(null);
+  // Under the chip, or above it where there is no room below, and always inside the window (the inspector clips what
+  // overflows it, so the menu sits outside it).
   useLayoutEffect(() => {
     const a = anchor.current && chromeRect(anchor.current);
     if (!a) return;
+    const view = chromeWindow();
     const w = ref.current?.offsetWidth || 248;
-    setAt({ left: Math.max(12, Math.min(a.left, chromeWindow().width - 12 - w)), top: a.bottom + 4 });
+    const h = ref.current?.offsetHeight ?? 0;
+    const above = a.bottom + 4 + h > view.height - 12 && a.top - 4 - h >= 12;
+    setAt({
+      left: Math.max(12, Math.min(a.left, view.width - 12 - w)),
+      top: above ? a.top - 4 - h : Math.max(12, Math.min(a.bottom + 4, view.height - 12 - h)),
+      transformOrigin: above ? "0 100%" : "0 0",
+    });
   }, [anchor]);
   // docs/polish.md, Menus: scale .97 to 1 and fade, from the kit's start pose.
   useLayoutEffect(() => {
@@ -632,7 +640,7 @@ function ScopeMenu({
       role="menu"
       aria-label="Apply this edit to"
       data-testid="editor-inspector-scope-menu"
-      style={at ? { left: at.left, top: at.top } : { visibility: "hidden" }}
+      style={at ?? { visibility: "hidden" }}
       onKeyDown={onKey}
     >
       <div role="group" aria-label="Sizes">

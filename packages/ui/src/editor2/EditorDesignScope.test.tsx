@@ -281,6 +281,30 @@ describe("Design writes follow the scope chip (IN-3)", () => {
   });
 });
 
+describe("The scope menu stays inside the window", () => {
+  const MENU = 220;
+  /** Opens the menu with the chip's top at `top`, in a window `height` tall; where the menu landed. */
+  async function openAt(top: number, height: number) {
+    vi.stubGlobal("innerHeight", height);
+    await mount("Tailwind v4");
+    const chip = await scope();
+    vi.spyOn(chip, "getBoundingClientRect").mockReturnValue(new DOMRect(1200, top, 120, 24));
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(MENU);
+    fireEvent.click(chip);
+    return screen.getByTestId("editor-inspector-scope-menu").style;
+  }
+
+  it.each([
+    ["under the chip where there is room", 300, 900, 328, "0"],
+    ["above the chip at the bottom of the window", 860, 900, 860 - 4 - MENU, "100%"],
+    ["against the bottom edge where neither side has room", 150, 300, 300 - 12 - MENU, "0"],
+  ])("%s", async (_, top, height, want, origin) => {
+    const style = await openAt(top, height);
+    expect(style.top).toBe(`${want}px`);
+    expect(style.transformOrigin).toMatch(new RegExp(` ${origin}(px)?$`));
+  });
+});
+
 // A CSS project (the Styling fact names no Tailwind): the same chip writes a media query and the dark rule through
 // `/api/style-edit` (#703).
 describe("CSS writes follow the scope chip (IN-3)", () => {
