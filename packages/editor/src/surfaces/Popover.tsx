@@ -20,6 +20,7 @@ import { useLiquid } from "../useLiquid.js";
 import { anchorGone, placePopover, POP_GAP, type PopSide } from "./placement.js";
 import { typeAhead } from "./menu.js";
 import { useGlidePill } from "./useGlidePill.js";
+import { chromeRect, chromeWindow } from "../settings/interfaceSize.js";
 
 /** The rows a menu's arrow keys walk and its highlight pill glides to. */
 export const MENU_ROWS = "[role=menuitem], [role=menuitemradio], [role=menuitemcheckbox]";
@@ -86,16 +87,17 @@ export function Popover({
     if (!el) return;
     const place = (moved: boolean) => {
       const a = anchor();
-      const view = { width: window.innerWidth, height: window.innerHeight };
-      const own = a?.getBoundingClientRect() ?? null;
+      const view = chromeWindow();
+      const own = a ? chromeRect(a) : null;
       if (anchorGone(own, view)) {
         if (moved) close.current(false);
         return;
       }
-      const edge = alignTo?.()?.getBoundingClientRect();
+      const aligned = alignTo?.();
+      const edge = aligned ? chromeRect(aligned) : null;
       const rect = edge && edge.width > 0 ? { left: edge.left, width: edge.width, top: own!.top, height: own!.height } : own!;
       const at = placePopover(rect, { width: el.offsetWidth, height: el.offsetHeight }, view, side, gap);
-      const parent = (el.offsetParent as HTMLElement | null)?.getBoundingClientRect() ?? { left: 0, top: 0 };
+      const parent = el.offsetParent ? chromeRect(el.offsetParent) : { left: 0, top: 0 };
       el.style.left = `${at.left - parent.left}px`;
       el.style.top = `${at.top - parent.top}px`;
       el.style.transformOrigin = at.origin;

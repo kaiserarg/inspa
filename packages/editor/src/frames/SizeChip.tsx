@@ -23,6 +23,7 @@ import { currentRow, parseCustomWidth, sizeChipLine, sizeChipText, sizeRows, siz
 import { gridFrameCount, gridNeedsConfirm, gridStates } from "./spread.js";
 import "@inspa/kit/menu.css";
 import "./frame-chips.css";
+import { chromeRect, chromeWindow } from "../settings/interfaceSize.js";
 
 export function Chevron() {
   return (
@@ -48,7 +49,7 @@ export function useChipMenu(gap = 4) {
   const [at, setAt] = useState<{ x: number; y: number } | null>(null);
   const toggle = () => {
     if (at) return setAt(null);
-    const r = chip.current?.getBoundingClientRect();
+    const r = chip.current && chromeRect(chip.current);
     if (r) setAt({ x: r.left, y: r.bottom + gap });
   };
   const close = useCallback((refocus: boolean) => {
@@ -78,9 +79,10 @@ export function ChipMenu({
   useLayoutEffect(() => {
     const el = menu.current;
     if (!el) return;
-    const r = el.getBoundingClientRect();
-    const x = at.x + r.width > window.innerWidth - 8 ? Math.max(8, window.innerWidth - 8 - r.width) : at.x;
-    const y = at.y + r.height > window.innerHeight - 8 ? Math.max(8, window.innerHeight - 8 - r.height) : at.y;
+    const r = chromeRect(el);
+    const view = chromeWindow();
+    const x = at.x + r.width > view.width - 8 ? Math.max(8, view.width - 8 - r.width) : at.x;
+    const y = at.y + r.height > view.height - 8 ? Math.max(8, view.height - 8 - r.height) : at.y;
     setPos({ x, y });
     (el.querySelector<HTMLElement>('[aria-checked="true"]') ?? el.querySelector<HTMLElement>('[role^="menuitem"]'))?.focus();
   }, [at]);

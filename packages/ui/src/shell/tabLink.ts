@@ -37,6 +37,8 @@ export type FromTab =
   | { type: "inspa:tab-ready-to-close" }
   /** The theme was changed in it. */
   | { type: "inspa:tab-theme"; theme: Appearance }
+  /** Settings › Interface size was changed in it. */
+  | { type: "inspa:tab-size"; size: number }
   /** Is there a newer Inspa? The window's dialog says. */
   | { type: "inspa:tab-updates" }
   | { type: "inspa:tab-notify"; title: string; body: string; tag: string }
@@ -47,6 +49,7 @@ export type ToTab =
   | { type: "inspa:window-close" }
   /** The theme was changed in another tab. */
   | { type: "inspa:window-theme"; theme: Appearance }
+  | { type: "inspa:window-size"; size: number }
   /** The library is wanted on this component. */
   | { type: "inspa:window-library"; component: string }
   /** A notification this tab asked for was clicked. */
