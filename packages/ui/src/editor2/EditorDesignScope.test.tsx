@@ -172,6 +172,38 @@ describe("Design writes follow the scope chip (IN-3)", () => {
     }
   });
 
+  it("a change being made stays on the page when an earlier one, from before the panel closed, steps aside", async () => {
+    await mount("Tailwind v4");
+    await screen.findByRole("textbox", { name: "Padding X" });
+    vi.useFakeTimers();
+    try {
+      const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+      const field = () => screen.getByRole<HTMLInputElement>("textbox", { name: "Padding X" });
+      const press = (x: number, y: number) => {
+        const body = document.querySelector(`[data-frame="inv"] .ed-frame`)!;
+        for (const type of ["pointerdown", "pointerup"])
+          act(() => void body.dispatchEvent(new MouseEvent(type, { bubbles: true, button: 0, clientX: INV.x + x, clientY: INV.y + y })));
+      };
+      act(() => field().focus());
+      fireEvent.keyDown(field(), { key: "ArrowUp" });
+      await act(async () => void fireEvent.keyDown(field(), { key: "Enter" }));
+      // The page never shows the new code, so that preview waits for as long as it may.
+      act(() => field().blur());
+      fireEvent.keyDown(document.body, { key: "Escape" });
+      await pass(1000);
+      expect(screen.queryByRole("textbox", { name: "Padding X" })).toBeNull();
+      press(310, 48);
+      await pass(1000);
+      act(() => field().focus());
+      fireEvent.change(field(), { target: { value: "40" } });
+      expect(previews.at(-1)).toMatchObject([{ value: "40px" }]);
+      await pass(6000);
+      expect(previews.at(-1)).toMatchObject([{ value: "40px" }]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("reads the element again once a page that took over is up", async () => {
     await mount("Tailwind v4");
     const field = await screen.findByRole<HTMLInputElement>("textbox", { name: "Padding X" });

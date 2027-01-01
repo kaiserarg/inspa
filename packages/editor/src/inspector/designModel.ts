@@ -357,6 +357,13 @@ const SETTLE_AFTER_MS = 200;
 /** A place in the code, on one page. */
 const placeKey = (frame: string | null, spot: object) => `${frame} ${JSON.stringify(spot)}`;
 
+// By place: the last preview it was given, and the last write of it that waits for the page. Shared by every panel: one
+// that closed still takes its preview away later, and must see that the next one is showing something there.
+const given = new Map<string, number>();
+const waits = new Map<string, number>();
+let previewed = 0;
+let settles = 0;
+
 /** The selected elements' frame: a bridge to it, their styles, and the preview. */
 export function useDesignTarget(frame: Frame | null, els: readonly ElementRef[], onlyThese = false): DesignTarget {
   const [styles, setStyles] = useState<Record<string, string>[] | null>(null);
@@ -373,9 +380,6 @@ export function useDesignTarget(frame: Frame | null, els: readonly ElementRef[],
   // Written, and not on the page yet: a next preview of the element keeps showing it.
   const written = useRef(new Map<string, Shown[]>());
   const settling = useRef(0);
-  // By place: the last preview it was given, and the last write of it that waits for the page.
-  const given = useRef(new Map<string, number>());
-  const waits = useRef(new Map<string, number>());
   const late = useRef(false);
   const [tick, setTick] = useState(0);
   const rev = useOverlay((s) => s.rev);
@@ -471,7 +475,7 @@ export function useDesignTarget(frame: Frame | null, els: readonly ElementRef[],
       });
     let last: ReturnType<typeof spots> = [];
     const preview: DesignTarget["preview"] = (changes) => {
-      seq.current++;
+      seq.current = ++previewed;
       last = spots(changes);
       trying.current = last.some((s) => s.own.length > 0);
       if (!trying.current && missed.current) setTick((n) => n + 1);
@@ -481,7 +485,7 @@ export function useDesignTarget(frame: Frame | null, els: readonly ElementRef[],
       const held = id ? heldFrameOf(id) : null;
       if (!original.current && !held && !late.current) written.current.clear();
       for (const { spot, own } of last) {
-        given.current.set(placeKey(id, spot), seq.current);
+        given.set(placeKey(id, spot), seq.current);
         const kept = (written.current.get(JSON.stringify(spot)) ?? []).filter((w) => !own.some((c) => c.prop === w.prop && c.state === w.state));
         const message = { type: "inspa:style-preview" as const, version: PROTOCOL_VERSION, ...spot, changes: [...kept, ...own] };
         b.post(message);
@@ -525,7 +529,8 @@ export function useDesignTarget(frame: Frame | null, els: readonly ElementRef[],
           written.current.set(key, [...before, ...own]);
         }
         if (original.current) return;
-        const at = ++settling.current;
+        const at = ++settles;
+        settling.current = at;
         late.current = true;
         const mark = seq.current;
         const saved = shown.current;
@@ -533,13 +538,13 @@ export function useDesignTarget(frame: Frame | null, els: readonly ElementRef[],
         // By now something else can be picked, on another page too, or being changed: each place goes back to its code by
         // itself, unless it was previewed or written again.
         const places = last.map(({ spot }) => ({ spot, key: placeKey(id, spot) }));
-        for (const { key } of places) waits.current.set(key, at);
+        for (const { key } of places) waits.set(key, at);
         const drop = () => {
           const page = id && src ? iframeOf(id) : null;
           for (const { spot, key } of places) {
-            if (waits.current.get(key) !== at || (given.current.get(key) ?? 0) > mark) continue;
-            waits.current.delete(key);
-            given.current.delete(key);
+            if (waits.get(key) !== at || (given.get(key) ?? 0) > mark) continue;
+            waits.delete(key);
+            given.delete(key);
             written.current.delete(JSON.stringify(spot));
             page?.contentWindow?.postMessage(
               { type: "inspa:style-preview", version: PROTOCOL_VERSION, ...spot, changes: [] },
