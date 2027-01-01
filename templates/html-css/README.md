@@ -1,7 +1,7 @@
 # __PROJECT_NAME__
 
 An HTML/CSS design project, started with inspa. No build step and no framework: open it in the
-inspa app (or run `npx inspa` in this folder) and every page is on the canvas.
+inspa app (or run the `inspa` command in this folder, if you have it) and every page is on the canvas.
 
 - `index.html`, `pricing.html`: the pages. Add a page by adding an `.html` file here.
 - `styles/tokens.css`: the design system, as CSS custom properties. Use `var(--…)` everywhere else.
@@ -13,6 +13,6 @@ inspa app (or run `npx inspa` in this folder) and every page is on the canvas.
   for the engineers.
 - `scripts/include.js`: the twenty lines that make `<html-include>` work in any browser.
 
-**Send to engineers** (in inspa, or `npx inspa handoff`) writes a hand-off package to
+**Send to engineers** (in inspa, or `inspa handoff`) writes a hand-off package to
 `handoffs/<date>-<slug>/` (HANDOFF.md, screenshots, token diff, component inventory, tokens as JSON
 and Tailwind), commits it, and opens an issue in the engineers' repository.
