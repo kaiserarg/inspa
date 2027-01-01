@@ -62,6 +62,13 @@ export async function readMachine(): Promise<MachineReading> {
   return { ...reading, ...fitness(reading, config.fitness) };
 }
 
+/**
+ * For a wait inside a timed window, `expect.poll(look, soon("what is waited for"))`: a look every 50 ms.
+ * `expect(locator)` looks again after 100, 250, 500 and then 1000 ms, so what was there 10 ms after a look was timed
+ * up to a second late, and the same phase read 1.0 s on one run and 2.2 s on the next.
+ */
+export const soon = (message: string, timeout = 30_000) => ({ message, timeout, intervals: [50] });
+
 export interface Metric {
   key: string;
   label: string;
