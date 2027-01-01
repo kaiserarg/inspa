@@ -7,7 +7,7 @@ There is no `package.json` here on purpose: `apps/*` is an npm workspace glob, a
 
 ## Tools
 
-- Rust (rustup), `export PATH=/opt/homebrew/opt/rustup/bin:$HOME/.cargo/bin:$PATH` on the founder's Mac.
+- Rust from rustup, `export PATH=/opt/homebrew/opt/rustup/bin:$HOME/.cargo/bin:$PATH` on the founder's Mac.
 - Tauri CLI 2.12.4, from cargo, not npm: `cargo install tauri-cli --version 2.12.4 --locked`.
 
 ## Run it from the repo (no bundled runtime)
