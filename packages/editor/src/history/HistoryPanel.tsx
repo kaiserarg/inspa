@@ -143,7 +143,7 @@ function Row({
   onClick: () => void;
 }) {
   return (
-    <li data-on={on ? "" : undefined} data-undone={undone ? "" : undefined}>
+    <li className="hs-item" data-on={on ? "" : undefined} data-undone={undone ? "" : undefined}>
       <button
         type="button"
         className="hs-row"
