@@ -172,6 +172,8 @@ export interface MotionInfo {
   movedTo?: string;
   transition: MotionTransition[];
   states: Partial<Record<MotionState, MotionDecl[]>>;
+  /** What each state sets by itself, of the looks the Design tab changes per state. */
+  stateProps?: Partial<Record<MotionState, string[]>>;
   /** `file:line` where it is written. */
   source: string;
   system: "css" | "css-module" | "tailwind" | "inline" | "library" | "none";
