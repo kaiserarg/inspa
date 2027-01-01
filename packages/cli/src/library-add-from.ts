@@ -13,6 +13,7 @@ import { LIBRARY_FILE, readLibrarySettings, writeLibrarySettings } from "@inspa/
 import { LibraryAddError, restartBundler, type Runner, runTool } from "./library-add.js";
 import { detectPackageManager } from "./launcher/package-manager.js";
 import { filesInTheWay, getPublic, planPart, type RegistryAnswer, type RegistryGet, registryLink, type RegistryPlan } from "./registry.js";
+import type { RegistryKeys } from "./registry-keys.js";
 
 /** Plans kept, the newest: each may hold some megabytes of answers. */
 const KEPT_PLANS = 10;
@@ -23,6 +24,8 @@ export interface AddFromOptions {
   /** Tests pass their own. */
   get?: RegistryGet;
   runner?: Runner;
+  /** The keys of libraries; default the person's own. */
+  keys?: RegistryKeys;
 }
 
 export interface SeenPlan {

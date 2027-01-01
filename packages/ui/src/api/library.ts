@@ -17,7 +17,7 @@ export function libraryApi({ call, postJson }: Http): Required<LibraryApi> {
       code: async (id) => (await call<{ code: string }>(at("code", "id", id))).code,
       libraries: () => call("/api/library/libraries"),
       findPackage: (input) => call(at("package", "q", input)),
-      findLink: async (input) => (await call<{ found: Awaited<ReturnType<EditorLibrary["findLink"]>> }>(at("link", "q", input))).found,
+      findLink: (input) => call(at("link", "q", input)),
     },
     libraryEdits: {
       makeComponent: (req) => postJson("/api/library/component", req),
@@ -26,6 +26,8 @@ export function libraryApi({ call, postJson }: Http): Required<LibraryApi> {
       add: (id) => postJson("/api/library/add", { id }),
       addLink: (link) => postJson("/api/library/add-link", { link }),
       removeLink: (name) => postJson("/api/library/remove-link", { name }),
+      useKey: async (req) => void (await postJson("/api/library/key", req)),
+      removeKey: async (id) => void (await postJson("/api/library/remove-key", { id })),
       addParts: (names) => postJson("/api/library/add-parts", { names }),
       setNewScreens: async (id) => void (await postJson("/api/library/new-screens", { id })),
     },

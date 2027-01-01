@@ -276,7 +276,9 @@ describe("planPart", () => {
     };
     put(
       "components.json",
-      JSON.stringify({ registries: { "@own": "https://own.example/{name}.json", "@paid": { url: "https://paid.example/{name}", headers: { a: "${KEY}" } } } }),
+      JSON.stringify({
+        registries: { "@own": "https://own.example/{name}.json", "@paid": { url: "https://paid.example/{name}", headers: { a: "${KEY}", b: "${TEAM}" } } },
+      }),
     );
     // "three" isn't one of shadcn/ui's, so it is the library's own.
     expect((await plan(part({ registryDependencies: ["@acme/one", "@own/two", "three"] }), pages)).parts).toEqual(["one", "two", "three", "part"]);

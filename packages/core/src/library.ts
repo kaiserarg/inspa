@@ -33,6 +33,17 @@ export interface CopiedFrom {
   from: string;
 }
 
+/** How a library takes its key. The key itself is never in the project: `variable` stands for it. */
+export interface RegistryKeyUse {
+  in: "header" | "param";
+  /** The header, or the name in the address. */
+  name: string;
+  /** What stands before the key (`Bearer `), or empty. */
+  before: string;
+  /** What components.json calls the key (`ACME_KEY`). */
+  variable: string;
+}
+
 /** A library in shadcn's registry format that was added by its link or name (library-registries.ts). */
 export interface LinkedRegistry {
   title: string;
@@ -42,6 +53,8 @@ export interface LinkedRegistry {
   site?: string;
   /** How many parts it listed when it was added. */
   parts?: number;
+  /** It wants a key, which each person gives Inspa themselves. */
+  key?: RegistryKeyUse;
   /** Inspa wrote the entry in components.json, so removing the library takes it out again. */
   wrote?: true;
 }
@@ -61,6 +74,20 @@ export interface LibrarySettings {
   notes: Record<string, string>;
   /** Repeats the designer said are not a component, by their shape. */
   notComponents: string[];
+}
+
+/** A key's use as a file has it, or nothing when it is in another shape. */
+function keyUse(v: unknown): RegistryKeyUse | undefined {
+  const k = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+  const ok =
+    (k.in === "header" || k.in === "param") &&
+    typeof k.name === "string" &&
+    /^[\w-]{1,100}$/.test(k.name) &&
+    typeof k.variable === "string" &&
+    /^[A-Za-z_]\w*$/.test(k.variable) &&
+    typeof k.before === "string" &&
+    /^(?:[\w-]+ )?$/.test(k.before);
+  return ok ? { in: k.in as "header" | "param", name: k.name as string, before: k.before as string, variable: k.variable as string } : undefined;
 }
 
 export function readLibrarySettings(root: string): LibrarySettings {
@@ -85,11 +112,13 @@ export function readLibrarySettings(root: string): LibrarySettings {
     const https = (v: unknown) => (typeof v === "string" && /^https:\/\/[^\s"'<>]+$/.test(v) ? v : undefined);
     const url = https(r.url);
     const site = https(r.site);
+    const key = keyUse(r.key);
     const entry: LinkedRegistry = {
       title: r.title,
       ...(url ? { url } : {}),
       ...(site ? { site } : {}),
       ...(typeof r.parts === "number" ? { parts: r.parts } : {}),
+      ...(key ? { key } : {}),
       ...(r.wrote === true ? { wrote: true as const } : {}),
     };
     return [[name, entry] as const];

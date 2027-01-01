@@ -4,6 +4,7 @@
 // what adding a well-known library would do. Nothing here installs anything.
 import type { ChildProcess } from "node:child_process";
 import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
@@ -12,6 +13,8 @@ import { designDir, killTree, libraryUrl, makeDemoCopy, removeDir, seedWorkspace
 
 let app = "";
 let registry = "";
+/** What the locked library opens with: made for this run. */
+const key = randomUUID();
 let inspa: ChildProcess | undefined;
 let baseUrl = "";
 let hold: FakeHold | undefined;
@@ -48,16 +51,17 @@ test.beforeAll(async () => {
     JSON.stringify({
       [`${parts}/r/registry.json`]: { name: "parts", homepage: parts, items: [shine, { name: "glow", type: "registry:ui" }] },
       [`${parts}/r/shine.json`]: shine,
+      "https://locked.example/r/registry.json": { authorization: `Bearer ${key}`, answer: { name: "locked", items: [shine] } },
     }),
   );
-  const started = await startInspa(app, { ...hold.env, INSPA_REGISTRY_STAND_IN: registry });
+  const started = await startInspa(app, { ...hold.env, INSPA_REGISTRY_STAND_IN: registry, INSPA_CONFIG_DIR: `${registry}-settings` });
   inspa = started.child;
   baseUrl = started.url;
 });
 test.afterAll(async () => {
   if (inspa) await killTree(inspa);
   hold?.remove();
-  if (registry) rmSync(registry, { force: true });
+  if (registry) for (const at of [registry, `${registry}-settings`]) rmSync(at, { recursive: true, force: true });
   if (app) await removeDir(app);
 });
 
@@ -272,4 +276,41 @@ test("a library added by its link is kept, copies only the part a command names,
   await expect(dialog.getByTestId("library-linked-@parts")).toHaveCount(0);
   expect(read("inspa/library.json")).not.toContain("registries");
   expect(read("src/components/ui/shine.tsx")).toContain("Shine");
+});
+
+test("a library that wants a key asks for it, and the key can be replaced and removed", async ({ page }) => {
+  await open(page);
+  await page.getByTestId("library-new").click();
+  await page.getByRole("menuitem", { name: /Add a library/ }).click();
+  const dialog = page.getByTestId("library-add-dialog");
+  const said = dialog.getByTestId("library-add-said");
+  const form = dialog.getByTestId("library-key-form");
+  const give = async (text: string) => {
+    await form.getByLabel("Key", { exact: true }).fill(text);
+    await dialog.getByRole("button", { name: "Use this key" }).click();
+  };
+  await dialog.getByTestId("library-add-search").fill("https://locked.example");
+  await dialog.getByTestId("library-add-search").press("Enter");
+  await expect(form).toContainText("sends it only to locked.example/r", { timeout: 30_000 });
+  await expect(form.getByLabel("Name of the header")).toHaveValue("Authorization");
+  await form.getByRole("button", { name: "Part of the address" }).click();
+  await expect(form.getByLabel("Name in the address")).toHaveValue("token");
+  await form.getByRole("button", { name: "A header" }).click();
+  await give(randomUUID());
+  await expect(said).toContainText("didn't accept that key", { timeout: 30_000 });
+  await give(key);
+  await expect(dialog.getByTestId("library-add-facts")).toHaveText("1 component", { timeout: 30_000 });
+  await expect(dialog.getByTestId("library-key")).toContainText("locked.example/r");
+  await dialog.getByRole("button", { name: "Add locked" }).click();
+  await expect(said).toContainText("is in your project", { timeout: 30_000 });
+  expect(read("inspa/library.json")).not.toContain(key);
+
+  await dialog.getByRole("button", { name: "Replace key" }).click();
+  await give(key);
+  await expect(said).toHaveText("Your new key works.", { timeout: 30_000 });
+  await dialog.getByRole("button", { name: "Remove key" }).click();
+  await expect(said).toContainText("removed from this computer", { timeout: 30_000 });
+  await expect(dialog.getByTestId("library-key")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(said).toContainText("Components you copied stay", { timeout: 30_000 });
 });

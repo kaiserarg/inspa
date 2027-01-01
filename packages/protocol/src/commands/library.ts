@@ -13,6 +13,10 @@ const Written = z.object({ ok: z.literal(true), message: z.string(), files: z.ar
 const Ok = z.object({ ok: z.literal(true) });
 /** The library new screens are made with; null: the project's own. */
 const newScreens = z.string().nullable();
+/** How a library's key is sent: a header, or a part of the address. */
+const keyIn = z.enum(["header", "param"]);
+/** The person's own key for a library: where it goes, never the key. */
+const LibraryKey = z.object({ id: z.string(), address: z.string(), in: keyIn, name: z.string() });
 
 export const libraryCommand = defineCommand({
   name: "components.library",
@@ -71,7 +75,7 @@ export const librariesCommand = defineCommand({
   response: z.object({
     libraries: z.array(z.looseObject({ id: z.string(), name: z.string(), inUse: z.boolean(), blocked: z.string().optional(), plan: z.array(z.string()) })),
     /** Libraries added by their link, by their short name. */
-    linked: z.array(z.object({ name: z.string(), title: z.string(), link: z.string().optional(), parts: z.number().optional() })),
+    linked: z.array(z.object({ name: z.string(), title: z.string(), link: z.string().optional(), parts: z.number().optional(), key: LibraryKey.optional() })),
     newScreens,
   }),
 });
@@ -116,12 +120,36 @@ export const libraryLinkCommand = defineCommand({
         more: z.boolean().optional(),
         part: z.string().optional(),
         blocked: z.string().optional(),
+        key: LibraryKey.optional(),
         kept: z.boolean(),
         canAdd: z.boolean(),
         plan: z.array(z.string()),
       })
       .nullable(),
+    /** It only answers with a key: give one with `components.library-key`, then look again. `refused`: it had one. */
+    needsKey: LibraryKey.extend({ refused: z.boolean() }).optional(),
   }),
+});
+
+export const libraryKeyCommand = defineCommand({
+  name: "components.library-key",
+  group: "components",
+  method: "POST",
+  path: "/api/library/key",
+  summary: "Try a person's key for a library and keep it in their own Inspa settings. It goes only to that library's address and is never in an answer.",
+  /** `for`: the id of `needsKey`, or of the key it replaces. */
+  request: z.object({ for: Id, key: Id, in: keyIn, name: Id }),
+  response: Ok,
+});
+
+export const removeLibraryKeyCommand = defineCommand({
+  name: "components.library-remove-key",
+  group: "components",
+  method: "POST",
+  path: "/api/library/remove-key",
+  summary: "Forget a person's key for a library.",
+  request: z.object({ id: Id }),
+  response: Ok,
 });
 
 export const addLinkCommand = defineCommand({
@@ -253,6 +281,8 @@ export const libraryCommands = [
   planFromCommand,
   addFromCommand,
   libraryLinkCommand,
+  libraryKeyCommand,
+  removeLibraryKeyCommand,
   addLinkCommand,
   removeLinkCommand,
   newScreensCommand,

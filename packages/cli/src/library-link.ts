@@ -3,9 +3,10 @@
  * such as `@acme` that the project's settings know, or the `shadcn add` command from a library's page. A command is
  * only read, never run. What it finds is a library in shadcn's registry format (registry.ts). Nothing is written here.
  */
-import { componentsJsonState, namedRegistries, readLibrarySettings } from "@inspa/core";
+import { componentsJsonState, namedRegistries, readLibrarySettings, type RegistryKeyUse } from "@inspa/core";
 import type { SeenPlans } from "./library-add-from.js";
-import { listRegistry, type RegistryGet, type RegistryListing, registryLink, RegistryError, type RegistryPlan, SHADCN } from "./registry.js";
+import { KeyWanted, listRegistry, type RegistryGet, type RegistryListing, registryLink, RegistryError, type RegistryPlan, SHADCN } from "./registry.js";
+import { covers, keyAddress, type RegistryKeys, type RegistryKeyView, shownAddress } from "./registry-keys.js";
 
 export type LinkInput =
   /** An address: a registry's, or a site's. */
@@ -68,6 +69,9 @@ export interface FoundRegistry {
   /** Its address with `{name}`, when it may be kept. */
   url?: string;
   site?: string;
+  /** How it takes its key, for the project's files; and the person's own, without the key itself. */
+  key?: RegistryKeyUse;
+  mine?: RegistryKeyView;
   /** How many parts it lists; none when it has no list. */
   parts?: number;
   more?: boolean;
@@ -75,7 +79,7 @@ export interface FoundRegistry {
   part?: { name: string; id: string; plan: RegistryPlan };
   /** Why the named part, or the library, can't be added. */
   blocked?: string;
-  /** Kept in the project already. */
+  /** Kept in the project already, with how it takes its key. */
   kept: boolean;
 }
 
@@ -84,7 +88,7 @@ const HELP = "Paste the address of its registry.json, or the `npx shadcn add …
 const NOT_THERE = new Set(["missing", "web-page", "format"]);
 const notThere = (e: unknown): e is RegistryError => e instanceof RegistryError && NOT_THERE.has(e.problem);
 
-async function tryList(template: string, get?: RegistryGet): Promise<RegistryListing | null> {
+async function listAt(template: string, get?: RegistryGet): Promise<RegistryListing | null> {
   try {
     return await listRegistry(template, get ? { get } : {});
   } catch (e) {
@@ -98,7 +102,7 @@ async function atSite(url: URL, get?: RegistryGet): Promise<{ template: string; 
   const under = url.pathname.replace(/\/+$/, "");
   const bases = [...new Set([under, ""])].map((p) => `${url.origin}${p}`);
   for (const template of bases.flatMap((b) => [`${b}/r/{name}.json`, `${b}/{name}.json`])) {
-    const list = await tryList(template, get);
+    const list = await listAt(template, get);
     if (list) return { template, list };
   }
   throw no(`${url.hostname} isn't a library Inspa can read: there is no list of components at /r/registry.json or /registry.json. ${HELP}`);
@@ -116,6 +120,9 @@ function safe(text: string): URL {
     throw no("That isn't a link to a library.");
   }
 }
+
+/** A library's address with names filled in. */
+const sample = (template: string) => template.replaceAll("{name}", "registry").replaceAll("{style}", "style");
 
 const slug = (text: string) =>
   text
@@ -138,13 +145,45 @@ function nameFor(root: string, url: string | undefined, wanted: string): string 
   }
 }
 
-/** Reads what `input` asks for; null when it is a package name. Throws {@link RegistryError}. */
-export async function lookUpLink(root: string, input: string, plans: SeenPlans, get?: RegistryGet): Promise<FoundRegistry | null> {
+/** A library that only answers with a key: what the person is asked. */
+export interface NeededKey {
+  address: string;
+  /** What asked for it. */
+  url: string;
+  /** How components.json says it is sent. */
+  use?: RegistryKeyUse;
+}
+
+export function neededKey(root: string, e: KeyWanted): NeededKey {
+  const { address, url } = e;
+  if (!address) throw no("That library asks for a key, and its address isn't one Inspa can keep a key for.");
+  const use = Object.values(namedRegistries(root)).find((r) => {
+    const at = r.key && r.url && keyAddress(r.url);
+    return at && covers(at, url);
+  })?.key;
+  return { address, url, ...(use ? { use } : {}) };
+}
+
+/** `@acme` → `ACME_KEY`. */
+const variableFor = (name: string) => `${slug(name).replaceAll("-", "_").toUpperCase()}_KEY`.replace(/^(?=\d)/, "_");
+
+/** Reads what `input` asks for; null when it is a package name. Throws {@link RegistryError}, and {@link KeyWanted} when it takes a key. */
+export async function lookUpLink(root: string, input: string, plans: SeenPlans, keys: RegistryKeys, get?: RegistryGet): Promise<FoundRegistry | null> {
   const named = namedRegistries(root);
   const asked = parseLibraryInput(input, (n) => Object.hasOwn(named, n));
   if (!asked) return null;
 
-  let template: string;
+  let template = "";
+  /** A key is for the library's whole address, which one part's own may say less of (`…/{style}/{name}.json`). */
+  const whole = (e: unknown) => {
+    const at = e instanceof KeyWanted && template ? keyAddress(template) : null;
+    if (e instanceof KeyWanted && at && covers(at, e.url)) e.address = at;
+    return e;
+  };
+  const tryList = (at: string) =>
+    listAt(at, get).catch((e: unknown) => {
+      throw whole(e);
+    });
   let part: string | undefined;
   let list: RegistryListing | null = null;
   let as: string | undefined;
@@ -156,19 +195,19 @@ export async function lookUpLink(root: string, input: string, plans: SeenPlans, 
   } else if (asked.kind !== "address" && asked.name) {
     const entry = named[asked.name];
     if (!entry) throw no(`components.json doesn't name ${asked.name} yet. Paste the library's address instead, or add ${asked.name} to "registries" there.`);
-    if (entry.signIn || !entry.url?.includes("{name}")) throw no(`${asked.name} asks you to sign in or needs a key, and Inspa can't do that yet.`);
+    if (entry.signIn || !entry.url?.includes("{name}"))
+      throw no(`${asked.name} in components.json asks you to sign in in a way Inspa can't: it sends one key, as a header or in the address.`);
     template = entry.url;
     part = asked.part;
     as = asked.name;
-    list = await tryList(template, get);
+    list = await tryList(template);
     if (!list && !part) throw no(`${asked.name} in components.json leads to no list of components. ${HELP}`);
   } else {
     const text = "url" in asked ? asked.url! : "";
     if (text.includes("{name}")) {
       template = registryLink(text).template;
-      list = await tryList(template, get);
-      if (!list)
-        throw no(`${safe(template.replaceAll("{name}", "registry").replaceAll("{style}", "style")).hostname} has no list of components there. ${HELP}`);
+      list = await tryList(template);
+      if (!list) throw no(`${safe(sample(template)).hostname} has no list of components there. ${HELP}`);
     } else {
       const url = address(text);
       if (asked.kind === "command" || url.pathname.endsWith(".json")) {
@@ -176,7 +215,7 @@ export async function lookUpLink(root: string, input: string, plans: SeenPlans, 
         template = link.template;
         part = link.part;
         if (asked.kind === "command" && !part) throw no("That command's address is a list, not one component. Paste the address itself instead.");
-        list = await tryList(template, get);
+        list = await tryList(template);
         if (!list && !part) throw no(`${url.hostname} isn't a library Inspa can read: that address has no list of components. ${HELP}`);
       } else ({ template, list } = await atSite(url, get));
     }
@@ -190,14 +229,17 @@ export async function lookUpLink(root: string, input: string, plans: SeenPlans, 
       planned = { name: part, id, plan };
     } catch (e) {
       if (!(e instanceof RegistryError)) throw e;
+      // The key that works for the list is the right one, and not enough for this part.
+      const mine = e instanceof KeyWanted && e.status === 403 && list ? keys.find(e.url) : undefined;
+      if (e instanceof KeyWanted && !(mine && covers(mine.address, sample(template)))) throw whole(e);
       // No list and no such part: it is no library at all.
       if (!list && !shadcn && NOT_THERE.has(e.problem)) throw no(`${e.message} It doesn't look like a library. ${HELP}`);
-      if (e.problem !== "refused" && e.problem !== "too-big") throw e;
-      blocked = e.message;
+      if (!mine && e.problem !== "refused" && e.problem !== "too-big") throw e;
+      blocked = mine ? `Your key for ${shownAddress(mine.address)} doesn't include ${part}.` : e.message;
     }
   }
 
-  const host = safe(template.replaceAll("{name}", "registry").replaceAll("{style}", "style")).hostname;
+  const host = safe(sample(template)).hostname;
   if (shadcn)
     return {
       title: "shadcn/ui",
@@ -208,20 +250,27 @@ export async function lookUpLink(root: string, input: string, plans: SeenPlans, 
     };
   // What stands after a `?` may be a key, and the settings are committed with the project.
   const keyed = template.includes("?");
-  if (keyed && !as) blocked ??= "This address has something after a ?, which may be a key, so Inspa doesn't keep it.";
+  if (keyed && !as)
+    blocked ??=
+      "This address has something after a ?, which may be a key, so Inspa doesn't keep it. Paste the address without it, and Inspa asks for the key when the library wants one.";
   const url = keyed ? undefined : template;
   const title = list?.name || as?.slice(1) || host;
   const name = as ?? nameFor(root, url, title === host ? host.split(".").at(-2) || host : title);
+  const mine = keys.find(sample(template));
+  const key = named[name]?.key ?? (mine && url ? { in: mine.in, name: mine.name, before: mine.before, variable: variableFor(name) } : undefined);
+  const was = readLibrarySettings(root).registries?.[name];
   return {
     title,
     link: list?.homepage || `https://${host}`,
     name,
     ...(url ? { url } : {}),
+    ...(key ? { key } : {}),
+    ...(mine ? { mine: keys.view(sample(template))! } : {}),
     ...(list?.homepage ? { site: list.homepage } : {}),
     ...(list ? { parts: list.parts.length, ...(list.more ? { more: true } : {}) } : {}),
     ...(planned ? { part: planned } : {}),
     ...(blocked ? { blocked } : {}),
-    kept: !!readLibrarySettings(root).registries?.[name],
+    kept: !!was && (!key || !!was.key),
   };
 }
 
@@ -232,6 +281,10 @@ export function linkPlan(root: string, found: FoundRegistry): string[] {
     const state = componentsJsonState(root);
     const inJson = state === "ok" && found.url ? `, and as ${found.name} in components.json` : "";
     lines.push(`Keeps ${found.title} in this project's library settings${inJson}`);
+    if (found.key)
+      lines.push(
+        `Your key stays on this computer. ${inJson ? `components.json says \${${found.key.variable}} in its place, so others use their own` : "Others are asked for their own"}`,
+      );
     if (state !== "ok") lines.push(`${state === "none" ? "This project has no components.json" : "components.json can't be read"}, so only Inspa keeps it`);
   }
   const plan = found.part?.plan;

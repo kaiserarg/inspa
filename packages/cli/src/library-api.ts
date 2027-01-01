@@ -14,6 +14,9 @@
  *   GET  /api/library/plan-from?link=…&name=… → { plan, … }: what adding a part of somebody else's library takes (library-add-from.ts)
  *   POST /api/library/add-from { plan }       → { message }: adds exactly that
  *   GET  /api/library/link?q=…                → { found }: a library by its address, name or command (library-link.ts)
+ *                                               or { found: null, needsKey } when it only answers with a key
+ *   POST /api/library/key { for, key, in, name } → { ok }: tries a key and keeps it (registry-keys.ts); no answer ever holds one
+ *   POST /api/library/remove-key { id }       → { ok }
  *   POST /api/library/add-link { link }       → { message }: keeps that library, and copies the part it named
  *   POST /api/library/remove-link { name }    → { message }: forgets it; copied parts stay
  *   POST /api/library/new-screens { id|null } → { ok }
@@ -47,10 +50,11 @@ import { parseRoute } from "./edit-routes/request.js";
 import { readJsonBody, sendJson } from "./http.js";
 import { addLibrary, addParts, addPlan, LibraryAddError } from "./library-add.js";
 import { addFrom, type AddFromOptions, SeenPlans } from "./library-add-from.js";
-import { type FoundRegistry, linkPlan, lookUpLink } from "./library-link.js";
+import { type FoundRegistry, linkPlan, lookUpLink, type NeededKey, neededKey } from "./library-link.js";
 import { findPackage, PackageLookupError } from "./library-package.js";
 import { createLibraryPreview } from "./library-preview.js";
-import { RegistryError } from "./registry.js";
+import { getPublic, KeyWanted, RegistryError, tryAddress } from "./registry.js";
+import { covers, createRegistryKeys, KeyRefused, readKey, shownAddress, withKeys } from "./registry-keys.js";
 import { standInRegistry } from "./registry-stand-in.js";
 import { readTokens } from "./routes/tokens.js";
 import { failure } from "./scope-refusal.js";
@@ -62,6 +66,8 @@ const PREFIX = "/api/library";
  */
 const links = new Map<string, FoundRegistry>();
 const KEPT_LINKS = 10;
+/** What asked for a key, by a random id: the browser says which of these its key is for, never an address. */
+const needs = new Map<string, NeededKey>();
 
 class Refused extends Error {}
 
@@ -71,7 +77,9 @@ const websiteOfPackage = (name: string) => `https://www.npmjs.com/package/${name
 
 export function createLibraryApi(opts: EditApiOptions, from: AddFromOptions = {}) {
   const { root } = opts;
-  const get0 = from.get ?? standInRegistry();
+  const keys = from.keys ?? createRegistryKeys();
+  const ask = from.get ?? standInRegistry() ?? getPublic;
+  const get0 = withKeys(ask, keys.find);
   const plans = new SeenPlans(root, get0);
   const preview = createLibraryPreview({ root, devUrl: opts.devUrl ?? opts.shots?.url });
 
@@ -150,6 +158,26 @@ export function createLibraryApi(opts: EditApiOptions, from: AddFromOptions = {}
         return { kind: "manual", message: `Added ${seen.plan.title} from ${seen.site}`, files };
       });
     }
+    if (what === "key") {
+      const id = text("for");
+      const old = keys.byId(id);
+      const need = needs.get(id) ?? (old && { address: old.address, url: old.asked, use: old });
+      if (!need) throw new Refused("Inspa doesn't know any more which library that key is for. Look the library up again.");
+      const key = readKey(need.address, { key: text("key"), in: text("in"), name: text("name") }, need.use);
+      try {
+        await tryAddress(need.url, { get: withKeys(ask, (link) => (covers(key.address, link) ? key : undefined)) });
+      } catch (e) {
+        if (!(e instanceof KeyWanted)) throw e;
+        throw new Refused(`${shownAddress(need.address)} didn't accept that key. Check the key, and how the library wants it sent.`);
+      }
+      await keys.save(key, need.url);
+      needs.delete(id);
+      return sendJson(res, 200, { ok: true });
+    }
+    if (what === "remove-key") {
+      await keys.remove(text("id"));
+      return sendJson(res, 200, { ok: true });
+    }
     if (what === "add-link") {
       const id = text("link");
       const found = links.get(id);
@@ -159,15 +187,16 @@ export function createLibraryApi(opts: EditApiOptions, from: AddFromOptions = {}
       const seen = found.part && plans.find(found.part.id);
       if (found.part && !seen) throw gone();
       const copies = !!seen && (seen.plan.files.length > 0 || !!seen.plan.styles);
-      const kept = !!found.name && !!settings.registries?.[found.name];
+      const was = found.name ? settings.registries?.[found.name] : undefined;
+      const kept = !!was && (!found.key || !!was.key);
       if (!copies && (!found.name || kept)) throw new Refused(`${seen?.plan.title ?? found.title} is already in this project.`);
       return step(res, route, async () => {
         const files = copies ? await addFrom(root, seen, from.runner) : [];
         if (found.part) plans.forget(found.part.id);
         links.delete(id);
         if (found.name) {
-          const { title, url, site, parts } = found;
-          const entry = { title, ...(url ? { url } : {}), ...(site ? { site } : {}), ...(parts === undefined ? {} : { parts }) };
+          const { title, url, key, site, parts } = found;
+          const entry = { title, ...(url ? { url } : {}), ...(key ? { key } : {}), ...(site ? { site } : {}), ...(parts === undefined ? {} : { parts }) };
           files.push(...keepRegistry(root, found.name, entry));
         }
         const what = copies ? `${seen.plan.title} from ${found.title}` : found.title;
@@ -226,7 +255,19 @@ export function createLibraryApi(opts: EditApiOptions, from: AddFromOptions = {}
     }
     if (what === "link") {
       const q = new URL(req.url ?? "/", "http://x").searchParams.get("q") ?? "";
-      const found = await lookUpLink(root, q, plans, get0);
+      let found: FoundRegistry | null;
+      try {
+        found = await lookUpLink(root, q, plans, keys, get0);
+      } catch (e) {
+        if (!(e instanceof KeyWanted)) throw e;
+        const need = neededKey(root, e);
+        const id = randomUUID();
+        needs.set(id, need);
+        for (const old of needs.keys()) if (needs.size > KEPT_LINKS) needs.delete(old);
+        const mine = keys.view(e.url);
+        const { in: where, name } = mine ?? need.use ?? { in: "header", name: "Authorization" };
+        return sendJson(res, 200, { found: null, needsKey: { id, address: shownAddress(need.address), in: where, name, refused: !!mine } });
+      }
       if (!found) return sendJson(res, 200, { found: null });
       const id = randomUUID();
       links.set(id, found);
@@ -241,6 +282,7 @@ export function createLibraryApi(opts: EditApiOptions, from: AddFromOptions = {}
           ...(found.parts === undefined ? {} : { parts: found.parts, more: !!found.more }),
           ...(plan ? { part: plan.title } : {}),
           ...(found.blocked ? { blocked: found.blocked } : {}),
+          ...(found.mine ? { key: found.mine } : {}),
           kept: found.kept,
           canAdd: !found.blocked && ((!!found.name && !found.kept) || !!plan?.files.length || !!plan?.styles),
           plan: found.blocked ? [] : linkPlan(root, found),
@@ -252,11 +294,16 @@ export function createLibraryApi(opts: EditApiOptions, from: AddFromOptions = {}
         ...libraryStatuses(root).map((l) => ({ ...l, plan: l.inUse || l.blocked ? [] : addPlan(root, libraryById(l.id)!) })),
         ...(readLibrarySettings(root).added ?? []).map((name) => ({ id: name, name, packages: [name], docs: websiteOfPackage(name), inUse: true, plan: [] })),
       ];
+      const keyOf = (url?: string) => {
+        const key = url && keys.view(url.replaceAll("{name}", "x").replaceAll("{style}", "x"));
+        return key ? { key } : {};
+      };
       const linked = Object.entries(readLibrarySettings(root).registries ?? {}).map(([name, r]) => ({
         name,
         title: r.title,
         ...(r.site ? { link: r.site } : r.url ? { link: new URL(r.url.replaceAll("{name}", "x").replaceAll("{style}", "x")).origin } : {}),
         ...(r.parts === undefined ? {} : { parts: r.parts }),
+        ...keyOf(r.url),
       }));
       return sendJson(res, 200, { libraries, linked, newScreens: readLibrarySettings(root).newScreens ?? null });
     }
@@ -279,6 +326,7 @@ export function createLibraryApi(opts: EditApiOptions, from: AddFromOptions = {}
         e instanceof PackageLookupError ||
         e instanceof LibraryAddError ||
         e instanceof RegistryError ||
+        e instanceof KeyRefused ||
         e instanceof ExtractComponentError
       )
         return sendJson(res, 422, { error: e.message });

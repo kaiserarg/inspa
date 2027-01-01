@@ -98,6 +98,14 @@ export interface FoundPackage {
 }
 
 /** A library that a link, name or command leads to (`shadcn`'s registry format). */
+/** The person's own key for a library: where it goes and how. The key itself never comes back to the page. */
+export interface LibraryKeyInfo {
+  id: string;
+  address: string;
+  in: "header" | "param";
+  name: string;
+}
+
 export interface FoundLink {
   /** For `addLink`. */
   id: string;
@@ -110,6 +118,7 @@ export interface FoundLink {
   /** The one component the text names, which Add copies. */
   part?: string;
   blocked?: string;
+  key?: LibraryKeyInfo;
   kept: boolean;
   canAdd: boolean;
   plan: string[];
@@ -121,6 +130,7 @@ export interface LinkedLibrary {
   title: string;
   link?: string;
   parts?: number;
+  key?: LibraryKeyInfo;
 }
 
 export interface LibraryApi {
@@ -131,8 +141,8 @@ export interface LibraryApi {
   code: (id: string) => Promise<string>;
   libraries: () => Promise<{ libraries: KnownLibrary[]; linked?: LinkedLibrary[]; newScreens: string | null }>;
   findPackage: (input: string) => Promise<FoundPackage>;
-  /** Null when the text is a package name, which `findPackage` takes. */
-  findLink: (input: string) => Promise<FoundLink | null>;
+  /** `found` is null for a package name, which `findPackage` takes, and for a library that wants a key (`refused`: another one). */
+  findLink: (input: string) => Promise<{ found: FoundLink | null; needsKey?: LibraryKeyInfo & { refused: boolean } }>;
 }
 
 export interface LibraryEdits {
@@ -148,6 +158,9 @@ export interface LibraryEdits {
   add: (id: string) => Promise<{ message: string }>;
   addLink: (id: string) => Promise<{ message: string }>;
   removeLink: (name: string) => Promise<{ message: string }>;
+  /** Tries a key and keeps it on this computer. `for`: what asked for it, or the key it replaces. */
+  useKey: (req: { for: string; key: string; in: "header" | "param"; name: string }) => Promise<void>;
+  removeKey: (id: string) => Promise<void>;
   /** Copies more of shadcn/ui's parts into the project, by their names there. */
   addParts: (names: string[]) => Promise<{ message: string }>;
   /** The library new screens are made with; null is the project's own. */

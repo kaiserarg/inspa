@@ -9,6 +9,7 @@ import { LIBRARY_FILE, libraryStatuses, readLibrarySettings } from "@inspa/core"
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createLibraryApi } from "./library-api.js";
 import { parseLibraryInput } from "./library-link.js";
+import { createRegistryKeys } from "./registry-keys.js";
 import { standInRegistry } from "./registry-stand-in.js";
 import { createSessionState } from "./session-state.js";
 
@@ -92,6 +93,7 @@ describe("through the routes", () => {
   }
   async function serve(root: string) {
     const api = createLibraryApi({ root, session: createSessionState(root) } as Parameters<typeof createLibraryApi>[0], {
+      keys: createRegistryKeys({ dir: path.join(dir, ".inspa", "no-keys") }),
       get: async (url) => {
         const page = pages[url.href];
         return page ? { status: 200, type: "application/json", body: JSON.stringify(page) } : { status: 404, type: "text/html", body: "<html>" };

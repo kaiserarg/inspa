@@ -5,8 +5,9 @@
 import { useEffect, useState } from "react";
 import { PanelSearch } from "../panels/PanelParts.js";
 import { useCommands, useSession } from "../stores.js";
-import type { FoundLink, FoundPackage, KnownLibrary, LinkedLibrary } from "./commands.js";
+import type { FoundLink, FoundPackage, KnownLibrary, LibraryEdits, LibraryKeyInfo, LinkedLibrary } from "./commands.js";
 import { KNOWN } from "./libraries.js";
+import { KEY_FORM, LibraryKeyForm, LibraryKeyLine } from "./LibraryKey.js";
 import { LibraryLogo } from "./LibraryLogo.js";
 import { useLibrary, useLibraryApi } from "./libraryView.js";
 import { PickDialog } from "./PickDialog.js";
@@ -30,6 +31,8 @@ export function AddLibrary() {
   const [said, setSaid] = useState<{ text: string; err?: boolean } | null>(null);
   const [found, setFound] = useState<FoundPackage | null>(null);
   const [looking, setLooking] = useState(false);
+  /** The library that asks for a key. `text`: what led to it, to read again once it has one. */
+  const [asks, setAsks] = useState<{ ask: LibraryKeyInfo; refused?: boolean; text?: string } | null>(null);
   const close = () => api.setState({ adding: false });
   const read = () => library!.libraries().then(setKnown, (e: unknown) => setSaid({ text: e instanceof Error ? e.message : String(e), err: true }));
   useEffect(() => void read(), []);
@@ -61,19 +64,25 @@ export function AddLibrary() {
       .then(read)
       .finally(() => setBusy(false));
   };
-  const find = () => {
-    if (busy || looking || !q) return;
+  const find = (text = query.trim()) => {
+    if (busy || looking || !text) return;
+    const isLink = LINK.test(text);
     setLooking(true);
     setSaid(null);
     setFound(null);
     setLink(null);
+    setAsks(null);
     const asPackage = () =>
       library!.findPackage(text).then((f) => {
         setFound(f);
         setPicked(f.known ?? f.name);
       });
     const looked = isLink
-      ? library!.findLink(text).then((f) => {
+      ? library!.findLink(text).then(({ found: f, needsKey }) => {
+          if (needsKey) {
+            setPicked("key");
+            return setAsks({ ask: needsKey, refused: needsKey.refused, text });
+          }
           if (!f) return asPackage();
           setLink(f);
           setPicked(`link:${f.id}`);
@@ -81,12 +90,37 @@ export function AddLibrary() {
       : asPackage();
     looked.catch((e: unknown) => setSaid({ text: e instanceof Error ? e.message : String(e), err: true })).finally(() => setLooking(false));
   };
+  const giveKey = (key: Parameters<LibraryEdits["useKey"]>[0]) => {
+    setBusy(true);
+    setSaid(null);
+    libraryEdits!
+      .useKey(key)
+      .then(
+        () => {
+          const { text } = asks!;
+          setAsks(null);
+          if (text) setAgain(text);
+          else setSaid({ text: "Your new key works." });
+        },
+        (e: unknown) => setSaid({ text: e instanceof Error ? e.message : String(e), err: true }),
+      )
+      .then(read)
+      .finally(() => setBusy(false));
+  };
+  // Read once the dialog isn't busy with the key any more.
+  const [again, setAgain] = useState<string | null>(null);
+  useEffect(() => {
+    if (busy || !again) return;
+    setAgain(null);
+    find(again);
+  }, [busy, again]);
   const pick = (id: string) => {
     if (busy) return;
+    setAsks(null);
     setPicked(id);
     setSaid(null);
   };
-  const name = from?.title ?? kept?.title ?? lib?.name ?? other?.name ?? own;
+  const name = asks ? asks.ask.address.split("/")[0]! : (from?.title ?? kept?.title ?? lib?.name ?? other?.name ?? own);
   const blocked = from?.blocked ?? lib?.blocked ?? other?.blocked;
   const add = lib ?? other;
   const byLink = from ?? kept;
@@ -142,7 +176,7 @@ export function AddLibrary() {
               </button>
             ))}
             {q && (
-              <button type="button" onClick={find} disabled={looking} data-testid="library-add-find">
+              <button type="button" onClick={() => find()} disabled={looking} data-testid="library-add-find">
                 <LibraryLogo id="package" size={22} />
                 <b>{looking ? "Looking…" : !isLink ? "Find this package" : isCommand(text) ? "Read this command" : "Read this link"}</b>
                 <small>{text}</small>
@@ -153,80 +187,111 @@ export function AddLibrary() {
       }
     >
       <h3>{name}</h3>
-      <p>
-        {byLink
-          ? "A library of components you copy into your project"
-          : other
-            ? other.description
-            : lib
-              ? (KNOWN[lib.id]?.line ?? "Added by its package name")
-              : "The components your pages use now"}
-      </p>
-      {byLink && (
-        <p data-testid="library-add-facts">
-          {[
-            byLink.parts !== undefined && `${from?.more ? "More than " : ""}${byLink.parts} ${byLink.parts === 1 ? "component" : "components"}`,
-            from?.part && `Names ${from.part}`,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-        </p>
-      )}
-      {other && (
-        <p data-testid="library-add-facts">
-          {[other.version && `Version ${other.version}`, other.license && `${other.license} license`, other.needs.length && `Needs ${other.needs.join(", ")}`]
-            .filter(Boolean)
-            .join(" · ")}
-        </p>
-      )}
-      {known && (
+      {asks ? (
+        <LibraryKeyForm key={asks.ask.id} ask={asks.ask} refused={asks.refused} busy={busy} onKey={giveKey} />
+      ) : (
         <>
-          {blocked && (
-            <p className="ed-add-no" role="status">
-              {blocked}
+          <p>
+            {byLink
+              ? "A library of components you copy into your project"
+              : other
+                ? other.description
+                : lib
+                  ? (KNOWN[lib.id]?.line ?? "Added by its package name")
+                  : "The components your pages use now"}
+          </p>
+          {byLink && (
+            <p data-testid="library-add-facts">
+              {[
+                byLink.parts !== undefined && `${from?.more ? "More than " : ""}${byLink.parts} ${byLink.parts === 1 ? "component" : "components"}`,
+                from?.part && `Names ${from.part}`,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </p>
           )}
-          {!!lines.length && (
+          {other && (
+            <p data-testid="library-add-facts">
+              {[
+                other.version && `Version ${other.version}`,
+                other.license && `${other.license} license`,
+                other.needs.length && `Needs ${other.needs.join(", ")}`,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          )}
+          {known && (
             <>
-              <h4>{(from && from.canAdd) || (add && !add.inUse) ? "What this does" : "In this project"}</h4>
-              <ul>
-                {lines.map((l) => (
-                  <li key={l}>{l}</li>
-                ))}
-              </ul>
+              {blocked && (
+                <p className="ed-add-no" role="status">
+                  {blocked}
+                </p>
+              )}
+              {!!lines.length && (
+                <>
+                  <h4>{(from && from.canAdd) || (add && !add.inUse) ? "What this does" : "In this project"}</h4>
+                  <ul>
+                    {lines.map((l) => (
+                      <li key={l}>{l}</li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              {!blocked && !byLink && (
+                <>
+                  <h4>Used for</h4>
+                  <div className="ed-add-for">
+                    <b>New pages and prototypes</b>
+                    <span>{current ? `Claude builds them with ${add ? name : "your own components"}. ` : ""}Your existing pages don't change.</span>
+                  </div>
+                </>
+              )}
+              {byLink?.key && (
+                <LibraryKeyLine
+                  info={byLink.key}
+                  busy={busy}
+                  onReplace={() => {
+                    setSaid(null);
+                    setAsks({ ask: byLink.key!, ...(from ? { text } : {}) });
+                  }}
+                  onRemove={() =>
+                    work(libraryEdits!.removeKey(byLink.key!.id), "Your key was removed from this computer.", () => {
+                      setLink(null);
+                      if (from) setPicked(from.kept ? `kept:${from.name}` : "shadcn");
+                    })
+                  }
+                />
+              )}
+              {byLink?.link && (
+                <a href={byLink.link} target="_blank" rel="noreferrer">
+                  {byLink.link.replace(/^https:\/\//, "").replace(/\/$/, "")}
+                </a>
+              )}
+              {lib && (
+                <a href={KNOWN[lib.id]?.docs ?? lib.docs} target="_blank" rel="noreferrer">
+                  {lib.name} documentation
+                </a>
+              )}
             </>
-          )}
-          {!blocked && !byLink && (
-            <>
-              <h4>Used for</h4>
-              <div className="ed-add-for">
-                <b>New pages and prototypes</b>
-                <span>{current ? `Claude builds them with ${add ? name : "your own components"}. ` : ""}Your existing pages don't change.</span>
-              </div>
-            </>
-          )}
-          {byLink?.link && (
-            <a href={byLink.link} target="_blank" rel="noreferrer">
-              {byLink.link.replace(/^https:\/\//, "").replace(/\/$/, "")}
-            </a>
-          )}
-          {lib && (
-            <a href={KNOWN[lib.id]?.docs ?? lib.docs} target="_blank" rel="noreferrer">
-              {lib.name} documentation
-            </a>
           )}
         </>
       )}
       <footer>
         {(said || busy) && (
           <p role={said?.err ? "alert" : "status"} className={said?.err ? "ed-lib-err" : undefined} data-testid="library-add-said">
-            {said?.text ?? "Adding it. This can take a minute."}
+            {said?.text ?? (asks ? "Trying the key…" : "Adding it. This can take a minute.")}
           </p>
         )}
         <button type="button" className="ed-lib-btn" onClick={close} disabled={busy}>
           {said && !said.err ? "Done" : "Cancel"}
         </button>
-        {removable && (
+        {asks && (
+          <button type="submit" form={KEY_FORM} className="ed-lib-btn ed-lib-btn--ink" disabled={busy}>
+            Use this key
+          </button>
+        )}
+        {!asks && removable && (
           <button
             type="button"
             className="ed-lib-btn"
@@ -241,7 +306,7 @@ export function AddLibrary() {
             Remove
           </button>
         )}
-        {from?.canAdd && (
+        {!asks && from?.canAdd && (
           <button
             type="button"
             className="ed-lib-btn ed-lib-btn--ink"
@@ -256,7 +321,7 @@ export function AddLibrary() {
             Add {from.part ?? from.title}
           </button>
         )}
-        {known && add && !from && !kept && !add.inUse && !blocked && (
+        {!asks && known && add && !from && !kept && !add.inUse && !blocked && (
           <button
             type="button"
             className="ed-lib-btn ed-lib-btn--ink"
@@ -266,7 +331,7 @@ export function AddLibrary() {
             Add {name}
           </button>
         )}
-        {known && !other && !byLink && (!lib || lib.inUse) && !current && (
+        {!asks && known && !other && !byLink && (!lib || lib.inUse) && !current && (
           <button
             type="button"
             className="ed-lib-btn ed-lib-btn--ink"

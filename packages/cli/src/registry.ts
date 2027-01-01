@@ -13,9 +13,10 @@
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { builtinModules } from "node:module";
 import path from "node:path";
-import { draftImportResolver, moduleImports } from "@inspa/core";
+import { draftImportResolver, moduleImports, readRegistryEntry } from "@inspa/core";
 import { partColors, tailwindCss } from "./library-add.js";
 import { readCapped, requestPinned, resolveHop } from "./link-fetch.js";
+import { covers, KEY_REMOVED, keyAddress, shownAddress } from "./registry-keys.js";
 import {
   checkCss,
   codeWords,
@@ -54,6 +55,8 @@ export type RegistryProblem =
   | "unreachable"
   /** A web page came back instead of data. */
   | "web-page"
+  /** It wants a key, or another one: {@link KeyWanted}. */
+  | "key"
   /** The library has no such part. */
   | "missing"
   /** The answer isn't in the format. */
@@ -70,6 +73,20 @@ export class RegistryError extends Error {
     message: string,
   ) {
     super(message);
+  }
+}
+
+/** The library answers only with a key (registry-keys.ts). */
+export class KeyWanted extends RegistryError {
+  /** The site and folder the key would be for. */
+  address: string | null;
+  constructor(
+    /** What was asked for. */
+    readonly url: string,
+    readonly status: number,
+  ) {
+    super("key", `${new URL(url).hostname} asks for a key. Paste its address in Add a library to give yours.`);
+    this.address = keyAddress(url);
   }
 }
 
@@ -128,8 +145,11 @@ export interface RegistryAnswer {
   location?: string;
   body: string;
 }
-/** Asks for one address, reading at most `max` bytes, or answers null when that address isn't on the public internet. */
-export type RegistryGet = (url: URL, max: number, signal: AbortSignal) => Promise<RegistryAnswer | null>;
+/**
+ * Asks for one address, reading at most `max` bytes, or answers null when that address isn't on the public internet.
+ * `headers`: a key, for this address alone.
+ */
+export type RegistryGet = (url: URL, max: number, signal: AbortSignal, headers?: Readonly<Record<string, string>>) => Promise<RegistryAnswer | null>;
 
 export interface RegistryOptions {
   /** Tests pass their own. */
@@ -138,10 +158,10 @@ export interface RegistryOptions {
 }
 
 /** What {@link planPart} and {@link listRegistry} ask with. */
-export const getPublic: RegistryGet = async (url, max, signal) => {
+export const getPublic: RegistryGet = async (url, max, signal, headers) => {
   const addrs = await resolveHop(url);
   if (!addrs) return null;
-  const res = await requestPinned(url, addrs, signal, { accept: "application/json", "user-agent": "inspa" });
+  const res = await requestPinned(url, addrs, signal, { accept: "application/json", "user-agent": "inspa", ...headers });
   const status = res.statusCode ?? 0;
   const { location } = res.headers;
   return { status, type: String(res.headers["content-type"] ?? ""), ...(location ? { location } : {}), body: await readCapped(res, max) };
@@ -181,6 +201,7 @@ class Reader {
   async read(link: string, what: string): Promise<unknown> {
     let url = httpsUrl(link);
     const site = url.hostname;
+    const start = url.href;
     for (let hop = 0; ; hop++) {
       const answer = await this.ask(url);
       if (answer.status >= 300 && answer.status < 400 && answer.location) {
@@ -192,6 +213,16 @@ class Reader {
       // Some sites answer with a page now and then: a check for robots, or their front page.
       if (/text\/html|application\/xhtml/i.test(answer.type) || /^\s*</.test(answer.body))
         throw new RegistryError("web-page", `${site} answered with a web page instead of the library's data. Try again in a minute.`);
+      if ((answer.status === 401 || answer.status === 403) && url.origin !== new URL(SHADCN).origin) {
+        // Nobody is asked for a key to an address they didn't give: the person has to name the other one themselves.
+        const [from, to] = [keyAddress(start), keyAddress(url.href)];
+        if (url.href !== start && !(from && covers(from, url.href)))
+          throw new RegistryError(
+            "unreachable",
+            `${site} sends Inspa on to ${shownAddress(to ?? url.origin)}, which asks for a key. Paste that address instead.`,
+          );
+        throw new KeyWanted(start, answer.status);
+      }
       if (answer.status < 200 || answer.status >= 300)
         throw new RegistryError("unreachable", `${site} answered with an error (${answer.status}). Try again later.`);
       try {
@@ -262,6 +293,16 @@ export const SHADCN = "https://ui.shadcn.com/r/styles/{style}/{name}.json";
 /** Where registries sign up with a short name (`@magicui`). */
 const DIRECTORY = "https://ui.shadcn.com/r/registries.json";
 const addressOf = (template: string, name: string, style: string) => template.replaceAll("{style}", style).replaceAll("{name}", encodeURIComponent(name));
+
+/** Whether an address answers, whatever it says. Throws {@link KeyWanted} when it still wants a key. */
+export async function tryAddress(link: string, options: RegistryOptions): Promise<void> {
+  try {
+    await new Reader(options).read(link, "such address");
+  } catch (e) {
+    // Past the key, and nothing is there any more.
+    if (!(e instanceof RegistryError) || e.problem !== "missing") throw e;
+  }
+}
 
 /** The library's parts, from its `registry.json`. Throws {@link RegistryError}. */
 export async function listRegistry(link: string, options: RegistryOptions = {}): Promise<RegistryListing> {
@@ -547,6 +588,8 @@ class Planner {
     this.colors();
     const sheet = this.css ? tailwindCss(project.root) : null;
     if (this.css && !sheet) throw refuse(title, "It needs the stylesheet that loads Tailwind, and this project has none.");
+    if (JSON.stringify([this.sources.map((s) => s.file), this.css, [...this.packages], [...this.devPackages]]).includes(KEY_REMOVED))
+      throw refuse(title, "Its code has your key in it, which would end up in your project.");
     const list = (of: Map<string, string>) => [...of].map(([n, range]) => (range ? `${n}@${range}` : n));
     for (const n of this.packages.keys()) this.devPackages.delete(n);
     return {
@@ -648,14 +691,15 @@ class Planner {
   /** The address behind a short name: the project's own settings first, then the list that registries sign up to. */
   private async named(registry: string, title: string): Promise<string> {
     const own = this.project.registry(registry);
-    let url = isObject(own) && !("headers" in own) && !("params" in own) ? own.url : own;
+    const entry = own === undefined ? undefined : readRegistryEntry(own);
+    let url: unknown = entry?.signIn ? undefined : entry?.url;
     if (own === undefined) {
       this.directory ??= await this.reader.read(DIRECTORY, "list of libraries");
       url = Array.isArray(this.directory) ? this.directory.find((r: unknown): r is Json => isObject(r) && r.name === registry)?.url : undefined;
     }
     if (typeof url !== "string")
       throw refuse(title, `It builds on a part of ${registry}, and Inspa ${own ? "can't sign in there" : "doesn't know that library"}.`);
-    if (!url.includes("{name}") || url.includes("${")) throw refuse(title, `It builds on a part of ${registry}, and Inspa can't sign in there.`);
+    if (!url.includes("{name}")) throw refuse(title, `It builds on a part of ${registry}, and Inspa can't sign in there.`);
     return url;
   }
 

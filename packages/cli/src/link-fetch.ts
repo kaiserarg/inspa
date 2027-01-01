@@ -162,7 +162,7 @@ export function requestPinned(
   u: URL,
   addrs: readonly Resolved[],
   signal: AbortSignal,
-  headers: { accept: string; "user-agent": string } = PAGE_HEADERS,
+  headers: Readonly<Record<string, string>> = PAGE_HEADERS,
 ): Promise<IncomingMessage> {
   const get = u.protocol === "https:" ? httpsRequest : httpRequest;
   return new Promise((resolve, reject) => {

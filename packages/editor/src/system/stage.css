@@ -212,6 +212,8 @@ button.ed-lc-style:hover code { color: var(--ink); }
 .ed-add-one li { margin-bottom: 6px; }
 .ed-add-no { padding: 12px 14px; border-radius: var(--r-4); background: var(--fill); }
 .ed-add .ed-add-no { margin-top: 14px; color: var(--ink); }
+.ed-add .ed-x-form > p { margin: 0; }
+.ed-lib-keys { display: flex; gap: 8px; margin-top: 10px; }
 .ed-add-for { padding: 11px 14px; border-radius: var(--r-4); box-shadow: inset 0 0 0 1.5px var(--ink); }
 .ed-add-for b { display: block; font-weight: 600; }
 .ed-add-for span { color: var(--muted); font-size: var(--fs-ui); }

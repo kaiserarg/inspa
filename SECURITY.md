@@ -49,6 +49,7 @@ The Claude adapter (`packages/core/src/agent/claude.ts`) runs the Claude Agent S
   Nothing else.
 - **Disabled outright:** `Bash`, `BashOutput`, `KillShell` (no shell), `WebFetch`, `WebSearch` (no web access by the agent's tools), `Task` (no sub-agents), `NotebookEdit` (`DISALLOWED_TOOLS`).
 - **MCP servers the person added:** only theirs, never a project's own (`packages/cli/src/mcp-servers.ts`). They start with the tools that say they only read (`mayUseExtra` in `packages/agents/src/extra-servers.ts`), and are left out of guests' runs. Keys are in `mcp-servers.json` (0600) in the person's settings folder and reach the agent through its environment, never a command line. A server that is a program runs with the person's own rights.
+- **Keys of libraries:** a key given in Add a library is in `registry-keys.json` (0600) in the same folder. It is sent over https to the library's own site and folder only (`packages/cli/src/registry-keys.ts`), never along a redirect out of it, and is taken out of what the library answers. The project's `components.json` names a variable in its place, which Inspa never looks up. The agent doesn't get it.
 - **Paths checked against the project.**
   Every tool call goes through `checkToolUse`, which denies any `file_path` / `path` / `notebook_path` that resolves outside the project directory (`cwd`), including via `..`.
   Unknown tools are denied too, so a tool the SDK adds later is off until we allow it.
