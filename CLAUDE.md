@@ -6,7 +6,7 @@ inspa is a desktop design tool where the running app is the canvas. This reposit
 
 New work is built by a fleet of cloud sessions that take tasks from a private board. If your prompt says you are a session or a worker of the fleet, its guide comes first where it differs from this file.
 
-- **The board has the tasks.** Don't take work from GitHub issues, and don't run `tools/board.py`, `tools/ci_metrics.py`, `tools/flake_ledger.py` or `tools/progress_board.py`. They belong to an older setup that is switched off, and go in a task of their own. Comments in the code that speak of lanes, tickets, `#1234` or `docs/company.md` come from there too.
+- **The board has the tasks.** Don't take work from GitHub issues. Comments in the code that speak of lanes, tickets, `#1234` or `docs/company.md` come from an older setup that is switched off.
 - **Landing goes straight to main**, one commit per task, after the checks pass. No pull requests, and never a plain `git push`.
 - **The checks run on GitHub's free runners.** `fleet land` runs `scripts/fleet-check.mjs`, which pushes the exact commit to a branch `fleet-check/…` and waits for `ci.yml` and the workflows that watch the files you changed. Allow 15 minutes, or 45 when a Mac is needed. When someone else lands first, it starts again by itself. `fleet check` without a command runs the quick checks on your machine instead.
 - **Never add a runner of our own** (`self-hosted`) to a workflow here. Anyone can open a pull request on a public repository, and its code would run on that machine.

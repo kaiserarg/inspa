@@ -121,7 +121,7 @@ cd apps/desktop/src-tauri && cargo run      # uses the repo's build and the node
 | `e2e` | Playwright tests |
 | `brand` | the logo files and how to use them |
 | `site` | the website and docs, published to GitHub Pages |
-| `docs` | the architecture, the motion and polish rules, and who owns what |
+| `docs` | the architecture, and the motion and polish rules |
 
 ## Security
 
