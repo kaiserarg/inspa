@@ -43,7 +43,7 @@ import { expect, test, type Page } from "@playwright/test";
 import * as compat from "../scripts/compat/lib/prepare.mjs";
 import { designDir, makeDemoCopy, product, removeDir, seedWorkspace } from "./helpers";
 import { desktopBundleRuntime, openFolder, startLauncher, toCanvas, type E2eLauncher } from "./launcher-helpers";
-import { conclude, config as rules, type MachineReading, readMachine, type Result } from "./perf-fitness";
+import { conclude, config as rules, type MachineReading, readMachine, type Result, soon } from "./perf-fitness";
 import { allowedMs, finalVerdict } from "./perf-stats.mjs";
 
 const PHASES = ["launch", "open", "dev", "frame", "prompt", "landed", "accepted"] as const;
@@ -186,22 +186,37 @@ for (const s of STACKS) {
       // A first-time person: the editor's welcome toast is there; it must not stand in the way of a click.
       const doc = page.locator("[data-frame] iframe").first().contentFrame();
       const target = doc.locator(s.selector).first();
-      await expect(target).toHaveText(s.text, { timeout: 30_000 });
-      await expect(target).toHaveAttribute("data-inspa-src", /:\d+:\d+$/, { timeout: 30_000 });
+      await expect.poll(async () => (await target.getAttribute("data-inspa-src")) ?? "", soon("the heading has its place in the source")).toMatch(/:\d+:\d+$/);
+      await expect(target).toHaveText(s.text);
       // A plain click selects the screen's page component (depth follows the file); ⌘-click (Ctrl) reaches the
       // heading itself, so the prompt is about what the person points at (OverlayLayer: "⌘ reaches the deepest one").
       await page.keyboard.press("e"); // the starting tool is Move
-      await expect(page.getByTestId("editor-inspector")).toHaveAttribute("data-state", "open"); // the page moves over for it
-      const m = await appPoint(page, s.selector);
+      const inspector = page.locator('[data-testid="editor-inspector"][data-state="open"]');
+      await expect.poll(() => inspector.count(), soon("the inspector is open")).toBe(1);
+      // The page moves over for the inspector: point once the heading stands still.
+      let m = await appPoint(page, s.selector);
+      await expect
+        .poll(async () => {
+          const before = m;
+          m = await appPoint(page, s.selector);
+          return Math.hypot(m.x - before.x, m.y - before.y);
+        }, soon("the heading stands still"))
+        .toBeLessThan(0.5);
       await page.keyboard.down("ControlOrMeta");
-      await page.mouse.move(m.x, m.y);
-      await expect(page.getByTestId("editor-hover")).toBeVisible({ timeout: 15_000 });
+      // Into the page from outside, until the outline shows: a single move can meet boxes that are stale (#1635).
+      const hover = page.getByTestId("editor-hover");
+      await expect(async () => {
+        m = await appPoint(page, s.selector);
+        await page.mouse.move(m.x, 4);
+        await page.mouse.move(m.x, m.y, { steps: 4 });
+        await expect.poll(() => hover.isVisible(), soon("the heading is hovered", 400)).toBe(true);
+      }).toPass({ timeout: 15_000, intervals: [0, 100, 250] });
       await page.mouse.down();
       await page.mouse.up();
       await page.keyboard.up("ControlOrMeta");
-      await expect(page.getByTestId("editor-sel")).toHaveCount(1, { timeout: 15_000 });
+      await expect.poll(() => page.getByTestId("editor-sel").count(), soon("the heading is selected")).toBe(1);
       await page.keyboard.press("ControlOrMeta+k");
-      await expect(page.getByTestId("composer-input")).toBeFocused();
+      await expect.poll(() => page.locator('[data-testid="composer-input"]:focus').count(), soon("the composer has the keyboard")).toBe(1);
       await page.keyboard.type(PROMPT);
       const sent = page.waitForRequest((r) => r.method() === "POST" && new URL(r.url()).pathname === "/api/edit");
       await page.keyboard.press("Enter");
@@ -272,8 +287,8 @@ for (const s of STACKS) {
         throw e;
       }
       at.landed = Date.now();
-      await expect(line.getByTestId("chat-changes")).toBeVisible({ timeout: 30_000 });
-      await expect.poll(source, { timeout: 15_000, intervals: [50] }).toContain(FAKE_MARK);
+      await expect.poll(() => line.getByTestId("chat-changes").isVisible(), soon("History has the run's step")).toBe(true);
+      await expect.poll(source, soon("the file has the agent's edit")).toContain(FAKE_MARK);
       at.accepted = Date.now();
       machine.push(await readMachine());
 

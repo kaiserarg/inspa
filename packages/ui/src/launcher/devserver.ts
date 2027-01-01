@@ -69,7 +69,8 @@ export function useDevServer(path: string): DevServerState {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const ask = async () => {
       try {
-        const next = await api.get<DevServerView>(DEVSERVER_API + query(path));
+        // While the app starts, the launcher holds the answer until it runs or stops (or some seconds have passed).
+        const next = await api.get<DevServerView>(DEVSERVER_API + query(path, busy ? "&while=starting" : ""));
         if (!live) return;
         setView(next);
         setError(null);
