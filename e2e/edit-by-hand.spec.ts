@@ -328,3 +328,22 @@ test("a sum in a number field is worked out and is one step of Undo; one that ca
   await page.keyboard.press("ControlOrMeta+z");
   await expect.poll(() => FILES.map(source), { timeout: 30_000 }).toEqual(before);
 });
+
+test("the menu of sizes and themes opens inside the window, from a chip at its bottom edge", async ({ page }) => {
+  await open(page);
+  await page.keyboard.press("e");
+  await pick(page, "Invoices", "heading", "h1");
+  const more = page.getByTestId("editor-design-more");
+  await more.locator("summary").first().click();
+  const chip = page.getByTestId("editor-inspector-scope");
+  await chip.evaluate((el) => el.scrollIntoView({ block: "end" }));
+  await chip.click();
+  const menu = page.getByTestId("editor-inspector-scope-menu");
+  await expect(menu).toBeVisible();
+  for (const row of await menu.getByRole("menuitemradio").all()) await expect(row).toBeInViewport({ ratio: 1 });
+  const [m, c] = [(await menu.boundingBox())!, (await chip.boundingBox())!];
+  expect(m.y + m.height).toBeLessThanOrEqual(c.y);
+  await menu.getByTestId("editor-scope-theme-both").click();
+  await expect(menu).toHaveCount(0);
+  await expect(chip).toHaveText("all sizes · light + dark");
+});
