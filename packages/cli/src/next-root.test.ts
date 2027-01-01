@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -49,6 +50,29 @@ it("Next.js's prerender manifest is never left half written when many pages open
   });
   expect(seen.toString().trim()).toBe("true 1");
   expect(nextEnv(top, { NODE_OPTIONS: "--import some-package" })).toEqual({});
+});
+
+it("next dev starts when NODE_OPTIONS has preloads of its own, however they are written", () => {
+  const next = path.join(top, "node_modules", "next");
+  mkdirSync(next, { recursive: true });
+  writeFileSync(path.join(next, "package.json"), JSON.stringify({ name: "next", version: "16.4.0" }));
+  const [one, two] = ["one", "two"].map((name) => {
+    const file = path.join(top, `${name}.mjs`);
+    writeFileSync(file, `globalThis.seen = (globalThis.seen ?? "") + "${name} ";`);
+    return pathToFileURL(file).href;
+  });
+  // Next.js's own reading of NODE_OPTIONS, which is what its server gets.
+  const utils = createRequire(import.meta.url).resolve("next/dist/server/lib/utils.js");
+  const passOn = `const u = require(${JSON.stringify(utils)}); console.log(u.formatNodeOptions(u.getParsedNodeOptionsWithoutInspect()))`;
+  for (const options of [`--import ${one} --import ${two}`, `--import=${one} --no-deprecation --import "${two}"`, `"--import=${one}"   --import   ${two}`]) {
+    const env = { ...process.env, ...nextEnv(top, { NODE_OPTIONS: options }) };
+    const server = execFileSync(process.execPath, ["-e", passOn], { env, encoding: "utf8" }).trim();
+    const seen = execFileSync(process.execPath, ["-e", "console.log(globalThis.seen, process.noDeprecation === true)"], {
+      env: { ...env, NODE_OPTIONS: server },
+      encoding: "utf8",
+    });
+    expect(seen.trim(), options).toBe(`one two  ${options.includes("--no-deprecation")}`);
+  }
 });
 
 it("Next.js's file watcher sees nothing in the app's .inspa folder, whatever the version", () => {
