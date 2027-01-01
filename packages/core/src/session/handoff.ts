@@ -43,7 +43,7 @@ import {
   type ScreenshotRequest,
 } from "../handoff.js";
 import type { TokenInput } from "../guardrails/offSystem.js";
-import { capPrBody, clipText, pretendSection, safeText, type PrBodyPart } from "../pr-body.js";
+import { capPrBody, clipText, pretendSection, safeText, withoutMentions, type PrBodyPart } from "../pr-body.js";
 import { ScreenshotsUnavailableError } from "../screenshot-browser.js";
 import { DRAFT_FIRST_TAKE, DRAFT_INTENT_FILE, DRAFTS_PATH, isDraftName, screenDraftFile } from "../design-workspace.js";
 import {
@@ -779,7 +779,7 @@ export async function handoffSession(session: Session, opts: SessionHandoffOptio
   const commits: string[] = [];
   let parent = start;
   const commit = async (tree: string, msg: string, merged?: string) => {
-    parent = await git(...who, "commit-tree", tree, "-p", parent, ...(merged ? ["-p", merged] : []), "-m", msg);
+    parent = await git(...who, "commit-tree", tree, "-p", parent, ...(merged ? ["-p", merged] : []), "-m", withoutMentions(msg));
     commits.push(parent);
   };
   if (opts.commitPerStep) {
