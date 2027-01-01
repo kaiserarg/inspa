@@ -103,7 +103,7 @@ function renderDoc(file) {
     },
   });
   // [[⌘K]] is a key.
-  const html = marked.parse(body.replace(/\[\[(.+?)\]\]/g, "<kbd>$1</kbd>"));
+  const html = marked.parse(body.replace(/\[\[(.+?)\]\](?!\])/g, "<kbd>$1</kbd>"));
   return { file, ...meta, html, headings };
 }
 
