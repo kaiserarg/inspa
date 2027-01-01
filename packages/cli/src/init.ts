@@ -1,10 +1,13 @@
+import { existsSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { PLUGIN_NOT_PUBLISHED } from "@inspa/protocol";
 import { NEXT_PACKAGE } from "./init-next.js";
 import type { CliIO } from "./index.js";
 import { runInitAgent, type InitAgentOptions } from "./init-agent.js";
 import { applyInitPlan, InitPlanStale, planInit, renderInitPlan, type InitPlan } from "./init-plan.js";
 import { inspaHere } from "./inspa-command.js";
 
-export { defaultCliRoot, INSTALL_COMMAND, installCommand, nextInstall } from "./init-plan.js";
+export { defaultCliRoot, installCommand, nextInstall } from "./init-plan.js";
 export { applyInitPlan, InitPlanStale, planInit, renderInitPlan, type InitPlan };
 
 export { NEXT_PACKAGE };
@@ -14,6 +17,12 @@ export const NEXT_NEEDS_INTEGRATION =
   "A Next.js app needs this integration for now: Inspa cannot yet find an element's source in a running Next.js app without it (in a Vite app it usually can, so there the plugin is optional).";
 
 const indented = (lines: string): string => lines.replace(/^/gm, "  ");
+
+/** Whether `pkg` can be found from `dir`, as Node would. */
+function hasPackage(dir: string, pkg: string): boolean {
+  if (existsSync(join(dir, "node_modules", pkg, "package.json"))) return true;
+  return dirname(dir) !== dir && hasPackage(dirname(dir), pkg);
+}
 
 /** The install command(s) of a plan, indented, with the sentence about them when there is one. */
 function installBlock(plan: InitPlan): string {
@@ -76,6 +85,8 @@ export async function askYesNo(
 export interface InitOptions extends Partial<InitAgentOptions> {
   /** `--dry-run`: print the diff, write nothing. Exit 1 when there is a change to make, 0 when there is none. */
   dryRun?: boolean | undefined;
+  /** Whether the packages are on npm (tests inject it; default `PACKAGES_PUBLISHED`). */
+  published?: boolean | undefined;
 }
 
 /**
@@ -102,7 +113,7 @@ export async function runInit(io: CliIO, cwd: string = process.cwd(), cliRoot?: 
 }
 
 async function runInitSteps(io: CliIO, cwd: string, cliRoot: string | undefined, opts: InitOptions): Promise<number> {
-  const plan = () => planInit(cwd, { cliRoot });
+  const plan = () => planInit(cwd, { cliRoot, published: opts.published });
   if (!opts.agent) return runInitConfig(io, plan(), opts);
   const agent: InitAgentOptions = { ...opts, agent: opts.agent };
   if (opts.remove) return runInitAgent(io, cwd, agent);
@@ -123,6 +134,10 @@ async function runInitConfig(io: CliIO, plan: InitPlan, opts: InitOptions): Prom
   const name = plan.config?.name ?? "";
   const next = plan.target === "next";
   if (plan.status === "no-config") {
+    if (next && plan.package && plan.install === undefined && !hasPackage(plan.cwd, plan.package)) {
+      io.err(`inspa init: ${PLUGIN_NOT_PUBLISHED}\n`);
+      return 1;
+    }
     if (next) return printNextSteps(io, plan);
     io.err(
       `inspa init: no Vite config found in ${plan.cwd}\n` +
@@ -130,6 +145,12 @@ async function runInitConfig(io: CliIO, plan: InitPlan, opts: InitOptions): Prom
         "Run this from the root of your React + Vite app (the folder with vite.config.ts).\n" +
         "For a Next.js app, run it next to next.config.{ts,mjs,js}.\n",
     );
+    return 1;
+  }
+  // Nothing to install and nothing installed: a config that imports the package would stop the app from starting.
+  const blocked = !!plan.package && plan.install === undefined && !hasPackage(plan.cwd, plan.package);
+  if (blocked && plan.status === "manual") {
+    io.err(`inspa init: ${PLUGIN_NOT_PUBLISHED}\n`);
     return 1;
   }
   // What init won't edit, each with the lines to paste. In a Next.js app this can come after files it did write.
@@ -147,7 +168,11 @@ async function runInitConfig(io: CliIO, plan: InitPlan, opts: InitOptions): Prom
     io.err(`${manualText}\nThen install ${next ? "it" : "the plugin"}:\n\n${installBlock(plan)}${why}`);
     return 1;
   }
-  const installHint = `\nIf you haven't yet, install ${next ? "it" : "the plugin"}:\n\n${installBlock(plan)}${why}`;
+  const installHint = blocked
+    ? `\n${PLUGIN_NOT_PUBLISHED}\n`
+    : plan.install === undefined
+      ? why
+      : `\nIf you haven't yet, install ${next ? "it" : "the plugin"}:\n\n${installBlock(plan)}${why}`;
   if (plan.status === "already") {
     io.out(`${name} already uses ${next ? "withInspa, and the overlay is loaded" : "the Inspa plugin"}; nothing to change.\n${installHint}`);
     return 0;
@@ -155,8 +180,13 @@ async function runInitConfig(io: CliIO, plan: InitPlan, opts: InitOptions): Prom
 
   const n = plan.files.length;
   io.out(`inspa init would change ${n === 1 ? plan.files[0]!.name : `${n} files`}:\n\n${renderInitPlan(plan, io.color ?? false)}\n`);
+  if (blocked && !opts.dryRun) {
+    io.err(`inspa init: nothing was changed. ${PLUGIN_NOT_PUBLISHED}\n`);
+    return 1;
+  }
   if (opts.dryRun) {
     if (manualText) io.err(`${manualText}\n`);
+    if (blocked) io.err(`${PLUGIN_NOT_PUBLISHED}\n`);
     io.out(`Dry run: nothing was written. Run \`inspa init\` to make ${n === 1 ? "this change" : "these changes"}.\n`);
     return 1;
   }
