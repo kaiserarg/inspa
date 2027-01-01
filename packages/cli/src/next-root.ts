@@ -100,13 +100,15 @@ function nextLoadEnv(dir: string, env: NodeJS.ProcessEnv): Record<string, string
     return {}; // no Next.js here
   }
   // `next dev` hands its server only the last --import, so this one loads the others too. A package's name can't be loaded
-  // from here: a setting of the app's own that uses one is left as it is.
-  const others = [...(env.NODE_OPTIONS ?? "").matchAll(/--import[= ]"?([^\s"]+)/g)].map((m) => m[1]!);
+  // from here: a setting of the app's own that uses one is left as it is. The others are taken out of the setting: Next.js
+  // adds the address of an `--import address` (no `=`) to the end of the last one, which then is no longer JavaScript.
+  const imports = /"?--import(?:=| +)"?([^\s"]+)"?/g;
+  const others = [...(env.NODE_OPTIONS ?? "").matchAll(imports)].map((m) => m[1]!);
   if (others.some((url) => !/^(file|data):/.test(url))) return {};
   const module = (source: string) => `data:text/javascript,${encodeURIComponent(source)}`;
   const own = [quietFolder(dir), SAVE_MANIFEST_WHOLE, NO_AGENT_RULES].map(module);
   const source = [...others, ...own].map((url) => `import ${JSON.stringify(url)};`).join("\n");
-  return { NODE_OPTIONS: [env.NODE_OPTIONS, `--import=${module(source)}`].filter(Boolean).join(" ") };
+  return { NODE_OPTIONS: [env.NODE_OPTIONS?.replace(imports, "").trim(), `--import=${module(source)}`].filter(Boolean).join(" ") };
 }
 
 /** What a dev server Inspa starts in `dir` gets on top of `env`: its package root, whole manifests, a quiet `.inspa`, no rules for agents, and no sign of the agent Inspa was opened from. */
