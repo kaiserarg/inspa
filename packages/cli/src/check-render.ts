@@ -30,7 +30,7 @@
  */
 import { mkdir, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { sharedScreenshotBrowser, type CheckRenderer } from "@inspa/core";
+import { ScreenshotsUnavailableError, sharedScreenshotBrowser, type CheckRenderer } from "@inspa/core";
 import { PROTOCOL_VERSION, type CheckFinding, type CheckShot, type StateRecipe } from "@inspa/protocol";
 import { FRAME_STATE_PARAM } from "@inspa/protocol/overlay/constants";
 import { OVERLAY_SCRIPT } from "./mcp/tools/page-errors.js";
@@ -46,6 +46,8 @@ const WATCH_MS = 150;
 const QUIET_MS = 100;
 /** The browser is closed after this long without a look (ms). */
 const IDLE_MS = 60_000;
+/** The most a look waits for a screenshot browser that is still being resolved; after it, the step says so (ms). */
+const RESOLVE_MS = 10_000;
 /** A pinned state's page: the most it waits for the app's data before the replay, and for the overlay's answer (ms). */
 const PIN_IDLE_MS = 1_000;
 const PIN_REPLAY_MS = 1_500;
@@ -205,6 +207,50 @@ const sizeLabel = (v: CheckView) => [`${v.width}×${v.height}`, v.theme, v.schem
 
 type Browser = Awaited<ReturnType<ReturnType<typeof sharedScreenshotBrowser>["launch"]>>;
 type Page = Awaited<ReturnType<Browser["newPage"]>>;
+
+/** What a look needs of the screenshot browser (core's {@link sharedScreenshotBrowser}). */
+export type CheckBrowser = Pick<ReturnType<typeof sharedScreenshotBrowser>, "getStatus" | "statusOnDemand" | "onStatus" | "launch">;
+
+/**
+ * The screenshot browser, open. One still being resolved (the first change right after a project opened) is waited for,
+ * up to {@link RESOLVE_MS}; one that turns out to need its download is not: that takes minutes, and a step is waiting.
+ * Rejects with why there is none, which the step then says.
+ */
+async function openBrowser(browser: CheckBrowser): Promise<Browser> {
+  const status = browser.getStatus();
+  const downloading = () => new ScreenshotsUnavailableError("the screenshot browser was still downloading");
+  if (status.state === "downloading") throw downloading();
+  if (status.state === "unavailable") throw new ScreenshotsUnavailableError(status.reason);
+  return new Promise<Browser>((ok, fail) => {
+    let gaveUp = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const done = () => {
+      clearTimeout(timer);
+      off();
+    };
+    const giveUp = (e: Error) => {
+      gaveUp = true;
+      done();
+      fail(e);
+    };
+    const off = browser.onStatus((s) => {
+      if (s.state === "downloading") giveUp(downloading());
+    });
+    if (status.state !== "ready") timer = setTimeout(() => giveUp(new ScreenshotsUnavailableError("the screenshot browser was still starting")), RESOLVE_MS);
+    browser.launch().then(
+      (b) => {
+        // Too late for this look: the next one opens its own.
+        if (gaveUp) return void b.close().catch(() => undefined);
+        done();
+        ok(b);
+      },
+      (e: unknown) => {
+        done();
+        fail(e);
+      },
+    );
+  });
+}
 
 /** The browser looks share; launched on the first look, closed when idle (or when it fails). */
 let warm: Promise<Browser> | undefined;
@@ -375,26 +421,28 @@ async function takeBaseline(
 }
 
 /**
- * Null when no screenshot browser is ready (nothing is downloaded or started for a check). `views`: the sizes to render
- * the page at ({@link checkViews}); default the one 1280×800.
+ * Undefined when there is no screenshot browser to render with: none could be found, or nothing may start one (see
+ * core's `enableOnDemand`). One still being resolved or downloaded is asked for again when the step is looked at
+ * ({@link openBrowser}): the step is rendered, or says that it was not. `views`: the sizes to render the page at
+ * ({@link checkViews}); default the one 1280×800.
  */
 export function pageRenderer(
   root: string,
   pageUrl: string,
   frame: string,
   views: readonly CheckView[] = [{ width: 1280, height: 800 }],
-  options: { baseline?: LayoutBaselineOptions } = {},
+  options: { baseline?: LayoutBaselineOptions; browser?: CheckBrowser } = {},
 ): CheckRenderer | undefined {
-  const browser = sharedScreenshotBrowser();
-  const status = browser.getStatus();
-  mark("renderer", status.state === "ready" ? status.browser : `no browser: ${status.state}`);
-  if (status.state !== "ready") return undefined;
+  const browser = options.browser ?? sharedScreenshotBrowser();
+  const status = browser.statusOnDemand();
+  mark("renderer", status.state === "ready" ? status.browser : `browser not ready: ${status.state}`);
+  if (status.state === "unknown" || status.state === "unavailable") return undefined;
   const own = views[0];
   // The run's own frame before the step (a layout shift is compared on it only); set once it is known to be clean.
   let baseline: LayoutCapture | undefined;
   if (options.baseline && own && !own.recipe && !own.route) {
     const { selectors, dirty } = options.baseline;
-    void takeBaseline(() => browser.launch(), pageUrl, own, selectors, dirty).then((b) => (baseline = b));
+    void takeBaseline(() => openBrowser(browser), pageUrl, own, selectors, dirty).then((b) => (baseline = b));
   }
   return {
     async render(input) {
@@ -404,7 +452,7 @@ export function pageRenderer(
       const started = Date.now();
       try {
         const had = warm !== undefined;
-        warm ??= browser.launch();
+        warm ??= openBrowser(browser);
         const b = await timed(
           "browser",
           () =>

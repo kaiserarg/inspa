@@ -96,7 +96,7 @@ test("a raw hex is checked, sent back once, and lands on-system; a step that sti
   // In a design from the start, as the canvas is once a change was made: each design knows its own frames.
   await openDesign(started.url);
   // The canvas shows this route in a second frame, a phone in dark mode: the frame's snapshot query tells the daemon so.
-  // Its first snapshot also starts the screenshot browser the check pass renders with (it never starts one itself).
+  // Its first snapshot also starts the screenshot browser the check pass renders with (this run may not start one itself).
   const phone = url("/api/frames/phone/snapshot?route=/&w=390&h=844&scheme=dark");
   await expect.poll(async () => (await request.get(phone)).status(), { timeout: 60_000 }).toBe(200);
 
