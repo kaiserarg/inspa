@@ -28,7 +28,7 @@ The page is your real app, so it needs what the app needs: a server that is runn
 
 ## My change says it's waiting
 
-Some changes can't be written straight to the code, so they go to your AI. If none is set up, they wait. Open **Settings**, then **LLM connectors and GitHub**. [Which changes, and why](edit-by-hand.html#where-the-change-goes).
+Some changes can't be written straight to the code, so they go to your AI. If none is set up, they wait. Open **Settings**, then **LLM connectors and GitHub**. [Which changes, and why](edit-by-hand.html#keep-it-or-take-it-back).
 
 ## The chat doesn't answer
 
