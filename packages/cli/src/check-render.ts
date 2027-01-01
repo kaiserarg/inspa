@@ -34,6 +34,7 @@ import { sharedScreenshotBrowser, type CheckRenderer } from "@inspa/core";
 import { PROTOCOL_VERSION, type CheckFinding, type CheckShot, type StateRecipe } from "@inspa/protocol";
 import { FRAME_STATE_PARAM } from "@inspa/protocol/overlay/constants";
 import { OVERLAY_SCRIPT } from "./mcp/tools/page-errors.js";
+import { mark, timed } from "./check-timing.js";
 import { LAYOUT_SCRIPT, LAYOUT_SHIFT_SHARE, type LayoutCapture, layoutShift, layoutShiftMessage } from "./layout-shift.js";
 import { type ReplayAnswer, replayRecipe } from "./pinned-state.js";
 
@@ -263,7 +264,9 @@ async function lookAt(
     if (view.scheme) await page.emulateMedia({ colorScheme: view.scheme });
     const { recipe } = view;
     // A pinned state (FR-10): its recipe's route over its base state, as the canvas shoots it.
-    await page.goto(recipe ? stateUrl(screenUrl(at.pageUrl, recipe.route), recipe.state) : stateUrl(at.pageUrl, view.state), { waitUntil: "load" });
+    await timed("goto", () =>
+      page.goto(recipe ? stateUrl(screenUrl(at.pageUrl, recipe.route), recipe.state) : stateUrl(at.pageUrl, view.state), { waitUntil: "load" }),
+    );
     if (view.theme) {
       // The overlay answers its own window when not framed (as the canvas shots force a frame's theme).
       const msg = JSON.stringify({ type: "inspa:force-theme", version: PROTOCOL_VERSION, theme: view.theme });
@@ -297,7 +300,7 @@ async function lookAt(
       findings.push({ kind: "overflow", message: `The page now scrolls sideways at ${view.width} px.`, frame, blocking: false });
     }
     const rel = join(".inspa", "check", at.file);
-    await page.screenshot({ path: join(at.root, rel), fullPage: false });
+    await timed("screenshot", () => page.screenshot({ path: join(at.root, rel), fullPage: false }));
     if (at.baseline) {
       // RN-11 › Look: a layout shift outside the selection, against the frame as it was before the step (advice).
       const now = (await page.evaluate(`(${LAYOUT_SCRIPT})([])`).catch(() => undefined)) as LayoutCapture | undefined;
@@ -383,7 +386,9 @@ export function pageRenderer(
   options: { baseline?: LayoutBaselineOptions } = {},
 ): CheckRenderer | undefined {
   const browser = sharedScreenshotBrowser();
-  if (browser.getStatus().state !== "ready") return undefined;
+  const status = browser.getStatus();
+  mark("renderer", status.state === "ready" ? status.browser : `no browser: ${status.state}`);
+  if (status.state !== "ready") return undefined;
   const own = views[0];
   // The run's own frame before the step (a layout shift is compared on it only); set once it is known to be clean.
   let baseline: LayoutCapture | undefined;
@@ -398,13 +403,19 @@ export function pageRenderer(
       busy++;
       const started = Date.now();
       try {
+        const had = warm !== undefined;
         warm ??= browser.launch();
-        const b = await warm.catch((e: unknown) => {
-          warm = undefined;
-          throw e;
-        });
+        const b = await timed(
+          "browser",
+          () =>
+            warm!.catch((e: unknown) => {
+              warm = undefined;
+              throw e;
+            }),
+          () => (had ? "already open or opening" : "launched now"),
+        );
         // The dev server serves the write once its watcher has seen it: wait out what is left of that (the pages open meanwhile).
-        const opening = views.map((v) => b.newPage({ viewport: { width: v.width, height: v.height } }));
+        const opening = views.map((v) => timed("newPage", () => b.newPage({ viewport: { width: v.width, height: v.height } })));
         for (const p of opening) p.catch(() => undefined); // awaited below; not an unhandled rejection while the wait runs
         const age = await sinceLastWrite(root, input.files);
         if (age < WATCH_MS) await new Promise((r) => setTimeout(r, WATCH_MS - age));
@@ -434,6 +445,7 @@ export function pageRenderer(
             findings.push(f);
           }
         }
+        mark("render done", `${Date.now() - started} ms`);
         return { shots, findings: findings.slice(0, 10) };
       } catch (e) {
         // A crashed page or browser: the next look starts a new one.

@@ -60,7 +60,8 @@ jobs:
           - { os: macos-latest, name: macos }
           - { os: windows-latest, name: windows }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    # Above the step limits below added up: a job cut off by its own limit may not get to its report.
+    timeout-minutes: 90
     defaults:
       run:
         shell: bash
@@ -73,9 +74,14 @@ jobs:
           node-version: 22
           cache: npm
       - run: git config --global user.name ci && git config --global user.email ci@localhost
-      - run: npm ci --no-audit --no-fund
-      - run: npm run build
+      - id: deps
+        timeout-minutes: 15
+        run: npm ci --no-audit --no-fund
+      - id: build
+        timeout-minutes: 10
+        run: npm run build
       - name: chromium
+        id: chromium
         timeout-minutes: 10
         run: |
           if [ "$RUNNER_OS" = Linux ]; then bash .github/scripts/playwright-install.sh chromium; else npx playwright install chromium; fi
@@ -91,6 +97,7 @@ jobs:
       - name: profile
         run: node scripts/onboarding-os.mjs profile --root "$RUNNER_TEMP" --github-env "$GITHUB_ENV"
       - name: install the desktop bundle into the profile
+        id: bundle
         if: runner.os != 'Linux'
         timeout-minutes: 20
         # Built under an ASCII path, as release.yml builds it, then installed (copied) into the profile, as a user's
@@ -115,17 +122,29 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/onboarding-os"
           # One at a time: two flows side by side slow each other, and each is timed.
-          npx playwright test ${{ steps.specs.outputs.projects }} --workers=1 --reporter=list,json
+          # Playwright stops itself before the step's limit, so it still writes the report of what it ran.
+          npx playwright test ${{ steps.specs.outputs.projects }} --workers=1 --reporter=list,json --global-timeout=1500000
       - name: phase times
         if: always()
+        env:
+          DEPS: ${{ steps.deps.outcome }}
+          BUILD: ${{ steps.build.outcome }}
+          CHROMIUM: ${{ steps.chromium.outcome }}
+          BUNDLE: ${{ steps.bundle.outcome }}
+          TESTS: ${{ steps.pw.outcome }}
         run: |
+          # Why there is no report, if there is none: the step that ended the job.
+          why=""
+          for s in "npm ci=$DEPS" "build=$BUILD" "chromium=$CHROMIUM" "desktop bundle=$BUNDLE" "test=$TESTS"; do
+            case "${s#*=}" in failure | cancelled) why="$why${why:+, }the ${s%=*} step ended in ${s#*=}" ;; esac
+          done
           # Only ON-8's spec runs a bundle (INSPA_E2E_DESKTOP_RESOURCES); ON-6's always starts the repo CLI.
           if [ -z "${INSPA_E2E_DESKTOP_RESOURCES:-}" ]; then runs_on="repo CLI (no desktop bundle on Linux)"
           elif [ -f e2e/first-accepted.spec.ts ]; then runs_on="first-accepted: desktop bundle installed in the profile; first-change: repo CLI"
           else runs_on="repo CLI (bundle installed, not exercised: ON-8's spec, #1592, is not on this ref)"; fi
           mkdir -p "$RUNNER_TEMP/onboarding-os"
           node scripts/onboarding-os.mjs collect --report "$RUNNER_TEMP/onboarding-os/playwright.json" \
-            --os "${{ matrix.name }}" --runs-on "$runs_on" --out "$RUNNER_TEMP/onboarding-os/${{ matrix.name }}.json" >> "$GITHUB_STEP_SUMMARY"
+            --os "${{ matrix.name }}" --runs-on "$runs_on" --why "$why" --out "$RUNNER_TEMP/onboarding-os/${{ matrix.name }}.json" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

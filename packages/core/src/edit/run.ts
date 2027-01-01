@@ -1067,8 +1067,11 @@ async function execute(
      */
     let lastLook: { key: string; result: CheckResult } | undefined;
     const look = async (input: CheckStepInput): Promise<CheckResult> => {
+      // A dev server's own note for agents (Next 16 writes AGENTS.md while it starts) is no page's file: one that shows up
+      // between two looks is no reason to render again.
+      const drawn = input.files.filter((f) => !AGENT_NOTES.test(f));
       const key = createHash("sha1")
-        .update(JSON.stringify([input.attempt, input.files, input.before, input.after, input.findings]))
+        .update(JSON.stringify([input.attempt, drawn, input.before, input.after, input.findings]))
         .digest("hex");
       if (lastLook?.key === key) return lastLook.result;
       let options = input.options ?? {};
@@ -1970,6 +1973,9 @@ async function designFindings(
     return undefined;
   }
 }
+
+/** The files written for agents to read. */
+const AGENT_NOTES = /(^|\/)(AGENTS|CLAUDE)\.md$/;
 
 /**
  * Visual only (#239): the edit's files as they were before it and are now, classified. Undefined when the change
