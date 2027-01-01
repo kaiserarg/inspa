@@ -7,11 +7,12 @@
  *
  * Shown for one component instance only (IN-15: several things show no props).
  */
+import "./field.css";
 import { useEffect, useState, type KeyboardEvent } from "react";
 import { useOverlay, type ElementRef } from "../overlay/selection.js";
 import { useCommands, type EditorCommands } from "../stores.js";
 import type { InstanceProps, PropInput, PropRow } from "./propsCommands.js";
-import { applied, readOnly, shownValue, stepNumber, toggleShown } from "./propsModel.js";
+import { applied, readOnly, shownValue, stepNumber, typedNumber, toggleShown } from "./propsModel.js";
 
 const NOTE = "Couldn't save the change, so it was undone.";
 
@@ -157,9 +158,17 @@ function PropField({ row, ro, onSet }: { row: PropRow; ro: boolean; onSet: (inpu
 function TextProp({ row, common, onSet }: { row: PropRow; common: Record<string, string | undefined>; onSet: (input: PropInput) => void }) {
   const was = row.current?.value ?? "";
   const [text, setText] = useState(was);
-  useEffect(() => setText(was), [was]);
+  const [wrong, setWrong] = useState(false);
+  useEffect(() => {
+    setText(was);
+    setWrong(false);
+  }, [was]);
   const number = row.kind === "number";
-  const commit = (t: string) => {
+  const commit = (typed: string) => {
+    const t = number && typed !== was ? typedNumber(typed, was || (row.default ?? "")) : typed;
+    if (t === null) return setWrong(true);
+    setWrong(false);
+    if (t !== typed) setText(t);
     if (t === was) return;
     onSet(number ? { kind: "number", text: t } : { kind: "text", text: t });
   };
@@ -171,25 +180,41 @@ function TextProp({ row, common, onSet }: { row: PropRow; common: Record<string,
       e.preventDefault();
       e.stopPropagation();
       setText(was);
+      setWrong(false);
     } else if (number && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
       e.preventDefault();
       setText(stepNumber(text === "" ? (row.default ?? "") : text, e.key === "ArrowUp" ? 1 : -1, e.shiftKey));
     }
   };
-  return (
-    <label className="v-f" {...common}>
+  const field = (
+    <label className="v-f" data-wrong={wrong ? "" : undefined} {...common}>
       <span className="k">{row.name}</span>
       <input
         aria-label={row.name}
+        aria-invalid={wrong ? true : undefined}
         value={text}
         placeholder={row.default ?? ""}
         inputMode={number ? "decimal" : undefined}
         spellCheck={false}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => {
+          setText(e.target.value);
+          setWrong(false);
+        }}
         onKeyDown={onKeyDown}
         onBlur={() => commit(text)}
       />
       {number && <span className="u">↑↓</span>}
     </label>
+  );
+  if (!number) return field;
+  return (
+    <div className="ed-f-wrap">
+      {field}
+      {wrong && (
+        <p className="ed-f-note" role="status">
+          Can't read that as a number.
+        </p>
+      )}
+    </div>
   );
 }

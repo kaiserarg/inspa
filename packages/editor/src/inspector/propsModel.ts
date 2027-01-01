@@ -2,6 +2,7 @@
  * IN-5 Props (#547): what each row shows, pure so it is unit-tested without React. The host decides what a row writes
  * (packages/ui's instancePropsModel.ts); this file only reads the rows it hands over.
  */
+import { readSum, WRONG } from "./sums.js";
 import type { PropInput, PropRow } from "./propsCommands.js";
 
 /** "set in code" rows: a value computed in code, or any row when the call site isn't known. */
@@ -33,6 +34,15 @@ export function stepNumber(text: string, dir: 1 | -1, big = false): string {
   // Keep the decimals the value had (0.1 + 1 is 1.1, not 1.1000000000000001).
   const places = (text.split(".")[1] ?? "").length;
   return places ? next.toFixed(places) : String(next);
+}
+
+/** What was typed for a number prop: a sum worked out from the number there (`+8`, `24*2`); null when it is no number. */
+export function typedNumber(text: string, was: string): string | null {
+  const sum = readSum(text, was);
+  if (sum === WRONG || sum?.unit) return null;
+  if (sum) return String(sum.n);
+  const t = text.trim();
+  return t === "" || Number.isFinite(Number(t)) ? text : null;
 }
 
 /** The row as it reads once `input` is applied, before the host's write lands (the optimistic value). */

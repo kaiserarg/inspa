@@ -278,3 +278,53 @@ test("a comment that saves slowly leaves the next one's words alone", async ({ p
   await expect(page.getByTestId("comment-pin")).toHaveCount(1);
   await expect(field).toHaveValue("Second");
 });
+
+test("a sum in a number field is worked out and is one step of Undo; one that can't be read stays, marked", async ({ page }) => {
+  const before = FILES.map(source);
+  await open(page);
+  await page.keyboard.press("e");
+  await pick(page, "New invoice");
+  await page.getByTestId("editor-applies-here").click();
+  const field = page.getByTestId("editor-field-size");
+  const input = field.locator("input");
+  const wrong = page.getByTestId("editor-field-size-wrong");
+  const count = page.getByTestId("editor-your-edits-count");
+  await expect(input).toHaveValue(/./, { timeout: 15_000 });
+  const size = () =>
+    page
+      .frameLocator(`[data-frame="s1"] iframe.ed-app`)
+      .getByRole("button", { name: "New invoice" })
+      .evaluate((el) => getComputedStyle(el).fontSize);
+  const was = await size();
+
+  // Half a sum stays in the field, and neither the page nor the code changes.
+  await input.fill("24+");
+  await input.press("Enter");
+  await expect(wrong).toBeVisible();
+  await expect(input).toHaveValue("24+");
+  await expect(input).toHaveAttribute("aria-invalid", "true");
+  await expect.poll(size).toBe(was);
+  expect(FILES.map(source)).toEqual(before);
+  await input.press("Escape");
+  await expect(wrong).toHaveCount(0);
+
+  await input.fill("24+8");
+  await input.press("Enter");
+  await expect(count).toHaveText("1 change", { timeout: 30_000 });
+  await expect.poll(() => source(FILES[1]!), { timeout: 30_000 }).toContain("font-size: 32px;");
+  await expect.poll(size, { timeout: 15_000 }).toBe("32px");
+  await expect(page.getByTestId("editor-your-edits-status")).toHaveText("Saved", { timeout: 30_000 });
+
+  // From the value there.
+  await input.fill("/2");
+  await input.press("Enter");
+  await expect.poll(() => source(FILES[1]!), { timeout: 30_000 }).toContain("font-size: 16px;");
+  await expect(page.getByTestId("editor-your-edits-status")).toHaveText("Saved", { timeout: 30_000 });
+
+  // One sum, one step: one Undo takes back the last sum and leaves the first.
+  await input.blur();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(() => source(FILES[1]!), { timeout: 30_000 }).toContain("font-size: 32px;");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(() => FILES.map(source), { timeout: 30_000 }).toEqual(before);
+});

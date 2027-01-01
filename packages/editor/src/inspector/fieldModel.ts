@@ -9,6 +9,7 @@
  * - A typed token name completes to the first token it starts (then the first it is in).
  * - A raw value on a field that has tokens is off-token (`.v-f--warn`), and the nearest token is its suggestion.
  */
+import { readSum, WRONG } from "./sums.js";
 
 /** A named design value as the project declares it (`/api/tokens`), with its size in px when it has one. */
 export interface Token {
@@ -182,14 +183,31 @@ export function completeToken(typed: string, tokens: readonly Token[]): Token | 
   return tokens.find((t) => names(t).some((n) => n.startsWith(q))) ?? tokens.find((t) => names(t).some((n) => n.includes(q))) ?? null;
 }
 
-/** What typing `text` into a field means: a token by its exact name, or a raw value (a bare number is px). */
-export function parseTyped(text: string, tokens: readonly Token[]): FieldValue | null {
-  const t = text.trim();
+/** The value in a field as a sum starts from it: a token's size in px, else its CSS. */
+function startOf(v: FieldValue): string | null {
+  if (!isMixed(v) && "token" in v) {
+    const px = v.token.px ?? parseLength(v.token.value);
+    if (px !== null) return `${px}px`;
+  }
+  return cssValue(v);
+}
+
+/**
+ * What typing `text` into a field means: a token by its exact name, a sum (`24+8`, or `*2` of `from`, the value there),
+ * or a raw value (a bare number is px). `unit` is for a field that holds only a number: what that number is of ("%",
+ * "°", "px" or ""). `WRONG`: a sum that can't be worked out, or words where only a number goes.
+ */
+export function parseTyped(text: string, tokens: readonly Token[], from: FieldValue = MIXED, unit?: string): FieldValue | typeof WRONG | null {
+  let t = text.trim();
   if (!t) return null;
   const token = tokens.find((k) => [k.name, tokenLabel(k.name), shortName(k.name)].some((n) => n.toLowerCase() === t.toLowerCase()));
   if (token) return { token };
+  if (unit) t = t.replace(unit === "°" ? /°|deg/gi : new RegExp(unit, "gi"), "");
+  const sum = readSum(t, startOf(from));
+  if (sum === WRONG) return WRONG;
+  if (sum) return unit !== undefined && sum.unit && sum.unit !== "px" ? WRONG : { raw: `${sum.n}${sum.unit || "px"}` };
   if (/^-?\d*\.?\d+$/.test(t)) return { raw: `${t}px` };
-  return { raw: t };
+  return unit !== undefined && parseLength(t) === null ? WRONG : { raw: t };
 }
 
 /** IN-15 Several things: the value they share, or Mixed. Two values are the same when their CSS is. */

@@ -296,6 +296,7 @@ export function GradientEditor({
           name={`Color ${picked + 1} place`}
           value={{ raw: `${stop.at}px` }}
           note="%"
+          unit="%"
           testId="editor-field-stop-at"
           onPreview={(v) => Number.isFinite(px(v)) && show(withStop({ at: pct(px(v)) }))}
           onRevert={() => (setDraft(null), onRevert())}
@@ -316,6 +317,7 @@ export function GradientEditor({
             label="Angle"
             value={{ raw: `${g.angle}px` }}
             note="°"
+            unit="°"
             testId="editor-field-gradient-angle"
             onPreview={(v) => Number.isFinite(px(v)) && show({ ...g, angle: Math.round(px(v)) })}
             onRevert={() => (setDraft(null), onRevert())}
