@@ -5,6 +5,7 @@
  * Every shell / filesystem access goes through injected `DoctorDeps`, so the
  * checks are unit-tested without a real git, `gh`, network or SDK.
  */
+import { PACKAGES_PUBLISHED, PLUGIN_NOT_PUBLISHED } from "@inspa/protocol";
 import { posix, win32 } from "node:path";
 import { AGENT_NAMES } from "../agent/index.js";
 import { CURSOR_BINS } from "@inspa/agents";
@@ -49,8 +50,8 @@ export interface DoctorDeps {
   homeDir?: string;
   /**
    * The command that installs the Vite plugin, shown in the vite-plugin fix. The CLI passes its
-   * `installCommand()` (a local checkout path until the package is on npm, #34). Default:
-   * `npm install -D @inspa/vite-plugin`.
+   * `installCommand()` (a local checkout path until the package is on npm, #34). Default: the
+   * registry name once the packages are published, else `PLUGIN_NOT_PUBLISHED`.
    */
   pluginInstallCommand?: string;
 }
@@ -142,6 +143,8 @@ function configUsesPlugin(source: string, pkg: string = PLUGIN_PKG): boolean {
  * vite.config wins; with none, a next.config must wrap its export in `withInspa` (#1172).
  * The id stays `vite-plugin` for the JSON output and UI.
  */
+const pluginFix = (install: string | undefined, then: string) => (install ? `${install}, then ${then}` : PLUGIN_NOT_PUBLISHED);
+
 export function checkVitePlugin(cwd: string, deps: DoctorDeps): CheckResult {
   const path = deps.platform === "win32" ? win32 : posix;
   for (const name of VITE_CONFIG_NAMES) {
@@ -155,7 +158,10 @@ export function checkVitePlugin(cwd: string, deps: DoctorDeps): CheckResult {
       ok: false,
       severity: "error",
       message: `${name} does not use the Inspa Vite plugin, so elements can't be clicked to source.`,
-      fix: `${deps.pluginInstallCommand ?? `npm install -D ${PLUGIN_PKG}`}, then in ${name}: import inspa from "${PLUGIN_PKG}" and add inspa() to plugins.`,
+      fix: pluginFix(
+        deps.pluginInstallCommand ?? (PACKAGES_PUBLISHED ? `npm install -D ${PLUGIN_PKG}` : undefined),
+        `in ${name}: import inspa from "${PLUGIN_PKG}" and add inspa() to plugins.`,
+      ),
     };
   }
   for (const name of NEXT_CONFIG_NAMES) {
@@ -169,9 +175,10 @@ export function checkVitePlugin(cwd: string, deps: DoctorDeps): CheckResult {
       ok: false,
       severity: "error",
       message: `${name} does not use withInspa from ${NEXT_PKG}, so elements can't be clicked to source.`,
-      fix:
-        `Run \`inspa init\` if your version sets this up, or by hand: npm install -D ${NEXT_PKG}, then in ${name}: ` +
-        `import withInspa from "${NEXT_PKG}" and wrap your config: export default withInspa({ /* your config */ }).`,
+      fix: pluginFix(
+        PACKAGES_PUBLISHED ? `Run \`inspa init\` if your version sets this up, or by hand: npm install -D ${NEXT_PKG}` : undefined,
+        `in ${name}: import withInspa from "${NEXT_PKG}" and wrap your config: export default withInspa({ /* your config */ }).`,
+      ),
     };
   }
   return {
