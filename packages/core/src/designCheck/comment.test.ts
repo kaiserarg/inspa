@@ -4,6 +4,7 @@ import {
   githubCommentClient,
   kindLabel,
   renderComment,
+  suggestLine,
   upsertComment,
   type CommentClient,
   type CommentFinding,
@@ -141,7 +142,10 @@ describe("upsertComment", () => {
   });
 
   it("ignores comments without the marker and null bodies", async () => {
-    const { client } = mockClient([{ id: 1, body: null }, { id: 2, body: "inspa-design-check mentioned in prose" }]);
+    const { client } = mockClient([
+      { id: 1, body: null },
+      { id: 2, body: "inspa-design-check mentioned in prose" },
+    ]);
     expect((await upsertComment(client, { ...target, body: "x" })).action).toBe("created");
   });
 });
@@ -188,5 +192,25 @@ describe("githubCommentClient (mocked fetch)", () => {
       fetch: async () => ({ ok: false, status: 403, json: async () => ({}), text: async () => "Resource not accessible by integration" }),
     });
     await expect(denied.listComments({ owner: "a", repo: "b", issue: 1 })).rejects.toThrow(/HTTP 403 Resource not accessible/);
+  });
+});
+
+describe("suggestLine", () => {
+  const f = (kind: string, value: string, suggestion: string | null = null) => ({ kind, value, suggestion });
+  const card = f("radius", "7px", "--radius-card");
+  it.each([
+    ["a length inside a longer one", 'className="p-[17px] rounded-[7px]"', [f("spacing", "17px"), card], 'className="p-[17px] rounded-[var(--radius-card)]"'],
+    ["a length after a decimal point", "inset: 1.7px; border-radius: 7px;", [card], "inset: 1.7px; border-radius: var(--radius-card);"],
+    ["a length that is the end of a negative one", "top: -7px; border-radius: 7px;", [card], "top: -7px; border-radius: var(--radius-card);"],
+    ["a short colour inside a longer one", "a: #ffffff; b: #fff;", [f("color", "#fff", "--c")], "a: #ffffff; b: var(--c);"],
+    ["the same value on a finding without a token", "p-[7px] rounded-[7px]", [f("spacing", "7px"), card], "p-[7px] rounded-[var(--radius-card)]"],
+    ["findings that are not in line order", "rounded-[7px] bg-[#f00]", [f("color", "#f00", "--c"), card], "rounded-[var(--radius-card)] bg-[var(--c)]"],
+    ["a negative value in a class", "-mt-[-7px]", [f("spacing", "-7px", "--space-n")], "-mt-[var(--space-n)]"],
+    ["a colour function before an underscore", "shadow-[rgb(0,0,0)_0_1px]", [f("color", "rgb(0,0,0)", "--c")], "shadow-[var(--c)_0_1px]"],
+  ])("replaces only the value that was found: %s", (_name, text, findings, want) => {
+    expect(suggestLine(text, findings)).toBe(want);
+  });
+  it("suggests nothing when the value is only there as part of another", () => {
+    expect(suggestLine("p-[17px]", [card])).toBeUndefined();
   });
 });
