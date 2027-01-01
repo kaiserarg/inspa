@@ -30,6 +30,11 @@ const WORKSPACE = {
   flows: [],
 };
 
+// Opening the editor and the frame, and the frame's move to the design's own dev server at the first edit, take most of
+// Playwright's 30 s on a busy machine, which then ends a test in the middle of its last wait. Each wait keeps its own
+// shorter limit, so one that is stuck still fails by itself.
+test.describe.configure({ timeout: 90_000 });
+
 let app = "";
 let inspa: ChildProcess | undefined;
 let baseUrl = "";
