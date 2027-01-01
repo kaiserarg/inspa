@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -21,6 +21,31 @@ it("a design's Next.js looks for packages from the repository's top; the project
 
 it("next dev is not told that a coding agent runs it, so it writes no AGENTS.md or CLAUDE.md into the app", () => {
   expect(nextEnv(top, { CLAUDECODE: "1", PATH: "/bin" })).toEqual({ CLAUDECODE: "" });
+});
+
+it("next dev leaves AGENTS.md as it is, though it writes its rules there with no coding agent around", () => {
+  const next = path.join(top, "node_modules", "next");
+  mkdirSync(next, { recursive: true });
+  writeFileSync(path.join(next, "package.json"), JSON.stringify({ name: "next", version: "16.5.1" }));
+  const app = path.join(top, "app");
+  mkdirSync(app);
+  writeFileSync(path.join(app, "AGENTS.md"), "Use tabs.\n");
+  const rules = "<!-- BEGIN:nextjs-agent-rules -->\nRead the docs.\n<!-- END:nextjs-agent-rules -->\n";
+  // As generate-agent-files.js writes them: a new file, a file that is there, and the CLAUDE.md of older versions.
+  const writes = [
+    [path.join(top, "AGENTS.md"), rules],
+    [path.join(app, "AGENTS.md"), `Use tabs.\n\n${rules}`],
+    [path.join(top, "CLAUDE.md"), "@AGENTS.md\n"],
+    // Not Next.js's rules: written as always.
+    [path.join(app, "CLAUDE.md"), "Use spaces.\n"],
+    [path.join(app, "notes.md"), rules],
+  ];
+  const script = `const fs = require("fs"); for (const [f, text] of JSON.parse(process.argv[1])) fs.writeFileSync(f, text, "utf-8");`;
+  execFileSync(process.execPath, ["-e", script, JSON.stringify(writes)], { env: { ...process.env, ...nextEnv(top, {}) } });
+  expect(readdirSync(top).filter((f) => f.endsWith(".md"))).toEqual([]);
+  expect(readFileSync(path.join(app, "AGENTS.md"), "utf8")).toBe("Use tabs.\n");
+  expect(readFileSync(path.join(app, "CLAUDE.md"), "utf8")).toBe("Use spaces.\n");
+  expect(readFileSync(path.join(app, "notes.md"), "utf8")).toBe(rules);
 });
 
 it("Next.js's prerender manifest is never left half written when many pages open at once", () => {
