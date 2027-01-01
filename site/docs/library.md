@@ -48,4 +48,19 @@ You see its version, its license and what it needs, and why it can't be added if
 
 A company's private package works when your project's `.npmrc` file names its registry.
 
+### A library from a link
+
+Libraries in shadcn's format, where you copy a component's code into your project, are added from the same search box. Paste one of these and press **Read this link** or **Read this command**:
+
+- the address of the library's `registry.json`
+- the address of its website, such as `https://acme.design`
+- a name such as `@acme`, once your `components.json` names it under `registries`
+- the command from one of its pages, such as `npx shadcn@latest add https://acme.design/r/button.json`, also written for pnpm, Yarn or Bun. inspa reads it and never runs it.
+
+You see the library's name, link, how many components it lists and what adding does. **Add** keeps the library in your project's library settings, and under `registries` in `components.json` when you have that file. It copies no component, unless what you pasted names one, and then only that one. You can undo this in History.
+
+To take a library out again, open it in the list and press **Remove**. Components you copied stay.
+
+A link that isn't a library says so, and what would work.
+
 **Skills and MCP servers**, the plug in the left panel, lists the ones your project uses and says which one new pages are made with.
