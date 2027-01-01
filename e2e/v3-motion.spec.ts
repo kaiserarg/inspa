@@ -282,12 +282,13 @@ function expectSpringEasings(samples: Sample[]) {
 }
 
 /**
- * T-MO-06 times a close 100 ms after an open with a page timer, so it starts from a quiet page: the live frames have
- * finished loading and ten frames in a row ran under 25 ms apart. Otherwise a busy main thread (the app booting beside
- * the editor, or a loaded machine) fires the timer late and the test measures that, not the surface.
+ * T-MO-06 closes the panel while it is still opening, so it starts from a quiet page: the live frames have finished
+ * loading and ten frames in a row ran under 25 ms apart. Otherwise the app booting beside the editor can hold the main
+ * thread for the whole opening.
  */
 async function waitForQuietPage(page: Page) {
-  await page.waitForLoadState("networkidle");
+  // A live frame taken down while it loads leaves requests that Playwright counts as open for good: then it never comes.
+  await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
   await page.evaluate(
     () =>
       new Promise<void>((resolve) => {
@@ -452,22 +453,26 @@ test.describe("motion on", () => {
   });
 
   test("T-MO-06: closing the rail panel 100 ms after opening it never jumps, and it ends closed", async ({ page }) => {
+    test.setTimeout(120_000);
     await open(page);
     await waitForQuietPage(page);
-    // One evaluate: click the rail key at t0, click it again 100 ms later, and sample the panel's x on every frame
-    // until it is gone.
+    // One evaluate: click the rail key, click it again 100 ms later, and sample the panel's x on every frame until it
+    // is gone. A busy machine fires the timer late, so what counts is that the panel was still opening, not the time.
     const xs = await page.evaluate(
       () =>
-        new Promise<{ xs: number[]; last: string | null; closedAt: number }>((resolve) => {
+        new Promise<{ xs: number[]; last: string | null; closedOn: string | null }>((resolve) => {
           const xs: number[] = [];
           let last: string | null = null;
-          let closedAt = -1;
+          let closed = false;
+          let closedOn: string | null = null;
+          const state = () => document.querySelector<HTMLElement>('[data-testid="editor-side"]')?.dataset.state ?? null;
           const key = () => document.querySelector<HTMLElement>('[data-testid="rail-chat"]');
           const t0 = performance.now();
           key()?.click();
           // A timer, not a frame count: the close lands 100 ms after the open click whatever the frame rate.
           setTimeout(() => {
-            closedAt = performance.now() - t0;
+            closed = true;
+            closedOn = state();
             key()?.click();
           }, 100);
           const tick = () => {
@@ -475,17 +480,17 @@ test.describe("motion on", () => {
             if (el) {
               xs.push(el.getBoundingClientRect().left);
               // V3-06: the island (editor-side) carries data-state; the panel inside it is revealed by its clip.
-              last = document.querySelector<HTMLElement>('[data-testid="editor-side"]')?.dataset.state ?? null;
+              last = state();
             }
-            const now = performance.now();
-            if ((closedAt >= 0 && !el) || now - t0 > 3000) return resolve({ xs, last, closedAt });
+            if ((closed && !el) || performance.now() - t0 > 10_000) return resolve({ xs, last, closedOn });
             requestAnimationFrame(tick);
           };
           requestAnimationFrame(tick);
         }),
     );
-    expect(xs.closedAt, "closed about 100 ms after the open click").toBeLessThan(150);
-    expect(xs.xs.length).toBeGreaterThan(3);
+    expect(xs.closedOn, "the panel's state when it was closed").toBe("opening");
+    // At least two frames, to compare; how many more there are is up to the machine.
+    expect(xs.xs.length).toBeGreaterThan(1);
     for (let i = 1; i < xs.xs.length; i++) {
       const jump = Math.abs((xs.xs[i] ?? 0) - (xs.xs[i - 1] ?? 0));
       expect(jump, `frame ${i}: x jumped ${jump} px`).toBeLessThanOrEqual(24);

@@ -127,8 +127,14 @@ test("an entrance and a hover effect: added, timed, replayed, listed, undone one
   await page.getByTestId("editor-motion-enter-replay").click();
   await expect(sidebar(page)).toHaveAttribute("data-played", "appear-slide-up");
   await expect.poll(() => sidebar(page).evaluate((el) => el.getAnimations().length)).toBe(0);
+  // The lift stays for half a second, which polling from here can miss on a busy machine: the page notes where it got to.
+  await sidebar(page).evaluate((el) =>
+    el.addEventListener("transitionend", (e) => {
+      if (e.target === el && (e as TransitionEvent).propertyName === "translate") el.dataset.lifted ??= getComputedStyle(el).translate;
+    }),
+  );
   await page.getByTestId("editor-motion-hover-replay").click();
-  await expect.poll(() => sidebar(page).evaluate((el) => getComputedStyle(el).translate)).toBe("0px -2px");
+  await expect(sidebar(page)).toHaveAttribute("data-lifted", "0px -2px");
   await expect.poll(() => sidebar(page).evaluate((el) => getComputedStyle(el).translate)).toBe("none");
   expect(read()).toBe(written);
 

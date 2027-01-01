@@ -85,6 +85,7 @@ import { canMutateWhileViewing } from "./history/readOnly.js";
 import { toast } from "./surfaces/toasts.js";
 import { ViewingCover } from "./history/ViewingCover.js";
 import { Guides } from "./frames/Guides.js";
+import { trackHoveredFrame } from "./frames/hoveredFrame.js";
 import { SpreadBracket } from "./frames/SpreadBracket.js";
 import { PrototypeLinks } from "./flow/PrototypeLinks.js";
 import { SHOW_LINKS } from "./alpha.js";
@@ -294,6 +295,8 @@ export function Canvas({ snapshots, runs }: { snapshots?: SnapshotSource; runs?:
   );
   useCanvasInput({ view, root, marquee, frames: framesRef, fit: glideFit, motion, touched, openMenu: openCanvasMenu, pointer, placeNote, docApi, safe });
   useCanvasArrival(root);
+  // The hovered frame's connectors are at full strength (E05 FR-12).
+  useEffect(() => trackHoveredFrame(window, view), [view]);
   useOpenPage(view, framesRef, root, motion, touched);
 
   // A picked page that left the canvas (a version, once one is kept) is no longer picked.
@@ -666,7 +669,6 @@ const FrameView = memo(function FrameView({ frame: f, step, dim }: { frame: Fram
   const focused = useView((s) => s.focusedFrame === f.id);
   const viewing = useView((s) => s.historyViewing);
   const isViewedTouched = !!viewing?.frames.includes(f.id);
-  const view = useViewApi();
   const reduced = useView((s) => s.reducedMotion);
   // V3-02 MO-CV-10: a size change (the size chip, Desktop → Phone) is a FLIP of the frame's body from the old size to
   // the new on glide; a second change retargets. Reduced motion: the new size at once.
@@ -697,11 +699,6 @@ const FrameView = memo(function FrameView({ frame: f, step, dim }: { frame: Fram
       data-step={step}
       data-testid="editor-frame"
       style={{ left: f.x, top: f.y, width: f.w, height: f.h, ["--ed-w" as string]: f.w }}
-      // The hovered frame's connectors are at full strength (E05 FR-12).
-      onPointerEnter={() => view.getState().setHoveredFrame(f.id)}
-      onPointerLeave={() => {
-        if (view.getState().hoveredFrame === f.id) view.getState().setHoveredFrame(null);
-      }}
     >
       <FrameHeader frame={f} />
       <FrameBody frame={f} />
