@@ -44,6 +44,7 @@ const ICON: Record<HistoryRow["kind"], string> = {
   use: "M6 2v3.500M10 2v3.500M4 5.500h8v2a4 4 0 0 1-8 0zM8 11.500V14",
   read: PAGE,
   save: PAGE,
+  add: PENCIL,
 };
 
 /** The lines one write changed. */

@@ -122,7 +122,10 @@ export function keepRegistry(root: string, name: string, entry: Omit<LinkedRegis
   }
   writeLibrarySettings(root, {
     ...settings,
-    registries: { ...settings.registries, [name]: { ...entry, ...(wrote || was?.wrote ? { wrote: true as const } : {}) } },
+    registries: {
+      ...settings.registries,
+      [name]: { ...(was?.list ? { list: was.list } : {}), ...entry, ...(wrote || was?.wrote ? { wrote: true as const } : {}) },
+    },
   });
   return files;
 }
@@ -133,7 +136,8 @@ export function removeRegistry(root: string, name: string): string[] {
   const entry = settings.registries?.[name];
   if (!entry) return [];
   const { [name]: _, ...rest } = settings.registries!;
-  const { registries: __, ...others } = settings;
+  const { registries: __, newScreens, ...rest0 } = settings;
+  const others = { ...rest0, ...(newScreens && newScreens !== name ? { newScreens } : {}) };
   const files = [LIBRARY_FILE];
   const found = componentsJson(root);
   if (entry.wrote && found && found !== "broken" && isObject(found.data.registries) && same(found.data.registries[name], entryFor(entry))) {

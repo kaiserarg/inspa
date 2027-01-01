@@ -9,9 +9,10 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { LIBRARY_FILE, readLibrarySettings, writeLibrarySettings } from "@inspa/core";
+import { LIBRARY_FILE, readLibrarySettings, type RunWriter, writeLibrarySettings } from "@inspa/core";
 import { LibraryAddError, restartBundler, type Runner, runTool } from "./library-add.js";
 import { detectPackageManager } from "./launcher/package-manager.js";
+import { notePartPackages } from "./part-packages.js";
 import { filesInTheWay, getPublic, planPart, type RegistryAnswer, type RegistryGet, registryLink, type RegistryPlan } from "./registry.js";
 import type { RegistryKeys } from "./registry-keys.js";
 
@@ -24,6 +25,8 @@ export interface AddFromOptions {
   /** Tests pass their own. */
   get?: RegistryGet;
   runner?: Runner;
+  /** The newest version of a package, for one that an agent's part needs (library-run-part.ts). */
+  latest?: (root: string, name: string) => Promise<string>;
   /** The keys of libraries; default the person's own. */
   keys?: RegistryKeys;
 }
@@ -79,14 +82,20 @@ export class SeenPlans {
   }
 }
 
+/** The name in `name@range`, as a plan lists packages. */
+export const packageName = (spec: string): string => spec.replace(/(?<=.)@.*$/s, "");
+
 /** More to write once the part is there; `keep` is told of every file before it changes. Resolves with those files. */
-export type Then = (keep: (file: string) => void) => Promise<string[]>;
+export type More = (keep: (file: string) => void) => Promise<string[]>;
+
+/** `run`: for an agent at work, whose files they are then. `more`: for a person, as part of the same write. Never both: `more` doesn't ask whether a run was stopped. */
+export type AddFor = { run?: RunWriter; more?: undefined } | { more: More; run?: undefined };
 
 /** Writes what the plan shows and installs its packages. Resolves with the files; throws {@link LibraryAddError} with nothing changed. */
-export async function addFrom(root: string, { plan, site, again }: SeenPlan, runner: Runner = runTool, then?: Then): Promise<string[]> {
+export async function addFrom(root: string, { plan, site, again }: SeenPlan, runner: Runner = runTool, { run, more }: AddFor = {}): Promise<string[]> {
   const { title, files, styles, packages, devPackages, origins } = plan;
   const no = (why: string) => new LibraryAddError(`Couldn't add ${title}. ${why} Nothing was changed.`);
-  if (!files.length && !styles && !then) throw new LibraryAddError(`${title} is already in this project.`);
+  if (!files.length && !styles && !more) throw new LibraryAddError(`${title} is already in this project.`);
 
   const check = async (installed: boolean) => {
     const clashes = filesInTheWay(
@@ -110,18 +119,24 @@ export async function addFrom(root: string, { plan, site, again }: SeenPlan, run
     for (let dir = path.dirname(file); dir.length >= first.length; dir = path.dirname(dir)) folders.push(dir);
   };
   const changed: string[] = [];
+  const manifest = path.join(root, "package.json");
+  /** package.json as this call wrote it for a run. */
+  let listed: Buffer | undefined;
   const installs = [
     { packages, dev: false },
     { packages: devPackages, dev: true },
   ].filter((i) => i.packages.length);
   try {
     if (installs.length) {
+      await notePartPackages(root, [...packages, ...devPackages].map(packageName));
       const pm = detectPackageManager(root);
-      keep(path.join(root, "package.json"));
-      for (const dir of new Set([root, pm.root])) for (const f of LOCKFILES) keep(path.join(dir, f));
+      keep(manifest);
+      // For a run nothing is installed here, so the lockfiles stay as they are.
+      if (!run) for (const dir of new Set([root, pm.root])) for (const f of LOCKFILES) keep(path.join(dir, f));
       for (const install of installs) {
         const why = await runner({ pm, cwd: root, noScripts: true, ...install });
         if (why) throw no(why);
+        if (run) listed = readFileSync(manifest);
       }
       changed.push("package.json");
       // That can take minutes, and the person's own editor is open.
@@ -129,6 +144,7 @@ export async function addFrom(root: string, { plan, site, again }: SeenPlan, run
     }
     for (const { path: rel, content } of files) {
       const file = path.join(root, rel);
+      run?.before(rel);
       folderOf(file);
       // `wx` fails when the file is there, and then it isn't ours to take away again.
       writeFileSync(file, content, { flag: "wx" });
@@ -137,6 +153,7 @@ export async function addFrom(root: string, { plan, site, again }: SeenPlan, run
     }
     if (styles) {
       const sheet = path.join(root, styles.file);
+      run?.before(styles.file);
       keep(sheet);
       const css = readFileSync(sheet, "utf8");
       const block = `\n\n/* ${plan.name}, from ${site} */\n${styles.css}`;
@@ -149,17 +166,20 @@ export async function addFrom(root: string, { plan, site, again }: SeenPlan, run
     });
     if (sources.length) {
       const settings = path.join(root, LIBRARY_FILE);
+      run?.before(LIBRARY_FILE);
       keep(settings);
       folderOf(settings);
       const now = readLibrarySettings(root);
       writeLibrarySettings(root, { ...now, copied: { ...now.copied, ...Object.fromEntries(sources) } });
       changed.push(LIBRARY_FILE);
     }
-    if (then) changed.push(...(await then(keep)));
+    if (more) changed.push(...(await more(keep)));
   } catch (e) {
     const left: string[] = [];
     for (const [file, was] of before) {
       try {
+        // The run may have been stopped meanwhile, and its files put back: what is there now belongs to whoever came next.
+        if (run && file === manifest && !(listed && existsSync(file) && readFileSync(file).equals(listed))) continue;
         if (was) writeFileSync(file, was);
         else if (existsSync(file)) rmSync(file);
       } catch {
@@ -177,6 +197,7 @@ export async function addFrom(root: string, { plan, site, again }: SeenPlan, run
     if (left.length) throw new LibraryAddError(`Couldn't add ${title}, and Inspa couldn't put back ${left.join(", ")}.`);
     throw e instanceof LibraryAddError ? e : no("Inspa couldn't write its files.");
   }
-  if (installs.length) restartBundler(root);
+  if (run) for (const file of changed) run.after(file);
+  else if (installs.length) restartBundler(root);
   return changed;
 }

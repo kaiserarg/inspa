@@ -1,12 +1,25 @@
 /** Saves what the person asks to keep: words, a link, or a picture they sent. It changes no file of the project. */
 export const SAVE_TOOL = "save_to_context";
 
+/** Copies a part of the library that new pages use into the project, as part of the run (cli library-run-part.ts). */
+export const ADD_PART_TOOL = "add_library_part";
+
 /**
  * The tools of Inspa's own MCP server that the chat's agent gets: the ones that only look (the running page, its
- * errors and styles, who uses what, the comments), and the one that saves context. Those that change or record something stay out: Inspa lands and
+ * errors and styles, who uses what, the comments), the one that saves context, and the
+ * one that copies a part of the chosen library, whose files Inspa counts as the run's. Those that change or record something stay out: Inspa lands and
  * records a chat's edit itself. `resolve_element` stays out too, since it prints any file of the project.
  */
-export const LOOK_TOOLS = ["screenshot", "get_page_errors", "get_styles", "find_usages", "get_comments", "compare_with_main", SAVE_TOOL] as const;
+export const LOOK_TOOLS = [
+  "screenshot",
+  "get_page_errors",
+  "get_styles",
+  "find_usages",
+  "get_comments",
+  "compare_with_main",
+  SAVE_TOOL,
+  ADD_PART_TOOL,
+] as const;
 
 /** The server's name in a Claude run; `inspa` is the in-process one that asks the designer (claude-ask.ts). */
 export const LOOK_SERVER = "inspa_app";

@@ -20,6 +20,7 @@ import { discoverRoutes } from "./routes.js";
 import { scriptKind } from "./edit/move.js";
 import { findJsxElement } from "./edit/text.js";
 import { installedAt, isPackageName, packageComponents } from "./library-packages.js";
+import { packageRules, readListedParts, registryRules } from "./library-rules.js";
 
 export const LIBRARY_FILE = "inspa/library.json";
 /** A registry's short name, as components.json has it. */
@@ -31,6 +32,13 @@ export interface CopiedFrom {
   part: string;
   /** Its address there, without what stands after a `?`, which may be a key. */
   from: string;
+}
+
+/** One part of a registry's list, in its own words. */
+export interface ListedPart {
+  name: string;
+  /** What it is, one short line; may be empty. */
+  about: string;
 }
 
 /** How a library takes its key. The key itself is never in the project: `variable` stands for it. */
@@ -53,6 +61,8 @@ export interface LinkedRegistry {
   site?: string;
   /** How many parts it listed when it was added. */
   parts?: number;
+  /** The first of its parts, for the agents (library-rules.ts); kept when new pages start to use it. */
+  list?: ListedPart[];
   /** It wants a key, which each person gives Inspa themselves. */
   key?: RegistryKeyUse;
   /** Inspa wrote the entry in components.json, so removing the library takes it out again. */
@@ -60,7 +70,7 @@ export interface LinkedRegistry {
 }
 
 export interface LibrarySettings {
-  /** The library new screens use ({@link DESIGN_LIBRARIES} id, or a package in `added`); unset: the project's own parts. */
+  /** The library new screens use ({@link DESIGN_LIBRARIES} id, a package in `added`, or a name in `registries`); unset: the project's own parts. */
   newScreens?: string;
   /** Libraries added by their package name. */
   added?: string[];
@@ -112,12 +122,14 @@ export function readLibrarySettings(root: string): LibrarySettings {
     const https = (v: unknown) => (typeof v === "string" && /^https:\/\/[^\s"'<>]+$/.test(v) ? v : undefined);
     const url = https(r.url);
     const site = https(r.site);
+    const list = readListedParts(r.list);
     const key = keyUse(r.key);
     const entry: LinkedRegistry = {
       title: r.title,
       ...(url ? { url } : {}),
       ...(site ? { site } : {}),
       ...(typeof r.parts === "number" ? { parts: r.parts } : {}),
+      ...(list.length ? { list } : {}),
       ...(key ? { key } : {}),
       ...(r.wrote === true ? { wrote: true as const } : {}),
     };
@@ -125,7 +137,9 @@ export function readLibrarySettings(root: string): LibrarySettings {
   });
   const added = Array.isArray(raw.added) ? raw.added.filter((x): x is string => typeof x === "string" && isPackageName(x) && !libraryById(x)) : [];
   return {
-    ...(typeof raw.newScreens === "string" && (libraryById(raw.newScreens) || added.includes(raw.newScreens)) ? { newScreens: raw.newScreens } : {}),
+    ...(typeof raw.newScreens === "string" && (libraryById(raw.newScreens) || added.includes(raw.newScreens) || registries.some(([n]) => n === raw.newScreens))
+      ? { newScreens: raw.newScreens }
+      : {}),
     ...(added.length ? { added } : {}),
     ...(registries.length ? { registries: Object.fromEntries(registries) } : {}),
     ...(copied.length ? { copied: Object.fromEntries(copied) as Record<string, CopiedFrom> } : {}),
@@ -149,16 +163,18 @@ export function withNote(s: LibrarySettings, id: string, text: string): LibraryS
   return { ...s, notes };
 }
 
-/** What every agent run is told about the library; empty when the designer has said nothing. */
-export function libraryRules(root: string): string {
+/**
+ * What every agent run is told about the library; empty when the designer has said nothing. `parts: false` leaves out
+ * which components an added package has, for a command that starts anew for every edit.
+ */
+export function libraryRules(root: string, { parts = true }: { parts?: boolean } = {}): string {
   const s = readLibrarySettings(root);
   const lib = libraryById(s.newScreens);
   const lines: string[] = [];
   const named = !lib && s.newScreens;
-  if (named)
-    lines.push(
-      `New screens and prototypes are built with the components of ${named}, imported from "${named}". Leave existing screens on the parts they already use.`,
-    );
+  const linked = named && s.registries?.[named];
+  if (linked) lines.push(...registryRules(root, named, linked, s.copied ?? {}));
+  else if (named) lines.push(...packageRules(root, named, parts));
   if (lib) {
     lines.push(
       lib.packages.length

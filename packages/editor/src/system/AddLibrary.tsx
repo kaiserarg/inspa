@@ -42,12 +42,12 @@ export function AddLibrary() {
   const q = query.trim().toLowerCase();
   const list = (known?.libraries ?? []).filter((l) => !q || l.name.toLowerCase().includes(q) || l.packages.some((p) => p.includes(q)));
   const lib = known?.libraries.find((l) => l.id === picked);
-  const current = (known?.newScreens ?? OWN) === picked;
   /** The package that was looked up, while it is the one picked. */
   const other = found && picked === found.name && !lib ? found : null;
   const from = link && picked === `link:${link.id}` ? link : null;
   const linked = (known?.linked ?? []).filter((l) => !q || l.name.toLowerCase().includes(q) || l.title.toLowerCase().includes(q));
   const kept = known?.linked?.find((l) => picked === `kept:${l.name}`);
+  const current = (known?.newScreens ?? OWN) === (kept?.name ?? picked);
   const text = query.trim();
   const isLink = LINK.test(text);
   const work = (what: Promise<unknown>, done: string, after?: () => void) => {
@@ -238,12 +238,12 @@ export function AddLibrary() {
                   </ul>
                 </>
               )}
-              {!blocked && !byLink && (
+              {!blocked && !from && (
                 <>
                   <h4>Used for</h4>
                   <div className="ed-add-for">
                     <b>New pages and prototypes</b>
-                    <span>{current ? `Claude builds them with ${add ? name : "your own components"}. ` : ""}Your existing pages don't change.</span>
+                    <span>{current ? `Claude builds them with ${add || kept ? name : "your own components"}. ` : ""}Your existing pages don't change.</span>
                   </div>
                 </>
               )}
@@ -331,12 +331,12 @@ export function AddLibrary() {
             Add {name}
           </button>
         )}
-        {!asks && known && !other && !byLink && (!lib || lib.inUse) && !current && (
+        {!asks && known && !other && !from && (!lib || lib.inUse) && !current && (
           <button
             type="button"
             className="ed-lib-btn ed-lib-btn--ink"
             disabled={busy}
-            onClick={() => work(libraryEdits!.setNewScreens(lib?.id ?? null), `New pages now use ${lib ? name : "your own components"}.`)}
+            onClick={() => work(libraryEdits!.setNewScreens(kept?.name ?? lib?.id ?? null), `New pages now use ${lib || kept ? name : "your own components"}.`)}
           >
             Use for new pages
           </button>

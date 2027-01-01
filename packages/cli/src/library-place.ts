@@ -13,7 +13,7 @@ import {
   resolveSource,
   resolveInsideRoot,
 } from "@inspa/core";
-import { addFrom, type SeenPlan } from "./library-add-from.js";
+import { addFrom, type More, type SeenPlan } from "./library-add-from.js";
 import { LibraryAddError, type Runner, tailwindCss } from "./library-add.js";
 import { hasParts, listRegistry, type RegistryGet, type RegistryListing, RegistryError } from "./registry.js";
 
@@ -98,7 +98,7 @@ export async function placeFrom(
   const page = resolveInsideRoot(root, at.file);
   const was = readFileSync(page, "utf8");
   let done: { name: string; src: string } | undefined;
-  const files = await addFrom(root, seen, runner, async (keep) => {
+  const more: More = async (keep) => {
     // Installing takes a while, and the place was picked in the page as it was.
     if (readFileSync(page, "utf8") !== was) throw no("The page changed while it was being added. Try again.");
     const file = mainFile(root, seen);
@@ -128,6 +128,7 @@ export async function placeFrom(
     } catch (e) {
       throw no(e instanceof Error ? e.message : String(e));
     }
-  });
+  };
+  const files = await addFrom(root, seen, runner, { more });
   return { ...done!, files: [...new Set(files)] };
 }

@@ -58,8 +58,8 @@ export function installFlags({ pm, dev, noScripts }: Pick<PackageInstall, "pm" |
 }
 
 /** Installs what `root`'s package.json lists, after a change to it landed; resolves with why it failed, or null. */
-export async function installPackages(root: string, install: Runner = runTool): Promise<string | null> {
-  const why = await install({ pm: detectPackageManager(root), packages: [], cwd: root });
+export async function installPackages(root: string, install: Runner = runTool, noScripts = false): Promise<string | null> {
+  const why = await install({ pm: detectPackageManager(root), packages: [], cwd: root, ...(noScripts ? { noScripts } : {}) });
   if (!why) restartBundler(root);
   return why;
 }

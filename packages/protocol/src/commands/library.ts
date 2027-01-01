@@ -256,6 +256,17 @@ export const addFromCommand = defineCommand({
   response: Written,
 });
 
+export const partForRunCommand = defineCommand({
+  name: "components.library-part-for-run",
+  group: "components",
+  method: "POST",
+  path: "/api/library/part-for-run",
+  summary: "Copy a part of the library new screens are made with, for the agent at work in the chat: its files join the agent's change.",
+  /** `in`: the copy of the project the agent works in. */
+  request: z.object({ name: Id, in: z.string().optional() }),
+  response: z.object({ files: z.array(z.string()), packages: z.array(z.string()) }),
+});
+
 export const registryPartsCommand = defineCommand({
   name: "components.library-registry-parts",
   group: "components",
@@ -320,5 +331,6 @@ export const libraryCommands = [
   removeLibraryKeyCommand,
   addLinkCommand,
   removeLinkCommand,
+  partForRunCommand,
   newScreensCommand,
 ];
