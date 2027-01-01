@@ -404,6 +404,10 @@ describe("planPart", () => {
     ["steps up in an import", () => part({ files: [file(`import "./${"../".repeat(3e5)}"`)] })],
     ["a long path", () => part({ files: [file('import "./part";'.repeat(4e4), { path: `${"a/".repeat(1e6)}part.tsx`, target: "components/ui/other.tsx" })] })],
     ["imports", () => part({ files: [file('import "@/ui/part";'.repeat(4e4) + " ".repeat(2e5))] })],
+    [
+      "imports in many files",
+      () => part({ files: Array.from({ length: 4 }, (_, i) => file('import "@/ui/part0";'.repeat(4e4), { path: `registry/acme/part${i}.tsx` })) }),
+    ],
     ["brackets in styles", () => css("(".repeat(1e6))],
     ["brackets in a value", () => part({ cssVars: { light: { a: "(".repeat(1e6) } } })],
     ["values for one name", () => css(`:root{${many(8e4, (i) => `--a:${i};`)}}`)],
@@ -425,9 +429,11 @@ describe("planPart", () => {
     "isn't held up by %s",
     async (_, item) => {
       const page = item();
-      const start = performance.now();
+      // The processor's time, not the clock's: on a busy machine the clock also counts the time other programs take.
+      const start = process.cpuUsage();
       await plan(page).catch((e: unknown) => expect(e).toBeInstanceOf(RegistryError));
-      expect(performance.now() - start).toBeLessThan(5000);
+      const { user, system } = process.cpuUsage(start);
+      expect((user + system) / 1000).toBeLessThan(5000);
     },
     120_000,
   );

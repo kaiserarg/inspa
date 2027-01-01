@@ -406,10 +406,16 @@ class Project {
     const pkg = this.read("package.json");
     this.packages = new Set(["dependencies", "devDependencies", "peerDependencies"].flatMap((f) => (isObject(pkg[f]) ? Object.keys(pkg[f]) : [])));
     const at = draftImportResolver(this.root);
+    // Each answer is kept: it takes many looks at the disk, and a file can import the same thing tens of thousands of times.
+    const answers = new Map<string, string | null>();
     this.resolve = (specifier) => {
+      const known = answers.get(specifier);
+      if (known !== undefined) return known;
       const to = at(specifier, this.root);
       const rel = to && path.relative(this.root, to).split(path.sep).join("/").replace(CODE, "");
-      return rel && !rel.startsWith("..") && !path.isAbsolute(rel) ? rel : null;
+      const answer = rel && !rel.startsWith("..") && !path.isAbsolute(rel) ? rel : null;
+      answers.set(specifier, answer);
+      return answer;
     };
     const src = existsSync(path.join(this.root, "src")) ? "src/" : "";
     const aliases = isObject(this.settings.aliases) ? this.settings.aliases : {};
