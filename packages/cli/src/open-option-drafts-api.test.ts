@@ -158,6 +158,8 @@ describe("×3 with nothing selected keeps each option as an explore draft set (#
     for (const f of b.changedFiles) expect(await readFile(path.join(repo, f), "utf8")).not.toBe(before.get(f));
     const session = state.current()!;
     expect(session.cur).toBe(1);
+    // Nothing was picked for the options, so the hand-off names no element for the one that won.
+    expect(core.stepElement(session.checkpoints[1]!)).toBeUndefined();
 
     const drafts = await core.listExploreDrafts(repo, session.id);
     expect(drafts.map((d) => d.rejected?.option)).toEqual(["A", "C"]);

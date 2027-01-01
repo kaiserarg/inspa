@@ -988,10 +988,13 @@ export function createEditApi(opts: EditApiOptions) {
     };
     const reach = reachFor(input.route);
     const askFirstOpts: NonNullable<Parameters<typeof runEdit>[0]["askFirst"]> = { ...(reach ? { reach } : {}) };
+    // A prompt with nothing picked, or about a whole screen: the hand-off names no element for it.
+    const unpicked = input.target || input.screen ? { unpicked: true as const } : {};
     const askFirstStep: Record<string, unknown> = {
       kind: "prompt",
       prompt: input.prompt,
       src: input.selection.src,
+      ...unpicked,
       ...(input.selection.component ? { component: input.selection.component } : {}),
       ...(input.selection.also?.length ? { also: checkpointAlso(input.selection.also) } : {}),
       ...(input.selection.count ? { count: input.selection.count } : {}),
@@ -1009,6 +1012,7 @@ export function createEditApi(opts: EditApiOptions) {
       kind: "prompt",
       prompt: saidWords(input.prompt),
       src: input.selection.src,
+      ...unpicked,
       ...(input.selection.component ? { component: input.selection.component } : {}),
       ...(input.selection.also?.length ? { also: checkpointAlso(input.selection.also) } : {}),
       ...(input.selection.count ? { count: input.selection.count } : {}),

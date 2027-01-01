@@ -13,12 +13,13 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { FakeAgent, noteRuntimeSession } from "@inspa/core";
 import { createEditApi } from "./edit-api.js";
-import { createSessionState } from "./session-state.js";
+import { createSessionState, type SessionState } from "./session-state.js";
 
 const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
 
 let dir = "";
 let server: Server | undefined;
+let state: SessionState;
 let endSession: (() => void) | undefined;
 
 afterEach(async () => {
@@ -43,7 +44,7 @@ async function project(files: Record<string, string>): Promise<{ repo: string; b
   git(repo, "commit", "-q", "-m", "init");
   // Opened through the proxy with no Inspa plugin in its config: a plain location is refused no-token.
   endSession = noteRuntimeSession(repo);
-  const state = createSessionState(repo, { resume: false });
+  state = createSessionState(repo, { resume: false });
   const agent = new FakeAgent();
   const handle = createEditApi({ root: repo, agent: () => agent, session: state });
   server = createServer((req, res) => {
@@ -92,6 +93,8 @@ async function expectLandsIn(repo: string, base: string, route: string, src: str
   expect(lines.at(-1), text).toMatchObject({ type: "done" });
   expect(changed(repo)).toEqual([page]);
   expect(await readFile(path.join(repo, page), "utf8")).toContain("data-inspa-edit");
+  // The step keeps where the run started, and says nobody picked that element.
+  expect(state.current()!.checkpoints.at(-1)).toMatchObject({ src: expect.stringContaining(page), unpicked: true });
 }
 
 const ROOT_TSX = `import { Outlet } from "react-router";

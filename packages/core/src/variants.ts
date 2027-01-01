@@ -752,6 +752,8 @@ export interface ContinueOptions {
   prompt: string;
   /** Source location / component the options targeted. */
   src?: string;
+  /** Nobody picked an element: `src` is only where the options started. */
+  unpicked?: boolean;
   component?: string;
   /**
    * Before / after (#1369): also shoot the main app (`url`) before the option is applied and after,
@@ -842,7 +844,9 @@ export async function continueWithVariant(opts: ContinueOptions): Promise<Checkp
 }
 
 /** The `variant` step a picked option becomes (#208), for {@link continueWithVariant} and {@link holdOption}. */
-function optionStep(opts: Pick<ContinueOptions, "variant" | "variants" | "prompt" | "src" | "component" | "vote">): CheckpointInput & { kind: "variant" } {
+function optionStep(
+  opts: Pick<ContinueOptions, "variant" | "variants" | "prompt" | "src" | "unpicked" | "component" | "vote">,
+): CheckpointInput & { kind: "variant" } {
   const { variant } = opts;
   // #995: the step records what the whole set of options cost (every option's run, summed).
   const usage = sumUsage(opts.variants.some((v) => v.usage) ? opts.variants.map((v) => v.usage) : [variant.usage]);
@@ -851,6 +855,7 @@ function optionStep(opts: Pick<ContinueOptions, "variant" | "variants" | "prompt
     prompt: opts.prompt,
     summary: `option ${variant.letter.toUpperCase()}${variant.direction?.name ? ` (${variant.direction.name})` : ""}`,
     ...(opts.src ? { src: opts.src } : {}),
+    ...(opts.unpicked ? { unpicked: true as const } : {}),
     ...(opts.component ? { component: opts.component } : {}),
     ...(variant.model ? { model: variant.model } : {}),
     ...(variant.agent ? { author: { agent: variant.agent, ...(variant.usage?.model ? { model: variant.usage.model } : {}) } } : {}),
@@ -862,7 +867,7 @@ function optionStep(opts: Pick<ContinueOptions, "variant" | "variants" | "prompt
   };
 }
 
-export interface HoldOptionOptions extends Pick<ContinueOptions, "session" | "variant" | "variants" | "prompt" | "src" | "component" | "vote"> {
+export interface HoldOptionOptions extends Pick<ContinueOptions, "session" | "variant" | "variants" | "prompt" | "src" | "unpicked" | "component" | "vote"> {
   /** The designer's ask-first rules (`readAgentControls(root).approval`). */
   rules: AskFirstRules;
   /** Why it is held and what it changes (`optionAskFirst`, `edit/hold-step.ts`); `verdict.needsApproval` must be true. */
