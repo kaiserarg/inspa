@@ -109,6 +109,7 @@ export * from "./frame-states.js";
 export * from "./guardrails/ask-first.js";
 export * from "./guardrails/contrast.js";
 export * from "./guardrails/contrastDiff.js";
+export * from "./guardrails/new-pages.js";
 export * from "./guardrails/nextClientBoundary.js";
 export * from "./guardrails/offSystem.js";
 export * from "./guardrails/rebuilt.js";
