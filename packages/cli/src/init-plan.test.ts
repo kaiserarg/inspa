@@ -34,7 +34,7 @@ afterEach(() => rmSync(dir, { recursive: true, force: true }));
 async function init(opts: InitOptions = {}, cwd = dir) {
   let out = "";
   let err = "";
-  const code = await runInit({ out: (t) => (out += t), err: (t) => (err += t) }, cwd, published, opts);
+  const code = await runInit({ out: (t) => (out += t), err: (t) => (err += t) }, cwd, published, { published: true, ...opts });
   return { code, out, err };
 }
 
@@ -481,6 +481,7 @@ describe("inspa init asks before it writes", () => {
     let out = "";
     const io = { out: (t: string) => (out += t), err: () => {} };
     const code = await runInit(io, dir, published, {
+      published: true,
       confirm: async (q) => {
         asked.push(q);
         shownBeforeAsking = out;
@@ -654,7 +655,7 @@ describe("the install command uses the project's package manager", () => {
       writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "app" }));
       writeFileSync(join(dir, lockfile), "");
       writeFileSync(join(dir, "vite.config.js"), "export default { plugins: [] };\n");
-      expect(planInit(dir, { cliRoot: published }).install).toBe(command);
+      expect(planInit(dir, { cliRoot: published, published: true }).install).toBe(command);
       expect((await init({ yes: true })).out).toContain(`\n  ${command}\n`);
     });
   }
@@ -672,7 +673,7 @@ describe("the plan is usable without the CLI (#1443)", () => {
     const source = `import { defineConfig } from "vite";\n\nexport default defineConfig({ plugins: [] });\n`;
     const file = join(dir, "vite.config.ts");
     writeFileSync(file, source);
-    const plan = planInit(dir, { cliRoot: published });
+    const plan = planInit(dir, { cliRoot: published, published: true });
     expect(readFileSync(file, "utf8")).toBe(source);
     expect(plan).toMatchObject({ status: "changes", target: "vite", package: "@inspa/vite-plugin", install: "npm install -D @inspa/vite-plugin" });
     expect(plan.files).toHaveLength(1);
