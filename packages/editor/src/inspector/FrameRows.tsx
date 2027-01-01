@@ -1,0 +1,112 @@
+/**
+ * IN-15 Frame rows (master doc > E09 Inspector): Size, Theme, Height and Links out, read from the
+ * frame facts and written through FrameCommands (the same commands the header chips call). A row whose command the host
+ * leaves out is disabled.
+ */
+import { SHOW_LINKS } from "../alpha.js";
+import type { Frame } from "../doc.js";
+import { useAppViewports, useFrameCommands, useFrameFacts, useHasThemes } from "../frames/facts.js";
+import { resizeTo } from "../frames/resizeTo.js";
+import { currentRow, sizeChipLine, sizeRows, THEMES, themeLabel } from "../frames/sizes.js";
+import { COMING_SOON } from "../frames/commands.js";
+import { useDoc, useView, useViewApi } from "../stores.js";
+
+function Row({ label, children, id }: { label: string; children: React.ReactNode; id: string }) {
+  return (
+    <label className="v-f" data-testid={`editor-inspector-frame-${id}`}>
+      <span className="k">{label}</span>
+      {children}
+    </label>
+  );
+}
+
+export function FrameRows({ frame }: { frame: Frame }) {
+  const facts = useFrameFacts(frame.id);
+  const commands = useFrameCommands();
+  const viewports = useAppViewports();
+  const hasThemes = useHasThemes();
+  const simple = useView((s) => s.depth === "draft");
+  const arrows = useDoc((s) => s.arrows);
+  const frames = useDoc((s) => s.frames);
+  const view = useViewApi();
+  if (!facts) return null;
+  const width = facts.viewport ?? frame.w;
+  const rows = sizeRows(viewports, simple, frame.h);
+  const on = currentRow(rows, width, frame.h);
+  const out = arrows.filter((a) => a.from === frame.id);
+  const nameOf = (id: string) => frames.find((f) => f.id === id)?.name ?? id;
+  return (
+    <div className="v-sec" data-testid="editor-inspector-frame-rows">
+      <span className="v-sh">Frame</span>
+      <Row label="Size" id="size">
+        <select
+          className="val"
+          aria-label="Size"
+          value={on ?? "custom"}
+          disabled={!commands.resize}
+          title={commands.resize ? undefined : COMING_SOON}
+          onChange={(e) => {
+            const r = rows.find((x) => x.id === e.target.value);
+            if (r) resizeTo(commands, frame, r.width, r.height, frames);
+          }}
+        >
+          {!on && <option value="custom">{sizeChipLine(width, frame.h, viewports, simple)}</option>}
+          {rows.map((r) => (
+            <option key={r.id} value={r.id}>
+              {r.label}
+              {r.hint ? ` ${r.hint}` : ""}
+            </option>
+          ))}
+        </select>
+      </Row>
+      {hasThemes && !frame.draft && (
+        <Row label="Theme" id="theme">
+          <select
+            className="val"
+            aria-label="Theme"
+            value={facts.theme}
+            disabled={!commands.setTheme}
+            title={commands.setTheme ? undefined : COMING_SOON}
+            onChange={(e) => commands.setTheme?.(frame.id, e.target.value as typeof facts.theme)}
+          >
+            {THEMES.map((t) => (
+              <option key={t.id} value={t.id}>
+                {themeLabel(t.id)}
+              </option>
+            ))}
+          </select>
+        </Row>
+      )}
+      <Row label="Height" id="height">
+        <input
+          key={frame.h}
+          className="val"
+          type="number"
+          aria-label="Height in px"
+          min={120}
+          defaultValue={Math.round(frame.h)}
+          disabled={!commands.resize}
+          onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+          onBlur={(e) => {
+            const h = Math.round(Number(e.target.value));
+            if (h >= 120 && h !== Math.round(frame.h)) commands.resize?.(frame.id, frame.w, h);
+          }}
+        />
+        <span className="u">px</span>
+      </Row>
+      {SHOW_LINKS && out.length > 0 && (
+        <div className="v-sec" data-testid="editor-inspector-frame-links">
+          <span className="v-sh">
+            Links out<span className="n">{out.length}</span>
+          </span>
+          {out.map((a, i) => (
+            <button key={`${a.to}-${i}`} type="button" className="v-f" data-testid="editor-inspector-frame-link" onClick={() => view.getState().select(a.to)}>
+              <span className="k">{a.text || "Link"}</span>
+              <span className="val">{nameOf(a.to)}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,40 @@
+/*
+ * The small parts Chat, History and the empty canvas share: .v-act (a card's button), .v-card (a card on the canvas),
+ * .v-steps (a step's check pass) and .v-score (its on-system score). Colours come only from the inspa tokens: load
+ * @inspa/kit/tokens.css first.
+ */
+
+/* Buttons: no chrome of their own until a rule below gives it. Zero specificity, so every rule below wins. */
+:where(button, a):where(.v-act) {
+  appearance: none;
+  box-sizing: border-box;
+  margin: 0;
+  border: 0;
+  font: inherit;
+  text-align: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+/* Actions */
+.v-act {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: var(--r-1);
+  background: var(--fill);
+  color: var(--ink);
+  font: var(--fw-medium) var(--fs-small) / 1 var(--sans);
+  white-space: nowrap;
+}
+.v-act:hover { background: var(--fill-hover); }
+.v-act:active { background: var(--fill-on); }
+.v-act--primary { background: var(--ink); color: var(--on-ink); font-weight: var(--fw-semibold); }
+.v-act--primary:is(:hover, :active) { background: var(--ink-2); }
+.v-act:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.v-act:is(:disabled, [aria-disabled="true"]) { opacity: 0.45; pointer-events: none; }

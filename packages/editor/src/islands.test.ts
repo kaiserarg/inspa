@@ -1,0 +1,106 @@
+// The top islands' logic (#404, master doc › E07 Islands; V3-05 Islands, #1089 P1): what each island holds for the
+// open file (T-ISL-01), the app status chip's states and their words (SH-10), presence folding to three then
+// +n (SH-14), and the view store's ⌘\ chrome switch and the open file's depth (SY-3).
+import { describe, expect, it, vi } from "vitest";
+import { statusKind } from "./islands.js";
+import { isTextField } from "./keys.js";
+import { appStatus, RELOAD_SHOW_MS, type AppState } from "./session.js";
+import { createViewStore } from "./view.js";
+
+describe("V3-05: the app status chip's three kinds (data-status)", () => {
+  it("running, starting or stopped", () => {
+    expect(statusKind("running")).toBe("running");
+    expect(statusKind("reloading")).toBe("running");
+    expect(statusKind("preview")).toBe("running");
+    expect(statusKind("starting")).toBe("starting");
+    for (const s of ["stopped", "broken", "relay-lost", "none"] as const) expect(statusKind(s), s).toBe("stopped");
+    expect(statusKind("disconnected")).toBe("disconnected");
+  });
+
+  it("App stopped is the stopped chip's word; Starting has no clock", () => {
+    expect(appStatus({ state: "stopped", url: null }, "repo").label).toBe("App stopped");
+    // #1432: inspa itself gone is Disconnected, never Running (nor "No app").
+    expect(appStatus({ state: "disconnected", url: "http://x" }, "repo")).toMatchObject({ state: "disconnected", label: "Disconnected", tone: "err" });
+    expect(appStatus({ state: "starting", url: null, since: 1 }, "repo", 9_001).label).toBe("Starting");
+  });
+});
+
+describe("app status (SH-10)", () => {
+  const T = 1_000_000;
+  const at = (state: AppState, since?: number, preview?: string) => ({
+    state,
+    url: "http://localhost:5173",
+    ...(since === undefined ? {} : { since }),
+    ...(preview ? { preview } : {}),
+  });
+
+  it("all seven states, in Pro words and tones", () => {
+    expect(appStatus(at("running"), "repo", T)).toMatchObject({ state: "running", label: "Running", tone: "live" });
+    expect(appStatus(at("starting", T - 4200), "repo", T)).toMatchObject({ state: "starting", label: "Starting", tone: "warn" });
+    expect(appStatus(at("reloading", T - 500), "repo", T)).toMatchObject({ state: "reloading", label: "Reloading", tone: "sel" });
+    expect(appStatus(at("broken"), "repo", T)).toMatchObject({ state: "broken", label: "Build error", tone: "err" });
+    expect(appStatus(at("stopped"), "repo", T)).toMatchObject({ state: "stopped", label: "App stopped", tone: "err" });
+    expect(appStatus(at("preview", undefined, "staging"), "repo", T)).toMatchObject({
+      state: "preview",
+      label: "Preview · staging",
+      hint: "Edits show after you deploy",
+    });
+    expect(appStatus(at("relay-lost"), "repo", T)).toMatchObject({ state: "relay-lost", label: "Connection lost · reconnecting", tone: "warn" });
+    expect(appStatus({ state: "none", url: null }, "repo", T).label).toBe("No app");
+  });
+
+  it("a reload shows only once it takes over 400 ms", () => {
+    expect(appStatus(at("reloading", T - 100), "repo", T).label).toBe("Running");
+    expect(appStatus(at("reloading", T - RELOAD_SHOW_MS), "repo", T).label).toBe("Running");
+    expect(appStatus(at("reloading", T - RELOAD_SHOW_MS - 1), "repo", T).label).toBe("Reloading");
+    expect(appStatus(at("starting"), "repo", T).label).toBe("Starting");
+  });
+
+  it("Simple says Ready, Starting, Something broke, Paused", () => {
+    const simple = (state: AppState, since?: number) => appStatus(at(state, since), "draft", T).label;
+    expect(simple("running")).toBe("Ready");
+    expect(simple("reloading", T - 900)).toBe("Ready");
+    expect(simple("preview")).toBe("Ready");
+    expect(simple("starting", T - 4200)).toBe("Starting");
+    expect(simple("broken")).toBe("Something broke");
+    expect(simple("stopped")).toBe("Paused");
+    expect(simple("relay-lost")).toBe("Paused");
+    expect(simple("none")).toBe("Paused");
+  });
+});
+
+describe("view store: chrome and depth", () => {
+  it("⌘\\ hides all chrome and closes the open popover; again brings it back", () => {
+    const view = createViewStore({ reducedMotion: false });
+    view.getState().open("designs");
+    view.getState().toggleChrome();
+    expect(view.getState()).toMatchObject({ chromeHidden: true, popover: null });
+    view.getState().toggleChrome();
+    expect(view.getState().chromeHidden).toBe(false);
+  });
+
+  it("depth starts Pro unless told, and setDepth with the same value changes nothing", () => {
+    const view = createViewStore({ reducedMotion: false });
+    expect(view.getState().depth).toBe("repo");
+    const listener = vi.fn();
+    view.subscribe(listener);
+    view.getState().setDepth("repo");
+    expect(listener).not.toHaveBeenCalled();
+    view.getState().setDepth("draft");
+    expect(view.getState().depth).toBe("draft");
+    expect(createViewStore({ depth: "draft" }).getState().depth).toBe("draft");
+  });
+});
+
+describe("keys", () => {
+  it("a text field owns the keyboard; buttons and nothing do not", () => {
+    expect(isTextField(null)).toBe(false);
+    const el = (tagName: string, extra: Record<string, unknown> = {}) =>
+      ({ tagName, closest: () => null, isContentEditable: false, ...extra }) as unknown as EventTarget;
+    expect(isTextField(el("INPUT", { type: "email" }))).toBe(true);
+    expect(isTextField(el("INPUT", { type: "checkbox" }))).toBe(false);
+    expect(isTextField(el("TEXTAREA"))).toBe(true);
+    expect(isTextField(el("DIV", { isContentEditable: true }))).toBe(true);
+    expect(isTextField(el("BUTTON"))).toBe(false);
+  });
+});

@@ -1,0 +1,138 @@
+/*
+ * The rail and its panel, placed in the window (master doc › E08 Panels, PN-1 and PN-2; E02 Inventory, Geometry).
+ * The surfaces, buttons, rows and states are the kit's (@inspa/kit/rail.css on shell.css and menu.css); this sheet
+ * only places the dock, gives it its height while a panel is open, and hides it with the rest of the chrome on ⌘\.
+ * Prefix ed-.
+ */
+
+/* 12 px from the left and 64 px from the top, under the project bar, down to 12 px from the bottom, open or closed. */
+.ed-rail {
+  position: absolute;
+  left: 12px;
+  top: 64px;
+  bottom: 12px;
+  z-index: 2;
+}
+
+/*
+ * V3-06: the rail and its panel are ONE island (editor-side): left 12, top 64, bottom 12, radius 14, on the float
+ * ground. Closed it is the 44 px rail; open, the rail, a 1 px hairline and the panel. The
+ * panel is laid out at its full width and revealed by the island's clip-path (Rail.tsx useSideMorph, MO-LS-1, 2);
+ * nothing here animates width.
+ */
+.ed-side { border-radius: var(--r-4); background: var(--float); }
+.ed-side .v-railcol { position: relative; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px; width: 44px; height: 100%; padding: 6px; }
+.ed-side .ed-rail-end { margin-top: auto; }
+.ed-side .v-railcol > .v-ib { position: relative; z-index: 1; }
+/* The open panel's fill rides on one marker (data-glide=rail-active) that glides between the buttons (MO-LS-3). */
+.ed-rail-hl {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  width: 32px;
+  height: 32px;
+  z-index: 0;
+  border-radius: var(--r-3);
+  background: var(--fill-on);
+  opacity: 0;
+  pointer-events: none;
+}
+.ed-rail-hl[data-on] { opacity: 1; }
+.ed-side .v-railcol > .v-ib[aria-expanded="true"] { background: transparent; color: var(--ink); }
+/* The hairline sits outside the panel's box, so the panel is exactly its width. */
+/* V3-12: the panel part (rail-panel) lays out as its panel alone. */
+.ed-rail-panel { display: contents; }
+.ed-side .v-railcol + .ed-rail-panel > .v-pan { border-left: 0; margin-left: 1px; }
+.ed-side .v-pan::before { content: ""; position: absolute; left: -1px; top: 0; bottom: 0; width: 1px; background: var(--line); }
+/* M5: the shape leads, the content follows (Rail.tsx PanelFrame: it rises 6 px on glide, 40 ms after). Closing, the
+   content fades first (MO-LS-2). The rail's buttons change fill in the same frame (M6: no hover animation). */
+.ed-side .v-railcol > .v-ib { transition: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .ed-side[data-state="closing"] .v-pan > :not(.v-pan-edge) { opacity: 0; transition: opacity var(--dur-1) var(--ease-exit); }
+}
+.ed-ph-t { display: flex; flex: 1; min-width: 0; margin: 0; font: inherit; }
+
+/* M7 / MO-LS-5: one highlight per list (GlideHover, data-glide=list-hover) glides to the row under the pointer or
+   focus; rows keep no hover fill of their own. Selected rows keep theirs. */
+.ed-side .v-list { position: relative; }
+/* Only in a list with a gliding pill: rows draw over it (elsewhere a row's own overlays, like a flow step's ×, stay on top). */
+.ed-side .v-list:has(> .ed-list-hl) .v-li { position: relative; z-index: 1; }
+.ed-side :is(button, a, [role^="menuitem"], [role="option"]).v-li:not(.v-li--on, .v-li--sel):hover,
+.ed-side .v-li[data-highlighted]:not(.v-li--on, .v-li--sel) { background: transparent; }
+
+/* ⌘\ hides it with the islands (the kit's [data-hidden] pose on .e-isl, which the dock can't wear: its padding and
+   alignment are an island row's): it slides 8 px toward its edge, fades, and takes no input. */
+.ed-rail[data-hidden] { opacity: 0; transform: translateX(-8px); visibility: hidden; pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .ed-rail { transition: transform var(--dur-2) var(--ease-out), opacity var(--dur-2) var(--ease-out), visibility 0s; }
+  .ed-rail[data-hidden] { transition: transform var(--dur-1) var(--ease-exit), opacity var(--dur-1) var(--ease-exit), visibility 0s var(--dur-1); }
+}
+
+/* The host still loads the classic sheet, whose :where(button) gives every button a fill, padding, a border and a
+   minimum height (packages/ui/src/kit.css). The kit's buttons set none of those at rest, so they are undone here, one
+   class up, and only at rest: the kit's hover, press and open rules (two classes) still win. */
+.ed-rail :is(.v-ib, .v-filter, .v-tb) { border: 0; min-height: 0; }
+.ed-rail .v-ib { padding: 0; }
+.ed-rail .v-ib:not(:hover, :active, [aria-expanded="true"], [aria-pressed="true"], .v-ib--on),
+.ed-rail .v-tb:not(:hover, :active, [aria-expanded="true"], .v-tb--fill, .v-tb--primary) { background: transparent; }
+
+/* The search field draws its focus inside (.v-search:focus-within); its input doesn't add the editor's ring too. */
+.ed :is(.ed-rail, .ed-stage) .v-search input:focus-visible { box-shadow: none; }
+.ed-pan-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.v-gh .v-tb--sm { margin-left: -8px; }
+.ed-rail .v-li .r { flex: none; }
+@keyframes ed-chk-out { to { opacity: 0; transform: translateX(-8px); } }
+@keyframes ed-chk-ok { from { opacity: 0; transform: scale(0.5); } }
+@keyframes ed-chk-fade { to { opacity: 0; } }
+
+/* V3-06 MO-LS-13: a loading panel's skeleton rows each carry a highlight band that moves across them (a transform on a
+   pseudo-element, 1.8 s, linear), rows 120 ms apart. Reduced motion: the static fill, no band. */
+.ed-side .v-li--skel { position: relative; overflow: hidden; }
+.ed-side .v-li--skel::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--float) 70%, transparent), transparent);
+  transform: translateX(-100%);
+  animation: ed-skel-band 1.8s linear infinite;
+}
+.ed-side .v-li--skel:nth-child(2)::after { animation-delay: 120ms; }
+.ed-side .v-li--skel:nth-child(3)::after { animation-delay: 240ms; }
+.ed-side .v-li--skel:nth-child(4)::after { animation-delay: 360ms; }
+.ed-side .v-li--skel:nth-child(5)::after { animation-delay: 480ms; }
+@keyframes ed-skel-band { to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .ed-side .v-li--skel::after { animation: none; opacity: 0; } }
+
+/* V3-06 MO-LS-16: a Screens row's click flies the camera to its frame and the frame's ring pulses once: scale 1 -> 1.01 -> 1
+   while the ring comes up from half opacity (a layer over the frame's own ring: transform and opacity only). */
+.ed-fr[data-pulse]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: var(--r-1);
+  box-shadow: 0 0 0 calc(3 * var(--ed-px, 1px)) var(--sel);
+  pointer-events: none;
+  animation: ed-ring-pulse var(--dur-glide) linear forwards;
+}
+@keyframes ed-ring-pulse {
+  0% { opacity: 0.5; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.01); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) { .ed-fr[data-pulse]::after { animation: none; opacity: 0; } }
+
+/* Screens › Shared sections (#1413, C07): a shared section's diamond, in the thumb's slot, ink, as blue only means selected. */
+.ed-sec-dia {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin: 0 5px;
+  transform: rotate(45deg);
+  border: 1.5px solid var(--ink-2);
+  border-radius: 1.5px;
+}
+
+.ed-side .v-ph { height: 44px; padding: 0 6px 0 14px; }
+.ed-side .v-ph b { font-size: var(--fs-ui); }

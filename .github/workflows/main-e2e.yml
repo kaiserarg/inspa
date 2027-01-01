@@ -1,0 +1,425 @@
+# main's full e2e, every 2 hours and on demand (#322): the safety net for two PRs that pass alone and break together.
+# It used to run on every push to main, and most of those runs were cancelled or waiting behind the next merge; one run
+# every 2 hours tests the newest main, whatever landed since. Since #674 it also runs the whole unit suite (`unit`) and
+# the whole perf project (`perf`): a PR's ci.yml runs only the vitest workspaces and the perf run its change affects
+# (e2e/affected.mjs --vitest and --perf-plan), so these are the net for a mapping that missed something. The rest of
+# `check` (lint, typecheck, format) doesn't run here: a PR is merged only on its own green ci.yml run, and on a
+# merge-check run of main plus the PR when main has moved (merge-check.yml).
+#
+#   gh workflow run main-e2e.yml          # after a fix for a red main lands, so the board sees green without waiting
+#
+# `gate` skips the shards when main's HEAD already has a green main-e2e run (nothing landed since the last good
+# run). That run then ends green with its shards skipped, which is true: it rests on the earlier green run of the same
+# commit. A HEAD whose last run was red runs again (a flake clears; a real break stays red).
+#
+# A red run reaches the board through `notify`: it opens a P1 `bug` ticket in lane:platform ("main-e2e is red on
+# main"), or comments on the open one, with the run URL and the failing tests; the platform lane's orchestrator claims
+# it like any other ticket. tools/board.py's base_red reads this workflow's newest finished run, so pr-merge keeps a PR
+# whose merge-check fails while main is red: with a 2-hour schedule that verdict can lag, hence the dispatch above.
+#
+# Build once (#322): `warm` builds main cold, runs lint and typecheck:built to fill ESLint's and tsc's caches, and saves
+# them with Turborepo's task cache under ci.yml's `check-*` key. The 6 shards restore that exact entry in the same run,
+# so their `npm run build` is all cache hits instead of 6 cold builds. A scheduled run is in main's cache scope, so the
+# same entry is what a pull request's `check` job and e2e shards restore through their `check-<os>-<lockfile>-` prefix
+# (ci.yml has no push trigger, so before this nothing saved a `check-*` entry on main and PRs built cold). A red or
+# missing `warm` never stops the shards: they build cold, as before.
+#
+# All runs share one concurrency group that never cancels a running run, so at most one runs and one waits.
+name: main-e2e
+
+on:
+  schedule:
+    - cron: "23 */2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  TURBO_TELEMETRY_DISABLED: "1"
+
+concurrency:
+  group: main-e2e
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      run: ${{ steps.gate.outputs.run }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      # Unreadable counts as "not green yet": the shards run.
+      - id: gate
+        run: |
+          set -uo pipefail
+          green=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/main-e2e.yml/runs?head_sha=$GITHUB_SHA&status=success&per_page=100" \
+            --jq "[.workflow_runs[] | select(.id != $GITHUB_RUN_ID)][0].html_url // empty" 2>/dev/null) || green=
+          if [ -n "$green" ]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "main \`${GITHUB_SHA::7}\` already has a green main-e2e run ($green): shards skipped." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            echo "main \`${GITHUB_SHA::7}\` has no green main-e2e run yet: running every spec." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  # Fills the `check-*` cache for this commit, starting from nothing so the entry holds only main HEAD's outputs (a
+  # restored entry would carry every older build's turbo artifacts forward). Lint and typecheck only warm their caches
+  # here: a PR is gated on them in ci.yml, so a failure here doesn't fail the run.
+  warm:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      # The key is ci.yml's `check` cache key, character for character, taken before the build (as the restore in
+      # ci.yml and in the shards below takes it): the shards restore this exact key, and a PR's `check` and e2e shards
+      # find it through their restore-keys prefix.
+      - id: key
+        run: echo "key=check-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('packages/*/src/**', 'packages/*/test/**', 'apps/*/src/**', 'examples/*/src/**', 'e2e/**', 'scripts/**', '**/tsconfig*.json', 'eslint.config.js', 'turbo.json') }}" >> "$GITHUB_OUTPUT"
+      - run: npm run build
+      - run: npm run lint
+        continue-on-error: true
+      - run: npm run typecheck:built
+        continue-on-error: true
+      # The same paths as ci.yml's `check` cache.
+      - uses: actions/cache/save@v4
+        with:
+          path: |
+            node_modules/.cache
+            node_modules/.vite/vitest
+            examples/*/node_modules/.cache
+          key: ${{ steps.key.outputs.key }}
+
+  e2e:
+    needs: [gate, warm]
+    # !cancelled(): a failed `warm` only costs the cache, never the safety net.
+    if: ${{ !cancelled() && needs.gate.outputs.run == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    env:
+      INSPA_AGENT: fake
+      # perf.spec.ts runs in ci.yml's `perf` job (pull requests and merge groups), alone on its runner.
+      INSPA_E2E_SKIP_PERF: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      # Tests make real commits and branches (sessions, options, hand-off) and need a git identity.
+      - run: git config --global user.name ci && git config --global user.email ci@localhost
+      - run: npm ci --no-audit --no-fund
+      # `warm`'s entry for this commit, restored after `npm ci` because it empties node_modules: the build below is then
+      # all Turborepo hits. With no entry (warm failed) the prefixes fall back to an older one, or the build runs cold.
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            node_modules/.cache
+            node_modules/.vite/vitest
+            examples/*/node_modules/.cache
+          key: check-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('packages/*/src/**', 'packages/*/test/**', 'apps/*/src/**', 'examples/*/src/**', 'e2e/**', 'scripts/**', '**/tsconfig*.json', 'eslint.config.js', 'turbo.json') }}
+          restore-keys: |
+            check-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+            check-${{ runner.os }}-
+      - run: npm run build
+      # The same browser cache as ci.yml's e2e shards. A scheduled or dispatched run is in main's cache scope, so what
+      # it saves here is what every PR's first e2e run restores (#322: PR shards missed it, nothing saved it on main).
+      - id: pw
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium
+      # Retries apt and goes on without system packages (with a warning) if it keeps failing (#1135).
+      - timeout-minutes: 8
+        run: bash .github/scripts/playwright-install.sh chromium
+      # Duration-balanced shards (#1522), as ci.yml's e2e shards run them: e2e/shards.mjs gives this shard its spec
+      # files (every spec put into SHARDS bins by e2e/durations.json, each spec in exactly one) instead of `--shard`,
+      # which splits by test count and left shard 3 at 13-14 min while the others took 8-10. If it fails, every shard
+      # fails the same way (same inputs) and falls back to `--shard` together, so every spec still runs once.
+      # 6 shards, as a full-suite PR run in ci.yml (e2e/affected.mjs CI_SHARDS, #1522 part 4): about 5,300 test-s over
+      # 2 workers is about 11 min of test step per shard on 4 and about 7.3 on 6. SHARDS must match the matrix above.
+      - env:
+          SHARD: ${{ matrix.shard }}
+          SHARDS: "6"
+        run: |
+          if node e2e/shards.mjs "$SHARD" "$SHARDS" > "$RUNNER_TEMP/specs.txt"; then
+            mapfile -t specs < "$RUNNER_TEMP/specs.txt"
+            if [ "${#specs[@]}" -eq 0 ]; then echo "No spec on shard $SHARD of $SHARDS."; exit 0; fi
+            printf 'Shard %s of %s runs %s spec files.\n' "$SHARD" "$SHARDS" "${#specs[@]}"
+            npx playwright test "${specs[@]}" --reporter=list,./e2e/flaky-reporter.mjs
+          else
+            echo "::warning::e2e/shards.mjs failed; splitting by test count (--shard)"
+            npx playwright test --shard="$SHARD/$SHARDS" --reporter=list,./e2e/flaky-reporter.mjs
+          fi
+      # #749: the tests that passed only on their retry (e2e/flaky-reporter.mjs), for tools/flake_ledger.py.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: flaky-e2e-${{ matrix.shard }}
+          path: flaky.json
+          if-no-files-found: ignore
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-results-${{ matrix.shard }}
+          path: test-results/
+          retention-days: 7
+
+  # The whole unit suite (#674): a PR's `check` runs vitest only for the workspaces its change affects
+  # (e2e/affected.mjs --vitest), so this is the net for an edge that plan missed. As ci.yml's `check` runs it.
+  unit:
+    needs: [gate, warm]
+    if: ${{ !cancelled() && needs.gate.outputs.run == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      # Tests make real commits and branches and need a git identity.
+      - run: git config --global user.name ci && git config --global user.email ci@localhost
+      - run: npm ci --no-audit --no-fund
+      # `warm`'s entry for this commit (see the e2e shards).
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            node_modules/.cache
+            node_modules/.vite/vitest
+            examples/*/node_modules/.cache
+          key: check-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('packages/*/src/**', 'packages/*/test/**', 'apps/*/src/**', 'examples/*/src/**', 'e2e/**', 'scripts/**', '**/tsconfig*.json', 'eslint.config.js', 'turbo.json') }}
+          restore-keys: |
+            check-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+            check-${{ runner.os }}-
+      - run: npm run build
+      # Playwright's Chromium for the unit tests that drive a real browser (#322): core's html-site, ledgerly and
+      # handoff, cli's export-image and its mcp screenshot, styles and page-errors tools, ui's App.workspace, among
+      # others. Each skips itself when Chromium is missing, and before this no CI job installed it, so they never ran
+      # in CI. Only here, off the PR path: ci.yml's `check` still skips them (an install there is on every PR's
+      # critical path), so this 2-hourly run is where they run. The same cached browser as the shards and `perf`.
+      - id: pw
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium
+      # Retries apt and goes on without system packages (with a warning) if it keeps failing (#1135).
+      - timeout-minutes: 8
+        run: bash .github/scripts/playwright-install.sh chromium
+      - run: npx vitest run
+
+  # The whole perf project (#674), alone on its runner, as ci.yml's `perf` job runs it on a PR that changes a path it
+  # measures: the net for a slowdown from a path perfPlan doesn't map.
+  perf:
+    needs: [gate, warm]
+    if: ${{ !cancelled() && needs.gate.outputs.run == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      INSPA_AGENT: fake
+      # perf.spec.ts's cold-start rows (#1454, `firstFrameCold`, `whiteBoxCold`): three whole first opens of a fresh demo
+      # copy, run here only, so a pull request's perf job pays nothing for them.
+      INSPA_PERF_COLD: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      # Tests make real commits and branches and need a git identity.
+      - run: git config --global user.name ci && git config --global user.email ci@localhost
+      - run: npm ci --no-audit --no-fund
+      # `warm`'s entry for this commit (see the e2e shards).
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            node_modules/.cache
+            node_modules/.vite/vitest
+            examples/*/node_modules/.cache
+          key: check-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('packages/*/src/**', 'packages/*/test/**', 'apps/*/src/**', 'examples/*/src/**', 'e2e/**', 'scripts/**', '**/tsconfig*.json', 'eslint.config.js', 'turbo.json') }}
+          restore-keys: |
+            check-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+            check-${{ runner.os }}-
+      - run: npm run build
+      - id: pw
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium
+      # Retries apt and goes on without system packages (with a warning) if it keeps failing (#1135).
+      - timeout-minutes: 8
+        run: bash .github/scripts/playwright-install.sh chromium
+      - run: npx playwright test --project perf --reporter=list,./e2e/flaky-reporter.mjs
+      # #749: the tests that passed only on their retry (e2e/flaky-reporter.mjs), for tools/flake_ledger.py.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: flaky-perf
+          path: flaky.json
+          if-no-files-found: ignore
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: perf-results
+          path: test-results/
+          retention-days: 7
+
+  # The flake ledger (#749), on green runs and red ones: this run's flaky-* files (the tests that passed only on their
+  # retry) go into the one ledger comment on the flaky-tests ticket, then `gather` sweeps the runs that finished since
+  # the last schedule (pull requests' ci.yml shards and perf, and the vitest names of a red attempt a rerun turned
+  # green). It only reports, and never opens a ticket: a red run still reaches the board through `notify`, as before.
+  # A run is counted once per test, so the overlapping 3-hour window adds nothing twice.
+  # continue-on-error: a ledger that can't reach the API must never turn the run red (board.py's base_red and `gate`
+  # read the run's conclusion).
+  ledger:
+    needs: [gate, e2e, perf]
+    if: ${{ always() && github.ref == 'refs/heads/main' }}
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      INSPA_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        if: needs.gate.outputs.run == 'true'
+        continue-on-error: true
+        with:
+          pattern: flaky-*
+          path: flaky
+      - name: this run's flaky tests
+        run: |
+          set -uo pipefail
+          files=$(find flaky -name flaky.json 2>/dev/null | sort)
+          if [ -n "$files" ]; then
+            python3 tools/flake_ledger.py post --run-id "$GITHUB_RUN_ID" \
+              --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" $files | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No flaky.json in this run (shards skipped or not run)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: the runs since the last schedule
+        run: python3 tools/flake_ledger.py gather --hours 3 | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # The ticket for a red main. No checkout and no code from the repository: it reads the shards' logs through the API
+  # and posts. A scheduled run reports when its shards end in any way but success, cancelled included (a shard that hits
+  # its time limit ends as cancelled, and nothing cancels a scheduled run otherwise: the concurrency group never
+  # does); an on-demand run reports a failure, not a cancel a person made. A run the gate skipped never reports, nor
+  # does a run dispatched on another branch (`gh workflow run main-e2e.yml --ref <branch>`, to try a change to this file).
+  notify:
+    needs: [e2e, unit, perf]
+    # Any of the three red (the e2e shards, the whole unit suite, the whole perf project) is main red (#674).
+    if: always() && github.ref == 'refs/heads/main' && (contains(needs.*.result, 'failure') || (github.event_name == 'schedule' && contains(needs.*.result, 'cancelled')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BUG_TITLE: "main-e2e is red on main"
+    steps:
+      - name: open or update the bug ticket
+        run: |
+          set -uo pipefail
+          RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          BODY="$RUNNER_TEMP/main-e2e-bug.md"
+          SPECS="$RUNNER_TEMP/failing-tests.txt"
+          : > "$SPECS"
+          # What the API refused, one line each (#1131): gh's stderr used to go to /dev/null, so a log the API would not
+          # serve read as "No failing test could be read" with no cause. It goes into the ticket and this step's log.
+          UNREAD="$RUNNER_TEMP/unreadable.txt"
+          ERR="$RUNNER_TEMP/gh.err"
+          : > "$UNREAD"
+          unreadable() { # <what> <stderr file>
+            echo "$1: $(tr '\n' ' ' < "$2" | head -c 300)" | tee -a "$UNREAD" >&2
+          }
+          # Every job log holds terminal escape sequences (the runner colours its own echo of each step's script), and
+          # newer gh refuses to print such a body: "pass --allow-escape-sequences to output it anyway" (run 48699525547,
+          # every red log unread). The first refusal that names the flag turns it on for every later read; an older gh
+          # has neither the flag nor the check, so it is never passed there.
+          ESC=()
+          RED=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=50" \
+            --jq '.jobs[] | select((.name | startswith("e2e")) or .name == "unit" or .name == "perf") | select(.conclusion == "failure" or .conclusion == "timed_out" or .conclusion == "cancelled") | "\(.id)\t\(.name)"' 2>"$ERR") \
+            || { unreadable "the run's job list" "$ERR"; RED=; }
+          # The list reporter ends a failing shard with one line per failed test: `  1) [project] › e2e/x.spec.ts:12:3 › title`.
+          # Each log gets 4 tries, 10 s apart. Timing is not the known cause (run 48669574731's old notify could not read
+          # perf's log 4 min after perf ended); the refusal's text, now in the ticket, is what will say why.
+          while IFS=$'\t' read -r id name; do
+            [ -n "$id" ] || continue
+            LOG="$RUNNER_TEMP/job-$id.log"
+            for try in 1 2 3 4; do
+              if gh api "${ESC[@]}" "repos/$GITHUB_REPOSITORY/actions/jobs/$id/logs" > "$LOG" 2>"$ERR" && [ -s "$LOG" ]; then break; fi
+              if [ ${#ESC[@]} -eq 0 ] && grep -q -- '--allow-escape-sequences' "$ERR"; then
+                ESC=(--allow-escape-sequences)
+                if gh api "${ESC[@]}" "repos/$GITHUB_REPOSITORY/actions/jobs/$id/logs" > "$LOG" 2>"$ERR" && [ -s "$LOG" ]; then break; fi
+              fi
+              [ -s "$ERR" ] || echo "empty log" > "$ERR"
+              : > "$LOG"
+              if [ "$try" -lt 4 ]; then sleep 10; fi
+            done
+            if [ -s "$LOG" ]; then
+              sed -E 's/\x1b\[[0-9;]*[A-Za-z]//g; s/^[0-9TZ:.-]+ //' "$LOG" | grep -E '^ +[0-9]+\) .*\.spec\.ts:[0-9]+|^ *FAIL +.*\.test\.[cm]?[jt]sx?' | sed -E 's/^ +[0-9]+\) //; s/^ *FAIL +//' >> "$SPECS" || true
+            else
+              unreadable "log of \`$name\` (job $id), 4 tries" "$ERR"
+            fi
+          done <<< "$RED"
+          # Which jobs were red: the e2e shards, `unit` (the whole vitest suite) or `perf` (#674).
+          JOBS=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=50" \
+            --jq '[.jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out" or .conclusion == "cancelled") | .name] | join(", ")' 2>"$ERR") \
+            || { unreadable "the run's red jobs" "$ERR"; JOBS=; }
+          {
+            echo "**main-e2e is red on main** at \`${GITHUB_SHA::7}\` ([run]($RUN_URL))."
+            echo
+            if [ -n "$JOBS" ]; then echo "Red jobs: $JOBS."; echo; fi
+            if [ -s "$SPECS" ]; then
+              echo "Tests that failed (with retries: 1, a flaky one that passed on its retry is listed too):"
+              echo
+              sort -u "$SPECS" | head -50 | sed 's/^/- /'
+            else
+              echo "No failing test could be read from the shard logs (a time-out, or a step before the tests failed, or a cancel): read the run."
+            fi
+            if [ -s "$UNREAD" ]; then
+              echo
+              echo "The API refused (gh's error):"
+              echo
+              sed 's/^/- /' "$UNREAD"
+            fi
+            echo
+            echo "Reproduce one with \`INSPA_AGENT=fake npx playwright test <spec>\`."
+            echo "After the fix merges, run \`gh workflow run main-e2e.yml\` so the board sees main green without waiting for the 2-hour schedule; close this when that run is green."
+          } > "$BODY"
+          NUM=$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&labels=bug&per_page=100" \
+            --jq "[.[] | select(.pull_request == null and .title == env.BUG_TITLE)][0].number // empty")
+          if [ -n "$NUM" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/issues/$NUM/comments" -F "body=@$BODY" --jq .html_url
+            echo "main-e2e still red: commented on #$NUM" >> "$GITHUB_STEP_SUMMARY"
+          else
+            URL=$(gh api "repos/$GITHUB_REPOSITORY/issues" -f "title=$BUG_TITLE" -F "body=@$BODY" \
+              -f "labels[]=bug" -f "labels[]=todo" -f "labels[]=P1" -f "labels[]=lane:platform" --jq .html_url)
+            echo "main-e2e red: opened $URL" >> "$GITHUB_STEP_SUMMARY"
+          fi

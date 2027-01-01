@@ -1,0 +1,163 @@
+/**
+ * The new-comment box (E13 People, PP-5): comments are added from the object they are about. Select an element, a frame
+ * or a drawn layer and use the selection bar's Comment (or the frame menu's): the box opens at that object's top-right
+ * (`view.commentTarget`, see `commentTargetOf`), Enter or Add keeps the comment as a pin there, Esc or Cancel drops
+ * it. The C toggle only shows or hides the pins (`view.showComments`); the box never opens by a click on the canvas.
+ *
+ * Not here yet: a pin on a bare canvas point, with no object under it (a note is anchored to an object).
+ */
+import { useContext, useEffect, useRef, useState } from "react";
+import { OverlayContext } from "../overlay/selection.js";
+import { useDoc, useView, useViewApi } from "../stores.js";
+import { isTextField } from "../keys.js";
+import { clampOffset, useDragHandle } from "./dragPop.js";
+import { peopleApi } from "./api.js";
+import { besidePin, offBar, rightEdge, spotOfNote, useFrameLoop } from "./place.js";
+import { mentionsIn } from "./mentions.js";
+import { authorsOf, useThreads } from "./threads.js";
+import { useYou } from "./useRole.js";
+
+const WIDTH = 272;
+
+export function InlineComment() {
+  const view = useViewApi();
+  const target = useView((s) => s.commentTarget);
+  const overlay = useContext(OverlayContext);
+  const frames = useDoc((s) => s.frames);
+  const you = useYou();
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const targetRef = useRef(target);
+  targetRef.current = target;
+  const { off, handle } = useDragHandle();
+  const came = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    off.current = { x: 0, y: 0 }; // a new pin, a fresh window
+    setText("");
+    setError(null);
+    setBusy(false);
+    if (!target) return;
+    const a = document.activeElement;
+    came.current = a instanceof HTMLElement && a !== document.body && !box.current?.contains(a) ? a : null;
+    field.current?.focus();
+    // The press that picked the element still has its mousedown to come, which moves focus to the canvas: take it back after.
+    const t = window.setTimeout(() => field.current?.focus(), 0);
+    return () => window.clearTimeout(t);
+  }, [target, off]);
+
+  // The box sits at the pin: the top-right of the element, following the camera and the page.
+  useFrameLoop(() => {
+    const el = box.current;
+    const t = targetRef.current;
+    if (!el || !t) return;
+    const route = frames.find((x) => x.id === t.frameId)?.route;
+    const spot = spotOfNote(view, frames, { src: t.src, nth: t.nth ?? 0, ...(route ? { route } : {}) }, overlay?.getState().srcs, 0);
+    el.hidden = !spot;
+    if (!spot) return;
+    const host = el.parentElement;
+    if (!host) return;
+    const h = el.offsetHeight;
+    const b = document.querySelector('[data-testid="editor-selbar"]')?.getBoundingClientRect();
+    const o = host.getBoundingClientRect();
+    const bar = b ? { x: b.x - o.x, y: b.y - o.y, w: b.width, h: b.height } : null;
+    const at = besidePin(host, spot, WIDTH, h);
+    const { x: left, y: top } = offBar({ ...at, w: WIDTH, h }, bar, { w: host.clientWidth, h: host.clientHeight }, rightEdge(host, WIDTH));
+    const d = clampOffset({ x: left, y: top }, off.current, { w: WIDTH, h: el.offsetHeight }, { w: host.clientWidth, h: host.clientHeight });
+    el.style.transform = `translate(${Math.round(left + d.x)}px, ${Math.round(top + d.y)}px)`;
+  }, !!target);
+
+  const leave = () => view.getState().openComment(null);
+  // Cancel and Esc: the draft goes; focus goes back to where it came from.
+  const cancel = () => {
+    const back = came.current?.isConnected ? came.current : document.querySelector<HTMLElement>('[data-testid="composer-tool-comment"]');
+    leave();
+    back?.focus();
+  };
+  const cancelRef = useRef(cancel);
+  cancelRef.current = cancel;
+  const open = !!target;
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (isTextField(e.target) && e.target !== field.current) return;
+      e.preventDefault();
+      e.stopPropagation();
+      cancelRef.current();
+    };
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
+  }, [open]);
+
+  if (!target) return null;
+  const frame = frames.find((x) => x.id === target.frameId);
+  const post = () => {
+    if (!text.trim() || busy) return;
+    setBusy(true);
+    setError(null);
+    peopleApi
+      .addNote({
+        src: target.src,
+        text: text.trim(),
+        author: you,
+        mentions: mentionsIn(text, authorsOf(useThreads.getState().notes)),
+        ...(target.nth ? { nth: target.nth } : {}),
+        component: target.name,
+        ...(frame?.route ? { route: frame.route } : {}),
+      })
+      .then(
+        (next) => {
+          useThreads.getState().set(next);
+          // The box may be on another element by now, with words of its own.
+          if (targetRef.current === target) leave();
+        },
+        (e: unknown) => setError(e instanceof Error ? e.message : "Couldn't add the comment"),
+      )
+      .finally(() => targetRef.current === target && setBusy(false));
+  };
+  return (
+    <div
+      ref={box}
+      className="ed-icom"
+      role="dialog"
+      aria-label={`Comment on ${target.name}`}
+      data-testid="comment-inline"
+      style={{ width: WIDTH }}
+      onPointerDown={(e) => e.stopPropagation()}
+    >
+      <textarea
+        ref={field}
+        className="ed-icom-field"
+        aria-label={`Comment on ${target.name}`}
+        placeholder="Add a comment"
+        rows={3}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            post();
+          }
+        }}
+      />
+      {error && (
+        <span className="ed-icom-err" role="alert">
+          {error}
+        </span>
+      )}
+      <div className="ed-icom-a" {...handle()}>
+        <span className="on">On {target.name}</span>
+        <button type="button" onClick={cancel} data-testid="comment-inline-cancel">
+          Cancel
+        </button>
+        <button type="button" className="p" disabled={!text.trim() || busy} onClick={post} data-testid="comment-inline-post">
+          Add
+        </button>
+      </div>
+    </div>
+  );
+}

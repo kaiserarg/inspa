@@ -1,0 +1,316 @@
+{
+  "$comment": "Real-world apps the compat harness runs beside the fixtures (#229). Never vendored: `node scripts/compat/matrix.mjs --real-world <name>` fetches `sha` into INSPA_COMPAT_CACHE. Licence, framework and lockfile were read from each repo at its sha on 2026-11-28. `verified` turns true only once the harness has run the app green at that sha (green means: fetched, installed, set up, started and served every route; for an app with a `canvas` entry it also means the canvas opened on it through the proxy, an element was selectable and one direct text edit changed only `canvas.edit.file`). Bump the shas monthly, in a PR of their own. `dev` gets a free port as PORT, and as `{port}` in its arguments and `env` values; a dev server that picks its own port is followed to the local URL it prints.",
+  "schemaVersion": 1,
+  "apps": [
+    {
+      "name": "excalidraw",
+      "$comment": "pnpm since upstream left yarn (#1251). Dev runs Vite in excalidraw-app directly: the app's own `start` script runs `pnpm install` again first.",
+      "repo": "https://github.com/excalidraw/excalidraw",
+      "sha": "02fbf77ded170d9405ca7c4b94f30c4652d8278a",
+      "licence": "MIT",
+      "framework": "vite-react",
+      "packageManager": "pnpm",
+      "lockfile": "pnpm-lock.yaml",
+      "install": ["npx", "--yes", "pnpm@11.28.12", "install", "--frozen-lockfile", "--ignore-scripts"],
+      "dev": ["npx", "--yes", "pnpm@11.28.12", "--dir", "excalidraw-app", "exec", "vite"],
+      "env": { "VITE_APP_PORT": "{port}" },
+      "routes": ["/"],
+      "verified": true
+    },
+    {
+      "name": "epic-stack",
+      "$comment": "React Router 7. Dev runs with MOCKS=true (MSW stands in for the email and GitHub services); the SQLite database comes from the repo's own migrations.",
+      "repo": "https://github.com/epicweb-dev/epic-stack",
+      "sha": "893610db76127fb5a5f1ffa786bee6b050637429",
+      "licence": "MIT",
+      "framework": "react-router7",
+      "packageManager": "npm",
+      "lockfile": "package-lock.json",
+      "install": ["npm", "ci", "--no-audit", "--no-fund"],
+      "setup": [["cp", ".env.example", ".env"], ["npx", "prisma", "migrate", "deploy"], ["npx", "prisma", "generate", "--sql"]],
+      "dev": ["npm", "run", "dev"],
+      "routes": ["/", "/login"],
+      "canvas": {
+        "$comment": "/login's heading, a plain <h1> (#1523). Not '/': its heading is a link (h1 > a, app/routes/_marketing/index.tsx:55:7), and there the editor also asks /api/text about the page's <main> after the double-click and no edit field opens (4 of 4 runs on 12 Dec, 1 of 1 on 13 Dec; editor lane, #1641 / #1874). /login once failed with 'screen not on the canvas'; since #1822 it opens with all 7 screens.",
+        "route": "/login",
+        "elements": [{ "id": "welcome", "selector": "h1:text-is(\"Welcome back!\")", "source": "app/routes/_auth/login.tsx:105:6" }],
+        "edit": { "element": "welcome", "text": "Good to see you", "file": "app/routes/_auth/login.tsx" }
+      },
+      "verified": true
+    },
+    {
+      "name": "tanstack-start-basic",
+      "$comment": "examples/react/start-basic of the TanStack Router monorepo. The example has no lockfile of its own (the monorepo's is pnpm workspaces), so its install is not reproducible.",
+      "repo": "https://github.com/TanStack/router",
+      "sha": "aef9cb14e2864aa50e057df8ee7550d2f88d0ac6",
+      "licence": "MIT",
+      "framework": "tanstack-start",
+      "dir": "examples/react/start-basic",
+      "packageManager": "npm",
+      "lockfile": null,
+      "install": ["npm", "install", "--no-audit", "--no-fund"],
+      "dev": ["npm", "run", "dev", "--", "--port", "{port}", "--strictPort"],
+      "routes": ["/", "/posts"],
+      "canvas": {
+        "route": "/",
+        "elements": [{ "id": "welcome", "selector": "h3:text-is(\"Welcome Home!!!\")", "source": "src/routes/index.tsx:10:7" }],
+        "edit": { "element": "welcome", "text": "Welcome to inspa", "file": "src/routes/index.tsx" }
+      },
+      "verified": true
+    },
+    {
+      "name": "astro-framework-react",
+      "$comment": "examples/framework-react of the Astro monorepo: React islands in Astro pages. No lockfile of its own.",
+      "repo": "https://github.com/withastro/astro",
+      "sha": "9a70050340f4190e355a1cc86fe86f4c1e34d963",
+      "licence": "MIT",
+      "framework": "astro-react",
+      "dir": "examples/framework-react",
+      "packageManager": "npm",
+      "lockfile": null,
+      "install": ["npm", "install", "--no-audit", "--no-fund"],
+      "dev": ["npm", "run", "dev", "--", "--port", "{port}"],
+      "routes": ["/"],
+      "canvas": {
+        "$comment": "The React island's buttons (src/components/Counter.tsx) are selectable with a source. The <h1> is Astro markup passed into the island as children, so it has no React source: optional, and its miss is in the click-to-source score only.",
+        "route": "/",
+        "elements": [
+          { "id": "add", "selector": "button:text-is(\"+\")", "source": "src/components/Counter.tsx:20:5" },
+          { "id": "subtract", "selector": "button:text-is(\"-\")", "source": "src/components/Counter.tsx:18:5" },
+          { "id": "title", "selector": "h1", "source": "src/pages/index.astro:34:5", "optional": true }
+        ],
+        "edit": { "element": "add", "text": "Add one", "file": "src/components/Counter.tsx" },
+        "prompt": { "page": "src/pages/index.astro" }
+      },
+      "verified": true
+    },
+    {
+      "name": "tailwind-nextjs-blog",
+      "$comment": "Next.js 15 app router, React 19. Swapped in for shadcn-ui/next-template, which has no licence file and is on Next 13.",
+      "repo": "https://github.com/timlrx/tailwind-nextjs-starter-blog",
+      "sha": "b45bef66b40c63b6f57c15ee8cd090682238df4c",
+      "licence": "MIT",
+      "framework": "next-app",
+      "packageManager": "yarn",
+      "lockfile": "yarn.lock",
+      "install": ["corepack", "yarn", "install", "--immutable"],
+      "dev": ["corepack", "yarn", "dev"],
+      "routes": ["/", "/blog"],
+      "canvas": {
+        "$comment": "/blog's tag list heading, in the client layout (layouts/ListLayoutWithTags.tsx has 'use client'). The home page's headings are Server Components, which the proxy cannot give a source.",
+        "route": "/blog",
+        "elements": [{ "id": "all-posts", "selector": "h3:text-is(\"All Posts\")", "source": "layouts/ListLayoutWithTags.tsx:94:17" }],
+        "edit": { "element": "all-posts", "text": "Every post", "file": "layouts/ListLayoutWithTags.tsx" },
+        "generated": ["app/tag-data.json"],
+        "prompt": { "page": "app/blog/page.tsx" }
+      },
+      "verified": true
+    },
+    {
+      "name": "react-hook-form-docs",
+      "$comment": "Next.js 16 pages router (src/pages), React 19: the react-hook-form.com docs site. Setup builds its MDX with contentlayer2 and its markdown copies, as the repo's own `dev` script does first; dev then runs `next dev` alone, without contentlayer's watcher. No secrets; `/` fetches its download count from api.npmjs.org at render (a failure falls back to 0, but a hang would stall the route). After setup and dev the checkout's git tree is clean.",
+      "repo": "https://github.com/react-hook-form/documentation",
+      "sha": "bc31d6f9623768b28c84e84ff3188cf5f9365d11",
+      "licence": "MIT",
+      "framework": "next-pages",
+      "packageManager": "pnpm",
+      "lockfile": "pnpm-lock.yaml",
+      "install": ["npx", "--yes", "pnpm@9.15.0", "install", "--frozen-lockfile"],
+      "setup": [["npx", "--yes", "pnpm@9.15.0", "exec", "contentlayer2", "build"], ["npx", "--yes", "pnpm@9.15.0", "run", "markdown"]],
+      "dev": ["npx", "--yes", "pnpm@9.15.0", "exec", "next", "dev", "--port", "{port}"],
+      "routes": ["/", "/get-started", "/docs/useform"],
+      "canvas": {
+        "route": "/",
+        "elements": [
+          { "id": "headline-tail", "selector": "h1 span:text-is(\"without the friction.\")", "source": "src/components/Hero.tsx:23:34" },
+          { "id": "api-docs", "selector": "a:text-is(\"API Documentation\")", "source": "src/components/Hero.tsx:31:11", "optional": true }
+        ],
+        "edit": { "element": "headline-tail", "text": "with no friction at all.", "file": "src/components/Hero.tsx" },
+        "prompt": { "page": "src/pages/index.tsx" }
+      },
+      "verified": true
+    },
+    {
+      "name": "tailwind-landing-page",
+      "$comment": "C07 HTML/CSS (#1523): one hand-written page, index.html at the repo's root, no build step and no package.json, with Tailwind 2 and jQuery from CDNs. Replaces startbootstrap-agency, whose pages are built from Pug into dist/, so a direct edit of the served HTML is not an edit of its source. `dev` is a pinned plain static server for the routes stage; the canvas stage starts inspa in the folder with no --url, so Inspa serves it and stamps each element's source from the HTML on disk, as it does for a designer. Verified 13 Dec on main 33c617e2 (local real run): routes ok, click-to-source 1/1 exact, the direct edit landed in index.html, both prompts landed in index.html.",
+      "repo": "https://github.com/tailwindtoolbox/Landing-Page",
+      "sha": "545f89eb26e0997d7cdd15fe77dda35df73e575a",
+      "licence": "MIT",
+      "framework": "html-css",
+      "packageManager": "npm",
+      "lockfile": null,
+      "install": ["npx", "--yes", "http-server@14.1.1", "--help"],
+      "dev": ["npx", "--yes", "http-server@14.1.1", "-p", "{port}", "-a", "127.0.0.1", "-c-1", "--silent"],
+      "routes": ["/"],
+      "canvas": {
+        "route": "/",
+        "elements": [{ "id": "hero", "selector": "h1:text-is(\"Main Hero Message to sell yourself!\")", "source": "index.html:76:11" }],
+        "edit": { "element": "hero", "text": "Design the real thing", "file": "index.html" }
+      },
+      "verified": true
+    },
+    {
+      "name": "shadcn-admin",
+      "$comment": "CP-3 (#1525). Vite 8 + Tailwind v4 + shadcn/ui (components.json), TanStack Router in plain SPA mode, React 19. Pinned 2026-12-11 (MIT, pnpm-lock.yaml at the sha). The token round trip (TK-1) reuses this app for its Tailwind v4 theme. Run 48858184343 (2026-12-11): install, dev and both routes ok, click-to-source 1/1 exact, but the direct edit's double-click never found the heading still (#1641, which also broke tailwind-nextjs-blog on main); a local rerun the same day got the edit started but its commit refused 409 no-token (#1615, since fixed). Run 49032695629 on main 0ec4ed98 (2026-12-12): the canvas passed, click-to-source 1/1 exact and the direct edit landed in src/features/dashboard/index.tsx; the row is red only on the nothing-selected prompt (CP-5, #1894), as every verified app's row is. Verified on that canvas pass, as forge42-base-stack was.",
+      "repo": "https://github.com/satnaing/shadcn-admin",
+      "sha": "de00d9aecf83d50a2aba9770fdf25c4811b39281",
+      "licence": "MIT",
+      "framework": "vite-react",
+      "packageManager": "pnpm",
+      "lockfile": "pnpm-lock.yaml",
+      "install": ["npx", "--yes", "pnpm@12.23.0", "install", "--frozen-lockfile"],
+      "dev": ["npx", "--yes", "pnpm@12.23.0", "exec", "vite", "--port", "{port}", "--strictPort"],
+      "routes": ["/", "/tasks"],
+      "canvas": {
+        "route": "/",
+        "elements": [{ "id": "dashboard-title", "selector": "h1:text-is(\"Dashboard\")", "source": "src/features/dashboard/index.tsx:36:11" }],
+        "edit": { "element": "dashboard-title", "text": "Overview", "file": "src/features/dashboard/index.tsx" }
+      },
+      "verified": true
+    },
+    {
+      "name": "forge42-base-stack",
+      "$comment": "CP-3 (#1525). React Router 7 framework mode (SSR through react-router-hono-server's Vite plugin), Tailwind v4, i18next. Pinned 2026-12-11 (MIT, pnpm-lock.yaml at the sha). Swapped in for remix-run/react-router-templates, which has no licence file and pins react-router to `*`. Its vite.config reads PORT and sets `server.open`; BROWSER=none stops that open. package.json's engines ask for Node >=24.3, but pnpm 10 installs it on the workflow's Node 22 all the same. Verified green in run 48858184343 (2026-12-11): installed in 6.4s, dev ready in 3.5s, / ok, click-to-source 1/1 exact, the direct edit landed in app/routes/_index.tsx.",
+      "repo": "https://github.com/forge42dev/base-stack",
+      "sha": "55395245b3655ffe2a1fe97c269c1f7fceaa85eb",
+      "licence": "MIT",
+      "framework": "react-router7",
+      "packageManager": "pnpm",
+      "lockfile": "pnpm-lock.yaml",
+      "install": ["npx", "--yes", "pnpm@10.26.2", "install", "--frozen-lockfile"],
+      "dev": ["npx", "--yes", "pnpm@10.26.2", "run", "dev"],
+      "env": { "BROWSER": "none" },
+      "routes": ["/"],
+      "canvas": {
+        "route": "/",
+        "elements": [{ "id": "stack", "selector": "h1 span:text-is(\"Stack\")", "source": "app/routes/_index.tsx:36:9" }],
+        "edit": { "element": "stack", "text": "Starter", "file": "app/routes/_index.tsx" }
+      },
+      "verified": true
+    },
+    {
+      "name": "next-app-router-playground",
+      "$comment": "CP-3 (#1525). Next 16 (16.4.0-canary.12, as the repo pins it) App Router on Turbopack (`next dev --turbopack`, Next 16's default bundler), React 19.2, Tailwind v4, Cache Components. Pinned 2026-12-11 (MIT, pnpm-lock.yaml at the sha). The canvas element is the 'Playground' heading of ui/global-nav.tsx, a 'use client' component on every page; the page bodies are Server Components (with 'use cache'), which the proxy cannot give a source. Its nav heading is on every page, so the editor asks \"Only here, or everywhere?\" before it writes, and the check answers everywhere. Green 2026-12-24.",
+      "repo": "https://github.com/vercel/next-app-router-playground",
+      "sha": "b5c0f7eaf1ed070d20aa29f435ce22a48b987684",
+      "licence": "MIT",
+      "framework": "next-app",
+      "packageManager": "pnpm",
+      "lockfile": "pnpm-lock.yaml",
+      "install": ["npx", "--yes", "pnpm@10.33.0", "install", "--frozen-lockfile"],
+      "dev": ["npx", "--yes", "pnpm@10.33.0", "exec", "next", "dev", "--turbopack", "--port", "{port}"],
+      "routes": ["/", "/error"],
+      "canvas": {
+        "route": "/",
+        "elements": [{ "id": "nav-title", "selector": "h3:text-is(\"Playground\")", "source": "ui/global-nav.tsx:28:11" }],
+        "edit": { "element": "nav-title", "text": "App Router demo", "file": "ui/global-nav.tsx" },
+        "prompt": { "page": "app/page.tsx" }
+      },
+      "verified": true
+    },
+    {
+      "name": "patternfly-seed",
+      "$comment": "webpack 5 + React 18 + React Router 7 (declarative), PatternFly components. Its dev script is `start:dev` (`start` serves the built files), it has `vite` only for vitest, and package.json names yarn while its lockfile is npm's. Pinned 2026-12-23 (MIT). PORT is read by webpack.dev.js. Its ts-loader leaves out where an element is written, which Inspa adds when it starts the app (packages/cli/src/ts-jsx-env.ts), so Inspa starts it here. One build takes over a minute, and the design needs its own.",
+      "repo": "https://github.com/patternfly/patternfly-react-seed",
+      "sha": "6fd01f5db1db56eb9083c7f8a5c996ded3234695",
+      "licence": "MIT",
+      "framework": "webpack-react",
+      "packageManager": "npm",
+      "lockfile": "package-lock.json",
+      "install": ["npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"],
+      "dev": ["npm", "run", "start:dev", "--", "--no-open"],
+      "routes": ["/", "/support"],
+      "canvas": {
+        "startedByInspa": true,
+        "route": "/",
+        "elements": [{ "id": "title", "selector": "h1:text-is(\"Dashboard Page Title!\")", "source": "src/app/Dashboard/Dashboard.tsx:6:5" }],
+        "edit": { "element": "title", "text": "Overview", "file": "src/app/Dashboard/Dashboard.tsx" }
+      },
+      "verified": true
+    },
+    {
+      "name": "bulletproof-react-vite",
+      "$comment": "One of three apps in apps/ that no workspace file declares, each with its own lockfile. Vite, React 18, React Router 7 data router whose paths are constants of another file (src/config/paths.ts) and whose pages are lazy. Its API is mocked with MSW, switched on by the values in .env.example. Pinned 2026-12-23 (MIT).",
+      "repo": "https://github.com/alan2207/bulletproof-react",
+      "sha": "9506629ed003a561c6627735480cce4994244bb4",
+      "licence": "MIT",
+      "framework": "vite-react",
+      "dir": "apps/react-vite",
+      "packageManager": "yarn",
+      "lockfile": "apps/react-vite/yarn.lock",
+      "install": ["npx", "--yes", "yarn@1.22.22", "install", "--frozen-lockfile", "--ignore-scripts"],
+      "setup": [["cp", ".env.example", ".env"]],
+      "dev": ["npx", "--yes", "yarn@1.22.22", "dev", "--port", "{port}", "--strictPort"],
+      "routes": ["/", "/auth/login"],
+      "canvas": {
+        "route": "/",
+        "elements": [{ "id": "title", "selector": "h2 span:text-is(\"Bulletproof React\")", "source": "src/app/routes/landing.tsx:27:13" }],
+        "edit": { "element": "title", "text": "A solid start", "file": "src/app/routes/landing.tsx" }
+      },
+      "verified": true
+    },
+    {
+      "name": "tailadmin",
+      "$comment": "An admin dashboard of 19 pages: Vite, React 19, React Router 7, Tailwind v4. Its chart library is one 7 MB file that every page loads at once, which left pages empty while Inspa's proxy sent it without its length. Its menu names a 404 page, which is not the page being one. Pinned 2026-12-24 (MIT).",
+      "repo": "https://github.com/TailAdmin/free-react-tailwind-admin-dashboard",
+      "sha": "619329f9e21048a4e607200d94387a41302ea1eb",
+      "licence": "MIT",
+      "framework": "vite-react",
+      "packageManager": "npm",
+      "lockfile": "package-lock.json",
+      "install": ["npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"],
+      "dev": ["npm", "run", "dev", "--", "--port", "{port}", "--strictPort"],
+      "routes": ["/", "/profile", "/signin"],
+      "canvas": {
+        "route": "/profile",
+        "elements": [{ "id": "profile", "selector": "h3:text-is(\"Profile\")", "source": "src/pages/main/profile/index.tsx:17:9" }],
+        "edit": { "element": "profile", "text": "Your account", "file": "src/pages/main/profile/index.tsx" }
+      },
+      "verified": true
+    },
+    {
+      "name": "horizon-ui-chakra",
+      "$comment": "Create React App (webpack), React 19, Chakra UI, plain JavaScript with JSX in .js files, pages declared as { layout, path } objects. Its packages disagree about React's version, so npm needs --force, and its lockfile is behind its package.json, so npm ci refuses it. Its first build is slow: pages come up empty at first and must be drawn again. Pinned 2026-12-24 (MIT).",
+      "repo": "https://github.com/horizon-ui/horizon-ui-chakra",
+      "sha": "27a99f9fb391e9da126e91cf109b3afd953fb58b",
+      "licence": "MIT",
+      "framework": "webpack-react",
+      "packageManager": "npm",
+      "lockfile": "package-lock.json",
+      "install": ["npm", "install", "--no-save", "--force", "--ignore-scripts", "--no-audit", "--no-fund"],
+      "dev": ["npm", "run", "start"],
+      "routes": ["/auth/sign-in", "/admin/default"],
+      "canvas": {
+        "startedByInspa": true,
+        "route": "/auth/sign-in",
+        "elements": [{ "id": "title", "selector": "h2:text-is(\"Sign In\")", "source": "src/views/auth/signIn/index.jsx:85:11" }],
+        "edit": { "element": "title", "text": "Welcome back", "file": "src/views/auth/signIn/index.jsx" }
+      },
+      "verified": true
+    },
+    {
+      "name": "saas-starter",
+      "$comment": "Next.js 15 with Drizzle, Postgres and Stripe, and no database or keys on this machine: Inspa stands in for all three, so this is the check that a page of such an app shows itself. The harness's own look at the routes comes before Inspa and has no database either, so /dashboard/general is the sign-in page there. Pinned 2026-12-25 (MIT).",
+      "repo": "https://github.com/nextjs/saas-starter",
+      "sha": "6e33e58b1e553a41fe22e6b941a7229a002de361",
+      "licence": "MIT",
+      "framework": "next-app",
+      "packageManager": "pnpm",
+      "lockfile": "pnpm-lock.yaml",
+      "install": ["npx", "--yes", "pnpm@9", "install", "--frozen-lockfile", "--ignore-scripts"],
+      "dev": ["npx", "--yes", "pnpm@9", "exec", "next", "dev", "--port", "{port}"],
+      "env": { "POSTGRES_URL": "postgresql://localhost:1/none", "AUTH_SECRET": "compat", "BASE_URL": "http://localhost:{port}" },
+      "routes": ["/", "/sign-in", "/dashboard/general"],
+      "canvas": {
+        "startedByInspa": true,
+        "sampleData": true,
+        "$comment": "A client component behind the app's own sign-in: it is only on the canvas when the made-up person is signed in.",
+        "route": "/dashboard/general",
+        "elements": [{ "id": "title", "selector": "h1:text-is(\"General Settings\")", "source": "app/(dashboard)/dashboard/general/page.tsx:83:7" }],
+        "edit": { "element": "title", "text": "Your settings", "file": "app/(dashboard)/dashboard/general/page.tsx" },
+        "generated": ["tsconfig.json"]
+      },
+      "verified": true
+    }
+  ]
+}

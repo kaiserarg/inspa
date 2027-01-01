@@ -1,0 +1,9 @@
+{
+  "e2e/draft-scene.spec.ts": 1,
+  "e2e/editor-connectors.spec.ts": 1,
+  "e2e/editor-frame-menu.spec.ts": 1,
+  "e2e/editor-frame-status.spec.ts": 1,
+  "e2e/editor-surfaces.spec.ts": 1,
+  "e2e/editor-token-picker.spec.ts": 2,
+  "e2e/v3-themes.spec.ts": 1
+}

@@ -1,0 +1,51 @@
+/*
+ * Windows High Contrast (#1237): inside `forced-colors: active` the browser swaps our colours for the
+ * user's system palette and drops every box-shadow. That would erase the two-tone focus ring (#777),
+ * the bevels (#774), and every state we draw with a background or shadow alone. This file puts them
+ * back with system colour keywords (Canvas, CanvasText, Highlight, HighlightText, ButtonText, GrayText),
+ * which are not literals, so the token guard (#462) leaves them alone.
+ * `!important` is deliberate: this is the last word for one media query, and the component rules it
+ * overrides (`outline: none` on rows, tabs, fields) are more specific than a shared selector can be.
+ */
+@media (forced-colors: active) {
+  /* Focus: a real outline, since box-shadow rings don't render. Inset on tight rows so it isn't clipped. */
+  :focus-visible { outline: 2px solid Highlight !important; outline-offset: 1px !important; /* allow-focus: Windows High Contrast (#1237): box-shadow rings do not render under forced colors, so focus is a real Highlight outline */ }
+  :is(.ip-layer, .ip-token, .ip-token-ref, .ip-site, .ip-audit-row, .ip-palette-input, .ip-mockbar,
+    .ip-canvas-space, .ip-page, .ip-palette-item, [role="treeitem"], [role="option"]):focus-visible {
+    outline-offset: -2px !important;
+  }
+
+  /* Pressed and selected: Highlight fill with HighlightText, the system's own "chosen" pair. */
+  [aria-pressed="true"],
+[aria-selected="true"],
+[aria-current="page"],
+[aria-current="true"] {
+    forced-color-adjust: none;
+    background: Highlight !important;
+    color: HighlightText !important;
+    border-color: Highlight !important;
+  }
+
+  /* Disabled: GrayText, not opacity alone (opacity is kept, but the colour is what reads). */
+  :disabled, [aria-disabled="true"] { color: GrayText !important; border-color: GrayText !important; }
+
+  /* Bevelled kit controls lose their shadow: a ButtonText border keeps them looking like buttons. */
+  :is(.ip-toggle, .ip-undo, .ip-options, .ip-insp-state, .ip-fs-btn, .ip-present-btn,
+    .ip-cancel, .ip-icon-btn, .ip-insp-step, .ip-insp-revert, .ip-audit-close, .ip-dv-close,
+    .ip-handoff, .ip-submit, .ip-pick, .ip-replace-apply) {
+    border: 1px solid ButtonText;
+  }
+
+  /* The live mark (#1508, #133) is painted art, which forced colours would blank: draw the frame's shape and the spiral
+     in CanvasText, the spiral in Highlight while an agent works. States must not differ by colour alone here, so they
+     differ by shape: unknown is GrayText, and failed fills the whole mark, a solid square over the frame and spiral. */
+  .ip-live::before {
+    forced-color-adjust: none; background: CanvasText;
+    -webkit-mask: url("./assets/live-mark/frame.svg") center / contain no-repeat; mask: url("./assets/live-mark/frame.svg") center / contain no-repeat;
+  }
+  .ip-live::after { forced-color-adjust: none; }
+  .ip-live:not([data-state="busy"])::after { background: CanvasText; }
+  .ip-live[data-state="busy"]::after { background: Highlight; }
+  .ip-live[data-state="unknown"]::before, .ip-live[data-state="unknown"]::after { background: GrayText; }
+  .ip-live[data-state="error"]::after { inset: 0; background: CanvasText; border-radius: 0; -webkit-mask: none; mask: none; }
+}

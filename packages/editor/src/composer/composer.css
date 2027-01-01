@@ -1,0 +1,148 @@
+/*
+ * The composer, docked at the bottom of the left panel's Chat. The look is the kit's (@inspa/kit/composer.css); this
+ * sheet sizes it to the panel. Its menus and suggestions open above it, inside the panel.
+ */
+.ed-compwrap { flex: none; margin: 0 8px 8px; }
+.ed-ccol { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.ed-ccol > * { box-sizing: border-box; max-width: 100%; }
+.ed-sugg { width: 100%; }
+.ed-sugg .ed-sdesc { color: var(--muted); }
+/* CM-11 places with thumbnails: the kit's 44 x 30 .v-tn, so the row is the menu's 38 px thumbnail row (kit menu.css),
+   not the suggestions' 32; the tile is cropped to the thumbnail, never stretched. */
+.ed-sugg .v-li:has(> .v-tn) { height: 38px; }
+.ed-sugg img.v-tn { object-fit: cover; object-position: top left; }
+/* The classic sheet (loaded beside the new editor) rings a focused textarea; the composer's field is ringed by its box. */
+.ed-comp .v-ctext textarea:is(:focus, :focus-visible) { outline: none; box-shadow: none; border: 0; }
+/* The @ list sits over the box, from its left edge. */
+.ed-cmenu { align-self: flex-start; }
+/* rail.css (Layers) also defines .v-kind as a 9 px glyph box; in the @ list it is the kind tag (composer.css), so undo the box. */
+:is(.ed-cmenu, .ed-cpop) .v-kind { width: auto; height: auto; border: 0; border-radius: 0; }
+/* Agents, models and permissions: the note sits on the right in every row, with the check after it on the one in use. */
+.ed-cmenu--agent .v-li > .v-kind { margin-left: auto; color: var(--muted); font-weight: var(--fw-regular); }
+.ed-cpop.ed-cmenu--agent .v-li > .v-kind + .v-tick { margin-left: 0; }
+/* Rows are <button>s: left-aligned, with a detail or shortcut pushed to the right edge (E10 CM-3). */
+:is(.ed-cmenu, .ed-cpop) .v-li { justify-content: flex-start; width: 100%; margin: 0; text-align: left; }
+:is(.ed-cmenu, .ed-cpop) .v-li > :last-child:not(:first-child, .ed-plus-ic + span) { margin-left: auto; }
+
+/* The + , the model and the mode: a popover over its button. */
+.ed-pop.ed-cpop { width: 300px; max-height: min(560px, calc(100vh - 120px)); border-radius: var(--r-4); background: var(--float); font-size: var(--fs-small); }
+.ed-cpop > .ed-pop-arrow { display: none; }
+.ed-cpop-in { display: flex; flex-direction: column; min-height: 0; padding: var(--pad-popover); overflow-y: auto; }
+.ed-cpop .v-gh { padding: 6px 8px 2px; }
+.ed-cpop .v-sep { margin: 4px 0; }
+.ed-cpop .v-li { border-radius: var(--r-3); }
+
+/* The +: a search field that stays, and what it finds. */
+.ed-pop.ed-plus { width: 280px; }
+.ed-plus .ed-cpop-in { overflow: hidden; }
+.ed-plus-top { display: flex; flex: none; align-items: center; gap: 2px; }
+.ed-plus-top > .ed-model-find { flex: 1; min-width: 0; }
+.ed-plus-list { min-height: 0; overflow-y: auto; }
+.ed-plus-ic { flex: none; width: 14px; height: 14px; color: var(--muted); }
+.ed-plus-name { flex: none; max-width: 65%; overflow: hidden; text-overflow: ellipsis; }
+.ed-cpop .v-li > .ed-plus-note { min-width: 0; margin-left: auto; overflow: hidden; color: var(--muted); text-overflow: ellipsis; }
+.ed-plus-go { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); }
+
+/* How much the model thinks: a word on the button, bars where there is no room for it. */
+.ed-comp .ed-effort { display: inline-flex; flex: none; color: var(--muted); }
+.ed-comp .ed-bars { display: none; width: 16px; height: 16px; }
+.ed-bars rect { fill: currentColor; opacity: 0.25; }
+.ed-bars rect[data-on] { opacity: 1; }
+.ed-comp .ed-effort[data-tight] > span { display: none; }
+.ed-comp .ed-effort[data-tight] > .ed-bars { display: block; }
+.ed-cpop .ed-effort-seg { margin: 4px; }
+.ed-cpop .ed-effort-seg button { flex: 1 1 auto; padding: 0 6px; white-space: nowrap; }
+
+/* Finding a model in a long list, or anything in the +. */
+.ed-model-find { box-sizing: border-box; width: calc(100% - 8px); height: 30px; margin: 2px 4px 4px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--r-3); background: transparent; color: var(--ink); font: var(--fw-regular) var(--fs-small) / 16px var(--sans); }
+.ed-model-find::placeholder { color: var(--muted); }
+.ed-model-find:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+/* CM-3d: words still being heard, grey until they settle into the input. */
+.ed-heard { color: var(--muted); font-size: var(--fs-small); max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The modes: each with what it means, and a check on the one picked. */
+.ed-where-row { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 7px 8px; border: 0; border-radius: var(--r-3); background: transparent; color: var(--muted); font: var(--fw-regular) var(--fs-small) / 16px var(--sans); text-align: left; cursor: default; }
+.ed-where-row[aria-checked="true"] { background: var(--fill); }
+.ed-where-row:hover { background: var(--fill-hover); }
+.ed-where-row:focus-visible { outline: none; box-shadow: var(--focus-ring-inset); }
+.ed-where-row span { flex: 1; min-width: 0; }
+.ed-where-row b { display: block; color: var(--ink); font: var(--fw-semibold) var(--fs-small) / 18px var(--sans); }
+.ed-where-row .v-tick { margin-top: 2px; color: var(--ink); }
+
+/* A chip's × (E10 CM-4): the chip's own button, 16 px, in the chip's blue; it fills on hover and rings on focus. */
+.v-chip2 .ed-chip-x { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; margin: 0 -4px 0 4px; border-radius: var(--r-1); color: inherit; cursor: default; opacity: 0.7; }
+.v-chip2 .ed-chip-x svg { width: 10px; height: 10px; }
+.v-chip2 .ed-chip-x:hover { opacity: 1; background: var(--sel-soft); }
+.v-chip2 .ed-chip-x:focus-visible { opacity: 1; box-shadow: var(--focus-ring); }
+
+.ed-comp.v-comp {
+  position: relative;
+  display: flex;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  padding: 10px;
+  border-radius: var(--r-4);
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.ed-comp.v-comp:focus-within { box-shadow: inset 0 0 0 1px var(--line-strong); }
+/* Asked for from elsewhere (Describe it): a blue ring lands on the box from outside, and stays until something is typed. */
+.ed-comp[data-asked]::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 0 2px var(--sel), 0 0 0 6px var(--sel-soft); pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .ed-comp[data-asked]::after { animation: ed-asked var(--dur-settle) var(--ease-out); }
+}
+@keyframes ed-asked { from { opacity: 0; transform: scale(1.12, 1.3); } }
+.ed-comp > .v-cbox { flex: 1 1 auto; gap: 8px; width: auto; padding: 0; background: transparent; box-shadow: none; }
+/* Room for the chips above a full field, so a long message scrolls under them. */
+.ed-comp .v-ctext { max-height: 200px; }
+.ed-comp .v-ctext textarea { flex-basis: 100%; min-height: 38px; }
+.ed-comp .v-cctl { gap: 4px; }
+.ed-comp .v-mod--agent { flex: 0 1 auto; min-width: 0; }
+.ed-comp .v-mod--agent b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font: inherit; }
+.ed-comp .v-mod svg { flex: none; }
+.ed-comp .v-cctl > .v-mod.ed-where[data-where="prototype"]:not(:active) { background: var(--component); color: var(--paper); }
+.ed-comp .v-cctl > .v-mod.ed-where[data-where="background"]:not(:active) { background: var(--ink); color: var(--on-ink); }
+.ed-comp .v-cctl > .v-mod { height: 28px; border-radius: var(--r-3); font: var(--fw-medium) var(--fs-small) / 1 var(--sans); }
+.ed-comp .v-cctl > .v-mod:not(.v-mod--open, :hover, :active) { background: var(--fill); }
+.ed-comp .v-cctl > .v-mod:not(.v-mod--open) { box-shadow: none; }
+.ed-comp .v-cctl > .v-mod:focus-visible { box-shadow: var(--focus-ring); }
+.ed-comp .v-send { width: 32px; height: 32px; border-radius: var(--r-3); }
+/* MO-CM-2: every button sinks to .97 on press and springs back on snap. */
+.ed-comp :is(.v-ib, .v-mod, .v-cib, .v-send, .v-chip2) { transition: transform var(--dur-snap) var(--spring-snap); }
+.ed-comp :is(.v-ib, .v-mod, .v-cib, .v-send, .v-chip2):active { transform: scale(0.97); transition-duration: var(--dur-1); transition-timing-function: var(--ease-out); }
+
+/* What the message is about: a soft blue chip with its name; ◇ marks a component, ✎ drawn marks. */
+.ed-comp .ed-tchip { padding: 0 8px; border-radius: var(--r-3); font: var(--fw-semibold) var(--fs-small) / 1 var(--sans); }
+.ed-comp .ed-tchip:not(:focus-visible) { box-shadow: none; }
+.ed-tchip[data-kind="component"]::before { content: "◇"; margin-right: 4px; }
+/* A file or picture that goes with the message: its small picture or a page, then its name, cut before the ×. */
+.ed-fchip { padding: 0 8px; border-radius: var(--r-3); box-shadow: none; color: var(--ink); font: var(--fw-medium) var(--fs-small) / 1 var(--sans); }
+.ed-fchip > img { flex: none; margin-left: -3px; border-radius: var(--r-1); object-fit: cover; }
+.ed-fchip > svg { flex: none; width: 14px; height: 14px; margin-left: -2px; color: var(--muted); }
+.ed-fchip[data-status="failed"] { max-width: 100%; height: auto; min-height: 24px; padding-block: 4px; color: var(--danger); line-height: 16px; }
+.ed-fchip[data-status="failed"] .ed-chip-name { white-space: normal; }
+.v-chip2 .ed-chip-x { flex: none; }
+.ed-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 16px; }
+/* MO-CM-5: a new chip crossfades in (the fade recipe); text after it follows in the same frame. */
+.ed-xfade { animation: k-fade var(--dur-fade) linear; }
+
+/*
+ * MO-CM-10 the send drop: one ink-blue drop (--sel: your intent, the selection's colour) gathers from the words, flies
+ * in an arc to the target and lands as a ring (flight.ts drives transform, opacity and clip-path on rAF).
+ */
+.ed-flight { position: fixed; z-index: 6; border-radius: var(--r-4); background: var(--sel); pointer-events: none; transform-origin: 50% 50%; }
+.ed-flight-ring { position: fixed; z-index: 6; width: 40px; height: 40px; border: 2px solid var(--sel); border-radius: 50%; opacity: 0.5; pointer-events: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ed-comp :is(.v-ib, .v-mod, .v-cib, .v-send, .v-chip2) { transition: none; }
+  .ed-comp :is(.v-ib, .v-mod, .v-cib, .v-send, .v-chip2):active { transform: none; }
+  .ed-xfade { animation: none; }
+}
+
+/* Signing in, over the message box. */
+.ed-signin { max-height: 60vh; overflow: auto; padding: 14px 14px 6px; border-radius: var(--r-4); background: var(--float); box-shadow: var(--sh-3); }
+.ed .ed-signin > .st-signin:focus { outline: none; box-shadow: none; /* allow-focus: focus is moved here by script when it opens; the section is not a control */ }
+.ed-signin .st-agent { flex-wrap: wrap; gap: 6px 10px; }
+.ed-signin .st-agent > div { flex-basis: 150px; }

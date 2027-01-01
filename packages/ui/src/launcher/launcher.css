@@ -1,0 +1,189 @@
+/* The window: a strip of tabs, and under it Home or a project's canvas. */
+.tb-window { position: fixed; inset: 0; display: flex; flex-direction: column; --tb-h: 40px; }
+.tb-bar { flex: none; display: flex; align-items: center; height: var(--tb-h); padding: 0 6px; background: var(--ground); box-shadow: inset 0 -1px 0 var(--line); color: var(--ink); font: var(--fw-regular) var(--fs-ui) / 18px var(--sans); user-select: none; }
+.tb-list { flex: 1; display: flex; align-items: center; gap: 4px; min-width: 0; }
+.tb-strip { flex: 1; display: flex; align-items: center; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.tb-tab { display: flex; align-items: center; justify-content: flex-start; gap: 6px; min-width: 0; height: 30px; min-height: 0; padding: 0 10px; border: 0; border-radius: var(--r-3); background: none; color: var(--ink-2); font: inherit; text-align: left; white-space: nowrap; }
+.tb-home { flex: none; padding: 0 12px 0 7px; font-weight: var(--fw-semibold); }
+.tb-logo { flex: none; width: 20px; height: 20px; }
+.tb-logo-ink { stroke: var(--ink); }
+.tb-logo-sel { fill: var(--ground); stroke: var(--sel); }
+[aria-selected="true"] > .tb-logo > .tb-logo-sel { fill: var(--ctl); }
+.tb-item { position: relative; flex: 0 1 auto; min-width: 104px; max-width: 220px; }
+.tb-item > .tb-tab { width: 100%; padding-right: 30px; }
+.tb-tab:hover { background: var(--fill-hover); color: var(--ink); }
+.tb-tab[aria-selected="true"], .tb-tab[aria-selected="true"]:hover { background: var(--ctl); color: var(--ink); box-shadow: var(--ctl-sh); }
+.tb-tab:focus-visible, .tb-close:focus-visible { outline: 0; box-shadow: inset 0 0 0 2px var(--sel); }
+.tb-name { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; font-weight: var(--fw-medium); }
+.tb-of { flex: 0 10 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
+.tb-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+.tb-working { --k-swirl: 14px; color: var(--ink); }
+.tb-close { position: absolute; top: 5px; right: 5px; display: grid; place-items: center; width: 20px; height: 20px; min-height: 0; padding: 0; border: 0; border-radius: var(--r-2); background: none; color: var(--muted); opacity: 0; }
+.tb-item:is(:hover, :focus-within, [data-active]) > .tb-close { opacity: 1; }
+.tb-close:hover { background: var(--fill-on); color: var(--ink); }
+.tb-end { flex: none; display: flex; gap: 2px; }
+.tb-update { flex: none; margin: 0 6px; }
+.up-notes { color: inherit; }
+.up-swirl { --k-swirl: 18px; }
+.up-bar { height: 6px; overflow: hidden; border-radius: var(--r-1); background: var(--st-track); }
+.up-bar > i { display: block; height: 100%; border-radius: inherit; background: var(--ink); transition: width 160ms linear; }
+.tb-page { flex: 1; min-height: 0; overflow: auto; background: var(--ground); }
+.tb-page[hidden] { display: none; }
+/* Every canvas keeps the window's size, in front or not. */
+.tb-frame { position: absolute; top: var(--tb-h); left: 0; width: 100%; height: calc(100% - var(--tb-h)); border: 0; background: var(--canvas); visibility: hidden; }
+.tb-frame[data-active] { visibility: visible; }
+
+/* Home and its dialogs. What Settings and Agents use too is in @inspa/kit/sheets.css (st-). */
+#root:has(.st-home) { height: 100%; background: var(--ground); }
+.st-home { min-height: 100%; background: var(--ground); color: var(--ink); font: var(--fw-regular) var(--fs-ui) / 19px var(--sans); }
+.st-home > main { padding: 28px max(24px, min(160px, 11.1vw)) 48px; }
+.st-home p { margin: 0; }
+
+.hm-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.hm-top h1 { flex: 1; }
+.hm-top .st-btn { height: 36px; }
+.hm-top .st-btn--primary { padding: 0 16px; }
+.hm-search { display: flex; align-items: center; gap: 6px; width: 286px; height: 36px; padding: 0 10px 0 8px; border-radius: var(--r-3); background: var(--fill); box-shadow: var(--st-sh); }
+.hm-search:focus-within { box-shadow: var(--focus-ring); }
+.hm-search input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; appearance: none; outline: 0; /* allow-focus: the ring is on the field around it */ }
+.hm-search input::placeholder { color: var(--ink-2); }
+
+/* A project is a box: white on the grey ground, so what is in it is plainly its own. */
+.st-home section { margin-top: 16px; padding: 14px 18px 18px; border-radius: var(--r-4); background: var(--float); box-shadow: 0 0 0 1px var(--line), var(--sh-1); }
+.hm-top + section { margin-top: 22px; }
+.hm-head { display: flex; align-items: center; gap: 10px; min-width: 0; padding-bottom: 14px; }
+.hm-head .grow { flex: 1; }
+.hm-head h2, .hm-empty h2 { margin: 0; font-size: var(--fs-heading); line-height: 23px; font-weight: var(--fw-semibold); letter-spacing: -0.01em; white-space: nowrap; }
+.hm-head .st-btn, .hm-head .st-pill { flex: none; }
+/* The end of a path tells two folders apart, so the start is what is cut. */
+.hm-path { overflow: hidden; direction: rtl; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
+.hm-empty { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 96px 0; text-align: center; }
+.hm-empty > .st-line { flex-wrap: wrap; justify-content: center; margin-top: 14px; }
+.hm-error { padding-top: 16px; }
+section[aria-busy="true"] { opacity: 0.5; pointer-events: none; }
+.v-toasts.hm-toasts { position: fixed; z-index: 2; bottom: 16px; left: 50%; align-items: center; translate: -50% 0; }
+/* Clear of the canvas's tools. */
+.v-toasts.hm-toasts--tab { bottom: 76px; }
+.st-home > .ed-confirm-scrim { position: fixed; }
+
+.hm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 196px), 1fr)); gap: 18px; }
+@media (min-width: 1280px) { .hm-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.hm-item { position: relative; display: grid; min-width: 0; }
+.hm-item > .ed-more { position: absolute; top: 8px; right: 8px; background: var(--float); box-shadow: 0 0 0 1px var(--line), var(--sh-1); }
+.hm-item > .ed-more:is(:hover, [aria-expanded="true"]) { background: linear-gradient(var(--fill-hover), var(--fill-hover)), var(--float); }
+.hm-item > .ed-more:focus-visible { box-shadow: var(--focus-ring); }
+.hm-card { display: flex; flex-direction: column; gap: 0; align-items: stretch; justify-content: flex-start; min-width: 0; padding: 0; border: 0; border-radius: var(--r-3); background: none; color: inherit; font: inherit; text-align: left; }
+.hm-card:is(:hover, :active) { background: none; }
+.hm-card:focus-visible { outline: 0; }
+.hm-pic { display: grid; place-items: center; height: 154px; margin-bottom: 9px; overflow: hidden; border-radius: var(--r-3); background: var(--canvas); box-shadow: 0 0 0 1px var(--line), var(--sh-1); }
+.hm-card:hover .hm-pic { box-shadow: 0 0 0 1px var(--line-strong), var(--sh-1); }
+.hm-card:focus-visible .hm-pic { box-shadow: var(--focus-ring); }
+.hm-pic img { width: 100%; height: 100%; object-fit: cover; object-position: top left; }
+.hm-library { width: 58px; height: 58px; fill: var(--component); }
+.hm-name { overflow: hidden; font-size: var(--fs-body); line-height: 20px; font-weight: var(--fw-semibold); text-overflow: ellipsis; white-space: nowrap; }
+.hm-line { display: flex; align-items: center; gap: 6px; font-size: var(--fs-ui); line-height: 18px; color: var(--muted); }
+.hm-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; }
+.hm-dot[data-tone="sel"] { background: var(--sel); }
+.hm-dot[data-tone="ok"] { background: var(--ok); }
+.hm-dot[data-tone="component"] { background: var(--component); }
+
+.hm-found { margin: 10px 0 0; padding: 0; list-style: none; }
+.hm-page { display: flex; align-items: center; justify-content: flex-start; gap: 8px; width: 100%; min-height: 40px; padding: 0 10px; border: 0; border-radius: var(--r-3); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.hm-page > .grow { flex: 1; }
+.hm-page b { font-weight: var(--fw-semibold); }
+.hm-page:is(:hover, [aria-selected="true"]) { background: var(--fill); }
+.hm-page:focus-visible { outline: 0; box-shadow: var(--focus-ring); }
+
+/* Open a page */
+.st-dlg.hm-find[open] { gap: 0; padding: 0; overflow: hidden; }
+.hm-find-top { display: flex; align-items: center; gap: 14px; height: 58px; padding: 0 20px; border-bottom: 1px solid var(--line); color: var(--muted); }
+.hm-find-top input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: var(--fs-heading); outline: 0; /* allow-focus: the only field, with the caret in it from the start */ }
+.hm-find-top input::placeholder { color: var(--muted); }
+.hm-find-list { display: flex; flex-direction: column; gap: 6px; max-height: calc(100vh - 300px); overflow: auto; padding: 14px 10px; }
+.hm-find-list > p { padding: 0 10px; }
+.hm-find-list [role="option"] { min-height: 44px; }
+.hm-find-foot { padding: 14px 20px; border-top: 1px solid var(--line); }
+.hm-find-foot b { font-weight: var(--fw-semibold); }
+.hm-find-foot select { max-width: 200px; }
+
+/* Opening, and what is wrong when it stops */
+.hm-steps { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.hm-steps > li { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; column-gap: 10px; align-items: center; min-height: 28px; }
+.hm-steps > li[data-state="pending"] { color: var(--muted); }
+.hm-steps > li[data-state="pending"] > .hm-mark-step { box-shadow: none; border: 1.5px dashed var(--line-strong); }
+.hm-mark-step { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--line-strong); font-size: var(--fs-small); line-height: 1; font-weight: var(--fw-semibold); }
+.hm-mark-step svg { width: 12px; height: 12px; }
+[data-state="done"] > .hm-mark-step { background: var(--ok); color: var(--paper); box-shadow: none; }
+[data-state="failed"] > .hm-mark-step { background: var(--danger); color: var(--on-danger); box-shadow: none; }
+[data-state="needs-you"] > .hm-mark-step { background: var(--note); color: var(--on-note); box-shadow: none; }
+[data-state="running"] > .hm-mark-step { box-shadow: none; }
+.hm-step { grid-column: 2 / -1; display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 4px 0 10px; }
+.hm-step:empty { display: none; }
+.hm-log { max-height: 190px; margin: 0; padding: 9px 12px; overflow: auto; border-radius: var(--r-3); box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--muted); font: var(--fs-small) / 19px var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.hm-log:focus-visible { outline: 0; box-shadow: var(--focus-ring); }
+.hm-stopped { display: flex; flex-direction: column; gap: 12px; }
+.hm-stopped > p:empty { display: none; }
+.hm-ways { flex-wrap: wrap; }
+.hm-running { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 8px; align-items: end; padding-top: 16px; border-top: 1px solid var(--line); }
+.hm-running > p { grid-column: 1 / -1; }
+.hm-running .st-btn, .hm-running .st-in { height: 34px; }
+.hm-cx-head { position: sticky; z-index: 1; top: calc(-1 * var(--cx-pad)); --cx-pad: 24px; display: flex; align-items: center; gap: 8px; margin: calc(-1 * var(--cx-pad)) calc(-1 * var(--cx-pad)) -16px; padding: var(--cx-pad) var(--cx-pad) 10px; background: inherit; }
+.hm-cx-head h2 { flex: 1; min-width: 0; }
+.hm-foot .grow { flex: 1; }
+.hm-folder { display: flex; flex-direction: column; gap: 16px; }
+
+/* New project */
+.np { display: flex; flex-direction: column; gap: 16px; }
+.np fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.np legend { padding: 0 0 5px; font-size: var(--fs-small); font-weight: var(--fw-semibold); }
+.np .st-lab > .st-seg { font-weight: var(--fw-regular); }
+.np-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.np-ways { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.np-libs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.np-pane { display: flex; flex-direction: column; gap: 12px; min-height: 250px; }
+.np-pane[data-way="custom"] { min-height: 0; }
+.st-pick { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 2px; min-width: 0; padding: 12px 14px; border: 0; border-radius: var(--r-4); background: var(--fill); color: inherit; font: inherit; text-align: left; box-shadow: var(--st-sh, none); }
+.st-pick:is(:hover, :active) { background: var(--fill-hover); }
+.st-pick[aria-pressed="true"] { background: var(--fill); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.st-pick b { font-weight: var(--fw-semibold); }
+.np-lib { position: relative; display: flex; }
+.np-lib > .st-pick { flex: 1; }
+.np-lib > .st-pick > svg { margin-bottom: 8px; }
+/* Beside the logo, over the card: a link can't be inside its button. */
+.np-lib > a { position: absolute; top: 8px; right: 8px; display: flex; align-items: center; gap: 4px; height: 26px; padding: 0 6px; border-radius: var(--r-2); color: var(--muted); font-size: var(--fs-small); text-decoration: none; }
+.np-lib > a:hover { background: var(--fill-hover); color: var(--ink); }
+.np-lib > a svg { width: 11px; height: 11px; color: currentColor; }
+.st-pick.np-project { flex-direction: row; justify-content: flex-start; gap: 12px; }
+.np-project img { flex: none; width: 60px; height: 40px; border-radius: var(--r-2); box-shadow: 0 0 0 1px var(--line); object-fit: cover; object-position: top left; }
+.np-project > span { display: flex; flex-direction: column; min-width: 0; }
+.np-own { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 26px; align-items: start; }
+.np-look { display: flex; flex-direction: column; gap: 14px; }
+.np-colors { display: flex; gap: 12px; padding: 4px; }
+.np-colors button { width: 26px; height: 26px; min-height: 0; padding: 0; border: 0; border-radius: 50%; }
+.np-colors button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--raised), 0 0 0 4px var(--ink); }
+.np-colors button:focus-visible { outline: 2px solid var(--sel); outline-offset: 5px; }
+.np-foot { padding-top: 14px; border-top: 1px solid var(--line); }
+.np-foot .grow { flex: 1; }
+/* The new app as a wireframe: dashed outlines and grey bars where words and pictures go. Only what is picked here is
+   drawn for real: the main colour, the corners and the lettering. */
+.np-wire { display: flex; flex-direction: column; gap: 8px; margin: 0; }
+.np-wire > figcaption { font-size: var(--fs-small); line-height: 17px; font-weight: var(--fw-semibold); }
+.np-wf { display: flex; flex-direction: column; gap: 14px; padding: 12px 16px 16px; border: 1.5px dashed var(--np-edge); border-radius: var(--r-3); color: var(--muted); pointer-events: none; user-select: none;
+  --np-edge: color-mix(in srgb, var(--muted) 55%, transparent); --np-bar: color-mix(in srgb, var(--muted) 30%, transparent); }
+.np-wf i { flex: none; display: block; width: var(--w, 100%); height: 7px; border-radius: var(--r-pill); background: var(--np-bar); }
+.np-wf-row { display: flex; align-items: center; gap: 10px; }
+.np-wf-row > .grow { flex: 1; }
+.np-wf-nav { margin: 0 -16px; padding: 0 16px 12px; border-bottom: 1.5px dashed var(--np-edge); }
+.np-wf-nav i:first-child { width: 14px; height: 14px; }
+.np-wf-name { font: var(--fw-semibold) var(--fs-heading) / 22px var(--np-font); color: var(--ink-2); }
+.np-wf-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.np-wf-card { display: flex; flex-direction: column; gap: 7px; padding: 8px; border: 1.5px dashed var(--np-edge); border-radius: var(--np-radius); }
+/* A picture's place: a crossed box. */
+.np-wf-pic { height: 34px; border-radius: calc(var(--np-radius) / 2);
+  background: linear-gradient(to top right, transparent calc(50% - 0.75px), var(--np-edge) calc(50% - 0.75px) calc(50% + 0.75px), transparent calc(50% + 0.75px)),
+    linear-gradient(to bottom right, transparent calc(50% - 0.75px), var(--np-edge) calc(50% - 0.75px) calc(50% + 0.75px), transparent calc(50% + 0.75px)), var(--np-bar); }
+.np-wf-btn { display: flex; align-items: center; justify-content: center; width: 84px; height: 28px; border: 1.5px dashed var(--np-edge); border-radius: var(--np-radius); }
+.np-wf-btn--main { border-color: transparent; background: var(--np-color); --np-bar: color-mix(in srgb, var(--white) 75%, transparent); }
+.hm-signin { display: flex; align-items: center; gap: 16px; margin-top: 20px; padding: 10px 10px 10px 16px; border-radius: var(--r-4); box-shadow: inset 0 0 0 1px var(--line); }
+.hm-signin p { flex: 1; min-width: 0; }
+.hm-signin b { font-weight: var(--fw-semibold); }

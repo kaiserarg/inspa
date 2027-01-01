@@ -1,0 +1,220 @@
+/**
+ * The overlay store (master doc › E06 Overlay, OV-1 to OV-4, OV-14): per person and per window, never synced. It holds
+ * the hovered element, the selected elements (each by frame and source location, so a selection can be found again
+ * after a hot reload), and whether Interact mode is on. It is its own store, not the view store: the frame selection
+ * stays in `view.selected`, and selecting an element selects its frame there too.
+ */
+import { createContext, useContext } from "react";
+import { useStore } from "zustand";
+import { createStore, type StoreApi } from "zustand/vanilla";
+import { calledOf } from "../inspector/context.js";
+import type { ViewStore } from "../view.js";
+import { ON_EVERY_SCREEN } from "./shell.js";
+
+/** An element on a frame, in the frame's viewport CSS px. */
+export interface ElementRef {
+  frameId: string;
+  /** Its `data-inspa-src`: where it is written. */
+  src: string;
+  /** Which of the elements written at `src` it is (list items share a source), in document order. */
+  nth: number;
+  box: { x: number; y: number; width: number; height: number };
+  /** As the code names it: the component for an instance, else the tag. */
+  name: string;
+  isComponent: boolean;
+  /** What people call it, when the component's name doesn't say (a TooltipTrigger that is a link: "Link"). */
+  label?: string;
+  /** Its `data-inspa-usage`, when the page stamps one: where the instance is used (IN-5 Props reads it). */
+  usage?: string;
+  /**
+   * Which use of its component it is in, for an element anywhere inside one: where that is written, then where the
+   * component written around it is used, outwards.
+   */
+  sites?: readonly string[];
+  /** SR-4: part of the app's shell, drawn on every screen (reached by ⌘-click): the chip says "on every screen". */
+  shared?: boolean;
+  /** #1413 (C07): a shared section of an HTML/CSS project (`site-header`): the chip reads `<site-header>`. */
+  section?: string;
+}
+
+/** Active "All like this" bloom (V3-03 Stage 3, ⌘⇧A / "Like this · n"): rings all matches while keeping one primary selection. */
+export interface LikeAll {
+  frameId: string;
+  src: string;
+  usage?: string;
+  count: number;
+}
+
+export interface OverlayData {
+  hover: ElementRef | null;
+  /** The selected elements, the first one primary. */
+  selection: readonly ElementRef[];
+  /** OV-14: the frames take clicks, typing and scrolling. */
+  interact: boolean;
+  /** Each live frame's last `inspa:page-srcs` (every `data-inspa-src` on its page), by frame id: Used on reads it (IN-11). */
+  srcs: Readonly<Record<string, readonly string[]>>;
+  /**
+   * SR-3 (#1140): where each live frame landed, by frame id: the path its app last reported (`inspa:route` after a
+   * client-side navigation, `inspa:ready` after a load). Differs from the screen's route after Interact or a redirect.
+   */
+  landed: Readonly<Record<string, string>>;
+  /** Whether each frame's page is light or dark to look at, by frame id: what is drawn over it has to be seen. */
+  grounds: Readonly<Record<string, "light" | "dark">>;
+  /** OV-2: the selected element whose size can't be set (inline, contents, none), as `elementKey`: no handles on it. */
+  unsized: string | null;
+  /** Counts the code changes the selected frame's page has shown (an edit, an undo): what reads the selection's source reads it again. */
+  rev: number;
+  /** V3-03 All like this: rings bloom across every match while the primary ring holds one element. */
+  likeAll: LikeAll | null;
+}
+
+export interface OverlayState extends OverlayData {
+  setHover: (e: ElementRef | null) => void;
+  /** Selects `e` alone, or adds or removes it with `add` (⇧-click); null clears. Selects `e`'s frame in the view. */
+  select: (e: ElementRef | null, add?: boolean) => void;
+  /** Replaces the selection (⌘⇧A). `followed`: the same elements, found again after a reload. */
+  setSelection: (els: readonly ElementRef[], followed?: boolean) => void;
+  /** Counts the times something was picked. Elements followed through a reload don't count, though their lines can move. */
+  picks: number;
+  setInteract: (on: boolean) => void;
+  setLikeAll: (like: LikeAll | null) => void;
+}
+
+export type OverlayStore = StoreApi<OverlayState>;
+
+/** One element's key: its frame, its source and which of the elements written there it is. */
+export const elementKey = (e: Pick<ElementRef, "frameId" | "src" | "nth">): string => `${e.frameId}|${e.src}|${e.nth}`;
+
+export function sameElement(a: ElementRef, b: ElementRef): boolean {
+  return a.frameId === b.frameId && a.src === b.src && a.nth === b.nth;
+}
+
+/**
+ * The overlay store of one editor window, joined to its view store: an element's frame is selected with it, and
+ * when the view's frame selection moves elsewhere (a press on another frame, the empty canvas, Escape) the element
+ * selection goes with it.
+ */
+export function createOverlayStore(view: ViewStore): OverlayStore {
+  const store = createStore<OverlayState>((set, get) => ({
+    hover: null,
+    selection: [],
+    interact: false,
+    srcs: {},
+    landed: {},
+    grounds: {},
+    unsized: null,
+    rev: 0,
+    likeAll: null,
+    picks: 0,
+    setHover: (e) => set((s) => (s.hover === e || (s.hover && e && sameElement(s.hover, e) && s.hover.box === e.box) ? s : { hover: e })),
+    select: (e, add = false) => {
+      if (!e) {
+        if (get().selection.length || get().likeAll) set((s) => ({ selection: [], likeAll: null, picks: s.picks + 1 }));
+        return;
+      }
+      const cur = get().selection;
+      let next: readonly ElementRef[];
+      // A multi-selection stays on one frame: ⇧-click on another frame starts again there.
+      if (add && cur.length && cur[0]!.frameId === e.frameId) {
+        next = cur.some((c) => sameElement(c, e)) ? cur.filter((c) => !sameElement(c, e)) : [...cur, e];
+      } else next = [e];
+      set((s) => ({ selection: next, likeAll: null, picks: s.picks + 1 }));
+      if (next.length) view.getState().select(e.frameId);
+    },
+    setSelection: (els, followed = false) => {
+      set((s) => ({ selection: els, likeAll: null, picks: s.picks + (followed ? 0 : 1) }));
+      if (els.length) view.getState().select(els[0]!.frameId);
+    },
+    setInteract: (on) => set((s) => (s.interact === on ? s : { interact: on, hover: on ? null : s.hover, likeAll: on ? null : s.likeAll })),
+    setLikeAll: (likeAll) => set({ likeAll }),
+  }));
+  view.subscribe((v, prev) => {
+    if (v.selected === prev.selected) return;
+    const sel = store.getState().selection;
+    if (sel.length && sel[0]!.frameId !== v.selected) store.setState({ selection: [], likeAll: null });
+  });
+  return store;
+}
+
+export const OverlayContext = createContext<OverlayStore | null>(null);
+
+/** A slice of the overlay store, for chrome under `<OverlayLayer>` (the chip, the banner). */
+export function useOverlay<U>(selector: (s: OverlayState) => U): U {
+  const store = useContext(OverlayContext);
+  if (!store) throw new Error("@inspa/editor: no <OverlayLayer> above this component");
+  return useStore(store, selector);
+}
+
+/** SR-4: a shell element's chip, "Sidebar · on every screen", so a global edit is a choice. */
+export function sharedName(name: string): string {
+  return `${name} · ${ON_EVERY_SCREEN}`;
+}
+
+/** The chip's words: "StatusPill" for a component, "Button" for an element, "StatusPill · 2" for like-this, "2 elements" for multi, "Sidebar · on every screen" for the shell (SR-4). */
+export function chipText(sel: readonly ElementRef[], likeCount = 0): string {
+  const first = sel[0];
+  if (!first) return "";
+  const name = calledOf(first);
+  // V3-03 (#1191 AC2): a multi-selection's tab counts its layers, "2 elements".
+  if (sel.length > 1) return `${sel.length} elements`;
+  if (likeCount > 1) return `${name} · ${likeCount > 40 ? "40+" : likeCount}`;
+  if (first.section) return `<${first.section}>`;
+  // SR-4 (master doc › PM-Specs-SR): a shell element's tab reads "Sidebar · on every screen".
+  return first.shared ? sharedName(name) : name;
+}
+
+/**
+ * SY-2: what a screen reader hears when the selection changes ("StatusPill, component, on Invoices, md, light. 3 like
+ * this."). `likeThis` is how many elements on the frame are written where the primary is (what ⌘⇧A selects, itself
+ * included); it is said only when there are others. `frame` is the frame's size and theme (announce.ts `frameWords`),
+ * said after its name.
+ */
+export function announceText(sel: readonly ElementRef[], frameName: string | undefined, likeThis = 0, frame: readonly string[] = []): string {
+  const first = sel[0];
+  if (!first) return "Selection cleared";
+  const what = first.isComponent ? `${first.name}, component` : calledOf(first);
+  const on = frameName ? `, on ${[frameName, ...frame].join(", ")}` : "";
+  const base = sel.length > 1 ? `${sel.length} selected: ${what}${on}` : `${what}${on}`;
+  return likeThis > 1 ? `${base}. ${likeThis} like this.` : base;
+}
+
+const handled = new WeakSet<Event>();
+
+/** The overlay took this press (it selected an element): the canvas leaves it alone. */
+export function markHandled(e: Event): void {
+  handled.add(e);
+}
+
+export function overlayHandled(e: Event): boolean {
+  return handled.has(e);
+}
+
+/** SR-3: the app path a frame's `inspa:route` / `inspa:ready` url names (its pathname and query), or null. */
+export function landedPath(url: unknown): string | null {
+  if (typeof url !== "string" || !url) return null;
+  try {
+    const u = new URL(url, "http://frame.invalid");
+    return `${u.pathname}${u.search}`;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * SR-3: `landed` without frame `id`'s entry (the same object when it has none). A landed path belongs to the page that
+ * reported it: when a frame's page changes (its bridge is rebuilt for a new src, or closed) the old one is forgotten, or
+ * a fresh canvas's first "Home /" frame, which lands on /invoices, would read "→ /invoices" once it becomes /customers.
+ */
+export function forgetLanded(landed: Readonly<Record<string, string>>, id: string): Readonly<Record<string, string>> {
+  if (!(id in landed)) return landed;
+  const { [id]: _gone, ...rest } = landed;
+  return rest;
+}
+
+/** SR-3: the frame's landed path when it differs from the screen's route (a trailing slash is the same page). */
+export function driftOf(route: string | undefined, landed: string | undefined): string | null {
+  if (!route || !landed) return null;
+  const norm = (p: string) => (p.length > 1 ? p.replace(/\/+$/, "") : p);
+  const path = landed.split("?")[0]!;
+  return norm(path) === norm(route.split("?")[0]!) ? null : path;
+}

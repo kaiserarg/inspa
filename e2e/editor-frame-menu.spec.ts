@@ -1,0 +1,297 @@
+// Playwright project `editor-frame-menu` (derived from this file, see e2e/projects.mjs): the frame menu (#560 FR-11;
+// master doc › E04 Frames) on examples/ledgerly, behind ?editor=2, INSPA_AGENT=fake:
+//   1. hovering a header shows ⋯; right-clicking the header opens the same menu; Esc closes it and focus returns to ⋯;
+//      zoomed out until the header drops its menu chip (under 260 px of frame on screen), a right-click still opens it;
+//   2. Copy URL puts the frame's URL on the clipboard;
+//   3. Reload reloads only that frame; Interact (I) selects that frame and turns Interact mode on (OV-14), V turns it off;
+//   4. an explore draft (FR-19) shows the Explore badge and is listed by Screens › Explore; `git status` doesn't hold it.
+//      Its frame menu offers Make it real in Drafts and on a page; in Drafts writes inspa/drafts/<name>/, and the
+//      explore frame and its Explore row are gone, and a Draft frame of inspa/drafts/plans/A.tsx is where it was (it
+//      survives a reload), and another explore draft's frame is not reloaded by it. Undo brings the explore draft back
+//      and takes the Draft frame off the canvas.
+import type { ChildProcess } from "node:child_process";
+import { existsSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { expect, test, type Page } from "@playwright/test";
+import { git, designDir, killTree, makeDemoCopy, removeDir, seedWorkspace, startInspa } from "./helpers";
+
+const WORKSPACE = {
+  schemaVersion: 2,
+  screens: [
+    {
+      id: "s1",
+      route: "/dashboard",
+      label: "Dashboard",
+      viewport: "desktop",
+      x: 0,
+      y: 0,
+      w: 1280,
+      h: 800,
+    },
+    {
+      id: "s2",
+      route: "/invoices",
+      label: "Invoices",
+      viewport: "desktop",
+      x: 1440,
+      y: 0,
+      w: 1280,
+      h: 800,
+    },
+  ],
+};
+
+let app = "";
+let inspa: ChildProcess | undefined;
+let baseUrl = "";
+
+test.beforeAll(async () => {
+  test.setTimeout(120_000);
+  app = makeDemoCopy(".e2e-editor-frame-menu-");
+  seedWorkspace(app, WORKSPACE);
+  const started = await startInspa(app);
+  inspa = started.child;
+  baseUrl = started.url;
+});
+
+test.afterAll(async () => {
+  if (inspa) await killTree(inspa);
+  if (app) await removeDir(app);
+  expect(app && existsSync(app), `demo copy ${app} should be removed`).toBeFalsy();
+});
+
+const frame = (page: Page, id: string) => page.locator(`[data-frame="${id}"]`);
+const header = (page: Page, id: string) => frame(page, id).getByTestId("editor-frame-header");
+const more = (page: Page, id: string) => frame(page, id).getByTestId("editor-frame-menu-chip");
+const menu = (page: Page) => page.getByTestId("editor-frame-menu");
+const items = (page: Page) =>
+  menu(page)
+    .locator('[role="menuitem"]')
+    .evaluateAll((els) => els.map((el) => el.getAttribute("data-item")));
+
+async function open(page: Page) {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto(new URL("/?editor=2", baseUrl).toString());
+  await expect(page.getByTestId("editor-frame")).toHaveCount(2, {
+    timeout: 30_000,
+  });
+  await page.keyboard.press("Shift+!");
+  await expect(page.getByTestId("editor-canvas")).not.toHaveAttribute("data-flying", "");
+}
+
+/** Marks the app's window inside frame `id`, so a reload (a fresh window) shows as the mark being gone. */
+async function mark(page: Page, id: string) {
+  const f = await frame(page, id).locator("iframe").elementHandle();
+  const win = await f!.contentFrame();
+  await expect.poll(() => win!.evaluate(() => document.readyState), { timeout: 30_000 }).toBe("complete");
+  await win!.evaluate(() => ((window as unknown as { __mark: number }).__mark = 1));
+}
+async function marked(page: Page, id: string) {
+  const f = await frame(page, id).locator("iframe").elementHandle();
+  const win = await f!.contentFrame();
+  try {
+    return await win!.evaluate(() => (window as unknown as { __mark?: number }).__mark === 1);
+  } catch {
+    return false; // mid-navigation
+  }
+}
+
+test("hovering a header shows ⋯; right-click opens the same menu; Esc closes it and focus goes back to ⋯", async ({ page }) => {
+  await open(page);
+  // ⋯ is there but invisible until the header is hovered.
+  await page.mouse.move(5, 895);
+  await expect(more(page, "s2")).toHaveCSS("opacity", "0");
+  await header(page, "s2").hover();
+  await expect(more(page, "s2")).toHaveCSS("opacity", "1");
+
+  await more(page, "s2").click();
+  await expect(menu(page)).toBeVisible();
+  await expect(menu(page)).toHaveAttribute("aria-label", "Invoices menu");
+  const fromChip = await items(page);
+  expect(fromChip).toEqual(expect.arrayContaining(["copyUrl", "reload", "remove"]));
+  await page.keyboard.press("Escape");
+  await expect(menu(page)).toHaveCount(0);
+  await expect(more(page, "s2")).toBeFocused();
+
+  // Right-click on the header opens the same menu, at the pointer.
+  const h = await header(page, "s2").boundingBox();
+  await header(page, "s2").click({
+    button: "right",
+    position: { x: 8, y: h!.height / 2 },
+  });
+  await expect(menu(page)).toBeVisible();
+  expect(await items(page)).toEqual(fromChip);
+  const m = await menu(page).boundingBox();
+  expect(Math.abs(m!.x - (h!.x + 8))).toBeLessThan(24);
+  await page.keyboard.press("Escape");
+  await expect(menu(page)).toHaveCount(0);
+  await expect(more(page, "s2")).toBeFocused();
+});
+
+test("right-click on a header opens the frame menu where the header hides ⋯ (under 260 px on screen)", async ({ page }) => {
+  await open(page);
+  // Zoom out (a pinch, in small steps) until the frame is under 260 px on screen: its header keeps the state chip only
+  // and drops ⋯ (FR-2). (Under 15% zoom the headers go altogether: SH-3's blocks carry the name.)
+  const vp = page.viewportSize()!;
+  await page.mouse.move(vp.width / 2, vp.height / 2);
+  for (let i = 0; i < 200 && !(await header(page, "s2").getAttribute("data-mode"))?.endsWith("state"); i++) {
+    await page.keyboard.down("Control");
+    await page.mouse.wheel(0, 8);
+    await page.keyboard.up("Control");
+  }
+  await expect(header(page, "s2")).toHaveAttribute("data-mode", /state$/);
+  await expect(more(page, "s2")).toHaveCount(0);
+
+  const h = await header(page, "s2").boundingBox();
+  await header(page, "s2").click({ button: "right", position: { x: 4, y: h!.height / 2 } });
+  await expect(menu(page)).toBeVisible();
+  await expect(menu(page)).toHaveAttribute("aria-label", "Invoices menu");
+  expect(await items(page)).toEqual(expect.arrayContaining(["copyUrl", "reload", "remove"]));
+  const m = await menu(page).boundingBox();
+  expect(Math.abs(m!.x - (h!.x + 4))).toBeLessThan(24);
+  // It is the only menu: the canvas's own right-click menu stays shut.
+  await expect(page.locator('[role="menu"]')).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(menu(page)).toHaveCount(0);
+});
+
+test("Copy URL puts the frame's URL on the clipboard", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await open(page);
+  const src = await frame(page, "s2").locator("iframe").getAttribute("src");
+  expect(src).toContain("/invoices");
+  await header(page, "s2").hover();
+  await more(page, "s2").click();
+  await menu(page).locator('[data-item="copyUrl"]').click();
+  await expect(menu(page)).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(src);
+});
+
+test("Reload reloads only that frame", async ({ page }) => {
+  await open(page);
+  await mark(page, "s1");
+  await mark(page, "s2");
+  expect(await marked(page, "s1")).toBe(true);
+  expect(await marked(page, "s2")).toBe(true);
+  await header(page, "s2").hover();
+  await more(page, "s2").click();
+  await menu(page).locator('[data-item="reload"]').click();
+  await expect(menu(page)).toHaveCount(0);
+  // Invoices is a fresh window (the mark is gone, and the app is back); Dashboard kept its window.
+  await expect.poll(() => marked(page, "s2"), { timeout: 30_000 }).toBe(false);
+  await expect(frame(page, "s2").frameLocator("iframe").getByRole("heading", { name: "Invoices" }).first()).toBeVisible({ timeout: 30_000 });
+  expect(await marked(page, "s1")).toBe(true);
+  await expect(page.getByTestId("editor-frame")).toHaveCount(2);
+});
+
+test("⌘R reloads only the selected frame, not its neighbour or the editor", async ({ page }) => {
+  await open(page);
+  await mark(page, "s1");
+  await mark(page, "s2");
+  await page.evaluate(() => ((window as unknown as { __editor: number }).__editor = 1));
+  await header(page, "s2").hover();
+  await more(page, "s2").click();
+  await expect(menu(page).locator('[data-item="reload"]')).toContainText(/⌘R|Ctrl\+R/);
+  await page.keyboard.press("Escape");
+  // Select the frame on its name (the header's middle can be a chip, which opens its own menu instead).
+  const h = await header(page, "s2").boundingBox();
+  await header(page, "s2").click({ position: { x: 8, y: h!.height / 2 } });
+  await expect(frame(page, "s2")).toHaveAttribute("data-selected", "");
+  await page.locator("body").focus();
+  // The editor takes the key (so the browser never reloads the editor): a later listener sees it prevented.
+  await page.evaluate(() =>
+    window.addEventListener("keydown", (e) => {
+      if (e.code === "KeyR") (window as unknown as { __prevented?: boolean }).__prevented = e.defaultPrevented;
+    }),
+  );
+  await page.keyboard.press("ControlOrMeta+r");
+  expect(await page.evaluate(() => (window as unknown as { __prevented?: boolean }).__prevented)).toBe(true);
+  await expect.poll(() => marked(page, "s2"), { timeout: 30_000 }).toBe(false);
+  await expect(frame(page, "s2").frameLocator("iframe").getByRole("heading", { name: "Invoices" }).first()).toBeVisible({ timeout: 30_000 });
+  expect(await marked(page, "s1")).toBe(true);
+  expect(await page.evaluate(() => (window as unknown as { __editor?: number }).__editor)).toBe(1);
+});
+
+const status = (dir: string) => git(dir, "status", "--porcelain", "--untracked-files=all");
+test("an explore draft: Pages lists it, Make it real in Drafts makes it a page", async ({ page, request }, info) => {
+  test.setTimeout(120_000);
+  const before = status(app);
+  const made = await request.post(new URL("/api/explore-drafts", baseUrl).toString(), {
+    headers: { origin: new URL(baseUrl).origin },
+    data: {
+      name: "plans",
+      intent: { asked: "Plans page" },
+      files: { "A.tsx": "export default function PlansDraft() { return <main>Plans</main>; }\n" },
+    },
+  });
+  expect(made.status(), await made.text()).toBe(200);
+  // A second one stays an explore draft throughout: Make it real on plans must not reload it.
+  const other = await request.post(new URL("/api/explore-drafts", baseUrl).toString(), {
+    headers: { origin: new URL(baseUrl).origin },
+    data: {
+      name: "pricing",
+      intent: { asked: "Pricing page" },
+      files: { "A.tsx": "export default function PricingDraft() { return <main>Pricing</main>; }\n" },
+    },
+  });
+  expect(other.status(), await other.text()).toBe(200);
+  // An explore draft lives outside the files until Make it real (E15).
+  expect(status(app)).toBe(before);
+
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto(new URL("/?editor=2", baseUrl).toString());
+  const draft = frame(page, "explore:plans");
+  await expect(draft).toHaveCount(1, { timeout: 30_000 });
+
+  await page.getByTestId("rail-pages").click();
+  const panel = page.getByTestId("editor-panel");
+  await expect(panel.getByTestId("screens-row").filter({ hasText: "plans" })).toHaveCount(1);
+  await info.attach("explore-filter.png", { body: await page.screenshot(), contentType: "image/png" });
+
+  // The frame menu offers both places, with no git words.
+  await page.getByTestId("rail-chat").click();
+  await expect(panel.getByTestId("screens-row")).toHaveCount(0);
+  await draft.scrollIntoViewIfNeeded();
+  await draft.getByTestId("editor-frame-header").click({ button: "right", position: { x: 8, y: 10 } });
+  await expect(menu(page)).toBeVisible();
+  const real = menu(page).locator('[data-item="makeReal"]');
+  await expect(real).toHaveText("Make it real in Drafts");
+  await expect(menu(page).locator('[data-item="makeRealPage"]')).toHaveText("Make it real on a page");
+  await info.attach("explore-menu.png", { body: await page.screenshot(), contentType: "image/png" });
+  await expect(frame(page, "explore:pricing").locator("iframe")).toHaveCount(1, { timeout: 30_000 });
+  await mark(page, "explore:pricing");
+  await real.click();
+
+  // It lands in inspa/drafts/plans/ and leaves the explore row.
+  // Poll for the file, not the folder: the write is atomic (a temp file, then a rename), so plans/ exists a moment
+  // before A.tsx does (#1315).
+  const plans = () => join(designDir(app), "inspa", "drafts", "plans");
+  await expect.poll(() => (existsSync(plans()) ? readdirSync(plans()) : []), { timeout: 30_000 }).toContain("A.tsx");
+  await expect(draft).toHaveCount(0, { timeout: 30_000 });
+  // It is a draft frame now, where the explore frame was: its file in the header (no Draft chip, E16).
+  const drafted = page.getByTestId("editor-frame").filter({ has: page.getByTestId("editor-frame-file").filter({ hasText: "inspa/drafts/plans/A.tsx" }) });
+  await expect(drafted).toHaveCount(1, { timeout: 30_000 });
+  await expect(drafted.getByTestId("editor-frame-draft")).toHaveCount(0);
+  await expect(drafted.getByTestId("editor-frame-explore")).toHaveCount(0);
+  await expect(drafted.locator("iframe")).toHaveAttribute("src", /\/__inspa\/proto\/plans/);
+  await info.attach("explore-draft-frame.png", { body: await page.screenshot(), contentType: "image/png" });
+  // The other explore draft's frame stayed mounted: its app was not reloaded.
+  await page.waitForTimeout(1000);
+  expect(await marked(page, "explore:pricing")).toBe(true);
+  // It stays on the canvas: the layout holds it.
+  await page.reload();
+  await expect(drafted).toHaveCount(1, { timeout: 30_000 });
+  await page.getByTestId("rail-pages").click();
+  await expect(panel.getByTestId("screens-row").first()).toBeVisible();
+  await expect(panel.locator('[data-testid="screens-row"][data-frame-id="explore:plans"]')).toHaveCount(0);
+  await info.attach("explore-made-real.png", { body: await page.screenshot(), contentType: "image/png" });
+  // Undo takes the step back: the explore draft returns and the Draft frame leaves the canvas (nothing points at a
+  // folder that is gone). History's Undo is this same call.
+  const undo = await request.post(new URL("/api/session/undo", baseUrl).toString(), { headers: { origin: new URL(baseUrl).origin }, data: {} });
+  expect(undo.status(), await undo.text()).toBe(200);
+  expect(existsSync(plans())).toBe(false);
+  await page.reload();
+  await expect(draft).toHaveCount(1, { timeout: 30_000 });
+  await expect(page.locator('[data-testid="editor-frame"][aria-label$="/__inspa/proto/plans"]')).toHaveCount(0);
+  await expect(drafted).toHaveCount(0);
+});

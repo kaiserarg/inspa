@@ -1,0 +1,18 @@
+/* The open page's state menu: the kit's .v-menu with .v-tn thumbnails (@inspa/kit/menu.css). Tokens only. */
+img.v-tn { object-fit: cover; object-position: top left; }
+
+/* A pinned row's delete button shows on the row being pointed at. */
+.ed-state-delete { width: 24px; height: 24px; min-height: 0; margin: -2px 0 -2px auto; padding: 0; border: 0; border-radius: var(--r-2); background: transparent; color: var(--muted); opacity: 0; }
+.ed-state-delete svg { width: 14px; height: 14px; }
+.v-li:is(:hover, :focus-within, :focus) > .ed-state-delete { opacity: 1; }
+.ed-state-delete:is(:hover, :focus-visible) { background: var(--fill); color: var(--danger); }
+
+/* A new state, made in the same menu. */
+.ed-state-wait { margin: 0; padding: 6px 8px; color: var(--muted); font-size: var(--fs-small); }
+.ed-newstate { display: flex; flex-direction: column; gap: 8px; box-sizing: border-box; width: 238px; padding: 6px; }
+.ed-newstate :is(.ip-kit-input, label + .ip-kit-btn, .ip-kit-btn + .ip-kit-btn) { box-sizing: border-box; width: 100%; }
+.ed-newstate-m > .ip-kit-btn.ip-kit-btn { width: auto; }
+.ed-newstate label { display: flex; flex-direction: column; gap: 8px; font: var(--fw-medium) var(--fs-ui) / 18px var(--sans); }
+.ed-newstate .ip-kit-btn { justify-content: center; }
+.ed-newstate-m { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-top: 4px; color: var(--muted); font-size: var(--fs-small); }
+.ed-newstate-m > span { flex-basis: 100%; }

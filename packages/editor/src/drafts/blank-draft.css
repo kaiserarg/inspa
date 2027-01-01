@@ -1,0 +1,2 @@
+/* The explore project card's empty-canvas row (drafts/ExploreProjectCard.tsx). */
+.ed-empty-explore { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }

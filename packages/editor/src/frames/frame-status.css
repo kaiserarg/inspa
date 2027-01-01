@@ -1,0 +1,58 @@
+/*
+ * Frame status (FR-8, FrameStatus.tsx, BuildBanner.tsx): the card is the kit's .v-fstat (@inspa/kit/frame.css), the
+ * fades are its .v-frame--snap and .v-frame--dim on the frame body, the banner is surfaces.css's .v-banner--err. This
+ * file only places them on the new canvas.
+ */
+
+/* The card sits over the live content and takes the pointer; the app under it stays shielded. */
+.ed-frame > .v-fstat { z-index: 2; pointer-events: auto; }
+/* A word about the page as it is, at its foot so the page can still be read. */
+.ed-frame > .ed-foot { top: auto; bottom: calc(14 * var(--v-px)); translate: -50% 0; pointer-events: none; }
+.ed-frame:has(> .ed-sample-offer) > .ed-foot { display: none; }
+/* A word about the state just picked, by the page's State buttons: an open page's foot is often off the screen. */
+.ed-frame > .ed-head { top: calc(14 * var(--v-px)); translate: -50% 0; pointer-events: none; }
+/* The page as it is now is about to change: a word at its top, the same size at every zoom. */
+.ed-coming { position: absolute; left: 50%; top: calc(14px / var(--k-zoom, 1)); z-index: 2; padding: 7px 14px; border-radius: var(--r-pill); background: var(--float); box-shadow: var(--sh-isl); color: var(--ink); font: var(--fw-medium) var(--fs-ui) / 18px var(--sans); white-space: nowrap; transform-origin: top center; transform: translateX(-50%) scale(calc(1 / var(--k-zoom, 1))); pointer-events: none; animation: k-fade var(--dur-fade) linear; }
+/* A page that broke in the middle of a change keeps its last good picture; the word comes only when it takes a while. */
+.ed-frame > .ed-cover { position: absolute; inset: 0; z-index: 3; }
+.ed-frame > .ed-updating {
+  top: auto;
+  bottom: calc(14 * var(--v-px));
+  translate: -50% 0;
+  z-index: 4;
+  width: auto;
+  padding: calc(6 * var(--v-px)) calc(10 * var(--v-px));
+  white-space: nowrap;
+  pointer-events: none;
+  animation: k-fade var(--dur-fade) linear 400ms both;
+}
+.ed-fstat-line { display: block; overflow-wrap: anywhere; }
+
+/* RN-8, FR-9: an option that lost a pick is drawn at 60%, as a snapshot is; its header and Rejected chip stay full. */
+.ed-frame.ed-frame--rejected { opacity: 0.6; }
+/* #1935: Drafts only. Real screens step back so the drafts read first; still there, still clickable. */
+.ed-frame.ed-frame--dimmed { opacity: 0.4; }
+
+/* Opacity only, 120 ms linear, so going to or from Snapshot or Build broken crossfades; at once with reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .ed-frame { transition: opacity var(--dur-fade) linear; }
+}
+
+/* The polite live region: read, never seen. */
+.ed-fstat-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* One banner, top centre between the islands (SF-6's place). */
+.ed-build-banner {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  translate: -50% 0;
+  z-index: 30;
+}

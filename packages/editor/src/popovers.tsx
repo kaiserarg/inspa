@@ -1,0 +1,440 @@
+/**
+ * What each island opens (master doc › E07 Islands), one at a time, as kit floating panels (`.e-panel`) under the
+ * islands:
+ *
+ * - **inspa menu** (the gear at the bottom of the left panel): Settings, LLM connectors, Keyboard shortcuts, Help, Report
+ *   a problem, Quit. Skills and MCP servers has a button of its own above it.
+ * - **Project menu** (the name, V3-05 state 5): Home, Open project…, Copy link to this canvas, Settings, Hide panels.
+ * - **Project** (Open project…, SH-9): the client it runs under, if any (#278), the project's facts (Pro), then Switch
+ *   to and Open a folder.
+ * - **App status** (SH-10, V3-05's log): the dev server, Start when stopped, Restart and Open in terminal (a repo file
+ *   with "I ship code").
+ * - **Designs** (the design crumb): designs/DesignsMenu.tsx.
+ * - **Share**: share/ShareMenu.tsx.
+ * - **Export** (the primary button): export/ExportMenu.tsx.
+ * - **Share** (SH-16), under the people island: people by email, the Live, Snapshot and Private links (FR-17,
+ *   share/ShareLinks.tsx), session rules, the local preview URL.
+ *
+ * A command the host doesn't have yet stays in place, `aria-disabled`, with a tooltip that says so.
+ *
+ * Motion (V3-05 MO-ISL-9 to 11, V3-01 recipes): it grows from its button on glide (the Popover primitive's liquid
+ * mode; menus open 6 px below, dialogs 8), a menu's one highlight pill glides between rows on snap, and it leaves on
+ * the 120 ms fade toward the button, inert, before it unmounts; a second popover while one is open takes its place at
+ * once. Escape and a press anywhere outside close it; Escape gives focus back to the button that opened it.
+ */
+import { keyText } from "./keyText.js";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { Popover } from "./surfaces/Popover.js";
+import { toast } from "./surfaces/toasts.js";
+import { GEAR } from "./icons.js";
+import { DesignsMenu } from "./designs/DesignsMenu.js";
+import { ExportMenu } from "./export/ExportMenu.js";
+import { ShareMenu } from "./share/ShareMenu.js";
+import { usePresence } from "./sheets/Sheet.js";
+import { appStatus, type ProjectFacts } from "./session.js";
+import { useCommands, useFileDepth, useSession, useView, useViewApi } from "./stores.js";
+import type { Popover as PopoverName } from "./view.js";
+
+/** Which island button opens each popover, to give focus back to it. */
+const TRIGGER: Record<PopoverName, string> = {
+  menu: "rail-settings",
+  "project-menu": "editor-project",
+  project: "editor-project",
+  status: "editor-app-state",
+  designs: "editor-session",
+  zoom: "editor-zoom-pct",
+  more: "editor-more",
+  export: "editor-handoff",
+  share: "editor-share",
+};
+
+/** The tooltip on a command the host doesn't have yet. */
+const NOT_YET = "Not available yet";
+
+export function Popovers() {
+  const open = useView((s) => s.popover);
+  // V3-05 MO-ISL-11: a closing popover stays through its 120 ms exit fade (liquid.exit), inert, then unmounts.
+  const { shown: popover, closing } = usePresence(open);
+  /** The popover open before this one: a swap shows the new one in place, with no animation. */
+  const last = useRef<PopoverName | null>(null);
+  const swapped = popover !== null && last.current !== null && last.current !== popover;
+  useEffect(() => {
+    last.current = popover;
+  }, [popover]);
+
+  const animate = !swapped;
+  return <ClosingContext.Provider value={closing}>{which(popover, animate)}</ClosingContext.Provider>;
+}
+
+/** Whether the popover on screen is leaving (its exit fade); every island popover reads it through Pop. */
+const ClosingContext = createContext(false);
+
+function which(popover: PopoverName | null, animate: boolean) {
+  switch (popover) {
+    case "menu":
+      return <MainMenu animate={animate} />;
+    case "project-menu":
+      return <ProjectMenu animate={animate} />;
+    case "project":
+      return <ProjectPop animate={animate} />;
+    case "status":
+      return <StatusPop animate={animate} />;
+    case "designs":
+      return (
+        <Pop label="Designs" role="dialog" animate={animate} testId="editor-designs-pop" className="ds-menu">
+          <DesignsMenu />
+        </Pop>
+      );
+    case "export":
+      return (
+        <Pop label="Export" role="dialog" animate={animate} testId="editor-export-pop" className="ds-menu ex-menu" side="r" gap={14} alignTo={topRightBar}>
+          <ExportMenu />
+        </Pop>
+      );
+    case "share":
+      return (
+        <Pop label="Share" role="dialog" animate={animate} testId="editor-share-pop" className="ds-menu sh-menu" side="r" gap={14} alignTo={topRightBar}>
+          <ShareMenu />
+        </Pop>
+      );
+    default:
+      return null;
+  }
+}
+
+/** Export sits where the pull request form opens. */
+const topRightBar = () => document.querySelector<HTMLElement>('[data-testid="people-island"]');
+
+/** An island's popover: the SF-2 primitive, anchored to the island button that opened it. */
+function Pop({
+  label,
+  role,
+  animate,
+  testId,
+  className,
+  side = "l",
+  // V3-05 › Menus: island menus open 6 px below their button (dialogs keep the kit's 8 px).
+  gap = role === "menu" ? 6 : 8,
+  alignTo,
+  children,
+}: {
+  label: string;
+  role: "menu" | "dialog";
+  animate: boolean;
+  testId: string;
+  className?: string;
+  side?: "l" | "r";
+  gap?: number;
+  /** Whose edge it lines up with, when not its button's. */
+  alignTo?: () => HTMLElement | null;
+  children: ReactNode;
+}) {
+  const open = useView((s) => s.popover);
+  const closing = useContext(ClosingContext);
+  // While it leaves, the view has no popover: it keeps its own anchor (the button it grew from).
+  const [popover] = useState(open);
+  const view = useViewApi();
+  const anchor = useCallback(() => (popover ? document.querySelector<HTMLElement>(`[data-testid="${TRIGGER[popover]}"]`) : null), [popover]);
+  const onClose = useCallback(() => view.getState().open(null), [view]);
+  return (
+    <Popover
+      anchor={anchor}
+      label={label}
+      role={role}
+      animate={animate}
+      onClose={onClose}
+      side={side}
+      testId={testId}
+      {...(className ? { className } : {})}
+      keepOpenOn=".ed-isl, .ed-more-menu"
+      gap={gap}
+      {...(alignTo ? { alignTo } : {})}
+      liquid
+      closing={closing}
+    >
+      {children}
+    </Popover>
+  );
+}
+
+/** A row that runs a host command and closes the popover; without the command it stays, aria-disabled, with why. */
+function Item({
+  cmd,
+  children,
+  kbd,
+  right,
+  role = "menuitem",
+  testId,
+  danger,
+  title,
+  keepOpen,
+  icon,
+}: {
+  cmd: (() => void) | undefined;
+  children: ReactNode;
+  kbd?: string;
+  right?: ReactNode;
+  role?: "menuitem" | null;
+  testId?: string;
+  danger?: boolean;
+  title?: string;
+  keepOpen?: boolean;
+  /** A 14 px icon's path, before the label. */
+  icon?: string;
+}) {
+  const view = useViewApi();
+  return (
+    <button
+      type="button"
+      {...(role ? { role } : {})}
+      className="ed-li ed-press"
+      aria-disabled={!cmd || undefined}
+      data-danger={danger ? "" : undefined}
+      title={cmd ? title : (title ?? NOT_YET)}
+      data-testid={testId}
+      onClick={() => {
+        if (!cmd) return;
+        if (!keepOpen) view.getState().open(null);
+        cmd();
+      }}
+    >
+      {icon ? <RowIcon d={icon} /> : null}
+      <span className="ed-li-t">{children}</span>
+      {kbd ? <span className="ed-kbd">{keyText(kbd)}</span> : null}
+      {right ? <span className="ed-li-r">{right}</span> : null}
+    </button>
+  );
+}
+
+/** A 14 px menu-row icon (V3-05 › Menus), in --muted. */
+function RowIcon({ d }: { d: string }) {
+  return (
+    <svg
+      className="ed-li-ic"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d={d} />
+    </svg>
+  );
+}
+
+/**
+ * The project menu (V3-05, state 5): it unfolds from the project's name. Home, Open project… (the project's facts,
+ * its client and Switch to), Copy link to this canvas, Settings and Hide panels.
+ */
+function ProjectMenu({ animate }: { animate: boolean }) {
+  const view = useViewApi();
+  const copy = () => {
+    const url = window.location.href;
+    void navigator.clipboard?.writeText(url).then(
+      () => toast("Link copied"),
+      () => toast("Couldn't copy the link"),
+    );
+  };
+  return (
+    <Pop label="Project" role="menu" animate={animate} testId="project-menu" className="ed-menu">
+      <Item cmd={() => view.getState().openSheet("home")} kbd="⌘⇧H" testId="project-menu-home" icon="M2.5 7.5L8 3l5.5 4.5V13H2.5z">
+        Home
+      </Item>
+      <Item cmd={() => view.getState().open("project")} kbd="⌘O" testId="project-menu-open" icon="M2 4.5h4l1.5 1.5H14V12.5H2z" keepOpen>
+        Open project…
+      </Item>
+      <Item cmd={copy} testId="project-menu-copy" icon="M6.5 9.5l3-3M7 4.5l1-1a2.5 2.5 0 013.5 3.5l-1 1M9 11.5l-1 1A2.5 2.5 0 014.5 9l1-1">
+        Copy link to this canvas
+      </Item>
+      <Item
+        cmd={() => view.getState().openSheet("settings", "general")}
+        kbd="⌘,"
+        testId="project-menu-settings"
+        icon={`${GEAR}M10 8a2 2 0 1 1-4 0 2 2 0 0 1 4 0z`}
+      >
+        Settings
+      </Item>
+      <Item cmd={() => view.getState().toggleChrome()} kbd="⌘\" testId="project-menu-hide" icon="M2 3h12v10H2zM6 3v10">
+        Hide panels
+      </Item>
+    </Pop>
+  );
+}
+
+function MainMenu({ animate }: { animate: boolean }) {
+  const c = useCommands();
+  const view = useViewApi();
+  // Each opens as a window over the canvas.
+  const sheet = (section: "general" | "agents" | "shortcuts") => () =>
+    section === "shortcuts" ? view.getState().openSheet("shortcuts") : view.getState().openSheet("settings", section);
+  return (
+    <Pop label="Settings and help" role="menu" animate={animate} testId="editor-menu" className="ed-menu">
+      <Item cmd={sheet("general")} kbd="⌘," testId="editor-menu-settings">
+        Settings
+      </Item>
+      <Item cmd={sheet("agents")} testId="editor-menu-agents">
+        LLM connectors
+      </Item>
+      <span className="ed-sep" role="separator" />
+      <Item cmd={sheet("shortcuts")} testId="editor-menu-shortcuts">
+        Keyboard shortcuts
+      </Item>
+      <Item cmd={() => view.getState().openSheet("help")} testId="editor-menu-help">
+        Help
+      </Item>
+      <Item cmd={() => view.getState().openSheet("help", "report")} testId="editor-menu-report">
+        Report a problem
+      </Item>
+      {c.quit ? (
+        <>
+          <span className="ed-sep" role="separator" />
+          <Item cmd={c.quit} kbd="⌘Q">
+            Quit Inspa
+          </Item>
+        </>
+      ) : null}
+    </Pop>
+  );
+}
+
+const FACTS: Array<{ key: keyof ProjectFacts; label: string; mono?: boolean }> = [
+  { key: "framework", label: "Framework" },
+  { key: "styling", label: "Styling" },
+  { key: "tokens", label: "Tokens" },
+  { key: "agent", label: "Agent" },
+  { key: "devServer", label: "Dev server", mono: true },
+  { key: "screens", label: "Pages" },
+];
+
+function ProjectPop({ animate }: { animate: boolean }) {
+  const project = useSession((s) => s.project);
+  const facts = useSession((s) => s.facts);
+  const recent = useSession((s) => s.recent);
+  const client = useSession((s) => s.client);
+  const simple = useView((s) => s.depth === "draft");
+  const { switchProject, openFolder } = useCommands();
+  const view = useViewApi();
+  return (
+    <Pop label={project ?? "This project"} role="dialog" animate={animate} testId="editor-project-pop" className="ed-pop-w">
+      {client && (
+        <>
+          <div className="ed-kv" data-testid="editor-project-client">
+            <span className="ed-kv-row">
+              <span className="k">Client</span>
+              <span>{client.name}</span>
+            </span>
+            {client.agent ? (
+              <span className="ed-kv-row">
+                <span className="k">Agent</span>
+                <span>{client.agent}</span>
+              </span>
+            ) : null}
+            {client.rules ? (
+              <span className="ed-kv-row">
+                <span className="k">House rules</span>
+                <span>{client.rules}</span>
+              </span>
+            ) : null}
+          </div>
+          <span className="ed-quiet">Changes here use {client.name}'s agent and house rules.</span>
+          <span className="ed-hr" />
+        </>
+      )}
+      {!simple && (
+        <>
+          <div className="ed-kv" data-testid="editor-facts">
+            {/* A client that sets the agent says so above: one Agent row, not two that disagree. */}
+            {FACTS.filter(({ key }) => !(key === "agent" && client?.agent)).map(({ key, label, mono }) => (
+              <span key={key} className="ed-kv-row">
+                <span className="k">{label}</span>
+                {facts[key] ? <span className={mono ? "ed-mono" : undefined}>{facts[key]}</span> : <span className="ed-nf">not found</span>}
+              </span>
+            ))}
+          </div>
+          <span className="ed-hr" />
+        </>
+      )}
+      <span className="ed-label">Switch to</span>
+      {recent.length === 0 ? (
+        <span className="ed-quiet">No other projects yet.</span>
+      ) : (
+        recent.map((p) => (
+          <button
+            key={p.id}
+            type="button"
+            className="ed-li ed-press"
+            aria-disabled={!switchProject || undefined}
+            title={switchProject ? undefined : NOT_YET}
+            onClick={() => {
+              if (!switchProject) return;
+              view.getState().open(null);
+              switchProject(p.id);
+            }}
+          >
+            <span className="ed-thumb" aria-hidden="true" />
+            <span className="ed-li-t">{p.name}</span>
+            {p.kind ? <span className="ed-li-r">{p.kind}</span> : null}
+          </button>
+        ))
+      )}
+      <button
+        type="button"
+        className="ip-kit-btn ip-kit-btn--sm ed-self-start"
+        aria-disabled={!openFolder || undefined}
+        title={openFolder ? undefined : NOT_YET}
+        onClick={() => {
+          if (!openFolder) return;
+          view.getState().open(null);
+          openFolder();
+        }}
+      >
+        Open a folder
+      </button>
+    </Pop>
+  );
+}
+
+function StatusPop({ animate }: { animate: boolean }) {
+  const app = useSession((s) => s.app);
+  const depth = useView((s) => s.depth);
+  // The terminal comes with "I ship code" in a repo file (Decisions › Files, not modes; MODE-Drafts › Terminal).
+  const terminal = useFileDepth() === "repo+code";
+  const { startApp, restartApp, openTerminal } = useCommands();
+  const status = appStatus(app, depth);
+  return (
+    <Pop label="Dev server" role="dialog" animate={animate} testId="editor-status-pop" className="ed-pop-w">
+      <span className="ed-t">{status.label}</span>
+      {app.url ? <span className="ed-mono">{app.url}</span> : null}
+      {status.hint ? <span className="ed-quiet">{status.hint}.</span> : null}
+      <pre className="ed-log" data-testid="editor-status-log">
+        No log yet.
+      </pre>
+      <div className="ed-row">
+        {status.state === "stopped" && <Btn cmd={startApp}>Start</Btn>}
+        <Btn cmd={restartApp}>Restart</Btn>
+        {terminal && <Btn cmd={openTerminal}>Open in terminal</Btn>}
+      </div>
+    </Pop>
+  );
+}
+
+function Btn({ cmd, children }: { cmd: (() => void) | undefined; children: ReactNode }) {
+  const view = useViewApi();
+  return (
+    <button
+      type="button"
+      className="ip-kit-btn ip-kit-btn--sm"
+      aria-disabled={!cmd || undefined}
+      title={cmd ? undefined : NOT_YET}
+      onClick={() => {
+        if (!cmd) return;
+        view.getState().open(null);
+        cmd();
+      }}
+    >
+      {children}
+    </button>
+  );
+}

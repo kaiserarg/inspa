@@ -1,0 +1,86 @@
+// Playwright project `editor-discovery-camera` (derived from this file, see e2e/projects.mjs): opening never moves
+// the camera twice (#1230; product on #1526, CS-1; master doc › V3-02, E03 Canvas SH-3 live from 40%). A fresh Ledgerly
+// whose routes are cut to one page (/invoices), behind ?editor=2, INSPA_AGENT=fake, in a 1280 × 800 window.
+// 1. Cold first open: the first open fits the one screen at a live zoom, and what the canvas loads after
+//    leaves the camera exactly where the person first saw it.
+// 2. A run adds a screen mid-session (SR-6, `inspa:routes-added`): the canvas pans to it once and keeps the zoom. ⇧1,
+//    the person's own fit, still takes both in.
+import type { ChildProcess } from "node:child_process";
+import { expect, test, type Page } from "@playwright/test";
+import { killTree, makeDemoCopy, removeDir, startInspa } from "./helpers";
+
+const zoomOf = async (page: Page) => Number(((await page.getByTestId("editor-zoom-pct").textContent()) ?? "").replace("%", "")) / 100;
+/** The camera as the world layer draws it (its transform), so a pan shows as well as a zoom. */
+const cameraOf = (page: Page) => page.getByTestId("editor-world").evaluate((el) => getComputedStyle(el).transform);
+
+const frameOf = (page: Page, route: RegExp) => page.locator("[data-frame]").filter({ has: page.getByTestId("editor-frame-route").filter({ hasText: route }) });
+
+let app = "";
+let inspa: ChildProcess | undefined;
+let baseUrl = "";
+
+test.beforeAll(async () => {
+  test.setTimeout(120_000);
+  app = makeDemoCopy(".e2e-editor-discovery-camera-");
+  const started = await startInspa(app);
+  inspa = started.child;
+  baseUrl = started.url;
+});
+test.afterAll(async () => {
+  if (inspa) await killTree(inspa);
+  removeDir(app);
+});
+
+test("a cold first open fits once; a screen a run adds comes into view at the same zoom; ⇧1 still fits all", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.route("**/api/routes", async (route) => {
+    const res = await route.fetch();
+    const body = (await res.json()) as { routes: Array<{ path: string; dynamic: boolean }> };
+    const invoices = body.routes.find((r) => r.path === "/invoices");
+    expect(invoices).toBeTruthy();
+    await route.fulfill({ response: res, json: { ...body, routes: [invoices] } });
+  });
+  // Every camera the world layer draws, from the page's side, so a refit is seen however soon it lands and goes.
+  await page.addInitScript(() => {
+    const seen: string[] = [];
+    (window as unknown as { __cams: string[] }).__cams = seen;
+    const read = () => {
+      const w = document.querySelector('[data-testid="editor-world"]');
+      const z = document.querySelector('[data-testid="editor-zoom-pct"]')?.textContent ?? "";
+      if (!w || !z) return;
+      const t = `${z} ${getComputedStyle(w).transform}`;
+      if (seen[seen.length - 1] !== t) seen.push(t);
+    };
+    new MutationObserver(read).observe(document, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["style"] });
+  });
+  await page.goto(new URL("/?editor=2", baseUrl).toString());
+
+  const invoices = frameOf(page, /^\/invoices$/);
+  await expect(invoices).toHaveCount(1, { timeout: 30_000 });
+  await expect(invoices.getByTestId("editor-frame-body")).toHaveAttribute("data-detail", "live", { timeout: 15_000 });
+  // 1. The person sees the first open's camera.
+  const firstSeen = await cameraOf(page);
+  const firstZoom = await zoomOf(page);
+  expect(firstZoom).toBeGreaterThanOrEqual(0.4);
+  const before = (await page.evaluate(() => (window as unknown as { __cams: string[] }).__cams)).length;
+  await page.waitForTimeout(900);
+  const after = (await page.evaluate(() => (window as unknown as { __cams: string[] }).__cams)).slice(before - 1);
+  expect(after.length, `cameras after the first open: ${after.join(" | ")}`).toBeLessThanOrEqual(1);
+  expect(await cameraOf(page)).toBe(firstSeen);
+
+  // 2. A run adds a screen mid-session: the canvas goes to it once, at the same zoom.
+  const frames = await page.locator("[data-frame]").count();
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("inspa:routes-added", { detail: { routes: ["/customers"] } })));
+  await expect(page.locator("[data-frame]")).toHaveCount(frames + 1, { timeout: 15_000 });
+  await page.waitForTimeout(800);
+  const all = await page.evaluate(() => (window as unknown as { __cams: string[] }).__cams);
+  expect(all.slice(before - 1).length, `cameras: ${all.join(" | ")}`).toBeLessThanOrEqual(2);
+  await expect(frameOf(page, /^\/customers$/)).toBeInViewport({ ratio: 0.9 });
+  expect(await zoomOf(page)).toBe(firstZoom);
+
+  // The person's own fit (⇧1) still takes every screen in.
+  await page.locator("[data-testid=editor-canvas]").click({ position: { x: 8, y: 400 } });
+  await page.keyboard.press("Shift+Digit1");
+  await expect.poll(() => zoomOf(page), { timeout: 5_000 }).toBeLessThan(firstZoom);
+});

@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "deny": ["Read(./.env*)"]
+  },
+  "env": {
+    "INSPA_AGENT": "fake"
+  }
+}

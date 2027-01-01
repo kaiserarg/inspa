@@ -1,0 +1,341 @@
+/*
+ * inspa tokens (#21), editor side. The inspa design system and the motion tokens (sections 1 and 2, with their dark
+ * values) live in @inspa/kit/tokens.css (#220), imported first. This file keeps the Ink names (--ip-*) that component
+ * CSS still uses, as aliases of the inspa tokens so nothing breaks while components move over (retired by #26).
+ *
+ *   1. inspa design system   --paper, --ink, --sel, --sans, --r-*, --sh-*, ...   (@inspa/kit/tokens.css)
+ *   2. motion                --dur-*, --ease-*                                    (@inspa/kit/tokens.css)
+ *   3. Ink scales            --ip-gray-*, --ip-accent-*                           (kept: no inspa counterpart yet)
+ *   4. Ink names             --ip-bg: var(--paper), ...                          (aliases; literals where inspa has none)
+ *
+ * Aliases change the look, never the layout: Ink sizes that differ from Studio's (type sizes, line heights, controls,
+ * bars, panel padding) stay literal until the editor rebuild adopts the Studio metrics, which the kit defines already.
+ * Component CSS uses only these variables; a literal colour elsewhere is a bug (except #fff behind app frames).
+ */
+/* The inspa tokens, with the Studio fonts (Instrument Sans, Instrument Serif, IBM Plex Mono) bundled offline. */
+@import "@inspa/kit/tokens.css";
+/* Neutral light (#463): the greys over the light tokens, on <html data-theme="light" data-canvas="neutral"> or .e-neutral. */
+@import "@inspa/kit/tokens-neutral.css";
+/* Geist Pixel (#743): pixel accents only, SIL OFL 1.1 (licence ships in node_modules/@fontsource/geist-pixel/LICENSE). */
+@import "@fontsource/geist-pixel/index.css";
+
+:root {
+  /* ---- 3. Ink scales (#897, Radix Colors method), kept as they were: inspa has no scale counterpart yet. ----
+     12 steps per hue, each with one job: 1–2 grounds (app, raised/subtle) · 3–5 component rest / hover / pressed ·
+     6–8 borders (subtle, element, strong) · 9–10 solid fills and their hover · 11 low-contrast text · 12 high-contrast
+     text. Alpha steps (-a3, -a4) are the translucent twins of 3 and 4 for overlays that must show what is underneath. */
+  --ip-gray-1: #ffffff;
+  --ip-gray-2: #f7f7f7;
+  --ip-gray-3: #f1f1f1;
+  --ip-gray-4: #ebebeb;
+  --ip-gray-5: #e4e4e4;
+  --ip-gray-6: #dedede;
+  --ip-gray-7: #c9c9c9;
+  --ip-gray-8: #b3b3b3;
+  --ip-gray-9: #8d8d8d;
+  --ip-gray-10: #7f7f7f;
+  --ip-gray-11: #5c5c5c;
+  --ip-gray-12: #141414;
+  --ip-gray-a3: rgba(0, 0, 0, 0.05);
+  --ip-gray-a4: rgba(0, 0, 0, 0.08);
+  --ip-accent-1: #fbfcff;
+  --ip-accent-2: #f4f6ff;
+  --ip-accent-3: #ebefff;
+  --ip-accent-4: #dfe6ff;
+  --ip-accent-5: #d0dbff;
+  --ip-accent-6: #bccbff;
+  --ip-accent-7: #a2b6ff;
+  --ip-accent-8: #7f97ff;
+  --ip-accent-9: #2b59ff;
+  --ip-accent-10: #1f4ae8;
+  --ip-accent-11: #2148db;
+  --ip-accent-12: #0f1d57;
+  --ip-accent-a3: rgba(43, 89, 255, 0.1);
+  --ip-accent-a4: rgba(43, 89, 255, 0.14);
+
+  /* ---- 4. Ink names. Each one is an alias of its inspa token; a literal or a scale step only where inspa has no
+     counterpart. Components move to the inspa names, then these go. ---- */
+  /* Grounds */
+  --ip-bg: var(--paper);
+  --ip-bg-raised: var(--raised);
+  --ip-canvas: var(--canvas);
+  /* Controls: a fill with no outline. Rest, hover, pressed; --ip-raise is the raised chip in a segmented control and
+     the switch thumb (paper, like the master doc's selected tab). */
+  --ip-fill: var(--fill);
+  --ip-fill-hover: var(--fill-hover);
+  --ip-fill-pressed: var(--fill-on);
+  --ip-raise: var(--paper);
+  /* Lines */
+  --ip-border: var(--line);
+  --ip-border-strong: var(--line-strong);
+  /* Text */
+  --ip-text: var(--ink);
+  --ip-text-2: var(--ink-2);
+  --ip-muted: var(--muted);
+  /* Interaction: the primary action is ink, not the accent. The accent means "selected" and nothing else. */
+  --ip-primary: var(--ink);
+  --ip-primary-hover: #333333;
+  --ip-on-primary: var(--on-ink);
+  --ip-hover: var(--ip-gray-a3);
+  --ip-selected: var(--sel-soft);
+  --ip-accent: var(--sel);
+  --ip-accent-hover: var(--ip-accent-10);
+  --ip-accent-text: var(--sel-text);
+  --ip-accent-soft: var(--sel-soft);
+  /* White text on a fixed-hue fill (teammate avatars). Text on solid --sel is --on-sel and on solid --note is --on-note, not this. */
+  --ip-on-accent: #ffffff;
+  /* The agent: --ip-agent is its solid colour (the working dot, an agent badge); the three spark stops are the logo's
+     violet, cyan and pink, used only as a stroke around whatever the agent is making (spark.css) and as the lit
+     handles of the live mark. The foil stops are the Sticker's fill, the same in both themes. */
+  --ip-agent: var(--agent);
+  --ip-agent-soft: var(--agent-soft);
+  --ip-spark-1: var(--spark-1);
+  --ip-spark-2: var(--spark-2);
+  --ip-spark-3: var(--spark-3);
+  --ip-foil-1: #d8c9ff;
+  --ip-foil-2: #b5eef8;
+  --ip-foil-3: #ffc4e2;
+  --ip-foil-ink: #141414;
+  /* State */
+  --ip-ok: var(--ok);
+  --ip-ok-soft: var(--ok-soft);
+  --ip-warn: var(--warn);
+  --ip-warn-soft: var(--warn-soft);
+  --ip-danger: var(--danger);
+  --ip-danger-soft: var(--danger-soft);
+  /* Inverse surfaces and scrims */
+  --ip-inverse-bg: var(--ink);
+  --ip-inverse-text: var(--on-ink);
+  --ip-scrim: rgba(0, 0, 0, 0.32);
+  /* Roles with their own hue: designer notes, components in Layers, text-search highlights */
+  --ip-note: var(--note);
+  --ip-component: var(--component);
+  --ip-highlight: var(--highlight);
+  /* Code syntax (diff viewer, #781): Y2K hues (lime-leaning green, violet, pink, cyan, blue), each at least
+     4.5:1 on --ip-bg, --ip-bg-raised and both diff row tints (tokens.diff.test.ts checks it). */
+  --ip-syntax-string: #3d6b0b;
+  --ip-syntax-keyword: #6d28d9;
+  --ip-syntax-number: #b0144f;
+  --ip-syntax-tag: #0a6475;
+  --ip-syntax-attr: #1d4ed8;
+  /* Diff rows (#781): soft teal for added, soft pink for removed. Teal vs pink stays distinct under
+     red-green colour blindness; the +/- gutter carries the meaning without colour. */
+  --ip-diff-add-bg: rgba(20, 160, 140, 0.12);
+  --ip-diff-del-bg: rgba(236, 72, 153, 0.12);
+
+  /* Type: the faces are Studio's. Sizes stay Ink's (11 labels and captions, 12 base UI text, 13 panel titles, 15+ only
+     for dialog and empty-state titles), each with its line height; the Studio scale is --fs-* / --lh-* above. */
+  --ip-font: var(--sans);
+  --ip-mono: var(--mono);
+  /* Pixel accents only (#743): empty-state headings, the logo wordmark, badges/counters, keyboard hints.
+     Never body text or inputs; kit.css lists every selector that uses it. Falls back to the mono face. */
+  --ip-font-pixel: "Geist Pixel", "IBM Plex Mono", ui-monospace, monospace;
+  --ip-fs-xs: var(--fs-label);
+  --ip-fs-sm: var(--fs-small);
+  --ip-fs-md: var(--fs-ui);
+  --ip-fs-lg: var(--fs-body);
+  --ip-fs-xl: var(--fs-heading);
+  --ip-fs-2xl: var(--fs-title);
+  --ip-fs-3xl: 32px;
+  --ip-lh-xs: 14px;
+  --ip-lh-sm: 16px;
+  --ip-lh-md: 18px;
+  --ip-lh-lg: 20px;
+
+  /* Space (4px grid) */
+  --ip-space-2: 2px;
+  --ip-space-4: 4px;
+  --ip-space-6: 6px;
+  --ip-space-8: 8px;
+  --ip-space-12: 12px;
+  --ip-space-16: 16px;
+  --ip-space-24: 24px;
+  --ip-space-32: 32px;
+
+  /* Radius: the inspa shape steps */
+  --ip-radius-sm: var(--r-1);
+  --ip-radius-md: var(--r-2);
+  --ip-radius-lg: var(--r-3);
+  --ip-radius-xl: var(--r-4);
+  --ip-radius-full: var(--r-pill);
+
+  /* Controls (#898): 24 inline, 28 default, 32 prominent; kit.css heights use only these. */
+  --ip-control-sm: 24px;
+  --ip-control-md: 28px;
+  --ip-control-lg: 32px;
+  --ip-icon: 16px;
+  --ip-bar: 40px;
+
+  /* Panels (#898): default side-panel widths; Workspace's PANEL_LEFT/PANEL_RIGHT mirror them. */
+  --ip-panel-left: 248px;
+  --ip-panel-right: 304px;
+
+  /* Rows and panel padding (#1151): every left-panel list row (Layers, Pages, Components, Tokens, Library detail,
+     History) is one 28px row, like Figma's layers; panel bodies inset 8px top/bottom and 12px left/right. */
+  --ip-row: 28px;
+  --ip-panel-pad-x: 12px;
+  --ip-panel-pad-y: 8px;
+
+  /* Elevation: only for things that float over the canvas */
+  --ip-shadow-sm: var(--sh-1);
+  --ip-shadow-md: var(--sh-2);
+  --ip-shadow-lg: var(--sh-3);
+  /* Focus (#777, #295): the Ink ring names are the inspa ring (@inspa/kit/tokens.css --focus-ring: 1 px --paper, then
+     2 px --sel; the inset form for controls in tight rows, Layers and Tokens, where an outer ring would be clipped or
+     hit the neighbours). Every rule keeps var(--ip-focus-ring*). --sel keeps 3:1 against --ip-bg, --ip-bg-raised,
+     --ip-canvas and the paper band in every theme (tokens.accents.test.ts). --ip-focus-inner/outer stay until #26
+     retires them; the rings no longer read them. */
+  --ip-focus-inner: var(--ip-bg);
+  --ip-focus-outer: var(--ip-accent);
+  --ip-focus-ring: var(--focus-ring);
+  --ip-focus-ring-inset: var(--focus-ring-inset);
+  /* Motion (#744): the Ink easing names, folded into the one easing family (polish: no bounce in the tools).
+     --dur-fast and --dur-base are defined with the motion tokens above. */
+  --ease-standard: var(--ease-out);
+  --ease-emphasized: var(--ease-out);
+  --ease-spring: var(--ease-out);
+  --dur-orbit: 2400ms;
+  /* The spark sweep over a successful Hand off, in the three spark stops. */
+  --ip-shimmer: linear-gradient(100deg, transparent 20%, rgba(124, 58, 237, 0.22) 38%, rgba(8, 145, 178, 0.22) 50%, rgba(219, 39, 119, 0.22) 62%, transparent 80%);
+}
+
+/* Dark (master doc › Design system › Dark theme): the inspa tokens' dark values are in @inspa/kit/tokens.css, with
+   the reasoning. Here: the Ink scales and the Ink names whose dark value is not their light alias. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    /* Ink scales (#897): same step roles as light, values tuned for a dark ground. DS-Dark is silent on them. */
+    --ip-gray-1: #1a1a1a;
+    --ip-gray-2: #202020;
+    --ip-gray-3: #272727;
+    --ip-gray-4: #303030;
+    --ip-gray-5: #363636;
+    --ip-gray-6: #3a3a3a;
+    --ip-gray-7: #474747;
+    --ip-gray-8: #5e5e5e;
+    --ip-gray-9: #6e6e6e;
+    --ip-gray-10: #7b7b7b;
+    --ip-gray-11: #b0b0b0;
+    --ip-gray-12: #f0f0f0;
+    --ip-gray-a3: rgba(255, 255, 255, 0.07);
+    --ip-gray-a4: rgba(255, 255, 255, 0.09);
+    --ip-accent-1: #0e1120;
+    --ip-accent-2: #121831;
+    --ip-accent-3: #17234f;
+    --ip-accent-4: #1b2b66;
+    --ip-accent-5: #213478;
+    --ip-accent-6: #2a3f8c;
+    --ip-accent-7: #3550a8;
+    --ip-accent-8: #4363d1;
+    --ip-accent-9: #3d66ff;
+    --ip-accent-10: #2b59ff;
+    --ip-accent-11: #8fa8ff;
+    --ip-accent-12: #d9e2ff;
+    --ip-accent-a3: rgba(91, 127, 255, 0.16);
+    --ip-accent-a4: rgba(91, 127, 255, 0.22);
+    /* Ink names whose dark value is not their light alias, only where DS-Dark is silent. (DS-Dark sets the selected
+       tab and switch thumb on --paper, the focus ring on --sel and the selected fill on --sel-soft, so --ip-raise,
+       --ip-focus-outer and --ip-accent-soft keep their light aliases.) */
+    --ip-primary-hover: #ffffff;
+    --ip-scrim: rgba(0, 0, 0, 0.6);
+    --ip-syntax-string: #a3e635;
+    --ip-syntax-keyword: #c4b5fd;
+    --ip-syntax-number: #f9a8d4;
+    --ip-syntax-tag: #67e8f9;
+    --ip-syntax-attr: #93c5fd;
+    --ip-diff-add-bg: rgba(45, 212, 191, 0.14);
+    --ip-diff-del-bg: rgba(244, 114, 182, 0.14);
+    --ip-shimmer: linear-gradient(100deg, transparent 20%, rgba(167, 139, 250, 0.24) 38%, rgba(34, 211, 238, 0.24) 50%, rgba(244, 114, 182, 0.26) 62%, transparent 80%);
+  }
+}
+
+/* Neutral light (#463, master doc › E14 System › SY-4) replaces the canvas-only neutral tone (#216): the whole light
+   theme re-mixed to greys, in @inspa/kit/tokens-neutral.css (imported above), on <html data-theme="light"
+   data-canvas="neutral">. Dark has no neutral form, so there is no grey dark canvas any more. */
+
+/* Present mode (#331) is always dark, whatever the OS theme: a black stage that frames the app. Custom properties
+   that alias another resolve where they are declared, so this inner element re-declares DS-Dark's grounds and ink
+   and the Ink names that read them. */
+.ip-present {
+  --ip-present-stage: #000000;
+  --paper: #211f1c;
+  --raised: #292724;
+  --float: var(--raised);
+  --canvas: #141311;
+  --line: #36342f;
+  --line-strong: #4a4740;
+  --fill: #393631;
+  --fill-hover: #423f39;
+  --fill-on: #524e47;
+  --ink: #f2f0ea;
+  --ink-2: #cdc9be;
+  --muted: #b0ab9e;
+  --on-ink: #1c1b18;
+  /* The dark gray scale (#897), the same values as the dark theme. */
+  --ip-gray-1: #1a1a1a;
+  --ip-gray-2: #202020;
+  --ip-gray-3: #272727;
+  --ip-gray-4: #303030;
+  --ip-gray-5: #363636;
+  --ip-gray-6: #3a3a3a;
+  --ip-gray-7: #474747;
+  --ip-gray-8: #5e5e5e;
+  --ip-gray-9: #6e6e6e;
+  --ip-gray-10: #7b7b7b;
+  --ip-gray-11: #b0b0b0;
+  --ip-gray-12: #f0f0f0;
+  --ip-gray-a3: rgba(255, 255, 255, 0.07);
+  --ip-gray-a4: rgba(255, 255, 255, 0.09);
+  --ip-bg: var(--paper);
+  --ip-bg-raised: var(--raised);
+  --ip-canvas: var(--canvas);
+  --ip-fill: var(--fill);
+  --ip-fill-hover: var(--fill-hover);
+  --ip-fill-pressed: var(--fill-on);
+  --ip-raise: var(--paper);
+  --ip-primary: var(--ink);
+  --ip-primary-hover: #ffffff;
+  --ip-on-primary: var(--on-ink);
+  --ip-border: var(--line);
+  --ip-border-strong: var(--line-strong);
+  --ip-text: var(--ink);
+  --ip-text-2: var(--ink-2);
+  --ip-muted: var(--muted);
+  --ip-hover: var(--ip-gray-a3);
+  /* The ring tokens are computed on :root, so the always-dark stage redeclares them with its own paper and DS-Dark's
+     focus ring, the dark --sel (#295: the same 1 px paper, 2 px blue ring). --sel itself is not redeclared here. */
+  --ip-focus-inner: var(--ip-bg);
+  --ip-focus-outer: #5b7dff;
+  --focus-ring: 0 0 0 1px var(--paper), 0 0 0 3px var(--ip-focus-outer);
+  --focus-ring-inset: inset 0 0 0 2px var(--ip-focus-outer), inset 0 0 0 3px var(--paper);
+  --ip-focus-ring: var(--focus-ring);
+  --ip-focus-ring-inset: var(--focus-ring-inset);
+  color-scheme: dark;
+}
+
+/*
+ * Stacking scale (#1236). Every z-index above 2 in the UI CSS takes one of these; local stacking inside
+ * one component (-1, 0, 1, 2) stays literal. Lowest to highest:
+ *   raised          5           drop zones and other in-canvas layers above the frame
+ *   canvas-overlay  10          canvas toolbars and floating panels (screen settings, flows)
+ *   canvas-panel    20          floating panels that must sit over the canvas overlays (Page audit)
+ *   sheet           50          modal sheets with a scrim (command palette, visual compare)
+ *   fullscreen      1000        full-screen takeovers (full-screen board, diff viewer)
+ *   popover         1100        menus, selects, popovers: Base UI portalled popups (#899) use this
+ *   toast           1200        transient status toasts
+ *   tooltip         1300        tooltips, above any popover they describe
+ *   present         2147483000  Present mode (#331) covers the whole app, chrome included
+ *   max             2147483647  drag ghosts; nothing goes above
+ * Values keep the order the literals had before this scale, so nothing moved.
+ */
+:root {
+  --ip-z-raised: 5;
+  --ip-z-canvas-overlay: 10;
+  --ip-z-canvas-panel: 20;
+  --ip-z-sheet: 50;
+  --ip-z-fullscreen: 1000;
+  --ip-z-popover: 1100;
+  --ip-z-toast: 1200;
+  --ip-z-tooltip: 1300;
+  --ip-z-present: 2147483000;
+  --ip-z-max: 2147483647;
+}

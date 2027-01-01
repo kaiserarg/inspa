@@ -1,0 +1,52 @@
+/* What the agent is doing, and under it the frame with everything it did so far. */
+.ed-pg { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.ed-rail .ed-pg button { margin: 0; border: 0; background: transparent; color: inherit; text-align: left; cursor: default; }
+.ed-rail .ed-pg button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.ed-fold { flex: none; width: 12px; height: 12px; color: var(--muted); }
+[aria-expanded="true"] > .ed-fold { rotate: 90deg; }
+.ed-rail .ed-pg button.ed-work { width: 100%; min-height: 26px; padding: 4px 0; border-radius: var(--r-1); font: var(--fw-medium) var(--fs-ui) / 18px var(--sans); }
+.ed-rail .ed-pg .ed-pg-did { display: flex; align-items: center; gap: 4px; width: fit-content; padding: 0; border-radius: var(--r-1); color: var(--muted); font: var(--fw-regular) var(--fs-small) / 18px var(--sans); }
+.ed-pg button:is(.ed-work, .ed-pg-did, .ed-pg-more):hover .ed-fold, .ed-rail .ed-pg .ed-pg-did:hover { color: var(--ink); }
+
+.ed-pg-frame { display: flex; flex-direction: column; gap: 10px; max-height: 280px; margin: 0; padding: 12px; overflow-y: auto; border-radius: var(--r-4); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink-2); font: var(--fw-regular) var(--fs-small) / 18px var(--sans); list-style: none; }
+.ed-pg-frame:focus-visible { outline: none; box-shadow: var(--focus-ring-inset); }
+.ed-pg-row { display: flex; flex: none; gap: 8px; min-width: 0; }
+.ed-pg-row > svg { flex: none; width: 14px; height: 14px; margin-top: 2px; color: var(--muted); }
+.ed-pg-row > div { display: flex; flex: 1; flex-direction: column; gap: 6px; min-width: 0; }
+.ed-pg-row p { overflow-wrap: anywhere; white-space: pre-wrap; }
+.ed-pg-row .ed-pg-cut { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 6; }
+.ed-rail .ed-pg .ed-pg-all { width: fit-content; margin-top: -4px; padding: 0; border-radius: var(--r-1); color: var(--muted); font: var(--fw-medium) var(--fs-small) / 18px var(--sans); }
+.ed-rail .ed-pg .ed-pg-all:hover { color: var(--ink); }
+.ed-pg-row p code { font: var(--fw-regular) var(--fs-label) / 16px var(--mono); }
+.ed-pg-row[data-kind="thought"] p, .ed-chat .ed-pg-row[data-kind="thought"] b { color: var(--muted); }
+.ed-pg-row[data-kind="said"] p { color: var(--ink); }
+.ed-rail .ed-pg .ed-pg-more, .ed-pg-plain { display: flex; align-items: center; gap: 6px; width: 100%; padding: 0; border-radius: var(--r-1); color: var(--ink); font: var(--fw-regular) var(--fs-small) / 18px var(--sans); }
+.ed-pg-row .t { min-width: 0; overflow-wrap: anywhere; }
+.ed-pg-more > .ed-fold { margin-left: auto; }
+.ed-pg-row .n { display: inline-flex; flex: none; gap: 5px; font-variant-numeric: tabular-nums; }
+.ed-pg-row :is(ins, del) { text-decoration: none; }
+.ed-pg-row ins { color: var(--ok-text); }
+.ed-pg-row del { color: var(--danger); }
+.ed-pg-row ul { margin: 0; padding: 0; color: var(--muted); font: var(--fw-regular) var(--fs-label) / 17px var(--mono); list-style: none; overflow-wrap: anywhere; }
+
+.ed-pg-code { overflow: hidden; border-radius: var(--r-3); background: var(--code-bg); color: var(--code-ink); font: var(--fw-regular) var(--fs-label) / 17px var(--mono); }
+.ed-pg-code .f { padding: 7px 10px; color: var(--code-comment); overflow-wrap: anywhere; }
+.ed-pg-code .b { max-height: 200px; padding-bottom: 8px; overflow: auto; }
+.ed-pg-code .b:focus-visible { outline: none; box-shadow: var(--focus-ring-inset); }
+.ed-pg-code .b > div { width: max-content; min-width: 100%; }
+.ed-pg-hunk + .ed-pg-hunk { margin-top: 10px; }
+.ed-pg-code .l { display: flex; }
+.ed-pg-code .sg { flex: none; width: 20px; text-align: center; user-select: none; }
+.ed-pg-code code { padding-right: 12px; font: inherit; white-space: pre; }
+.ed-pg-code .l[data-kind="ctx"] { opacity: 0.7; }
+.ed-pg-code .l[data-kind="add"] { background: color-mix(in srgb, var(--code-add) 16%, transparent); }
+.ed-pg-code .l[data-kind="del"] { background: color-mix(in srgb, var(--code-del) 16%, transparent); }
+.ed-pg-code [data-k="keyword"] { color: var(--code-hl); }
+.ed-pg-code [data-k="string"] { color: var(--code-add); }
+.ed-pg-code [data-k="comment"] { color: var(--code-comment); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .ed-fold { transition: rotate var(--dur-snap) var(--spring-snap); }
+  .ed-pg-row { animation: ed-work-in var(--dur-snap) var(--spring-snap) backwards; }
+  .ed-pg-frame { animation: k-fade var(--dur-fade) linear backwards; }
+}

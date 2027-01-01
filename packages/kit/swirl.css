@@ -1,0 +1,32 @@
+/*
+ * Something is working: the swirl of the Inspa mark. It stays put while its line draws out from the center and winds back
+ * in, each time in a new gradient of two brand colors. The one loader in Inspa, drawn by <Swirl> (packages/editor/src/icons.tsx).
+ *
+ *   .k-swirl            16 px; set --k-swirl for another size
+ *   .k-swirl--still     the whole swirl, not moving, in the ink of its text
+ */
+.k-swirl {
+  display: inline-block;
+  flex: none;
+  width: var(--k-swirl, 16px);
+  height: var(--k-swirl, 16px);
+  /* Green, cyan, violet, magenta, pink, in the order of the color wheel. A little ink keeps green and cyan at 3:1 on the
+     grey canvas; the tokens are lighter in dark. */
+  --k-swirl-0: color-mix(in srgb, var(--live) 86%, var(--ink));
+  --k-swirl-1: color-mix(in srgb, var(--spark-2) 90%, var(--ink));
+  --k-swirl-2: var(--spark-1);
+  --k-swirl-3: color-mix(in oklch, var(--spark-1), var(--spark-3));
+  --k-swirl-4: var(--spark-3);
+}
+.k-swirl > .k-swirl-line { display: block; width: 100%; height: 100%; }
+/* The line is 76.7 long. The dash is one line, so moving it by its length hides all but the round dot it starts from. */
+.k-swirl > .k-swirl-line > path { fill: none; stroke: currentColor; stroke-width: 5; stroke-linecap: round; stroke-dasharray: 76.7 90; }
+.k-swirl > .k-swirl-line stop { transition: stop-color 300ms linear; }
+@media (forced-colors: active) { .k-swirl > .k-swirl-line > path { stroke: CanvasText !important; } }
+@keyframes k-swirl {
+  0%, 100% { stroke-dashoffset: 76.6; }
+  46%, 56% { stroke-dashoffset: 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .k-swirl:not(.k-swirl--still) > .k-swirl-line > path { animation: k-swirl 2.2s var(--ease-in-out) infinite; }
+}

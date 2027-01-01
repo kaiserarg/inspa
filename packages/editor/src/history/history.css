@@ -1,0 +1,86 @@
+/* History's rows (their list is the Pages list's, panels/pages.css), the bar while an earlier point is shown, and the pages as they were then. */
+.hs-row { all: unset; box-sizing: border-box; display: grid; flex: 1; min-width: 0; grid-template-columns: 22px minmax(0, 1fr) auto; column-gap: 9px; padding: 8px 10px; border-radius: var(--r-3); line-height: 19px; cursor: default; }
+.hs-row:focus-visible { box-shadow: inset 0 0 0 2px var(--sel); }
+.hs-row > :is(svg, .k-swirl) { width: 16px; height: 16px; margin-top: 1px; }
+.hs-row > b { overflow: hidden; font-weight: var(--fw-semibold); text-overflow: ellipsis; white-space: nowrap; }
+.hs-sub { grid-area: 2 / 2 / 3 / 4; overflow: hidden; color: var(--muted); font-size: var(--fs-small); line-height: 17px; text-overflow: ellipsis; white-space: nowrap; }
+.hs-row > time { grid-area: 1 / 3; color: var(--muted); font-size: var(--fs-small); }
+.pl-list > li:is([data-on], :hover) :is(.hs-sub, time) { color: var(--ink-2); }
+.pl-list > li[data-undone] b { color: var(--muted); font-weight: var(--fw-medium); }
+
+.v-banner[data-kind="viewing"] { height: 44px; margin-top: -3px; padding: 0 6px 0 14px; border-radius: var(--r-4); background: var(--float); box-shadow: var(--sh-isl); color: var(--ink); font: var(--fw-regular) var(--fs-ui) / 1 var(--sans); }
+.v-banner[data-kind="viewing"] b { font-weight: var(--fw-semibold); }
+.v-banner[data-kind="viewing"] > button { height: 32px; margin-left: 4px; padding: 0 12px; border-radius: var(--r-3); font-size: var(--fs-ui); }
+.v-banner[data-kind="viewing"] > button + button { margin-left: -6px; }
+.ed-banner-slot:has([data-kind="viewing"]) { left: calc((var(--ed-side, 56px) + 100% - var(--ed-insp-cur, 0px)) / 2); }
+/* What sends or acts on the app now is away meanwhile. */
+.ed:has([data-testid="editor-banner"][data-kind="viewing"]) .e-tr { visibility: hidden; }
+
+/* Canvas viewing presentation (V3-10 MO-HI-4, T-HI-07): changed frame gets 1.5 px ink ring + 160 ms crossfade,
+   untouched frames step back to 55% opacity (no grey not-allowed cover over frames). */
+.ed-fr[data-viewing] > .ed-frame {
+  box-shadow: 0 0 0 calc(1.5 * var(--ed-px, 1px)) var(--ink), var(--sh-1);
+}
+.ed-fr[data-viewing-dim] {
+  opacity: 0.55;
+}
+.ed-hist-viewing {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  border-radius: var(--r-1);
+  overflow: hidden;
+  pointer-events: none;
+}
+.ed-hist-viewing[data-view="shot"] {
+  background: var(--paper);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ed-hist-viewing img {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top left;
+}
+/* #1300: no picture of the frame then: no blank card; the frame shows through with this note at its bottom left
+   (clear of the compare split's Before and After tags at the top). */
+.ed-hist-viewing-note {
+  /* Canvas px: the note keeps its screen size at any zoom (--ed-px is one screen px in frame units). */
+  position: absolute;
+  left: calc(12 * var(--ed-px, 1px));
+  bottom: calc(12 * var(--ed-px, 1px));
+  max-width: calc(100% - 24 * var(--ed-px, 1px));
+  padding: calc(4 * var(--ed-px, 1px)) calc(10 * var(--ed-px, 1px));
+  border-radius: var(--r-pill);
+  background: var(--ink);
+  color: var(--paper);
+  font-size: calc(12 * var(--ed-px, 1px));
+  line-height: 1.33;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ed-hist-viewing-why {
+  font-size: var(--fs-ui);
+  color: var(--muted);
+  padding: 0 16px;
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ed-hist-viewing { animation: k-fade var(--dur-2) var(--ease-out) both; }
+}
+
+.ed-tok-comment,
+.ed-tok-punct {
+  color: var(--code-comment);
+}
+.ed-tok-keyword,
+.ed-tok-tag {
+  color: var(--code-hl);
+}

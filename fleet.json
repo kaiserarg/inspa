@@ -1,0 +1,10 @@
+{
+  "setup": "npm ci --no-audit --no-fund",
+  "check": "node scripts/fleet-check.mjs",
+  "minutes": 45,
+  "land": "main",
+  "bugs": true,
+  "risky": "opus",
+  "public": true,
+  "author": "bradley huang <82423742+kaiserarg@users.noreply.github.com>"
+}

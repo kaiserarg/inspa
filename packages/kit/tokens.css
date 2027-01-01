@@ -1,0 +1,385 @@
+/*
+ * inspa tokens (@inspa/kit/tokens.css, #220): every design-system token of the master doc (Design system › Foundations:
+ * colour, Studio type, space, shape, elevation; its dark values from Design system › Dark theme, #130) and the motion
+ * tokens of docs/polish.md (master doc › Polish › POL-Motion "Motion tokens, in @inspa/kit").
+ *
+ *   1. inspa design system   --paper, --ink, --sel, --sans, --r-*, --sh-*, ...   (master doc names, unprefixed)
+ *   2. motion                --dur-*, --ease-*                                    (docs/polish.md)
+ *
+ * The editor's Ink scales and Ink names (--ip-*) stay in packages/ui/src/tokens.css, which imports this file first.
+ * Component CSS uses only these variables; a literal colour elsewhere is a bug (except #fff behind app frames).
+ */
+/* Studio fonts (Instrument Sans, Instrument Serif, IBM Plex Mono), bundled offline by @inspa/kit from @fontsource. */
+@import "@inspa/kit/fonts.css";
+
+:root {
+  /* ---- 1. inspa design system (master doc, Foundations). Quiet paper, so the product is the colour. ---- */
+  /* Grounds and lines: Neutral light, the editor's one light theme (#596, master doc › E14 SY-4 "Two themes",
+     Decisions › Themes, 29 Nov). True greys, so the chrome never tints the user's colours: E14 draws the islands
+     #fafafa and the canvas #e6e6e4; every other ground and line is the grey of the same OKLCH lightness as the old
+     warm value, so each text pair keeps its contrast. Ink and signals are unchanged. The warm palette is the brand's
+     (website, docs, brand/ files carry their own colours), never an editor choice. */
+  --paper: #fafafa;
+  --raised: #f2f2f2;
+  --canvas: #e6e6e4;
+  --white: #ffffff;
+  /* Text drawn as the user's app on --white (the merge card's two versions, E11 RN-7): the app's own ink, so the same
+     in both themes like --white (17.7:1 on it). Never chrome text, which is --ink. */
+  --app-ink: #111827;
+  /* The canvas note (E05 FR-16): a sticky note is paper on the canvas, so the same in both themes like --white; its
+     ink is 10:1 on it. */
+  --sticky: #fff4d6;
+  --sticky-ink: #4a3a12;
+  --line: #dddddd;
+  --line-strong: #cbcbcb;
+  --fill: #eeeeee;
+  --fill-hover: #e5e5e5;
+  --fill-on: #dadada;
+  /* A hatch's second stripe, over --paper (#518: the Draft chip, FR-9). --fill in light, as the master doc draws it;
+     dark takes --fill-on, so the stripes still read (1.5:1 on dark paper, where --fill is 1.1:1). */
+  --hatch: var(--fill);
+  /* The secondary ground, grey: Home and the whole-page screens (--ground), and dialogs (--raised). On it a control is
+     white (--ctl) with the cards' shadow, or a ghost; a switch's track is a step darker so its white choice shows.
+     .st-ground (sheets.css) points --fill at these. Dark keeps its grounds and fills. */
+  --ground: #ededed;
+  --ctl: #ffffff;
+  --ctl-hover: #f7f7f7;
+  --ctl-on: #e2e2e2;
+  --ctl-track: #e0e0e0;
+  --ctl-sh: var(--sh-1);
+  /* The floating ground: bars, panels, menus, popovers and dialogs. Paper is for what sits in them, like the composer. */
+  --float: #ffffff;
+  /* The picked choice of a switch: lighter than its track (--fill), also in dark, where --float is darker. */
+  --seg-on: var(--float);
+  /* Ink */
+  --ink: #1c1b18;
+  --ink-2: #4a4740;
+  --muted: #67635a;
+  --on-ink: #fbfaf6;
+  /* A toast: ink in light; in dark the ground of a menu, since ink there is white and would glare. */
+  --toast: var(--ink);
+  --on-toast: var(--on-ink);
+  /* Signals: each means one thing. --sel is selected (selection, focus ring, the logo frame), never a button or link;
+     the spark is an agent working; --live is a teammate here; status always comes with a word. */
+  --sel: #2f5bff;
+  --sel-soft: rgba(47, 91, 255, 0.11);
+  --sel-text: #2448d8;
+  /* Text on solid blue (a pressed blue toggle). White here; dark lifts --sel, so it takes a deep blue (DS-Dark). */
+  --on-sel: #ffffff;
+  /* A screen you draw is on paper, in both themes. */
+  --sketch-frame-bg: #fbfaf6;
+  --sketch-frame-ink: #3a3932;
+  --sketch-frame-line: #8b877c;
+  --spark-1: #7c3aed;
+  --spark-2: #0891b2;
+  --spark-3: #db2777;
+  /* The "being edited" ring (editor runs/editing.css): the same in light and dark, the loudest thing on the canvas. */
+  --agent-rainbow: conic-gradient(from 0deg, #ff3b6b, #ff9f1a, #ffd60a, #34d46b, #19b6ff, #7a5cff, #e04bd8, #ff3b6b);
+  --agent: #be185d;
+  /* The agent's soft fill (#562): a working tile or option's chip, the spark's resting ring. The master doc draws no
+     agent soft, so this is Ink's value carried over unchanged (spark-3 at 10%); dark follows DS-Dark's soft-fill rule,
+     the lifted colour at 14%. */
+  --agent-soft: rgba(219, 39, 119, 0.1);
+  --live: #0e9f6e;
+  --ok: #1e7a4a;
+  --ok-soft: rgba(30, 122, 74, 0.11);
+  --warn: #9a5b00;
+  --warn-soft: rgba(154, 91, 0, 0.11);
+  /* The dot on a value an instance has for itself. */
+  --own: #e2a400;
+  --danger: #b42318;
+  --danger-soft: rgba(180, 35, 24, 0.1);
+  --note: #c2410c;
+  --note-soft: rgba(194, 65, 12, 0.1);
+  /* Text-search highlights (#562; Find and replace's matches): Ink's value carried over, the same in both themes. */
+  --highlight: rgba(255, 200, 0, 0.35);
+  /* Text or an icon on solid --note (pins, badges; #201, DS-Dark). White here; dark lifts --note, so it takes ink. */
+  --on-note: #ffffff;
+  --on-danger: #ffffff;
+  --component: #6d28d9;
+  /* Signal colours used as text (#219): the same hue as the signal, darkened in light until it reaches 5:1 (DS-Dark's
+     text rule) on its soft fill over --paper, --raised and --fill, and --live-text on those grounds. Dark keeps the
+     signal itself, already at least 4.8:1 there. --ok, --warn, --note and --live stay the fills and dots.
+     (--sel-text is DS-Dark's own; --danger passes as it is; tokens.text.test.ts checks every pair.) */
+  --ok-text: #1a6940;
+  --warn-text: #864f00;
+  --note-text: #a5370a;
+  --live-text: #0a7350;
+  /* Canvas kit (#24, @inspa/kit/canvas.css): drawn over the user's app, so the same in both themes. The spark's
+     resting ring under the aura; measurements and the padding they show; the fixed set of teammate colours, one per
+     person in the room (cursor, their selection, their avatar), in the master doc's order. */
+  --spark-rest: rgba(190, 24, 93, 0.1);
+  /* Skeleton bars (.k-skel) mix the frame's own ground a little toward this fixed warm mid grey: lighter grounds go a
+     shade darker, a dark app's ground a shade lighter. Fixed in both themes: it is drawn in the user's app. */
+  --skel-tint: #8a8578;
+  --measure: #e0367a;
+  --measure-soft: rgba(224, 54, 122, 0.14);
+  /* E13 PP-9's slots, each at least 3:1 on the light and the dark canvas (#643): E13's #0e9f6e is deepened to #08875c
+     (3.6:1 on the light canvas, it was under 3:1) and its #a21caf lifted to #ab26b8 (3.3:1 dark, it was 2.9:1); #7c3aed is E13's own. */
+  --person-1: #08875c;
+  --person-2: #0e7490;
+  --person-3: #7c3aed;
+  --person-4: #ab26b8;
+  /* Teammates 5 to 8 (#637; E13 PP-9: eight colours in join order, none blue or orange), the same in both themes like
+     1 to 4. E13's #475569 and #854d0e are lifted to #5f6f84 and #92570f so they clear 3:1 on the dark canvas too. */
+  --person-5: #4d7c0f;
+  --person-6: #a16207;
+  --person-7: #5f6f84;
+  --person-8: #92570f;
+  /* Initials and names on a person's colour (#219), the same in both themes like the colours: white on all eight, 4.5:1
+     and up (4.54:1 on the green --person-1, which took ink while it was the lighter #0e9f6e). */
+  --on-person-1: #ffffff;
+  --on-person-2: #ffffff;
+  --on-person-3: #ffffff;
+  --on-person-4: #ffffff;
+  --on-person-5: #ffffff;
+  --on-person-6: #ffffff;
+  --on-person-7: #ffffff;
+  --on-person-8: #ffffff;
+  /* The code block (#520, E09 IN-12 Code tab): dark in both themes, so the syntax colours are one set. The ground is
+     the light theme's ink; dark sinks it to the canvas step and gives it a --line edge, since ink on dark paper would
+     vanish. Every text colour is at least 4.9:1 on both grounds (inspector.test.ts checks each). */
+  --code-bg: #1b1b1b;
+  --code-line: #1b1b1b;
+  --code-ink: #e9e6dc;
+  --code-comment: #8f8a7c;
+  --code-hl: #9fb4ff;
+  --code-add: #7bd88f;
+  --code-del: #f0a6d4;
+  /* The scrim under a sheet (master doc › E00 editor.css .e-scrim): warm ink at 20%, the same in both themes. */
+  --scrim: rgba(28, 27, 24, 0.2);
+
+  /* Type: Studio. Sans for everything, the serif italic for one word of emphasis in marketing only, mono for code,
+     paths, tokens and numbers that line up. Each step: size / line height (and tracking where the doc sets one). */
+  --sans: "Instrument Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --serif: "Instrument Serif", Georgia, serif;
+  --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  --fw-bold: 700;
+  --fs-display: 60px;
+  --lh-display: 64px;
+  --tracking-display: -0.025em;
+  --fs-title: 26px;
+  --lh-title: 32px;
+  --tracking-title: -0.02em;
+  --fs-heading: 17px;
+  --lh-heading: 23px;
+  --fs-body: 14px;
+  --lh-body: 21px;
+  --fs-ui: 13px;
+  --lh-ui: 18px;
+  --fs-small: 12px;
+  --lh-small: 17px;
+  --fs-label: 11px;
+  /* Counts and initials inside a bubble, never a sentence. */
+  --fs-mark: 10px;
+  --lh-label: 14px;
+  --fs-code: 12px;
+  --lh-code: 18px;
+
+  /* Space: a 4 px grid */
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-24: 24px;
+  --space-32: 32px;
+  --space-48: 48px;
+  --space-64: 64px;
+  /* Sizes (the V3 boards): controls 32 (26 small, 38 large), rows 30, bars 44; panels pad 14, popovers pad 5. */
+  --control: 32px;
+  --control-sm: 26px;
+  --control-lg: 38px;
+  --row: 30px;
+  --bar: 44px;
+  --pad-panel: 14px;
+  --pad-popover: 5px;
+
+  /* Shape (the V3 boards' scale): 4 chips and marks, 6 rows, fields and small buttons, 9 controls, 14 islands, menus
+     and cards, 20 dialogs; pills only for avatars, status and the live dot. Inner radius = outer minus padding, which
+     the steps already are: 9 in a menu (14 less 5), 6 in a switch (9 less 3). scripts/lint-design-scale.mjs keeps
+     every corner and text size on these steps. */
+  --r-1: 4px;
+  --r-2: 6px;
+  --r-3: 9px;
+  --r-4: 14px;
+  --r-5: 20px;
+  --r-isl: var(--r-4);
+  --r-pill: 999px;
+
+  /* Elevation: sh-1 cards, sh-isl the islands, sh-lift what floats over them (menus, pop-ups, toasts), sh-3 dialogs;
+     sh-2 is the earlier menu shadow. */
+  --sh-1: 0 1px 2px rgba(28, 27, 24, 0.08);
+  --sh-2: 0 0 0 1px rgba(28, 27, 24, 0.07), 0 8px 24px rgba(28, 27, 24, 0.1);
+  --sh-isl: 0 0 0 0.5px rgba(28, 27, 24, 0.1), 0 1px 2px rgba(28, 27, 24, 0.06), 0 6px 18px -4px rgba(28, 27, 24, 0.1);
+  --sh-lift: 0 0 0 0.5px rgba(28, 27, 24, 0.1), 0 2px 4px rgba(28, 27, 24, 0.06), 0 18px 44px -10px rgba(28, 27, 24, 0.22);
+  --sh-3: 0 0 0 1px rgba(28, 27, 24, 0.07), 0 24px 64px rgba(28, 27, 24, 0.18);
+  /* The app frame (FR-1, #518; E04, project/editor2.css .v-frame): a contact shadow and a soft drop, from --ink.
+     --sh-frame-drop is the drop alone, for the selected and hovered frames, whose ring takes the contact layer's place
+     with the drop still under it. Dark has no drop: a 1 px line, as --sh-1. */
+  --sh-frame: 0 1px 2px color-mix(in srgb, var(--ink) 10%, transparent), 0 6px 20px color-mix(in srgb, var(--ink) 8%, transparent);
+  --sh-frame-drop: 0 6px 20px color-mix(in srgb, var(--ink) 8%, transparent);
+  /* The one chevron of every select, in the mid grey that reads on both themes' fills. */
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='gray' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
+  /* Focus (#295; DS-Components "Focus is the two-tone ring: 1 px paper, 2 px blue"): a 1 px band of --paper that
+     parts the ring from the control, then 2 px of --sel (3 px out in all). The inset form draws inside the box for
+     controls in tight rows: 2 px of --sel at the edge, then 1 px of --paper inside it. Dark lifts --sel and --paper on
+     this same element, so the ring follows with no second value. */
+  --focus-ring: 0 0 0 1px var(--paper), 0 0 0 3px var(--sel);
+  --focus-ring-inset: inset 0 0 0 2px var(--sel), inset 0 0 0 3px var(--paper);
+
+  /* ---- 2. Motion (docs/polish.md). One easing family; only transform and opacity move; reduced motion zeroes every
+     duration below. JS reads the same values, with the springs, from @inspa/kit/motion (kept in step by
+     packages/kit/test/motion.test.ts). Springs are Motion's, not CSS: camera { stiffness: 260, damping: 32 },
+     cursor { stiffness: 500, damping: 40 }, pick { stiffness: 320, damping: 30 }. ---- */
+  --dur-instant: 0ms;
+  --dur-1: 80ms;
+  --dur-2: 140ms;
+  --dur-3: 220ms;
+  --dur-4: 320ms;
+  --dur-settle: 600ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  /* Options arrive 40 ms apart (DS-Foundations › Motion): the canvas kit's .k-option-in delays by --k-i of these. */
+  --stagger: 40ms;
+  /* V3 motion law (master doc › Canvas screens › V3-01 Motion): liquid, never bouncy. Four springs (mass 1) as CSS
+     linear() curves over their settle time, generated by springLinear() in @inspa/kit/motion (never hand-tuned;
+     test/motion.test.ts T-MO-01 keeps them in step), and the fade. Use a spring with its own duration:
+     transition: transform var(--dur-glide) var(--spring-glide). snap: close to the pointer (ring, hover pill, press
+     release); glide: surfaces that change shape; soft: things that arrive on their own; camera: no overshoot. The
+     fade is every exit and every movement under reduced motion. */
+  --spring-snap: linear(0, 0.043, 0.142, 0.264, 0.391, 0.509, 0.614, 0.702, 0.775, 0.834, 0.879, 0.914, 0.941, 0.96, 0.974, 0.984, 0.991, 0.995, 0.998, 1, 1);
+  --spring-glide: linear(0, 0.043, 0.141, 0.263, 0.388, 0.506, 0.61, 0.698, 0.771, 0.83, 0.876, 0.911, 0.938, 0.958, 0.972, 0.982, 0.989, 0.994, 0.997, 0.999, 1);
+  --spring-soft: linear(0, 0.043, 0.141, 0.263, 0.388, 0.506, 0.61, 0.698, 0.771, 0.83, 0.876, 0.911, 0.938, 0.958, 0.972, 0.982, 0.989, 0.994, 0.997, 0.999, 1);
+  --spring-camera: linear(0, 0.036, 0.118, 0.221, 0.33, 0.434, 0.528, 0.612, 0.684, 0.745, 0.795, 0.837, 0.871, 0.898, 0.92, 0.937, 0.951, 0.962, 0.971, 0.977, 1);
+  --dur-snap: 160ms;
+  --dur-glide: 220ms;
+  --dur-soft: 260ms;
+  --dur-camera: 280ms;
+  --dur-fade: 120ms;
+  --ease-fade: var(--ease-exit);
+  /* The agent at work (DS-Canvas, 29 Nov: an aura, never a comet or a stripe). Loops, so reduced motion turns them
+     off with animation: none rather than a zero here: the aura drifts through the spark colours, the skeleton breathes,
+     the top-bar mark's spiral winds (ease-in-out), and the aura fades out when the edit lands. canvas.css and
+     shell.css spell the same values; packages/kit/test/motion.test.ts keeps them, and @inspa/kit/motion, in step. */
+  --agent-aura: 3.2s;
+  --agent-aura-out: var(--dur-4);
+  --agent-breathe: 1.8s;
+  --agent-wind: 2.4s;
+  /* The master doc's Foundations names for the same values. */
+  --dur-fast: var(--dur-2);
+  --dur-base: var(--dur-3);
+  --ease: var(--ease-out);
+
+  color-scheme: light;
+}
+
+/* Reduced motion: every duration but --dur-fade collapses to 0, so nothing glides, eases or shimmers; the fade stays
+   as the one crossfade. The meaning stays. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-1: 0ms;
+    --dur-2: 0ms;
+    --dur-3: 0ms;
+    --dur-4: 0ms;
+    --dur-settle: 0ms;
+    --dur-snap: 0ms;
+    --dur-glide: 0ms;
+    --dur-soft: 0ms;
+    --dur-camera: 0ms;
+    /* --dur-fade stays 120 ms: under reduced motion every movement becomes this opacity crossfade (V3-01 M8). */
+    --stagger: 0ms;
+  }
+}
+
+/* Dark (master doc › Design system › Dark theme, DS-Dark "Same rules, lights down"): the same system with every
+   token re-mixed, not a second design. Grounds go warm charcoal, ink goes warm white, the signals lift so they still
+   read at a glance; soft fills are the same colour at 14%. Follows the OS setting (theme-force.css pins it). Aliases
+   declared on :root resolve against these, so only the tokens that change are listed. --white, the canvas kit's
+   colours and Studio's type, space and shape are the same in both themes. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #211f1c;
+    --raised: #292724;
+    /* Lighter is closer: the canvas is darkest, panels one step up, menus one more; a light app frame is the
+       brightest thing on screen. */
+    --canvas: #141311;
+    /* Menus, popovers and dialogs one step above the panel (#297): --raised, the doc's next step. Ink 13.1:1, ink-2
+       9.0:1 and muted 5.5:1 on it, so DS-Dark's 5:1 holds. */
+    --float: var(--raised);
+    --line: #36342f;
+    --line-strong: #4a4740;
+    --fill: #393631;
+    --fill-hover: #423f39;
+    --fill-on: #524e47;
+    --ground: var(--paper);
+    --ctl: var(--fill);
+    --ctl-hover: var(--fill-hover);
+    --ctl-on: var(--fill-on);
+    --ctl-track: var(--fill);
+    --ctl-sh: none;
+    --ink: #f2f0ea;
+    --ink-2: #cdc9be;
+    --muted: #b0ab9e;
+    --on-ink: #1c1b18;
+    --toast: var(--float);
+    --on-toast: var(--ink);
+    --sel: #5b7dff;
+    --sel-soft: rgba(91, 125, 255, 0.18);
+    --sel-text: #9db0ff;
+    /* White on the lifted blue is 3.6:1, so text on solid blue goes deep blue. */
+    --on-sel: #0c1238;
+    --sketch-frame-bg: #f2efe8;
+    --sketch-frame-ink: #1c1b18;
+    --sketch-frame-line: #6e695e;
+    --spark-1: #a78bfa;
+    --spark-2: #22d3ee;
+    --spark-3: #f472b6;
+    --agent: #f584c0;
+    --agent-soft: rgba(244, 114, 182, 0.14);
+    --live: #34d399;
+    --ok: #5fcf8f;
+    --ok-soft: rgba(95, 207, 143, 0.14);
+    --warn: #e8a93f;
+    --warn-soft: rgba(232, 169, 63, 0.14);
+    --own: #f5c842;
+    --danger: #ff9b92;
+    --danger-soft: rgba(255, 138, 128, 0.14);
+    --note: #fb923c;
+    --note-soft: rgba(251, 146, 60, 0.14);
+    /* White on the lifted orange is 2.3:1, so text on solid orange goes ink. */
+    --on-note: #1c1b18;
+    --on-danger: #1c1b18;
+    --component: #b69cff;
+    /* Signal text (#219): the lifted signals already read on their soft fills, so text takes the signal itself. */
+    --ok-text: #5fcf8f;
+    --warn-text: #f0bd66;
+    --note-text: #fca35a;
+    --live-text: #34d399;
+    /* The code block stays dark (#520): it sinks to the canvas step and takes a hairline; its text is unchanged. */
+    --code-bg: #141311;
+    --code-line: #36342f;
+    --code-ink: #e9e6dc;
+    --code-comment: #8f8a7c;
+    --code-hl: #9fb4ff;
+    --code-add: #7bd88f;
+    --code-del: #f0a6d4;
+    /* Depth without shadows: shadows stay, but a 1 px line (--line) does the work they did on paper. */
+    --sh-1: 0 0 0 1px rgba(0, 0, 0, 0.35);
+    --sh-2: 0 0 0 1px #36342f, 0 8px 24px rgba(0, 0, 0, 0.45);
+    --sh-isl: 0 0 0 1px #36342f, 0 6px 18px -4px rgba(0, 0, 0, 0.5);
+    --sh-lift: 0 0 0 1px #36342f, 0 18px 44px -10px rgba(0, 0, 0, 0.6);
+    --sh-3: 0 0 0 1px #36342f, 0 24px 64px rgba(0, 0, 0, 0.6);
+    /* The app frame (#518): the master doc has no dark variant. The frame is already the brightest thing on screen,
+       so its depth is the 1 px line of --sh-1, and the "drop" under a selected or hovered ring is that same line. */
+    --sh-frame: 0 0 0 1px rgba(0, 0, 0, 0.35);
+    --sh-frame-drop: 0 0 0 1px rgba(0, 0, 0, 0.35);
+    /* The hatch's second colour (#518): --fill on dark --paper is 1.1:1 and the Draft chip reads as a plain one. */
+    --hatch: var(--fill-on);
+    --seg-on: var(--fill-on);
+    color-scheme: dark;
+  }
+}

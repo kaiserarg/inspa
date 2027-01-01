@@ -1,0 +1,105 @@
+# Install to first accepted change, measured from the desktop bundle (#1530, master doc › PM-Specs-ON: ON-8). The
+# e2e shards run e2e/first-accepted.spec.ts on Linux with the repo's built CLI, because there is no desktop bundle on
+# Linux (apps/desktop/scripts/bundle-runtime.mjs builds one for macOS and Windows). This job builds the bundle's
+# resources on a Mac, the bundled Node runtime and the app installed from the packed workspace packages, exactly what
+# the Tauri shell spawns on its first launch (`inspa desktop --json --no-open`), and runs the spec against it through
+# INSPA_E2E_DESKTOP_RESOURCES. The phase table per stack goes to the run's summary and the test results are uploaded:
+# that is the ON-8 report from the desktop bundle.
+#
+# No `cargo tauri build`: the window adds nothing the spec measures (it drives the launcher's page in Chromium, as
+# first-change.spec.ts does), and the resources folder is the whole runtime the shell starts. Unsigned, no secrets.
+#
+# When it runs: by hand (workflow_dispatch, on any branch, once this file is on main), and on pull requests that
+# change the spec, its budget or this file. Not a required check (tools/board.py REQUIRED_CHECKS); like desktop.yml,
+# when it runs on a PR a red run holds that PR. #1586 (a prompt refused 409 no-token on a project without the build
+# plugin) is fixed by #1657: both stacks now run through accepted, and a refused prompt fails the stack, printing the
+# phases it reached.
+name: first-accepted-bundle
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "e2e/first-accepted.spec.ts"
+      - "e2e/first-accepted-budget.json"
+      - ".github/workflows/first-accepted-bundle.yml"
+  # The same for a commit the fleet is about to land (scripts/fleet-check.mjs).
+  push:
+    branches: ["fleet-check/**"]
+    paths:
+      - "e2e/first-accepted.spec.ts"
+      - "e2e/first-accepted-budget.json"
+      - ".github/workflows/first-accepted-bundle.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: first-accepted-bundle-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  TURBO_TELEMETRY_DISABLED: "1"
+
+jobs:
+  bundle:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    env:
+      INSPA_AGENT: fake
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      # The spec's projects are their own git repos and every landed run is a commit.
+      - run: git config --global user.name ci && git config --global user.email ci@localhost
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      # The desktop bundle's resources for this Mac (Node runtime + app/ + the sample, ON-5), checked outside the repo
+      # by the script's own step 4 (the sample set up with the bundled npm and serving /api/invoices) and held to its
+      # 280 MiB budget. --no-build: the step above built dist/. The sample's setup used to exit silently from macOS's
+      # temp folder (/var is a link to /private/var, so setup.mjs skipped its main: #1812); the spec itself opens the
+      # Vite and Next fixtures.
+      - name: Desktop bundle resources
+        run: node apps/desktop/scripts/bundle-runtime.mjs --no-build
+      - id: pw
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/ms-playwright
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.pw.outputs.version }}-chromium
+      # macOS needs no system packages (.github/scripts/playwright-install.sh is the apt path for Linux).
+      - timeout-minutes: 8
+        run: npx playwright install chromium
+      - name: Install to first accepted change, from the desktop bundle
+        env:
+          INSPA_E2E_DESKTOP_RESOURCES: ${{ github.workspace }}/apps/desktop/src-tauri/resources
+        run: |
+          set -o pipefail
+          npx playwright test e2e/first-accepted.spec.ts --reporter=list 2>&1 | tee first-accepted.log
+      # The report: each stack's phase table as the spec printed it (only the phases reached, when a stack failed early).
+      - name: Report
+        if: always()
+        run: |
+          {
+            echo "### Install to first accepted change (#1530), desktop bundle, $(sw_vers -productName) $(sw_vers -productVersion) $(uname -m)"
+            echo
+            if grep -q "^Install to first accepted change (#1530)" first-accepted.log 2>/dev/null; then
+              echo '```'
+              awk '/^Install to first accepted change \(#1530\)/{p=1} p&&/^$/{p=0; print ""} p' first-accepted.log
+              echo '```'
+            else
+              echo "No phase table: every stack failed before its prompt (see the log and the uploaded results)."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: first-accepted-bundle
+          path: |
+            first-accepted.log
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 14

@@ -1,0 +1,48 @@
+/**
+ * Cached screenshot of a canvas screen (#415): what an off-screen or zoomed-out screen shows
+ * instead of a live iframe. The image comes from `GET /api/canvas/shot` (the CLI's headless
+ * browser, ../../cli/src/canvas-shot-api.ts); its `v` changes on every hot reload so an edit
+ * re-shoots. Until it loads (or if it can't), the screen's name shows as before.
+ *
+ * Load perf: the CLI keeps shots on disk keyed by the project's source (../../cli/src/canvas-shot-api.ts), so the
+ * same URL across restarts is the same picture while the app has not changed, and the browser revalidates it (ETag).
+ */
+
+export interface CanvasShotQuery {
+  route: string;
+  w: number;
+  h: number;
+  theme?: string | null | undefined;
+  branch?: "main" | null | undefined;
+  /** A version waiting for a pick: the picture is of its own copy of the app. */
+  option?: string;
+  /** Cache key: changes when the app changed (hot reload). */
+  v: string;
+}
+
+/** `/api/canvas/shot?route=…&w=…&h=…[&theme=…][&branch=main]&v=…` under `base`. */
+export function canvasShotPath(base: string, q: CanvasShotQuery): string {
+  const p = new URLSearchParams({ route: q.route, w: String(Math.round(q.w)), h: String(Math.round(q.h)) });
+  if (q.theme) p.set("theme", q.theme);
+  // No forced theme: the shot takes the viewer's colour scheme, so it looks like the live frame does (an app that
+  // follows the system turns dark in both, not only once it is clicked).
+  else if (viewerScheme() === "dark") p.set("scheme", "dark");
+  if (q.branch === "main") p.set("branch", "main");
+  if (q.option) p.set("option", q.option);
+  p.set("v", q.v);
+  return `${base}/api/canvas/shot?${p.toString()}`;
+}
+
+export function viewerScheme(): "light" | "dark" {
+  try {
+    return globalThis.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  } catch {
+    return "light";
+  }
+}
+
+/**
+ * With the reload count it makes `v`. It was this UI's boot time (so a restarted UI never reused a stale shot); the
+ * server now keys shots by the project's source, so it is fixed and a restarted UI reuses the shots kept on disk.
+ */
+export const SHOT_BOOT = "s";
