@@ -42,6 +42,27 @@ export interface LibraryPart {
   flags: string[];
   /** The prop that opens it, when part of it opens over the page. */
   opens?: string;
+  /** Not in the project yet: where it is copied from. */
+  remote?: { link: string; part: string; library: string; libraryName: string };
+}
+
+/** A library that was added by its link, with the parts it lists that the project hasn't got. */
+export interface RegistryLibrary {
+  id: string;
+  name: string;
+  link: string;
+  parts: Array<{ name: string; title: string; description: string }>;
+  error?: string;
+}
+
+/** What copying one such part in takes. */
+export interface PartPlan {
+  plan: string;
+  title: string;
+  files: Array<{ path: string }>;
+  packages: string[];
+  devPackages: string[];
+  styles: { file: string } | null;
 }
 
 /** A library the project uses, and its parts the project hasn't got. */
@@ -50,6 +71,8 @@ export interface LibraryGroup {
   name: string;
   docs: string;
   missing: Array<{ name: string; line: string }>;
+  /** Added by its link: its address. What it hasn't got is a {@link RegistryLibrary}. */
+  registry?: string;
 }
 
 export interface LibraryData {
@@ -140,6 +163,8 @@ export interface LibraryApi {
   /** The file a part is written in. */
   code: (id: string) => Promise<string>;
   libraries: () => Promise<{ libraries: KnownLibrary[]; linked?: LinkedLibrary[]; newScreens: string | null }>;
+  registryParts: () => Promise<RegistryLibrary[]>;
+  planPart: (link: string, name: string) => Promise<PartPlan>;
   findPackage: (input: string) => Promise<FoundPackage>;
   /** `found` is null for a package name, which `findPackage` takes, and for a library that wants a key (`refused`: another one). */
   findLink: (input: string) => Promise<{ found: FoundLink | null; needsKey?: LibraryKeyInfo & { refused: boolean } }>;
@@ -163,6 +188,10 @@ export interface LibraryEdits {
   removeKey: (id: string) => Promise<void>;
   /** Copies more of shadcn/ui's parts into the project, by their names there. */
   addParts: (names: string[]) => Promise<{ message: string }>;
+  /** Copies a planned part in. */
+  addFrom: (plan: string) => Promise<{ message: string }>;
+  /** Copies a planned part in and writes it at a place on a page, as one step. */
+  placePart: (req: { plan: string; target: string; where: "before" | "after" | "inside"; route?: string }) => Promise<{ message: string; src: string }>;
   /** The library new screens are made with; null is the project's own. */
   setNewScreens: (id: string | null) => Promise<void>;
   /** An agent run that writes one new component, used nowhere yet. */
