@@ -497,3 +497,16 @@
 .ed-insp .ed-own-b .ed-own-d { box-shadow: 0 0 0 2px var(--float); }
 .ed-insp .ed-own-b:hover .ed-own-d { transform: scale(1.3); }
 .ed-insp :is(.ed-own-b, .ed-own button):focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+/* Hover, pressed and focus: what a state can't be given by hand is shown, faded, with why on hover. */
+.ed-state-off > * {
+  opacity: 0.4;
+}
+.ed-state-offer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ed-state-offer > .ed-insp-note {
+  flex: 1 1 100%;
+}
