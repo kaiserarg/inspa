@@ -118,7 +118,7 @@ function lockup() {
     });
 }
 
-/** What inspa works with. The logos in src/logos are from Simple Icons (CC0) and LobeHub Icons (MIT), in their own colors. */
+/** What Inspa works with. The logos in src/logos are from Simple Icons (CC0) and LobeHub Icons (MIT), in their own colors. */
 const LOGOS = {
   frameworks: [
     ["react", "React", "#087ea4"],
@@ -174,7 +174,7 @@ rmSync(OUT, { recursive: true, force: true });
 mkdirSync(join(OUT, "docs"), { recursive: true });
 mkdirSync(join(OUT, "fonts"));
 cpSync(at("media"), join(OUT, "media"), { recursive: true });
-for (const file of ["site.css", "site.js", "home.css", "home.js", "docs.js"]) cpSync(at("src", file), join(OUT, file));
+for (const file of ["site.css", "site.js", "home.css", "home.js", "docs.js", "search.js"]) cpSync(at("src", file), join(OUT, file));
 for (const file of ["inspa-logo.svg", "inspa-logo-on-dark.svg", "favicon.svg"]) cpSync(join(BRAND, file), join(OUT, file));
 for (const font of [
   "instrument-sans-latin-400-normal",
@@ -201,9 +201,9 @@ writeFileSync(
   // It has its own colors, so it is the same page in the dark.
   page({
     path: "index.html",
-    title: "inspa: design on the real app",
+    title: "Inspa: design on the real app",
     description:
-      "Superpowers for design that isn't slop. inspa puts your running app on a canvas: change it by hand or with your own AI, and what you change is the code.",
+      "Superpowers for design that isn't slop. Inspa puts your running app on a canvas: change it by hand or with your own AI, and what you change is the code.",
     body: home,
     bodyClass: "home",
     head: '\n<link rel="stylesheet" href="home.css">',
@@ -219,7 +219,7 @@ writeFileSync(
   join(OUT, "404.html"),
   page({
     path: "404.html",
-    title: "Page not found · inspa",
+    title: "Page not found · Inspa",
     description: "This page doesn't exist.",
     body: read("src/404.html"),
     bodyClass: "lost",
@@ -265,7 +265,7 @@ for (const [file, doc] of docs) {
   });
   writeFileSync(
     join(OUT, "docs", `${file}.html`),
-    page({ path: `docs/${file}.html`, title: `${doc.title} · inspa docs`, description: doc.description, body, bodyClass: "docs", root: "../" }),
+    page({ path: `docs/${file}.html`, title: `${doc.title} · Inspa docs`, description: doc.description, body, bodyClass: "docs", root: "../" }),
   );
   if (i < 0) continue;
   // One entry for the page, one for each part of it.

@@ -4,13 +4,13 @@ description: Send your design as a link. People click through it in a browser an
 section: Work with your team
 order: 20
 ---
-**Share** is at the top right. It puts the design that is open at a link on inspa Cloud. People need only a browser to open it.
+**Share** is at the top right. It puts the design that is open at a link on Inspa Cloud. People need only a browser to open it.
 
 ## Sign in once
 
 The first time, press **Sign in to Inspa Cloud**, allow it on the page that opens in your browser, and come back. Accounts are by invitation.
 
-## Make a link
+## Make a link, with a password or without
 
 ![The Share menu: who can open the link, which pages are in it, comments allowed, and the button Create link](app-share)
 
@@ -28,8 +28,8 @@ A link holds a build of your app as it looks now, not the running app. It can't 
 
 For Next.js, React Router and TanStack Start apps, data that pages load while they are built is in the link too, and it can be real. Check for anything private first.
 
-- A page that only your app's own server can draw is left out. inspa tells you which ones.
-- If the build holds what looks like a key or a private setting, nothing is sent, and inspa says where it is.
+- A page that only your app's own server can draw is left out. Inspa tells you which ones.
+- If the build holds what looks like a key or a private setting, nothing is sent, and Inspa says where it is.
 
 ## Read and answer comments
 

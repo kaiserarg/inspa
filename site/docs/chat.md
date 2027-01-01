@@ -11,7 +11,7 @@ Write in the message box on the left, or press [[⌘K]] from anywhere, and send 
 ## Say what it is about
 
 - __One thing:__ choose **Edit**, click it, then write.
-- __A page:__ click the page. Hold Shift to pick several.
+- __A page:__ click the page. Hold [[⇧]] to pick several.
 - __A picture:__ paste it, or press **+** and attach it.
 - __A Figma design:__ [paste its link](#from-figma).
 - __Something you can't name:__ [draw a circle around it](draw-and-comment.html).
@@ -23,13 +23,13 @@ What you picked shows above your message. Take it off with the cross.
 
 ## From Figma
 
-In Figma, right-click a frame and choose **Copy link to selection**. Paste the link in the message box, say where it goes, and send. Sent without words, inspa builds it.
+In Figma, right-click a frame and choose **Copy link to selection**. Paste the link in the message box, say where it goes, and send. Sent without words, Inspa builds it.
 
-The first time, inspa asks for a Figma access token. Generate one in Figma's settings, under **Security**, with only `file_content:read` turned on.
+The first time, Inspa asks for a Figma access token. Generate one in Figma's settings, under **Security**, with only `file_content:read` turned on.
 
-The AI gets the frame's layers, words, colors, sizes, pictures and icons, and builds it with your own components. inspa reads the frame once: later changes in Figma don't come along, and inspa never changes anything in Figma.
+The AI gets the frame's layers, words, colors, sizes, pictures and icons, and builds it with your own components. Inspa reads the frame once: later changes in Figma don't come along, and Inspa never changes anything in Figma.
 
-- __One frame at a time.__ A very large frame loses its innermost layers, and inspa tells the AI so.
+- __One frame at a time.__ A very large frame loses its innermost layers, and Inspa tells the AI so.
 - __Fonts stay yours.__ The design's font is used only if your app already has it.
 - __Figma limits how often you can read a file.__ With a View or Collab seat that is a few times a month. You can always paste a picture of the frame instead.
 
@@ -38,7 +38,7 @@ The AI gets the frame's layers, words, colors, sizes, pictures and icons, and bu
 Context is what the AI should know while it builds: call transcripts, briefs, notes, reference pictures, videos, links. Add it in either place:
 
 - **On Home**, press **Context** on a project.
-- __In a design__, open **Context** in the left panel, or press ⌘5.
+- __In a design__, open **Context** in the left panel, or press [[⌘5]].
 
 Add files, add a link, or write a note. A PDF or a transcript dropped on the message box is saved there too, and attached to your message.
 
@@ -52,7 +52,7 @@ An earlier chat can be context as well: in the list of chats, open its menu and 
 - __A video is seen as pictures__ of its moments. The AI doesn't hear it.
 - __Recordings aren't heard.__ Save the call's transcript.
 - __A link is read once__, when you save it. Save it again to read it again. A page behind a sign-in can't be read, so take a picture of it.
-- inspa won't save text that holds a password or key.
+- Inspa won't save text that holds a password or key.
 
 ### Keep it in Inspa Cloud
 

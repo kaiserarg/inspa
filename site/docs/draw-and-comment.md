@@ -8,7 +8,7 @@ order: 60
 
 ![A flower on a page circled with a pencil, and the button Add to message](app-draw)
 
-Choose **Draw**, or press [[D]]. There is a pencil, shapes, arrows, text and notes, and a frame to rough out a new screen. You can also put one of your own components on the canvas.
+Choose **Draw**, or press [[D]]. There is a pencil, shapes, arrows, text and notes, and a frame to rough out a new page. You can also put one of your own components on the canvas.
 
 - __Keep a tool.__ A shape, an arrow or text is done after one. Press [[Q]], or double-click the tool, to draw several. The pencil, highlighter and eraser stay in hand anyway. [[Esc]] puts the tool down.
 - __Copy a look.__ Pick a drawing and press [[⌥⌘C]], then pick others and press [[⌥⌘V]]. In the right-click menu these are **Copy style** and **Paste style**.

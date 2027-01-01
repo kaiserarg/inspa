@@ -1,4 +1,6 @@
 // The docs: search, the fold-out menu, and which part of the page is being read.
+import { score, terms } from "./search.js";
+
 const wide = matchMedia("(min-width: 761px)");
 const menu = document.querySelector(".docs-menu");
 const fold = () => {
@@ -27,18 +29,6 @@ let index;
 let at = 0;
 
 const lower = (text) => text.toLowerCase();
-function score(entry, words) {
-  let total = 0;
-  for (const word of words) {
-    const h = lower(entry.h);
-    const p = lower(entry.p);
-    if (h.startsWith(word) || h.includes(` ${word}`)) total += 8;
-    else if (p.includes(word)) total += entry.h ? 3 : 10;
-    else if (lower(entry.x).includes(word)) total += 1;
-    else return 0;
-  }
-  return total;
-}
 function marked(text, words) {
   const out = document.createDocumentFragment();
   let from = 0;
@@ -66,7 +56,7 @@ function choose(i) {
   });
 }
 function search() {
-  const words = lower(input.value).split(/\s+/).filter(Boolean);
+  const words = terms(input.value);
   const found = words.length
     ? index
         .map((entry) => [score(entry, words), entry])

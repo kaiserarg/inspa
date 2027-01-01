@@ -18,7 +18,7 @@ Open the design's name at the top to:
 - **Compare** two next to each other
 - [**Put in app**](export.html#your-app)
 
-> A project you started in inspa changes directly. It has no original to protect.
+> A project you started in Inspa changes directly. It has no original to protect.
 
 ## History
 

@@ -1,6 +1,6 @@
 ---
 title: Install and update
-description: Run inspa from its source, in your browser or as a desktop app.
+description: Run Inspa from its source, in your browser or as a desktop app.
 section: Start here
 order: 30
 ---
@@ -8,7 +8,7 @@ order: 30
 
 ## In your browser
 
-You need Git and Node 22.
+You need [Git](https://git-scm.com) and [Node 22](https://nodejs.org). Type the commands on this page into a terminal: Terminal on a Mac, PowerShell on Windows.
 
 ```sh
 git clone https://github.com/kaiserarg/inspa.git
@@ -51,7 +51,7 @@ npm run build
 
 ## Remove
 
-Delete the `inspa` folder. In your projects, inspa keeps its designs and history in a folder called `.inspa`. Export or put in anything you want to keep before you delete that one.
+Delete the `inspa` folder. In your projects, Inspa keeps its designs and history in a folder called `.inspa`. Export or put in anything you want to keep before you delete that one.
 
 ## Check your setup
 

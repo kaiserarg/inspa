@@ -4,9 +4,9 @@ description: Use the plan you already have, or a key of your own. Editing by han
 section: Your AI
 order: 10
 ---
-![LLM connectors: the chat in inspa, Figma and GitHub on the left, your own agent on the right](app-agents)
+![LLM connectors: the chat in Inspa, Figma and GitHub on the left, your own agent on the right](app-agents)
 
-Press the gear at the bottom left, then **LLM connectors**.
+Press the gear at the bottom left, then **LLM connectors**. This is where you connect your AI. An LLM, or large language model, is the kind of AI behind Claude and ChatGPT.
 
 ## A plan you already have
 
@@ -15,7 +15,7 @@ Press the gear at the bottom left, then **LLM connectors**.
 | **Claude Code** | [Claude Code](https://claude.com/claude-code), and a Claude plan |
 | **Codex** | OpenAI's Codex, and a ChatGPT plan |
 
-Sign in from that screen. inspa uses the sign-in on your computer and adds nothing to your bill.
+Sign in from there. Inspa uses the sign-in on your computer and adds nothing to your bill.
 
 ## A key of your own
 
@@ -42,7 +42,7 @@ The message box names the model that runs and how much it thinks, like __Sonnet 
 
 **Thinking** goes from Low to Max. More of it takes longer and uses more of your plan. Each model shows only the steps it has, and one without any shows none.
 
-The list comes from Claude Code or Codex on your computer. When your Claude Code is too old to know the newest models, inspa downloads a newer copy for its own use and leaves yours as it is. To stop that, set `DISABLE_AUTOUPDATER=1`.
+The list comes from Claude Code or Codex on your computer. When your Claude Code is too old to know the newest models, Inspa downloads a newer copy for its own use and leaves yours as it is. To stop that, set `DISABLE_AUTOUPDATER=1`.
 
 ## What it can and can't do
 

@@ -1,14 +1,14 @@
 ---
 title: Work with your design system
-description: Which tokens and components inspa reads, how to change them, and how to keep your AI to them.
+description: Which tokens and components Inspa reads, how to change them, and how to keep your AI to them.
 section: Your design system
 order: 20
 ---
 This page is for design engineers who look after a design system in code. [Your library](library.html) has the basics.
 
-## Which tokens inspa reads
+## Which tokens Inspa reads
 
-A token is a named value, such as a color or a corner size. inspa reads them from your code:
+A token is a named value, such as a color or a corner size. Inspa reads them from your code:
 
 | Where you keep them | What is read |
 | --- | --- |
@@ -56,11 +56,11 @@ Both ways of writing dark values were tried: a `@media (prefers-color-scheme: da
 
 ### When your CSS is built from token JSON
 
-Start the built CSS file with a comment such as `/* Generated from tokens.json. Do not edit. */`. A change then goes into `tokens.json` and into the built file, and inspa reminds you to run your token build.
+Start the built CSS file with a comment such as `/* Generated from tokens.json. Do not edit. */`. A change then goes into `tokens.json` and into the built file, and Inspa reminds you to run your token build.
 
 ## How components are found
 
-inspa reads your `.tsx` and `.jsx` files. A component is something you export, whose name starts with a capital letter, and that draws something.
+Inspa reads your `.tsx` and `.jsx` files. A component is something you export, whose name starts with a capital letter, and that draws something.
 
 The library shows the ones in `src/components`. If you keep them elsewhere, say where:
 
@@ -72,7 +72,7 @@ When no component is in such a folder, the library shows every component that is
 
 ### Variants
 
-A variant is a prop with a fixed set of choices, such as `variant: "primary" | "quiet"`, or a prop that is on or off. inspa reads them from the prop types, from `cva` and `tv` styles, from `propTypes`, and from an object of looks you pick from, such as `LOOKS[look]`. They show in the library, and under **Variants** in the **Design** tab.
+A variant is a prop with a fixed set of choices, such as `variant: "primary" | "quiet"`, or a prop that is on or off. Inspa reads them from the prop types, from `cva` and `tv` styles, from `propTypes`, and from an object of looks you pick from, such as `LOOKS[look]`. They show in the library, and under **Variants** in the **Design** tab.
 
 ### When a component or a choice is missing
 
@@ -107,7 +107,7 @@ For a longer guide that only some work needs, make it a [skill](skills.html): pr
 If your team has a Storybook, your AI can ask it which components there are.
 
 1. Add `@storybook/addon-mcp` to your Storybook and start it.
-2. In inspa, press **Skills and MCP servers**, then **Add an MCP server**.
+2. In Inspa, press **Skills and MCP servers**, then **Add an MCP server**.
 3. Paste the address, such as `http://localhost:6006/mcp`, and press **Add server**.
 
 Leave it on **Only read** unless you want the chat to do more. See [MCP servers](mcp-servers.html) for which AIs can use it.

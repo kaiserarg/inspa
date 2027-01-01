@@ -1,6 +1,6 @@
 ---
 title: Shortcuts
-description: Every key, in one place. Press ? in inspa to see them there.
+description: Every key, in one place. Press ? in Inspa to see them there.
 section: Reference
 order: 10
 ---

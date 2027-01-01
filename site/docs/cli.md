@@ -1,6 +1,6 @@
 ---
 title: Commands
-description: What inspa can do from the terminal.
+description: What Inspa can do from the terminal.
 section: Reference
 order: 20
 ---
@@ -27,7 +27,7 @@ These go with `inspa canvas`, and most with `inspa` too.
 | --- | --- |
 | `--url <address>` | Use an app that's already running. Nothing is detected or started |
 | `--app <name>` | Which app to open, in a repository with several |
-| `-p`, `--port <port>` | The port for inspa. 4400 if you don't say, or the next free one |
+| `-p`, `--port <port>` | The port for Inspa. 4400 if you don't say, or the next free one |
 | `--no-open` | Print the address and don't open the browser |
 | `--no-proxy` | Open your app directly. For apps that have the build plugin |
 | `--keep-headers` | Leave your app's security headers exactly as they are |

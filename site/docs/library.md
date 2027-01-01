@@ -12,7 +12,7 @@ A project has one library, next to its designs. It is the first card of the proj
 
 They all show in the one library. **Your own** holds the components in your code. Each package you use, such as Material UI or your company's own, has a section with its most used components. The row at the top shows one of them alone. **Assets** has the same choice in a menu.
 
-inspa lists shadcn/ui, Material UI, Ant Design, Mantine, Chakra UI and Radix Themes with examples of their common components. Of any other package it shows the components your pages use.
+Inspa lists shadcn/ui, Material UI, Ant Design, Mantine, Chakra UI and Radix Themes with examples of their common components. Of any other package it shows the components your pages use.
 
 ## Work on it with the chat
 
@@ -28,7 +28,7 @@ In a design, press **Assets** on the left. Drag a component onto a page and drop
 
 Pick something on a page and press [[⌥⌘K]].
 
-inspa also looks for things that were built by hand more than once and suggests them. Turning those into components is how a library grows.
+Inspa also looks for things that were built by hand more than once and suggests them. Turning those into components is how a library grows.
 
 ## Colors, text styles and spacing
 
@@ -38,7 +38,7 @@ Which tokens and components are read, why one may be missing, and how to keep yo
 
 ## Add a library
 
-**New**, then **Add a library**, brings a set of ready-made components into your project. Settings has a choice for whether inspa asks before it installs packages.
+**New**, then **Add a library**, brings a set of ready-made components into your project. Settings has a choice for whether Inspa asks before it installs packages.
 
 ### Any React library, by its package name
 
@@ -48,4 +48,4 @@ You see its version, its license and what it needs, and why it can't be added if
 
 A company's private package works when your project's `.npmrc` file names its registry.
 
-**Skills and MCP servers**, the plug in the left panel, lists the ones your project uses and says which one new screens are made with.
+**Skills and MCP servers**, the plug in the left panel, lists the ones your project uses and says which one new pages are made with.

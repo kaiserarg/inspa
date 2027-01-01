@@ -20,7 +20,7 @@ The menu lists only the states the page really has a look for, such as **Loading
 Choose **New state** at the bottom of the menu and give it a name, such as "Trial ended". Then choose:
 
 - **Make it with Claude**: your AI adds the state to your app's code.
-- **Save what's on screen now**: inspa remembers what you see and gets the page back to it.
+- **Save what's on screen now**: Inspa remembers what you see and gets the page back to it.
 
 **Not designed yet** lists states the page can be in but shows nothing special for, such as loading that looks the same as always. Press one, and your AI designs it from your app's own components.
 
@@ -47,7 +47,7 @@ To change a record, press **Change** at the top, click a field and type. It chan
 
 Names, records and the signed-in person are all made up. They aren't your real data, and changes to them don't reach your backend. They are kept in your project's `.inspa` folder, which git ignores, so they don't go into your pull request.
 
-One exception: if your pages don't load data from any backend, inspa has your AI add the sample data to your code. The window says so before you choose. That change is part of your design and goes into the pull request, unless you undo it.
+One exception: if your pages don't load data from any backend, Inspa has your AI add the sample data to your code. The window says so before you choose. That change is part of your design and goes into the pull request, unless you undo it.
 
 A state you make with your AI is code too, and goes with your design.
 

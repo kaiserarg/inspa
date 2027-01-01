@@ -46,7 +46,7 @@ The widths above are Tailwind's own. Yours follow your app.
 
 From your app:
 
-- In a Tailwind app, its screens, including ones you name yourself with `--breakpoint-…`.
+- In a Tailwind app, its breakpoints, including ones you name yourself with `--breakpoint-…`.
 - Otherwise, widths your CSS names with `--breakpoint-…`, `--bp-…` or `--screen-…`, and the widths in its `@media` queries.
 - If it has none, Tailwind's usual widths: 640, 768, 1024, 1280 and 1536.
 

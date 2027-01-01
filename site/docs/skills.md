@@ -8,7 +8,7 @@ order: 20
 
 Press **Skills and MCP servers**, the plug in the left panel.
 
-On the left are the libraries your pages are built from, and which one new screens use. On the right are your project's skills. Below the libraries are your [MCP servers](mcp-servers.html).
+On the left are the libraries your pages are built from, and which one new pages use. On the right are your project's skills. Below the libraries are your [MCP servers](mcp-servers.html).
 
 ## Use a skill
 

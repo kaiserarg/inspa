@@ -6,7 +6,7 @@ order: 10
 ---
 ![The app's six pages next to each other on the canvas, and the list of pages on the left](app-pages)
 
-inspa finds your app's pages from its routes and lays them out together. They are the real app: links work, forms work, and they show the data your app has.
+Inspa finds your app's pages from its routes, the addresses your code answers to, and lays them out together. They are the real app: links work, forms work, and they show the data your app has.
 
 ## Move around
 
