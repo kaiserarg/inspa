@@ -14,6 +14,7 @@ import type { Box, Camera } from "./doc.js";
 import { centreOn, clipToMap, fromMap, MAP_INNER, mapFit, panByMap, toMap, viewBoxOf, type MapFit } from "./map-geometry.js";
 import { useDoc, useSession, useViewApi } from "./stores.js";
 import { tip } from "./surfaces/tips.js";
+import { toChrome } from "./settings/interfaceSize.js";
 
 /** A teammate's view on the map: their camera's box in canvas px, in their place in the kit's colours. */
 export interface MapView {
@@ -116,7 +117,7 @@ export function Minimap({
     };
     const local = (e: PointerEvent) => {
       const r = el.getBoundingClientRect();
-      return { x: e.clientX - r.left, y: e.clientY - r.top };
+      return { x: toChrome(e.clientX - r.left), y: toChrome(e.clientY - r.top) };
     };
     const jumpTo = (p: { x: number; y: number }) => {
       const at = fromMap(p.x, p.y, fit);
@@ -144,7 +145,7 @@ export function Minimap({
     };
     const onMove = (e: PointerEvent) => {
       if (!drag || drag.id !== e.pointerId) return;
-      const dx = e.clientX - drag.sx;
+      const dx = toChrome(e.clientX - drag.sx);
       const dy = e.clientY - drag.sy;
       if (!drag.moved && Math.hypot(dx, dy) < CLICK_SLOP) return;
       drag.moved = true;

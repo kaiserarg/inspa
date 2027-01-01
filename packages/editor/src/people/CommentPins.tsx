@@ -20,6 +20,7 @@ import { besidePin, frameOfNote, onCanvas, spotOfNote, useFrameLoop } from "./pl
 import { can } from "./roles.js";
 import { useRole, useYou } from "./useRole.js";
 import { authorsOf, useThreads } from "./threads.js";
+import { toChrome } from "../settings/interfaceSize.js";
 
 const POP_W = 330;
 const EDGE = 8;
@@ -74,7 +75,9 @@ export function CommentPins() {
       const node = root.querySelector<HTMLElement>(`[data-pin="${n.id}"]`);
       if (!node) continue;
       const slot = f ? (slots.set(f.id, (slots.get(f.id) ?? -1) + 1), slots.get(f.id)!) : 0;
-      const spot = spotOfNote(view, framesRef.current, n, overlay?.getState().srcs, slot);
+      const onScreen = spotOfNote(view, framesRef.current, n, overlay?.getState().srcs, slot);
+      // The pins are chrome: the spot in their px.
+      const spot = onScreen && { ...onScreen, x: toChrome(onScreen.x), y: toChrome(onScreen.y) };
       node.hidden = !spot;
       const pop = root.querySelector<HTMLElement>(`[data-thread="${n.id}"]`);
       if (pop) pop.hidden = !spot;

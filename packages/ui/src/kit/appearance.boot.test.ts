@@ -123,3 +123,28 @@ describe("appearance-boot.js (#218)", () => {
     expect(indexHtml.indexOf("/appearance-boot.js")).toBeLessThan(indexHtml.indexOf("/src/main.tsx"));
   });
 });
+
+describe("appearance-boot.js, interface size", () => {
+  const shown = () => [html().getAttribute("data-ui-size"), html().style.getPropertyValue("--ui-zoom")];
+
+  afterEach(() => {
+    document.cookie = "inspa-size=; path=/; max-age=0";
+    html().removeAttribute("data-ui-size");
+    html().style.removeProperty("--ui-zoom");
+  });
+
+  it.each([
+    [null, null, [null, ""]],
+    ["125", null, ["125", "1.25"]],
+    ["100", null, [null, ""]],
+    ["300", null, [null, ""]],
+    // The cookie has the last choice made on any port.
+    ["125", "150", ["150", "1.5"]],
+    ["125", "100", [null, ""]],
+  ])("stored %s with cookie %s is put on <html> before the first frame", (stored, cookie, expected) => {
+    if (stored) localStorage.setItem("inspa:interface-size", stored);
+    if (cookie) document.cookie = `inspa-size=${cookie}; path=/`;
+    runBoot();
+    expect(shown()).toEqual(expected);
+  });
+});

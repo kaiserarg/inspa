@@ -49,7 +49,7 @@
   align-items: center;
   width: max-content;
   pointer-events: none;
-  transform: translate3d(calc(var(--ed-toasts-x, 50vw) - 50%), var(--ed-toasts-y, -72px), 0);
+  transform: translate3d(calc(var(--ed-toasts-x, calc(50vw / var(--ui-zoom, 1))) - 50%), var(--ed-toasts-y, -72px), 0);
 }
 .ed-toast-slot {
   display: flex;
@@ -79,7 +79,7 @@
 /* Toasts and banners arrive on liquid's soft spring in script (Surfaces.tsx, V3-01 › soft); reduced motion makes it
    the 120 ms fade. The stack glides in step with the composer/runs stack below (MO-SF-9). */
 .ed-toast {
-  max-width: min(560px, calc(100vw - 48px));
+  max-width: min(560px, calc(calc(100vw / var(--ui-zoom, 1)) - 48px));
   height: auto;
   min-height: 38px;
   padding-block: 8px;
@@ -235,7 +235,7 @@
 /* E14 SY-5 / V3-12 MO-TH-5: under 760 px tall, short-window caps keep lists, run stacks, and inspector inside the window. */
 @media (max-height: 759px) {
   .ed-stack {
-    max-height: 50vh;
+    max-height: calc(50vh / var(--ui-zoom, 1));
     overflow-y: auto;
   }
 }
@@ -355,7 +355,7 @@
   grid-row: 2;
   justify-self: center;
   box-sizing: border-box;
-  width: min(560px, calc(100vw - 32px));
+  width: min(560px, calc(calc(100vw / var(--ui-zoom, 1)) - 32px));
   max-height: 240px;
   margin-top: 8px;
   padding: 12px 14px;
