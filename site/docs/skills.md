@@ -1,6 +1,8 @@
 ---
 title: Skills
 description: Instructions your AI follows, like how your brand writes or how a form should behave.
+section: Your AI
+order: 20
 ---
 ![Skills and MCP servers: the libraries and MCP servers on the left, the skills on the right](app-skills)
 

@@ -1,6 +1,8 @@
 ---
 title: Prototypes
 description: Try something new on top of your real app, without changing it.
+section: Design
+order: 50
 ---
 A prototype is for ideas that aren't ready for your app: a new checkout, a different way to sign up. Its screens run inside your app, with its real parts and data, but they stay out of your pull request until you say so.
 

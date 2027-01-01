@@ -1,6 +1,8 @@
 ---
 title: Supported apps
 description: What opens in inspa, what has been tested, and the limits we know of.
+section: Start here
+order: 40
 ---
 ## Frameworks
 

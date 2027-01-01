@@ -1,6 +1,8 @@
 ---
 title: Welcome to inspa
 description: A design tool where your running app is the canvas. What you change is the code.
+section: Start here
+order: 10
 ---
 ![inspa with a flower shop app open: its six pages laid out on the canvas, the chat on the left and the tools at the bottom](app-overview)
 

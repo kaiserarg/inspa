@@ -1,6 +1,8 @@
 ---
 title: Set up your AI
 description: Use the plan you already have, or a key of your own. Editing by hand needs neither.
+section: Your AI
+order: 10
 ---
 ![The setup screen: the chat in inspa on the left, your own agent on the right](app-agents)
 

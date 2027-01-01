@@ -1,6 +1,8 @@
 ---
 title: Export and pull requests
 description: Get your work out, in the form the next person needs.
+section: Work with your team
+order: 10
 ---
 ![The Export menu: a pull request, images, a patch file, a zip file or a folder](app-export)
 

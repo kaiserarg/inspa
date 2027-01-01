@@ -1,6 +1,8 @@
 ---
 title: Edit by hand
 description: Click it, change it. No AI, and no waiting for one.
+section: Design
+order: 20
 ---
 ![A heading in a flower shop app is made bigger and its last word rewritten](film:hand)
 

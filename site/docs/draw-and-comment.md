@@ -1,6 +1,8 @@
 ---
 title: Draw and comment
 description: Point at the thing you mean, for your AI or for later.
+section: Design
+order: 60
 ---
 ## Draw
 

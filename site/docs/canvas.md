@@ -1,6 +1,8 @@
 ---
 title: The canvas and pages
 description: Every page of your app next to each other, live.
+section: Design
+order: 10
 ---
 ![The app's six pages next to each other on the canvas](app-pages)
 
