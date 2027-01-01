@@ -1,4 +1,6 @@
 /* History's rows (their list is the Pages list's, panels/pages.css), the bar while an earlier point is shown, and the pages as they were then. */
+/* A long History is laid out only where it is in view: opening it was one task of over 50 ms. 52px is a row's height. */
+.hs-item { content-visibility: auto; contain-intrinsic-size: auto 52px; }
 .hs-row { all: unset; box-sizing: border-box; display: grid; flex: 1; min-width: 0; grid-template-columns: 22px minmax(0, 1fr) auto; column-gap: 9px; padding: 8px 10px; border-radius: var(--r-3); line-height: 19px; cursor: default; }
 .hs-row:focus-visible { box-shadow: inset 0 0 0 2px var(--sel); }
 .hs-row > :is(svg, .k-swirl) { width: 16px; height: 16px; margin-top: 1px; }
