@@ -3,7 +3,8 @@
  * Design system page ask for it once, instead of one "Where used" scan per token.
  *
  * - **uses**: for every `--token` the project defines, how many source lines use it (its own declarations left out,
- *   an alias `--a: var(--b)` counts as a use of `--b`) and in which files. Tokens without `--` (flat JSON names) are
+ *   an alias `--a: var(--b)` counts as a use of `--b`) and in which files. In a Tailwind project a class made from the
+ *   token (`text-title` for `--text-title`) is a use too, as in ./token-usage.ts. Tokens without `--` (flat JSON names) are
  *   left out: unknown, never "unused".
  * - **raw**: values written by hand where a token could be: colours (`#1f2937`, `rgb()`, `hsl()`) and lengths in
  *   spacing, radius and font-size declarations, in CSS (and Vue/Svelte/Astro/HTML style blocks) and in JS/TS style
@@ -16,7 +17,10 @@
  * Plain text, like Where used (./token-refs.ts): any framework, no parser.
  */
 import path from "node:path";
+import { isTailwindV4Css, parseTailwindTheme } from "./tailwind-tokens.js";
+import { detectTailwind, tailwindTokens } from "./tailwind/theme.js";
 import { tokenSourceFiles } from "./token-refs.js";
+import { classTokenReader } from "./token-usage.js";
 
 export type RawKind = "color" | "spacing" | "radius" | "font-size";
 
@@ -48,7 +52,8 @@ const STYLE_EXT = new Set([".css", ".scss", ".sass", ".less", ".pcss", ".styl", 
 const SCRIPT_EXT = new Set([".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts"]);
 const RESOLVE_EXT = ["", ".tsx", ".ts", ".jsx", ".js", ".mjs", ".css", ".scss", ".vue", ".svelte", "/index.tsx", "/index.ts", "/index.jsx", "/index.js"];
 
-const COLOR_PROPS = /^(color|background|background-color|border|border-(top|right|bottom|left|block|inline)(-(start|end))?|border(-(top|right|bottom|left))?-color|outline|outline-color|fill|stroke|caret-color|accent-color|text-decoration-color|column-rule-color)$/;
+const COLOR_PROPS =
+  /^(color|background|background-color|border|border-(top|right|bottom|left|block|inline)(-(start|end))?|border(-(top|right|bottom|left))?-color|outline|outline-color|fill|stroke|caret-color|accent-color|text-decoration-color|column-rule-color)$/;
 const SPACING_PROPS = /^(padding|margin|gap|row-gap|column-gap)(-(top|right|bottom|left|block|inline)(-(start|end))?)?$/;
 const RADIUS_PROPS = /^border(-(top|bottom|start|end)-(left|right|start|end))?-radius$/;
 
@@ -91,7 +96,10 @@ export function rawInValue(prop: string, value: string): Array<{ kind: RawKind; 
   if (!k) return [];
   const v = maskVars(value);
   if (k === "color") return [...v.matchAll(COLOR_RE)].map((m) => ({ kind: "color" as const, value: m[0] }));
-  return [...v.matchAll(LENGTH_RE)].map((m) => m[0]).filter((x) => parseFloat(x) !== 0).map((x) => ({ kind: k, value: x }));
+  return [...v.matchAll(LENGTH_RE)]
+    .map((m) => m[0])
+    .filter((x) => parseFloat(x) !== 0)
+    .map((x) => ({ kind: k, value: x }));
 }
 
 const CSS_DECL = /(?:^|[;{\s"'])([a-z][a-z-]*)\s*:\s*([^;{}"']+)/g;
@@ -171,6 +179,17 @@ export function resolveImport(from: string, spec: string, known: ReadonlySet<str
   return null;
 }
 
+/** Finds the tokens used through Tailwind classes; null when the project doesn't use Tailwind. */
+function classReader(root: string, files: ReadonlyArray<{ rel: string; text: string }>): ReturnType<typeof classTokenReader> | null {
+  const tailwind = detectTailwind(root);
+  if (!tailwind) return null;
+  const declared = files.filter((f) => f.rel.endsWith(".css") && isTailwindV4Css(f.text)).flatMap((f) => parseTailwindTheme(f.text));
+  return classTokenReader(
+    declared.map((t) => t.name),
+    tailwindTokens(tailwind.theme).map((t) => t.name),
+  );
+}
+
 /** Read the project once: token uses, raw values, local imports (see the module comment). */
 export function auditSystem(root: string, tokenNames: readonly string[], max = MAX_RAW): SystemAudit {
   const names = new Set(tokenNames.filter((n) => n.startsWith("--")));
@@ -178,20 +197,22 @@ export function auditSystem(root: string, tokenNames: readonly string[], max = M
   for (const n of names) uses.set(n, { n: 0, files: new Set() });
   const raw: RawValue[] = [];
   let rawTruncated = false;
-  const texts: Array<{ rel: string; text: string }> = [];
-  for (const f of tokenSourceFiles(root)) {
+  const sources = [...tokenSourceFiles(root)];
+  const classTokens = classReader(root, sources);
+  const texts = sources.slice(0, MAX_IMPORT_FILES);
+  for (const f of sources) {
     const ext = path.extname(f.rel).toLowerCase();
-    if (texts.length < MAX_IMPORT_FILES) texts.push({ rel: f.rel, text: f.text });
+    const classes = classTokens?.(f.text, f.rel);
     const style = STYLE_EXT.has(ext);
     const script = SCRIPT_EXT.has(ext);
     f.text.split(/\r?\n/).forEach((line, i) => {
-      if (line.includes("--")) {
-        for (const name of tokenUsesInLine(line)) {
-          const u = uses.get(name);
-          if (!u) continue;
-          u.n++;
-          u.files.add(f.rel);
-        }
+      const byClass = classes?.get(i + 1);
+      const byName = line.includes("--") ? tokenUsesInLine(line) : [];
+      for (const name of byClass ? new Set([...byName, ...byClass]) : byName) {
+        const u = uses.get(name);
+        if (!u) continue;
+        u.n++;
+        u.files.add(f.rel);
       }
       if (!style && !script) return;
       for (const r of rawInLine(line, style)) {

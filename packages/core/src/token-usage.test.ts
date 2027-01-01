@@ -93,6 +93,12 @@ describe("Tailwind v4 @theme (TK fixture: tokens-tailwind4)", () => {
     expect(ink).toEqual(["src/app.css:9", "src/components/Button.tsx:6", "src/pages/Home.tsx:3"]);
   });
 
+  it("does not take a fraction for a spacing step", () => {
+    const root = project({ "src/app.css": files["src/app.css"], "src/A.tsx": `export const A = () => <i className="w-1/2 -translate-x-1/2 bg-accent/50" />;` });
+    expect(tokenUsage(root, "--spacing").total).toBe(0);
+    expect(tokenUsage(root, "--color-accent").total).toBe(1);
+  });
+
   it("lists every token with its count, unused ones at 0", () => {
     const root = project(files);
     const counts = TokenUsageCountsSchema.parse(tokenUsageCounts(root));
