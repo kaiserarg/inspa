@@ -643,6 +643,8 @@ export const PullDescriptionSchema = z.object({
   /** GitHub answered: the fields are GitHub's, not the link's. */
   checked: z.boolean(),
   notice: z.string().optional(),
+  /** What is in the way when GitHub did not show it: nobody is signed in, the account can't see it, it isn't there, or no answer. */
+  problem: z.enum(["sign-in", "no-access", "gone", "unreachable"]).optional(),
   /** The clone that would be used, or null: it would be downloaded into `cloneTo`. */
   local: z.object({ path: z.string(), dirty: z.boolean(), from: z.enum(["recents", "projects-folder"]) }).nullable(),
   cloneTo: z.string(),
