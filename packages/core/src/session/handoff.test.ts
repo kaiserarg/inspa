@@ -273,6 +273,23 @@ describe("handoffSession", () => {
     expect(sh(root, "ls-tree", "-r", "--name-only", res.branch)).not.toContain(".png");
   });
 
+  it("the pull request and its commit name an element by file and line only, and none when nothing was picked", async () => {
+    const mark = "#ce9134f1bac7c9a9.b7c78ff2cc65d70b";
+    write("src/Header.tsx", "export const Header = () => <h1>Every invoice</h1>;\n");
+    await checkpoint(s, { kind: "prompt", prompt: "say every", src: `src/Header.tsx:1:29${mark}` });
+    write("src/Button.tsx", "export const Button = () => <button>Pay all</button>;\n");
+    await checkpoint(s, { kind: "prompt", prompt: "pay all of them", src: `src/main.tsx:9:3${mark}`, unpicked: true });
+    const { run, prCreates } = mockRunner();
+    const res = await handoffSession(s, { baseRef: "origin/main", run, gh: true });
+    const body = prCreates()[0]!.body!;
+    const message = sh(root, "log", "-1", "--format=%B", res.branch);
+    for (const text of [body, message]) {
+      expect(text).toContain("src/Header.tsx:1:29");
+      expect(text).toContain("pay all of them");
+      expect(text).not.toMatch(/ce9134f1bac7c9a9|b7c78ff2cc65d70b|src\/main\.tsx/);
+    }
+  });
+
   it("without gh: builds the branch, pushes it with git and returns the steps to open the PR (#1454)", async () => {
     const { run } = mockRunner("missing");
     const res = await handoffSession(s, { baseRef: "main", run });
@@ -558,6 +575,34 @@ describe("session handoff helpers", () => {
       ["a.tsx:1:1", "http://b/invoices", "http://a/invoices"],
       ["b.tsx:2:1", "http://b/invoices", "http://a/invoices"],
     ]);
+  });
+
+  it("leaves the mark Inspa finds an element by out of the words and the selector", () => {
+    const mark = "#ce9134f1bac7c9a9.b7c78ff2cc65d70b";
+    expect(stepElement({ component: "Header", src: `src/H.tsx:3:5${mark}` })).toBe("Header · src/H.tsx:3:5");
+    expect(stepElement({ src: "src/H.tsx:3:5#80ecc" })).toBe("src/H.tsx:3:5");
+    expect(stepElement({ src: "src/#a.b/H.tsx:3" })).toBe("src/#a.b/H.tsx:3");
+    expect(srcSelector(`src/H.tsx:3:5${mark}`)).toBe('[data-inspa-src="src/H.tsx:3:5"]');
+    // The same element before and after an edit to its file has another mark: one close-up.
+    const shots = sessionShots([{ src: `a.tsx:1:1${mark}` }, { src: "a.tsx:1:1" }], "http://b/", "http://a/");
+    expect(shots.map((x) => [x.label, x.selector])).toEqual([
+      ["Page", undefined],
+      ["a.tsx:1:1", '[data-inspa-src="a.tsx:1:1"]'],
+    ]);
+  });
+
+  it("names and shoots no element for a step nobody picked one for", () => {
+    expect(stepElement({ src: "src/main.tsx:9:3", unpicked: true })).toBeUndefined();
+    const shots = sessionShots(
+      [
+        { src: "a.tsx:1:1", unpicked: true, route: "/x" },
+        { src: "inspa/drafts/pricing/A.tsx:4:5", unpicked: true },
+        { src: "a.tsx:1:1", route: "/x" },
+      ],
+      "http://b/",
+      "http://a/",
+    );
+    expect(shots.map((x) => x.label)).toEqual(["Page `/x`", "Prototype screen `pricing`", "a.tsx:1:1"]);
   });
 
   it("shoots prototype steps at their prototype route, after only (#915)", () => {
