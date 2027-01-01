@@ -8,7 +8,7 @@
 //                                             of changed paths, as key=value lines for $GITHUB_OUTPUT
 //   node e2e/affected.mjs --perf-plan <file> whether ci.yml's `perf` job runs (`perfPlan`, #674), the same way
 //   node e2e/affected.mjs --unit-plan <changed files...>  the unit plan as JSON (`unitPlan`, #674, for debugging)
-//   node e2e/affected.mjs --vitest           ci.yml's `check`: `npx vitest run` for only the
+//   node e2e/affected.mjs --vitest [args]    ci.yml's `unit` (args go to vitest, e.g. --shard=1/2): `npx vitest run` for only the
 //                                             workspaces the change (HEAD^1..HEAD) touches and their dependents
 //                                             (`unitPlan`, #674); INSPA_UNIT_ALL=1 or any planning error runs it all
 //
@@ -447,7 +447,7 @@ export const CI_SKIP = ["perf", "draw-perf"];
  * other workflow (main-e2e.yml, release.yml, compat*.yml, ...) runs on its own trigger and nothing
  * in a PR's shards or perf job reads it, so it selects no e2e project and no perf run: `select` drops
  * it. Before this, a release.yml-only PR ran the whole suite on 4 shards plus perf (about 45 runner-minutes) while
- * the 20 hosted runners were full. check's vitest still runs the whole suite for any .github/ change (unitPlan):
+ * the 20 hosted runners were full. the `unit` job still runs the whole suite for any .github/ change (unitPlan):
  * scripts/ tests read the workflow files.
  */
 export const CI_PR_PATHS = [".github/workflows/ci.yml", ".github/scripts/**", ".github/actions/**"];
@@ -759,8 +759,8 @@ export function unitPlan(files, { graph, dirs } = {}) {
   };
 }
 
-/** check's vitest step: plan from `git diff HEAD^1 HEAD`, write the job summary, run vitest. Any planning error runs it all. */
-function runVitest() {
+/** ci.yml's `unit` job: plan from `git diff HEAD^1 HEAD`, write the job summary, run vitest. Any planning error runs it all. */
+function runVitest(extra = []) {
   let plan;
   let changed = "";
   if (process.env.INSPA_UNIT_ALL === "1") plan = { run: true, all: true, dirs: [], summary: "vitest: the whole suite (INSPA_UNIT_ALL=1)" };
@@ -791,7 +791,7 @@ function runVitest() {
     }
   }
   if (!plan.run) return 0;
-  const args = ["vitest", "run", ...(plan.all ? [] : ["--passWithNoTests", ...plan.dirs])];
+  const args = ["vitest", "run", ...(plan.all ? [] : ["--passWithNoTests", ...plan.dirs]), ...extra];
   console.log(`npx ${args.join(" ")}`);
   return spawnSync("npx", args, { cwd: product, stdio: "inherit" }).status ?? 1;
 }
@@ -807,7 +807,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   } else if (args[0] === "--unit-plan") {
     console.log(JSON.stringify(unitPlan(args.slice(1)), null, 2));
   } else if (args[0] === "--vitest") {
-    process.exitCode = runVitest();
+    process.exitCode = runVitest(args.slice(1));
   } else if (args[0] === "--write" || args[0] === "--check") {
     console.log(
       `${args[0]} is a no-op since #680: the projects map is computed from the e2e/*.spec.ts files at selection time, nothing to regenerate or commit.`,
