@@ -286,6 +286,9 @@ for (const s of STACKS) {
       });
       expect(source()).toContain(FAKE_MARK);
       expect(source()).toContain(`>${s.text}<`);
+      // The change holds the agent's edit alone: Next 16 writes an AGENTS.md into the app it serves.
+      const changed = execFileSync("git", ["status", "--porcelain", "--untracked-files=all"], { cwd: designDir(dir), encoding: "utf8" });
+      expect(changed.trim().split("\n")).toEqual([expect.stringContaining(s.file)]);
 
       const ms = {} as Record<Phase, number>;
       let prev = t0;
