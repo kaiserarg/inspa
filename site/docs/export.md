@@ -10,6 +10,8 @@ order: 10
 
 Choose **Pull request**, **Image** or another form in the menu.
 
+To show your work to someone without handing over code, [share a link](share.html).
+
 ## Pull request
 
 ![A pull request is created from a design, with pictures of the page before and after](film:pr)
