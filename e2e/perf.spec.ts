@@ -1823,8 +1823,27 @@ test("T-MO-08: opening and closing History on a long History (130 turns) five ti
     const count = HISTORY_TURNS;
     await page.keyboard.press("Shift+H");
     await listed(count);
+    // Whatever the machine's speed: only what is in view is laid out, in History and in the chat behind it. Laying out
+    // all of both was the long task.
+    const laidOut = (items: string) =>
+      page.evaluate(async (items) => {
+        // What is in view is known once a frame has been drawn.
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        const all = Array.from(document.querySelectorAll(items));
+        return { all: all.length, laidOut: all.filter((e) => e.firstElementChild?.checkVisibility({ contentVisibilityAuto: true })).length };
+      }, items);
+    const rows = await laidOut('li:has(> [data-testid="history-entry"])');
+    expect(rows.all).toBeGreaterThanOrEqual(count);
+    expect(rows.laidOut, "History rows laid out").toBeGreaterThan(0);
+    expect(rows.laidOut, "History rows laid out").toBeLessThan(count / 2);
     await page.keyboard.press("Shift+H");
     await listed(0);
+    const messages = await laidOut('[data-testid="chat-entry"]');
+    expect(messages.all).toBeGreaterThanOrEqual(count);
+    expect(messages.laidOut, "chat messages laid out").toBeGreaterThan(0);
+    expect(messages.laidOut, "chat messages laid out").toBeLessThan(count / 2);
+    // The chat still opens at its end.
+    expect(await page.getByTestId("chat-body").evaluate((e) => e.scrollHeight - e.scrollTop - e.clientHeight)).toBeLessThan(2);
     const result = await motionLongTask(`History with ${count} turns opened and closed five times`, async () => {
       const ms: number[] = [];
       for (let i = 0; i < 5; i++) {

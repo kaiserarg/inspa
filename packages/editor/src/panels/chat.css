@@ -129,6 +129,9 @@
 
 /* The messages. */
 .ed-entry { display: flex; flex-direction: column; gap: 14px; }
+/* Messages above the latest dozen are laid out only when scrolled to, so coming back to a long chat isn't one long task. The latest are always
+   laid out: the chat's end, where it opens, is exact. The margin keeps focus rings at a message's edge whole. */
+.ed-entry:nth-last-child(n + 13) { flex: none; content-visibility: auto; contain-intrinsic-size: auto 230px; overflow-clip-margin: 6px; }
 .ed-you {
   align-self: flex-end;
   max-width: 260px;
