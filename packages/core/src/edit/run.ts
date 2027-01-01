@@ -512,7 +512,7 @@ class EditFailure extends Error {
     readonly reason: EditErrorReason,
     message: string,
     /** For `agent-failed` (#1222): the classified kind and fix, when the adapter gave them. */
-    readonly agent?: { kind: AgentErrorKind; hint?: string },
+    readonly agent?: { kind: AgentErrorKind; hint?: string; limitEnds?: string },
   ) {
     super(message);
   }
@@ -530,7 +530,8 @@ export function oneFixNote(error: string): string {
 /** `agent-failed` for an agent's error, carrying its kind and hint when it is an `AgentError` (#1222). */
 function agentFailure(message: string, err: unknown): EditFailure {
   if (!(err instanceof AgentError)) return new EditFailure("agent-failed", message);
-  return new EditFailure("agent-failed", message, { kind: err.kind, ...(err.hint ? { hint: err.hint } : {}) });
+  const agent = { kind: err.kind, ...(err.hint ? { hint: err.hint } : {}), ...(err.limitEnds ? { limitEnds: err.limitEnds } : {}) };
+  return new EditFailure("agent-failed", message, agent);
 }
 
 /** Minimal async queue backing the job's iterator. Supports one consumer. */
@@ -744,7 +745,8 @@ async function execute(
     await figma?.dropUnused(await changedSoFar()).catch(() => undefined);
     const files = await changedSoFar();
     if (files.length) emit({ type: "files-changed", jobId, files });
-    const agent = f.agent ? { agentErrorKind: f.agent.kind, ...(f.agent.hint ? { hint: f.agent.hint } : {}) } : {};
+    const { kind, ...said } = f.agent ?? {};
+    const agent = kind ? { agentErrorKind: kind, ...said } : {};
     const message = note ? `${f.message} ${note}` : f.message;
     emit({ type: "error", jobId, reason: f.reason, message, ...agent, files, ...(failure ? { failure } : {}), durationMs: Date.now() - started });
   };

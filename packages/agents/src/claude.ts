@@ -34,6 +34,7 @@ import type { EditPlanRequest, PlanRequest } from "./plan-requests.js";
 import { buildEditPlanPrompt } from "./edit-plan.js";
 import { buildEditPrompt, type EditPromptOptions } from "./prompt.js";
 import { AgentError, toServiceError, withAgentErrors } from "./errors.js";
+import { type SeenLimit, seenLimit, withSeenLimit } from "./limits.js";
 import { serviceEnv, serviceVars, withoutKey, type ServiceConnection } from "./model-services.js";
 import { providerEnv, providerFor, providerKey, type AgentProviderConfig, type ProviderConfigError } from "./provider.js";
 import { throwIfAborted } from "./adapter.js";
@@ -388,8 +389,10 @@ export class ClaudeAgent implements AgentAdapter {
     if (opts.onMark) marks.prompt(buildEditPrompt(task, prompt).length, scope?.files.length, task.images?.length);
     let summary = "";
     let usage: AgentUsage | undefined;
+    let limit: SeenLimit | undefined;
     try {
       for await (const msg of query({ prompt: claudePromptInput(task, prompt), options })) {
+        limit = seenLimit(msg, limit);
         marks.see(msg);
         guard.see(msg); // #1780: where each write tool call begins and ends
         if (msg.type === "assistant") {
@@ -402,12 +405,16 @@ export class ClaudeAgent implements AgentAdapter {
           }
         } else if (msg.type === "result") {
           usage = serviceUsage(claudeUsage(msg, this.options.model), this.options.service?.id);
+          // A refused request (a limit, say) ends as a "success" that is an error: its words are no summary.
+          if (msg.subtype === "success" && msg.is_error) throw new Error(`${this.label} run failed: ${msg.result ?? ""}`);
           if (msg.subtype === "success") summary = msg.result ?? "";
           else if (scope && msg.subtype === "error_max_turns") {
             throw new ScopedRunIncomplete(`it hit the limit of ${maxTurns} turns`, [...guard.changed].sort(), usage);
           } else throw new Error(`${this.label} run failed (${msg.subtype ?? "error"}): ${(msg.errors ?? []).join("; ")}`);
         }
       }
+    } catch (err) {
+      throw withSeenLimit(err, limit);
     } finally {
       opts.signal?.removeEventListener("abort", onAbort);
     }
@@ -497,17 +504,22 @@ async function runPlan(
   if (env) options.env = env; // #241
   emit({ type: "status", message: `${label}: ${what}` });
   let answer = "";
+  let limit: SeenLimit | undefined;
   try {
     for await (const msg of query({ prompt, options })) {
+      limit = seenLimit(msg, limit);
       for (const block of (msg.type === "assistant" && msg.message?.content) || []) {
         if (block.type === "thinking" && block.thinking?.trim()) emit({ type: "thought", message: block.thinking });
         if (block.type === "tool_use" && block.name) emit({ type: "tool", tool: block.name, message: describeTool(block.name, block.input, opts.cwd) });
       }
       if (msg.type === "result") {
+        if (msg.subtype === "success" && msg.is_error) throw new Error(`${label} planning failed: ${msg.result ?? ""}`);
         if (msg.subtype === "success") answer = msg.result ?? "";
         else throw new Error(`${label} planning failed (${msg.subtype ?? "error"}): ${(msg.errors ?? []).join("; ")}`);
       }
     }
+  } catch (err) {
+    throw withSeenLimit(err, limit);
   } finally {
     opts.signal?.removeEventListener("abort", onAbort);
   }
