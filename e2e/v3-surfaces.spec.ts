@@ -212,6 +212,22 @@ test("SF-2 / V3-11 DOM contract: ContextMenu has menu-hover pill", async ({ page
   await page.keyboard.press("Escape");
 });
 
+test("the right-click menu shows no focus ring of its own once a key is pressed", async ({ page }) => {
+  await open(page);
+  await page.mouse.click(430, 860, { button: "right" }); // bare canvas
+  const ctx = page.getByTestId("editor-context-menu");
+  await expect(ctx).toHaveAttribute("data-state", "open");
+  const look = () => ctx.evaluate((el) => (({ boxShadow, outlineStyle }) => ({ boxShadow, outlineStyle }))(getComputedStyle(el)));
+  const before = await look();
+  await page.keyboard.press("ArrowDown");
+  await expect(ctx.locator(".ed-ctx-row[data-highlighted]")).toHaveCount(1);
+  // The browser counts the menu as focused by keyboard, which is when the shared ring (regions.tsx) would go round it.
+  expect(await ctx.evaluate((el) => el.matches(":focus-visible"))).toBe(true);
+  expect(await look()).toEqual(before);
+  await expect(page.getByTestId("editor-focus-ring")).toBeHidden();
+  await page.screenshot({ path: test.info().outputPath("context-menu.png") });
+});
+
 test("single-key shortcuts can be switched off in Settings: nothing acts or names them, every tool is still a button", async ({ page }) => {
   await open(page);
   const tools = page.getByTestId("editor-tools");
