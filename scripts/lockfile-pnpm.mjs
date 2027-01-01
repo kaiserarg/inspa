@@ -51,17 +51,22 @@ export function workspacePatterns(yaml) {
   return out;
 }
 
-/** Workspace folders (relative, `/`-separated) for globs of the form `dir/*` or `dir`, that hold a package.json. */
+/**
+ * Workspace folders (relative, `/`-separated) for globs of the form `dir/*` or `dir`, that hold a package.json.
+ * Dot folders never match, as in npm and pnpm, so an exclusion of them (`!dir/.*`, there for turbo) is skipped.
+ */
 export function workspaceDirs(root, patterns) {
   const dirs = [];
   for (const pattern of patterns) {
+    if (/^![^*]+\/\.\*$/.test(pattern)) continue;
+    if (pattern.startsWith("!")) throw new Error(`workspace glob ${JSON.stringify(pattern)}: the only exclusion supported is "!dir/.*"`);
     if (pattern.endsWith("/*")) {
       const parent = pattern.slice(0, -2);
       if (parent.includes("*")) throw new Error(`workspace glob ${JSON.stringify(pattern)}: only "dir/*" and "dir" are supported`);
       let names = [];
       try {
         names = readdirSync(join(root, parent), { withFileTypes: true })
-          .filter((e) => e.isDirectory())
+          .filter((e) => e.isDirectory() && !e.name.startsWith("."))
           .map((e) => e.name)
           .sort();
       } catch {

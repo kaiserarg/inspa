@@ -2,17 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import {
-  firstDifference,
-  generate,
-  importInputs,
-  PNPM_VERSION,
-  pnpmEnv,
-  ROOT,
-  workspaceDirs,
-  workspaceDrift,
-  workspacePatterns,
-} from "./lockfile-pnpm.mjs";
+import { firstDifference, generate, importInputs, PNPM_VERSION, pnpmEnv, ROOT, workspaceDirs, workspaceDrift, workspacePatterns } from "./lockfile-pnpm.mjs";
 
 const temps = [];
 const tempRepo = (files) => {
@@ -34,7 +24,16 @@ describe("pnpm-lock.yaml from package-lock.json (#8)", () => {
   });
 
   it("reads the packages list of pnpm-workspace.yaml", () => {
-    const yaml = ['# comment', 'packages:', '  - "packages/*"', "  - 'apps/*'", "  - examples/* # demo", "", "linkWorkspacePackages: true", "  - not/this"].join("\n");
+    const yaml = [
+      "# comment",
+      "packages:",
+      '  - "packages/*"',
+      "  - 'apps/*'",
+      "  - examples/* # demo",
+      "",
+      "linkWorkspacePackages: true",
+      "  - not/this",
+    ].join("\n");
     expect(workspacePatterns(yaml)).toEqual(["packages/*", "apps/*", "examples/*"]);
     expect(workspacePatterns("linkWorkspacePackages: true\n")).toEqual([]);
   });
@@ -44,9 +43,12 @@ describe("pnpm-lock.yaml from package-lock.json (#8)", () => {
       "packages/b/package.json": "{}",
       "packages/a/package.json": "{}",
       "packages/no-manifest/README.md": "",
+      "packages/.e2e-copy/package.json": "{}",
       "tools/package.json": "{}",
     });
     expect(workspaceDirs(dir, ["packages/*", "tools", "missing/*"])).toEqual(["packages/a", "packages/b", "tools"]);
+    expect(workspaceDirs(dir, ["packages/*", "!packages/.*"])).toEqual(["packages/a", "packages/b"]);
+    expect(() => workspaceDirs(dir, ["packages/*", "!packages/a"])).toThrow(/only exclusion supported/);
     expect(() => workspaceDirs(dir, ["packages/**"])).toThrow(/only "dir\/\*" and "dir"/);
   });
 
