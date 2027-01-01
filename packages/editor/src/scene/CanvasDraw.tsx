@@ -779,7 +779,7 @@ export function CanvasDraw({ root, world }: { root: RefObject<HTMLDivElement | n
           const o = absOrigin(scene, id);
           return p.x >= o.x && p.x <= o.x + l.box.w && p.y >= o.y && p.y <= o.y + l.box.h;
         });
-    const CHROME = "button, input, textarea, select, a, [role=menu], [role=dialog], .ed-isl, .ed-minimap, .ed-dc-edit, .ed-icom";
+    const CHROME = "button, input, textarea, select, a, [role=menu], [role=dialog], .ed-isl, .ed-minimap, .ed-dc-edit, .ed-icom, .ed-zoom";
     const onDown = (e: PointerEvent) => {
       if (!el.contains(e.target as Node)) return;
       const target = e.target as Element | null;

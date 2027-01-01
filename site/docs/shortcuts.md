@@ -24,6 +24,7 @@ On Windows and Linux, [[⌘]] is [[Ctrl]] and [[⌥]] is [[Alt]].
 | See all pages | [[⇧1]] |
 | See what is picked | [[⇧2]] |
 | Open one page | [[F]] |
+| Zoom to an area | hold [[Z]] and drag a box; click to zoom in, [[⌥]]-click to zoom out |
 | Map | [[M]] |
 | Next or previous state | [[→]] [[←]] |
 | Spread a page's states | [[⇧S]] |
