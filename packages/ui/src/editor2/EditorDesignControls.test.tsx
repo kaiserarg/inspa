@@ -166,7 +166,10 @@ describe("the Design tab's controls", () => {
     const writes = await mount({ "letter-spacing": "0px" });
     expect((await type("Letter spacing", "2")).value).toBe("2");
     vi.stubGlobal("CSS", { supports: (_: string, v: string) => v !== "blah", escape: (v: string) => v });
-    expect((await type("Letter spacing", "blah")).value).toBe("2");
+    // It stays in the field, marked, and nothing is written.
+    const refused = await type("Letter spacing", "blah");
+    expect(refused.value).toBe("blah");
+    expect(refused.getAttribute("aria-invalid")).toBe("true");
     expect(writes).toHaveLength(1);
     expect(screen.getByText(/That value doesn't work here/)).toBeTruthy();
     cleanup();
