@@ -6,7 +6,7 @@ import { keyText } from "../keyText.js";
 import { openOutside } from "../openOutside.js";
 import { CloseIcon, Dialog } from "../settings/Dialog.js";
 import type { SetupApi } from "../settings/setupApi.js";
-import { reportText, reportUrl, takesReports, withoutHome, type Report } from "./report.js";
+import { aboutLines, reportText, reportUrl, takesReports, withoutHome, type Report } from "./report.js";
 import { TOPICS } from "./topics.js";
 
 export interface HelpDialogProps {
@@ -90,11 +90,9 @@ function ReportDialog({ api, onClose, onBack, stack, printed }: HelpDialogProps 
   const field = useId();
   useEffect(() => {
     const app = "__TAURI__" in window ? "desktop app" : "in a browser";
-    const lines = (version: string, system: string) =>
-      [`Inspa ${version}, ${app}`.replace(" ,", ","), system, stack ? `Project: ${stack}` : ""].filter(Boolean).join("\n");
     api.about().then(
-      (a) => setAbout(lines(a.version, a.system)),
-      () => setAbout(lines("", "")),
+      (a) => setAbout(aboutLines(a, app, stack)),
+      () => setAbout(aboutLines({ version: "", system: "" }, app, stack)),
     );
   }, [api, stack]);
 
