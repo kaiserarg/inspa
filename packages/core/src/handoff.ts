@@ -28,6 +28,7 @@
  * temp repo with a local bare remote and a mocked `gh`, with no network.
  */
 import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdtemp, mkdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -554,11 +555,12 @@ export function designCheckSection(check: DesignCheck): string[] {
     lines.push(`_The check could not run: ${check.error.replace(/\s+/g, " ").trim()}_`);
     return lines;
   }
-  const all = check.findings;
+  const all = check.findings.filter((f) => !f.onPurpose);
+  const kept = check.findings.filter((f) => f.onPurpose);
   const findings = all.filter((f) => f.kind !== "rebuilt-component");
   const rebuilt = all.filter((f) => f.kind === "rebuilt-component");
   if (findings.length === 0) {
-    lines.push("No off-system values found.");
+    lines.push(kept.length ? "No other off-system values found." : "No off-system values found.");
   } else {
     lines.push(`${findings.length} hard-coded value${findings.length === 1 ? "" : "s"} added instead of design tokens:`, "");
     for (const f of findings.slice(0, MAX_LISTED_FINDINGS)) {
@@ -575,6 +577,11 @@ export function designCheckSection(check: DesignCheck): string[] {
       lines.push(`- \`${f.file}:${f.line}\` rebuilt component \`${f.value}\` → use \`${f.suggestion ?? ""}\``);
     }
     if (rebuilt.length > MAX_LISTED_FINDINGS) lines.push(`- …and ${rebuilt.length - MAX_LISTED_FINDINGS} more`);
+  }
+  if (kept.length) {
+    lines.push("", `${kept.length} kept as written, on purpose:`, "");
+    for (const f of kept.slice(0, MAX_LISTED_FINDINGS)) lines.push(`- \`${f.file}:${f.line}\` ${f.kind} \`${f.value}\``);
+    if (kept.length > MAX_LISTED_FINDINGS) lines.push(`- …and ${kept.length - MAX_LISTED_FINDINGS} more`);
   }
   const contrast = check.contrast ?? [];
   if (contrast.length) {
@@ -1218,6 +1225,13 @@ interface CheckBranchInput {
   remote: string;
   run: CommandRunner;
   tokens?: TokenInput | undefined;
+  /** {@link findingId}s the designer kept as they are. */
+  onPurpose?: readonly string[] | undefined;
+}
+
+/** One finding by what it is and the text of its line, so it stays the same when lines above it move. */
+export function findingId(f: Pick<Finding, "file" | "kind" | "value">, lineText: string): string {
+  return createHash("sha1").update([f.file, f.kind, f.value, lineText.trim()].join("\n")).digest("hex").slice(0, 16);
 }
 
 /**
@@ -1274,6 +1288,10 @@ export async function checkBranch(input: CheckBranchInput): Promise<DesignCheck>
       files: ((await git("diff", "--name-only", "--relative", "--no-renames", "--diff-filter=d", "-z", mergeBase, branch, "--")) ?? "").split("\0"),
       read: (f) => git("show", `${branch}:./${f}`),
     }).catch(() => []);
+    const kept = new Set(input.onPurpose);
+    for (const f of findings) {
+      if (kept.size && kept.has(findingId(f, after[f.file]?.split("\n")[f.line - 1] ?? ""))) f.onPurpose = true;
+    }
     return {
       findings,
       ...(contrast.length ? { contrast } : {}),

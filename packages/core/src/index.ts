@@ -32,6 +32,7 @@ export * from "./context-files.js";
 export * from "./context.js";
 export * from "./controls.js";
 export * from "./design-system-site.js";
+export * from "./design-values.js";
 export * from "./design-workspace.js";
 export * from "./designCheck/comment.js";
 export * from "./designer-scope.js";

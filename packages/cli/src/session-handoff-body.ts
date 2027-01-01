@@ -22,6 +22,8 @@ export const SESSION_HANDOFF_BODY_MAX = 1_000_000;
 export const SESSION_HANDOFF_BAD_EXCLUDE = `"exclude" must be a list of step numbers`;
 /** The route's refusal of a `commitPerStep` that is no boolean. */
 export const SESSION_HANDOFF_BAD_COMMIT_PER_STEP = `"commitPerStep" must be true or false`;
+/** The route's refusal of an `onPurpose` that is no list of value ids. */
+export const SESSION_HANDOFF_BAD_ON_PURPOSE = `"onPurpose" must be a list of value ids`;
 /** The route's refusal of a `push` that is no boolean (#1067). */
 export const SESSION_HANDOFF_BAD_PUSH = `"push" must be true or false`;
 /** The route's refusal of a `draft` or `pictures` that is no boolean, and of a `title` that is no string. */
@@ -65,6 +67,8 @@ export interface SessionHandoffBody {
   notes: string | undefined;
   flowReports: core.FlowReportInput[];
   prototypes: core.PrototypePromotion[];
+  /** Hard-coded values the designer kept as they are, by id. */
+  onPurpose: string[];
   excludeNotes: string[];
 }
 
@@ -162,6 +166,10 @@ export function readSessionHandoffBody(body: Record<string, unknown>): SessionHa
     throw new SessionHandoffBodyError(SESSION_HANDOFF_BAD_EXCLUDE_NOTES);
   }
   const excludeNotes = (body.excludeNotes as string[] | undefined) ?? [];
+  const kept = body.onPurpose ?? [];
+  if (!Array.isArray(kept) || kept.length > 2000 || kept.some((x) => typeof x !== "string" || !/^[0-9a-f]{16}$/.test(x))) {
+    throw new SessionHandoffBodyError(SESSION_HANDOFF_BAD_ON_PURPOSE);
+  }
   return {
     exclude,
     commitPerStep: body.commitPerStep === true,
@@ -174,6 +182,7 @@ export function readSessionHandoffBody(body: Record<string, unknown>): SessionHa
     flowReports,
     prototypes,
     excludeNotes,
+    onPurpose: kept as string[],
   };
 }
 

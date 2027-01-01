@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNod
 import { ORIGINAL_APP, type DesignLinkState, type HandoffStatus } from "@inspa/protocol";
 import { usePrototypes } from "../drafts/prototypes.js";
 import { Swirl } from "../icons.js";
+import { DesignValues, keptValues } from "./DesignValues.js";
 import { keep, linkPicks, sharePages } from "../share/store.js";
 import { useCommands, useDoc, useSession, useViewApi, type HandoffInfo, type HandoffRequest, type StaticHandoffSent } from "../stores.js";
 import { browserNotify, inBackground, prNote, type NotifyCommand } from "../surfaces/notify.js";
@@ -40,6 +41,7 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
   const [draft, setDraft] = useState(true);
   const link = useDesignLink();
   const inDesign = useSession((s) => !!s.designs?.open && s.designs.open !== ORIGINAL_APP);
+  const design = useSession((s) => s.designs?.open ?? "");
   /** The project's page, once it was put on GitHub from the project itself. */
   const [published, setPublished] = useState<string | null>(null);
   /** GitHub's sign-in was started here: once it is done, the pull request goes on. */
@@ -107,6 +109,7 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
         pictures,
         draft,
         ...(link.link && link.add ? { shareLink: true } : {}),
+        ...(keptValues.getState()[design]?.length ? { onPurpose: [...keptValues.getState()[design]!] } : {}),
         ...over,
       };
       // An edit still being saved goes in too: it is waited for.
@@ -417,6 +420,7 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
         {update ? "Send the new changes" : "Create PR"}
       </button>
       {update && <LinkButton href={update.url}>Open on GitHub</LinkButton>}
+      <DesignValues design={design} onShown={onClose} />
     </form>,
   );
 }

@@ -20,6 +20,8 @@ Inspa puts your changes on a branch, pushes it and opens a **draft** pull reques
 
 If the design has a share link you made on this computer, tick **Add the share link** to put it in the pull request, above the pictures. It is off until you tick it, because anyone who can see the pull request can see the link. When the design is newer than the link, press **Update link** first. A link's password is never added.
 
+If the lines you changed hold values that aren't from your design system, one line under the button says how many. Open it to see each value, where it is and the nearest token. **Use it** writes the token, and you can undo it. **Show on the page** selects the element. **Keep as it is** leaves the value, and the pull request says it was on purpose. You can create the pull request either way.
+
 Inspa never merges it. Never opened one? Start with [your first pull request](first-pull-request.html). Send your engineer [the page for engineers](for-engineers.html): it answers what they tend to ask.
 
 Your project has to be on GitHub (see below), and Inspa uses GitHub's own tool: install [gh](https://cli.github.com) and sign in with `gh auth login`. The branch it compares with is under **Settings**, **Pull requests go into**.

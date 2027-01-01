@@ -69,3 +69,11 @@
 .v-pr-shots figcaption { margin-top: 4px; font-size: var(--fs-small); line-height: 17px; color: var(--muted); }
 .v-pr-code { display: flex; flex-direction: column; gap: 10px; }
 .v-pr-code b { flex: 1; font: var(--fw-semibold) var(--fs-heading)/26px var(--mono); letter-spacing: 0.04em; user-select: all; }
+
+/* The values that aren't from the design system: one line under the buttons, opening into a list. */
+.v-pr-values { display: flex; flex-direction: column; gap: 8px; }
+.v-pr-values-line { align-self: flex-start; background: none; border: 0; padding: 4px 0; color: inherit; font: inherit; text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.v-pr-values ul { margin: 0; padding: 0; list-style: none; max-height: 240px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+.v-pr-values li { display: flex; flex-direction: column; gap: 4px; }
+.v-pr-values li > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; overflow-wrap: anywhere; }
+.v-pr-values p { margin: 0; }
