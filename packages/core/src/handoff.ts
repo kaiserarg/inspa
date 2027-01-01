@@ -43,7 +43,7 @@ import { applyRules, checkRulesFor } from "./guardrails/rules.js";
 import { classifyChanges, type BehaviourChange, type FileChange } from "./guardrails/visual-only.js";
 import { MAX_DIFF_FILE_BYTES } from "./edit/diff.js";
 import { handoffTitle } from "./naming.js";
-import { capPrBody, clipText, safeText } from "./pr-body.js";
+import { capPrBody, clipText, safeText, withoutMentions } from "./pr-body.js";
 import { applyHouseRules, readHouseRules } from "./rules.js";
 import { sharedScreenshotBrowser, shortError, ScreenshotsUnavailableError } from "./screenshot-browser.js";
 import { docsLink } from "./docs-url.js";
@@ -412,9 +412,10 @@ export function handoffSlug(branch: string): string {
 /**
  * PR title from the designer's prompt: first line without the "give me 3 options" ask,
  * capitalized, at most 72 chars, cut at a word; `option` adds `(Inspa handoff, option B)` (#193).
+ * It mentions nobody: a pull request merged by squashing has its title as the commit message.
  */
 export function prTitle(prompt: string, option?: string): string {
-  return handoffTitle(prompt, option);
+  return withoutMentions(handoffTitle(prompt, option));
 }
 
 /** Where receiving engineers read how to review a handoff PR (linked from every PR body footer); "" while there is no public docs site. */
