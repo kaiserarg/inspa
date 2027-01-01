@@ -52,7 +52,7 @@ export interface McpServerOptions {
 /**
  * MCP 2026-07-28 (#1194, MCP-1) is stateless: no `initialize`, and each request names its protocol version, client
  * and client capabilities in `_meta` under these keys. The SDK (1.32) only speaks 2025-11-25, so the server shims
- * `server/discover` and the `_meta` reads by hand (docs/research/mcp-strategy.md, section 5). Key names are the ones
+ * `server/discover` and the `_meta` reads by hand, so that a client of either version is answered. Key names are the ones
  * Claude Code 2.1.345 sends (mcp/fixtures/claude-code-handshake.jsonl).
  */
 export const STATELESS_PROTOCOL_VERSION = "2026-07-28";
