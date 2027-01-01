@@ -82,6 +82,8 @@ export const handOffSessionCommand = defineCommand({
     flowReports: z.array(HandoffFlowReportSchema).nullish(),
     /** Prototype screens to promote to real pages. */
     prototypes: z.array(z.object({ slug: z.string(), file: z.string(), route: z.string() })).optional(),
+    /** Values off the design system kept as they are, by `handoff.values` id: the PR says they are on purpose. */
+    onPurpose: z.array(z.string()).optional(),
   }),
   response: z.object({ handoff: SessionHandoffResultSchema, kept: z.string() }),
 });
@@ -153,6 +155,31 @@ export const handoffStatusCommand = defineCommand({
   summary: "Where the session's pull request goes, how far the one being created is, and what came of it.",
   request: NoRequestSchema,
   response: HandoffStatusSchema,
+});
+
+export const handoffValuesCommand = defineCommand({
+  name: "handoff.values",
+  group: "handoff",
+  method: "GET",
+  path: "/api/session/handoff/values",
+  summary: "The hard-coded values on the lines this design changed, each with its nearest token.",
+  request: NoRequestSchema,
+  response: z.object({
+    values: z.array(
+      z.object({
+        id: z.string(),
+        file: z.string(),
+        line: z.number().int().positive(),
+        kind: z.string(),
+        value: z.string(),
+        token: z.string().optional(),
+        /** The token can be written there with one click. */
+        usable: z.boolean(),
+        /** A page that draws the file. */
+        route: z.string().optional(),
+      }),
+    ),
+  }),
 });
 
 export const handoffPictureCommand = defineCommand({
@@ -259,6 +286,7 @@ export const sendStaticHandoffCommand = defineCommand({
 export const handoffApiCommands = [
   handOffSessionCommand,
   handoffStatusCommand,
+  handoffValuesCommand,
   handoffPictureCommand,
   connectGithubCommand,
   handOffVariantCommand,

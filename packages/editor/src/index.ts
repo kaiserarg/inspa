@@ -8,6 +8,7 @@ export type {
   ExportCommands,
   ShareCommands,
   EditorCommands,
+  DesignValue,
 } from "./stores.js";
 export type { ContextCommands, ContextItem } from "./context/context.js";
 export type { DeleteCommands } from "./deletes/deletes.js";

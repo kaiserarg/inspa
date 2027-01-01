@@ -41,6 +41,8 @@ export interface Finding {
   suggestion?: string;
   /** Plain-language explanation, for kinds whose `value` alone doesn't say what's wrong (#1174). */
   message?: string;
+  /** The designer saw it before sending and kept it as it is: the pull request says it is on purpose. */
+  onPurpose?: boolean;
 }
 
 /** Tokens as the context builder produces them, or a plain `{ name: value }` map (e.g. `tokens.json`). */

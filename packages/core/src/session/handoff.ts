@@ -127,6 +127,8 @@ export interface SessionHandoffOptions {
   afterUrl?: string;
   /** Explicit screenshot pairs; replaces the ones derived from `beforeUrl` / `afterUrl`. */
   shots?: SessionShot[];
+  /** Off-system values the designer kept as they are (`findingId`): the PR says they are on purpose. */
+  onPurpose?: readonly string[];
   /** `false` takes no screenshots; the PR body says so. */
   pictures?: boolean;
   /** Open the PR as a draft. Default true. */
@@ -810,7 +812,7 @@ export async function handoffSession(session: Session, opts: SessionHandoffOptio
   }
   await git("update-ref", `refs/heads/${branch}`, parent);
 
-  const designCheck = await checkBranch({ root, branch, baseRef: opts.baseRef, base, remote, run, tokens: opts.tokens });
+  const designCheck = await checkBranch({ root, branch, baseRef: opts.baseRef, base, remote, run, tokens: opts.tokens, onPurpose: opts.onPurpose });
   const numstat = await git("diff", "--numstat", forkTree, finalTree);
   const lines = numstat.split("\n").reduce((n, l) => n + Math.max(...l.split("\t", 2).map((x) => Number(x) || 0)), 0);
   opts.onProgress?.({ step: "check", lines });

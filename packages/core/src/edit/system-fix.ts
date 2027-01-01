@@ -89,7 +89,8 @@ function sites(raw: unknown, withToken: boolean): Array<FixSite & { token: strin
     const value = str(o, "value");
     const token = withToken ? str(o, "token") : "";
     const line = typeof o.line === "number" && Number.isInteger(o.line) && o.line > 0 ? o.line : 0;
-    if (!file || !line || !value || value.length > 120 || /[\n;{}]/.test(value)) throw new SystemFixError("Each value needs its file, line and value", "invalid");
+    if (!file || !line || !value || value.length > 120 || /[\n;{}]/.test(value))
+      throw new SystemFixError("Each value needs its file, line and value", "invalid");
     if (withToken && !TOKEN.test(token)) throw new SystemFixError(`"${token}" is not a token name`, "invalid");
     return { file: file.replace(/\\/g, "/"), line, value, token };
   });
@@ -127,20 +128,32 @@ export function parseSystemFix(raw: unknown): SystemFix {
   }
 }
 
+/** A number with no unit (`padding: 12`) in a script: only after a property that takes a length, and it becomes a string. */
+const UNITLESS = /^-?(?:\d+(?:\.\d+)?|\.\d+)$/;
+const LENGTH_PROP = /(?:padding|margin|gap|fontSize|radius)[A-Za-z]*\s*[:=]\s*\{?\s*$/i;
+
 /**
  * `line` with `value` (outside any `var()`) replaced by `var(<token>)`: every whole occurrence on the line, colours
- * matched without case. Null when the line no longer holds it.
+ * matched without case. Null when the line no longer holds it. `file` says what may be written there: in a script a
+ * bare number (`fontSize: 13`) is quoted.
  */
-export function snapLine(line: string, value: string, token: string): string | null {
+export function snapLine(line: string, value: string, token: string, file = ""): string | null {
   const masked = maskVars(line);
   const hex = /^#/.test(value);
+  const bare = UNITLESS.test(value);
+  if (bare && !/\.[cm]?[jt]sx?$/i.test(file)) return null;
   const re = new RegExp(`(?<![\\w.#-])${esc(value)}(?![\\w%.(-])`, hex ? "gi" : "g");
   let out = "";
   let at = 0;
   let hit = false;
   for (const m of masked.matchAll(re)) {
     const i = m.index ?? 0;
-    out += line.slice(at, i) + `var(${token})`;
+    const before = line.slice(0, i);
+    if (bare && !LENGTH_PROP.test(before)) continue;
+    // Tailwind reads `text-[var(--x)]` as a colour unless it is told this is a length.
+    const hint = /(?<![\w-])text-\[$/.test(before) && /^[\d.-]/.test(value) ? "length:" : "";
+    const ref = `${hint}var(${token})`;
+    out += line.slice(at, i) + (bare ? `"${ref}"` : ref);
     at = i + m[0].length;
     hit = true;
   }
@@ -204,7 +217,7 @@ function plan(root: string, fix: SystemFix): Planned {
   const snap = (items: Array<FixSite & { token: string }>) => {
     for (const it of items) {
       const cur = open(it.file).lines[it.line - 1];
-      const after = typeof cur === "string" ? snapLine(cur, it.value, it.token) : null;
+      const after = typeof cur === "string" ? snapLine(cur, it.value, it.token, it.file) : null;
       if (after === null) {
         stale++;
         continue;
@@ -230,7 +243,11 @@ function plan(root: string, fix: SystemFix): Planned {
     // The uses first (their line numbers are the audit's), then the token at the end of its group.
     snap(fix.items.map((i) => ({ ...i, token: fix.name })));
     const tf = open(tokensFile);
-    tf.added = addTokenToCss(tf.lines.filter((l): l is string => l !== null).join("\n"), { name: fix.name, value: fix.value, ...(fix.tokenKind ? { kind: fix.tokenKind } : {}) });
+    tf.added = addTokenToCss(tf.lines.filter((l): l is string => l !== null).join("\n"), {
+      name: fix.name,
+      value: fix.value,
+      ...(fix.tokenKind ? { kind: fix.tokenKind } : {}),
+    });
     changes.set(`${tokensFile}:new`, { file: tokensFile, line: 0, before: "", after: `${fix.name}: ${fix.value};` });
     const n = fix.items.length - stale;
     summary = `Design system: new token ${fix.name}: ${fix.value}, used for ${n} ${n === 1 ? "value" : "values"}`;
@@ -238,7 +255,8 @@ function plan(root: string, fix: SystemFix): Planned {
     const name = fix.kind === "merge" ? fix.from : fix.name;
     const file = defined.get(name);
     if (!file) throw new SystemFixError(`The design system has no ${name}`, "not-found");
-    if (file.endsWith(".json") || file === "tailwind") throw new SystemFixError(`${name} is defined in ${file}, which Inspa can't edit line by line. Ask your agent.`, "unsupported");
+    if (file.endsWith(".json") || file === "tailwind")
+      throw new SystemFixError(`${name} is defined in ${file}, which Inspa can't edit line by line. Ask your agent.`, "unsupported");
     if (fix.kind === "merge" && !defined.has(fix.into)) throw new SystemFixError(`The design system has no ${fix.into}`, "not-found");
     const has = nameRe(name, "");
     let uses = 0;
@@ -262,7 +280,10 @@ function plan(root: string, fix: SystemFix): Planned {
       });
     }
     if (fix.kind === "remove" && uses) throw new SystemFixError(`${name} is still used on ${uses} ${uses === 1 ? "line" : "lines"}`, "in-use");
-    summary = fix.kind === "merge" ? `Design system: merged ${fix.from} into ${fix.into} (${uses} ${uses === 1 ? "use" : "uses"})` : `Design system: removed unused ${name}`;
+    summary =
+      fix.kind === "merge"
+        ? `Design system: merged ${fix.from} into ${fix.into} (${uses} ${uses === 1 ? "use" : "uses"})`
+        : `Design system: removed unused ${name}`;
   }
 
   const writes: Planned["writes"] = [];
@@ -271,7 +292,8 @@ function plan(root: string, fix: SystemFix): Planned {
     if (text !== f.original) writes.push({ abs: f.abs, text, original: f.original });
   }
   if (!writes.length) throw new SystemFixError(stale ? "Those lines changed since they were checked. Check again." : "Nothing to change", "nothing");
-  if (changes.size > MAX_FIX_LINES) throw new SystemFixError(`This would change ${changes.size} lines (more than ${MAX_FIX_LINES}), so Inspa won't do it partly. Ask your agent.`, "too-many");
+  if (changes.size > MAX_FIX_LINES)
+    throw new SystemFixError(`This would change ${changes.size} lines (more than ${MAX_FIX_LINES}), so Inspa won't do it partly. Ask your agent.`, "too-many");
   const list = [...changes.values()].sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
   return { kind: fix.kind, changes: list, files: writes.map((w) => path.relative(root, w.abs).split(path.sep).join("/")), stale, summary, writes };
 }
@@ -284,7 +306,10 @@ export function planSystemFix(root: string, fix: SystemFix): SystemFixPlan {
 /** Make the fix (all files or none). Throws SystemFixError. */
 export async function applySystemFix(root: string, fix: SystemFix): Promise<SystemFixPlan> {
   const p = plan(root, fix);
-  assertInDesignerScope(root, p.writes.map((w) => w.abs));
+  assertInDesignerScope(
+    root,
+    p.writes.map((w) => w.abs),
+  );
   const done: Planned["writes"] = [];
   try {
     for (const w of p.writes) {

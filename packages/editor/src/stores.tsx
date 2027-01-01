@@ -93,6 +93,9 @@ export interface EditorCommands {
   handoffOverlap?: (routes: string[]) => Promise<{ design: string; route: string } | null>;
   /** Resolves when it is over; `handoffStatus` has the result. */
   sendHandoff?: (req: HandoffRequest) => Promise<void>;
+  designValues?: () => Promise<DesignValue[]>;
+  /** Writes the value's nearest token in its place, as one step with its own Undo. */
+  useToken?: (v: DesignValue) => Promise<void>;
   /** Starts GitHub's own sign-in; `handoffStatus` has its code. */
   connectGithub?: () => Promise<void>;
   /** The comments on the open design's pull request. */
@@ -278,6 +281,23 @@ export interface HandoffRequest {
   shareLink?: boolean;
   /** Only push the branch; a pull request open on it gets the changes. */
   push?: boolean;
+  /** Hard-coded values kept as they are, by id: the pull request says they are on purpose. */
+  onPurpose?: string[];
+}
+
+/** A value on a changed line that isn't from the design system (`GET /api/session/handoff/values`). */
+export interface DesignValue {
+  id: string;
+  file: string;
+  line: number;
+  kind: string;
+  value: string;
+  /** The nearest token, or the shared component for a rebuilt element. */
+  token?: string;
+  /** The token can be written there with one click. */
+  usable: boolean;
+  /** A page that draws the file, when one is known. */
+  route?: string;
 }
 
 /** What an HTML/CSS project sent: the folder it is in, and the issue's address. */

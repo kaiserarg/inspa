@@ -1246,6 +1246,7 @@ export function createVariantsApi(options: VariantsApiOptions): VariantsApi {
         exclude,
         ...(read.commitPerStep ? { commitPerStep: true } : {}),
         ...(read.push ? { push: true } : {}),
+        ...(read.onPurpose.length ? { onPurpose: read.onPurpose } : {}),
         ...(prototypes.length ? { prototypes } : {}),
         ...(afterUrl ? { beforeUrl, afterUrl } : {}),
         ...(fromPr?.existingPr ? { existingPr: fromPr.existingPr } : {}),
