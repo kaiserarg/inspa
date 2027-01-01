@@ -25,6 +25,7 @@ import { githubAccount } from "../github-account.js";
 import { devCommand } from "../attach/start.js";
 import { detectProject, nodeDetectFs } from "../detect/index.js";
 import { AGENTS, claudePluginOn, codexToml, isAgentName, mcpServerEntry, planAgent, runInitAgent, type AgentName } from "../init-agent.js";
+import { PROC_DIR_ENV } from "./owned.js";
 import type { LauncherReply } from "./server.js";
 import { OpenError, projectFramework } from "./session.js";
 import { projectName } from "../routes/meta.js";
@@ -200,11 +201,27 @@ function licenses() {
 
 const SYSTEM: Partial<Record<NodeJS.Platform, string>> = { darwin: "macOS", win32: "Windows", linux: "Linux" };
 
+/** How often the desktop app's page process has ended since the app opened: its shell writes it in the run's folder. */
+export function pageStops(dir = process.env[PROC_DIR_ENV]): number {
+  if (!dir) return 0;
+  try {
+    const n = Number(readFileSync(path.join(dir, "page-stops"), "utf8"));
+    return Number.isInteger(n) && n > 0 ? n : 0;
+  } catch {
+    return 0;
+  }
+}
+
 /** What a problem report says about where Inspa runs: nothing of the person or their projects. */
 async function about() {
   const os = (process.platform === "darwin" && (await run(homedir(), "sw_vers", ["-productVersion"]))) || release();
   const version = json(fileURLToPath(new URL("../../package.json", import.meta.url)))?.version;
-  return { version: String(version ?? ""), system: `${SYSTEM[process.platform] ?? process.platform} ${os} (${process.arch})` };
+  const stops = pageStops();
+  return {
+    ...(stops ? { pageStops: stops } : {}),
+    version: String(version ?? ""),
+    system: `${SYSTEM[process.platform] ?? process.platform} ${os} (${process.arch})`,
+  };
 }
 
 /** Answer `<SETUP_PATH><action>` for the project at `root` (null: no project yet); null when there is no such action. */
