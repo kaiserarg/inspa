@@ -103,6 +103,28 @@ jobs:
         shell: bash
         run: node apps/desktop/test/window-place/run.mjs apps/desktop/src-tauri/target/debug/inspa-desktop${{ runner.os == 'Windows' && '.exe' || '' }}
 
+  # The system ends the web view's process: what the built shell does then. A debug build and a stand-in launcher.
+  recover-page:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+      - name: build the shell
+        working-directory: apps/desktop/src-tauri
+        run: cargo build --locked
+      - name: the dead page comes back
+        timeout-minutes: 8
+        shell: bash
+        run: node apps/desktop/test/recover-page/run.mjs apps/desktop/src-tauri/target/debug/inspa-desktop${{ runner.os == 'Windows' && '.exe' || '' }}
+
   # The inspa command (#1670, ON-7b): cli_shim.rs is std only, so a Linux runner tests it without Tauri's system
   # libraries: install, `inspa --version` in a new shell, remove, command gone; and every OS's path builder. The macOS
   # run of the same tests is the `cargo test` above.
