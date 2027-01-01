@@ -14,7 +14,7 @@ import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "n
 import { builtinModules } from "node:module";
 import path from "node:path";
 import { draftImportResolver, moduleImports } from "@inspa/core";
-import { tailwindCss } from "./library-add.js";
+import { partColors, tailwindCss } from "./library-add.js";
 import { readCapped, requestPinned, resolveHop } from "./link-fetch.js";
 import {
   checkCss,
@@ -110,6 +110,8 @@ export interface RegistryPlan {
   /** Parts, and single files, that the project has already. They stay as they are. */
   reused: string[];
   files: PlannedFile[];
+  /** The address each file came from, by its path; the helper Inspa writes itself has none. */
+  origins: Record<string, string>;
   /** Packages to install (`motion`, `cobe@^0.6.4`), without those in package.json. */
   packages: string[];
   devPackages: string[];
@@ -135,7 +137,8 @@ export interface RegistryOptions {
   timeoutMs?: number;
 }
 
-const getPublic: RegistryGet = async (url, max, signal) => {
+/** What {@link planPart} and {@link listRegistry} ask with. */
+export const getPublic: RegistryGet = async (url, max, signal) => {
   const addrs = await resolveHop(url);
   if (!addrs) return null;
   const res = await requestPinned(url, addrs, signal, { accept: "application/json", "user-agent": "inspa" });
@@ -492,8 +495,16 @@ class Project {
   }
 }
 
+/** The files that are in the way of these paths, as {@link PlannedFile.path} means "nothing is there". */
+export function filesInTheWay(root: string, files: readonly string[]): string[] {
+  const project = new Project(root);
+  return files.flatMap((f) => project.existing(f) ?? []);
+}
+
 interface Source {
   file: PlannedFile;
+  /** The address of its part; none for the helper Inspa writes itself. */
+  address?: string;
   /** Its path in the registry, without the ending: what the library's own imports name. */
   from: string;
 }
@@ -533,6 +544,7 @@ class Planner {
     await this.add(item, name, addressOf(this.template, name, project.style));
     if (!this.sources.length && !this.css && !this.reused.size) throw refuse(title, "It has no files.");
     for (const source of [...this.sources]) this.wire(source, title);
+    this.colors();
     const sheet = this.css ? tailwindCss(project.root) : null;
     if (this.css && !sheet) throw refuse(title, "It needs the stylesheet that loads Tailwind, and this project has none.");
     const list = (of: Map<string, string>) => [...of].map(([n, range]) => (range ? `${n}@${range}` : n));
@@ -543,6 +555,7 @@ class Planner {
       parts: this.parts,
       reused: [...this.reused],
       files: this.sources.map((s) => s.file),
+      origins: Object.fromEntries(this.sources.flatMap((s) => (s.address ? [[s.file.path, s.address]] : []))),
       packages: list(this.packages),
       devPackages: list(this.devPackages),
       styles: sheet ? { file: sheet, css: this.css } : null,
@@ -589,7 +602,7 @@ class Planner {
     for (const source of fresh) {
       const clash = this.sources.find((s) => s.file.path.toLowerCase() === source.file.path.toLowerCase());
       if (clash && clash.file.content !== source.file.content) throw refuse(title, `Two of its parts bring a different ${source.file.path}.`);
-      if (!clash) this.sources.push(source);
+      if (!clash) this.sources.push({ ...source, address });
     }
     if (this.sources.length > REGISTRY_LIMITS.files) throw new RegistryError("too-big", `${title} brings more files than Inspa adds at once.`);
     this.parts.push(name);
@@ -709,12 +722,23 @@ class Planner {
         if (!scoped) learnStyles(project.styles(), file.content);
       }
       if (!nodes.length) return;
-      const css = printCss(nodes);
-      learnStyles(project.styles(), css);
-      this.css += `${this.css ? "\n" : ""}${css}`;
+      this.addCss(printCss(nodes));
     } catch (e) {
       throw e instanceof StyleRefused ? refuse(title, e.message) : e;
     }
+  }
+
+  private addCss(css: string): void {
+    learnStyles(this.project.styles(), css);
+    this.css += `${this.css ? "\n" : ""}${css}`;
+  }
+
+  /** The colors of shadcn/ui that the code is drawn with and the project doesn't have: libraries count on them and don't say so. */
+  private colors(): void {
+    if (!tailwindCss(this.project.root)) return;
+    const { names } = this.project.styles();
+    const css = partColors(this.sources.map((s) => s.file.content).join("\n"), (name) => names.has(`--${name}`));
+    if (css) this.addCss(css);
   }
 
   /** Makes a file's imports work here: the library's own names for its folders become the project's, and nothing is left open. */

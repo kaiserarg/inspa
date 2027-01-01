@@ -11,6 +11,8 @@
  *   GET  /api/library/package?q=…            → what a package name, install command or npm link finds, and its plan
  *   POST /api/library/add { id }              → { message }: a well-known library's id, or a package name
  *   POST /api/library/add-parts { names }     → { message }: more of shadcn/ui's parts
+ *   GET  /api/library/plan-from?link=…&name=… → { plan, … }: what adding a part of somebody else's library takes (library-add-from.ts)
+ *   POST /api/library/add-from { plan }       → { message }: adds exactly that
  *   POST /api/library/new-screens { id|null } → { ok }
  *
  * Every write is one step in History, undone like any other. Writes answer 409 while another edit runs.
@@ -38,8 +40,10 @@ import { stepRecorder } from "./edit-routes/record-step.js";
 import { parseRoute } from "./edit-routes/request.js";
 import { readJsonBody, sendJson } from "./http.js";
 import { addLibrary, addParts, addPlan, LibraryAddError } from "./library-add.js";
+import { addFrom, type AddFromOptions, SeenPlans } from "./library-add-from.js";
 import { findPackage, PackageLookupError } from "./library-package.js";
 import { createLibraryPreview } from "./library-preview.js";
+import { RegistryError } from "./registry.js";
 import { readTokens } from "./routes/tokens.js";
 import { failure } from "./scope-refusal.js";
 
@@ -51,8 +55,9 @@ class Refused extends Error {}
 const byName = (name: string) => ({ id: name, name, packages: [name], marker: name, docs: "" });
 const websiteOfPackage = (name: string) => `https://www.npmjs.com/package/${name}`;
 
-export function createLibraryApi(opts: EditApiOptions) {
+export function createLibraryApi(opts: EditApiOptions, from: AddFromOptions = {}) {
   const { root } = opts;
+  const plans = new SeenPlans(root, from.get);
   const preview = createLibraryPreview({ root, devUrl: opts.devUrl ?? opts.shots?.url });
 
   const step = stepRecorder(opts);
@@ -120,6 +125,16 @@ export function createLibraryApi(opts: EditApiOptions) {
         return { kind: "manual", message: `Added ${names.map((n) => n.replace(/-/g, " ")).join(", ")} from shadcn/ui`, files };
       });
     }
+    if (what === "add-from") {
+      const id = text("plan");
+      const seen = plans.find(id);
+      if (!seen) throw new Refused("Inspa doesn't have that plan any more. Look at the component again, then add it.");
+      return step(res, route, async () => {
+        const files = await addFrom(root, seen, from.runner);
+        plans.forget(id);
+        return { kind: "manual", message: `Added ${seen.plan.title} from ${seen.site}`, files };
+      });
+    }
     sendJson(res, 404, { error: "not found" });
   };
 
@@ -159,6 +174,11 @@ export function createLibraryApi(opts: EditApiOptions) {
       const lib = found.known ? libraryById(found.known) : undefined;
       return sendJson(res, 200, { ...found, plan: found.inUse || found.blocked ? [] : addPlan(root, lib ?? byName(found.name)) });
     }
+    if (what === "plan-from") {
+      const q = new URL(req.url ?? "/", "http://x").searchParams;
+      const { id, plan } = await plans.look(q.get("link") ?? "", q.get("name") ?? undefined);
+      return sendJson(res, 200, { ...plan, plan: id });
+    }
     if (what === "libraries") {
       const libraries = [
         ...libraryStatuses(root).map((l) => ({ ...l, plan: l.inUse || l.blocked ? [] : addPlan(root, libraryById(l.id)!) })),
@@ -180,7 +200,13 @@ export function createLibraryApi(opts: EditApiOptions) {
     }
     work.catch((e: unknown) => {
       if (res.headersSent) return;
-      if (e instanceof Refused || e instanceof PackageLookupError || e instanceof LibraryAddError || e instanceof ExtractComponentError)
+      if (
+        e instanceof Refused ||
+        e instanceof PackageLookupError ||
+        e instanceof LibraryAddError ||
+        e instanceof RegistryError ||
+        e instanceof ExtractComponentError
+      )
         return sendJson(res, 422, { error: e.message });
       sendJson(res, ...failure(e, { error: (e as Error).message }));
     });

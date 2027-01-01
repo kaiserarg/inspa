@@ -144,6 +144,40 @@ export const addPartsCommand = defineCommand({
   response: Written,
 });
 
+export const planFromCommand = defineCommand({
+  name: "components.library-plan-from",
+  group: "components",
+  method: "GET",
+  path: "/api/library/plan-from",
+  summary: "What adding one part of a library in shadcn's registry format takes: files, packages and styles. Writes nothing.",
+  /** `link`: the library's list, one of its parts, or its address with `{name}`. Without `name` it has to be a part's. */
+  request: z.object({ link: Id, name: Id.optional() }),
+  response: z.object({
+    /** For `components.library-add-from`. */
+    plan: z.string(),
+    name: z.string(),
+    title: z.string(),
+    parts: z.array(z.string()),
+    reused: z.array(z.string()),
+    files: z.array(z.object({ path: z.string(), content: z.string(), part: z.string() })),
+    origins: z.record(z.string(), z.string()),
+    packages: z.array(z.string()),
+    devPackages: z.array(z.string()),
+    styles: z.object({ file: z.string(), css: z.string() }).nullable(),
+    kept: z.array(z.string()),
+  }),
+});
+
+export const addFromCommand = defineCommand({
+  name: "components.library-add-from",
+  group: "components",
+  method: "POST",
+  path: "/api/library/add-from",
+  summary: "Add exactly what a plan of `components.library-plan-from` showed. Never writes over a file.",
+  request: z.object({ plan: Id, route }),
+  response: Written,
+});
+
 export const newScreensCommand = defineCommand({
   name: "components.library-new-screens",
   group: "components",
@@ -166,5 +200,7 @@ export const libraryCommands = [
   libraryNoteCommand,
   addLibraryCommand,
   addPartsCommand,
+  planFromCommand,
+  addFromCommand,
   newScreensCommand,
 ];

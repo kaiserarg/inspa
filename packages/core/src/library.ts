@@ -24,6 +24,13 @@ import { installedAt, isPackageName, packageComponents } from "./library-package
 export const LIBRARY_FILE = "inspa/library.json";
 const MAX_NOTE = 2000;
 
+export interface CopiedFrom {
+  /** The part's name in its library. */
+  part: string;
+  /** Its address there, without what stands after a `?`, which may be a key. */
+  from: string;
+}
+
 export interface LibrarySettings {
   /** The library new screens use ({@link DESIGN_LIBRARIES} id, or a package in `added`); unset: the project's own parts. */
   newScreens?: string;
@@ -31,6 +38,8 @@ export interface LibrarySettings {
   added?: string[];
   /** Started without a library or ready-made parts: agents make what they need, and add no library by themselves. */
   custom?: true;
+  /** Where files copied in from somebody else's library came from, by their path. */
+  copied?: Record<string, CopiedFrom>;
   /** When to use a part, by its id (`file#Name`). */
   notes: Record<string, string>;
   /** Repeats the designer said are not a component, by their shape. */
@@ -49,10 +58,14 @@ export function readLibrarySettings(root: string): LibrarySettings {
   if (raw.notes && typeof raw.notes === "object") {
     for (const [id, text] of Object.entries(raw.notes)) if (typeof text === "string" && text.trim()) notes[id] = text.slice(0, MAX_NOTE);
   }
+  const copied = Object.entries(raw.copied && typeof raw.copied === "object" ? (raw.copied as Record<string, Partial<CopiedFrom> | null>) : {}).flatMap(
+    ([file, c]) => (typeof c?.part === "string" && typeof c.from === "string" && /^https:\/\//.test(c.from) ? [[file, { part: c.part, from: c.from }]] : []),
+  );
   const added = Array.isArray(raw.added) ? raw.added.filter((x): x is string => typeof x === "string" && isPackageName(x) && !libraryById(x)) : [];
   return {
     ...(typeof raw.newScreens === "string" && (libraryById(raw.newScreens) || added.includes(raw.newScreens)) ? { newScreens: raw.newScreens } : {}),
     ...(added.length ? { added } : {}),
+    ...(copied.length ? { copied: Object.fromEntries(copied) as Record<string, CopiedFrom> } : {}),
     ...(raw.custom === true ? { custom: true as const } : {}),
     notes,
     notComponents: Array.isArray(raw.notComponents) ? raw.notComponents.filter((x): x is string => typeof x === "string") : [],

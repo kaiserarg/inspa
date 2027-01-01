@@ -224,6 +224,25 @@ describe("planPart", () => {
     expect(two).toMatchObject({ reused: ["src/components/ui/part.tsx"], files: [{ path: "src/components/ui/two.ts" }] });
   });
 
+  it("brings the colors of shadcn/ui that its code is drawn with and the project lacks", async () => {
+    const colored = file('const a = "bg-primary/90 dark:text-muted-foreground my-border-card";\nconst b = "rounded-[calc(var(--radius)-2px)]";\n');
+    expect((await plan(part({ files: [colored] }))).styles?.css).toBe(
+      [
+        "@theme inline {\n  --color-primary: var(--primary);\n  --color-muted-foreground: var(--muted-foreground);\n}",
+        ":root {\n  --radius: 0.625rem;\n  --muted-foreground: oklch(0.556 0 0);\n}",
+        ".dark {\n  --muted-foreground: oklch(0.708 0 0);\n}\n",
+      ].join("\n"),
+    );
+    // Without Tailwind's stylesheet there is no place for them, and that alone is no reason to refuse.
+    put("src/index.css", "@tailwind base;\n");
+    expect((await plan(part({ files: [colored] }))).styles).toBe(null);
+  });
+
+  it("says where each file came from", async () => {
+    const result = await plan(part({ files: [file('import { cn } from "@/lib/utils";\n')] }));
+    expect(result.origins).toEqual({ "src/components/ui/part.tsx": `${SITE}/part.json` });
+  });
+
   it("follows the project's own folders, style and package.json imports", async () => {
     put(
       "components.json",
