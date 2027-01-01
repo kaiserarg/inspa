@@ -58,6 +58,7 @@ function deps(dir: string, over: Partial<ProjectDoctorDeps> & { commands?: Recor
     findServer: async () => ({ server: null, reason: "", checked: [] }),
     gitPreflight: async () => GOOD_GIT,
     cliVersion: "0.0.0",
+    published: true,
     rememberedFile: join(dir, ".no-remembered-apps.json"),
     ...rest,
   };
@@ -98,25 +99,37 @@ describe("doctor project checks (#1444)", () => {
     });
 
     it("the config imports the plugin but it is not installed: a problem with the add command (Vite and Next)", async () => {
-      const vite = project({ "package.json": viteApp(), "pnpm-lock.yaml": "", "vite.config.ts": `import inspa from "@inspa/vite-plugin";\nexport default { plugins: [inspa()] };` });
+      const vite = project({
+        "package.json": viteApp(),
+        "pnpm-lock.yaml": "",
+        "vite.config.ts": `import inspa from "@inspa/vite-plugin";\nexport default { plugins: [inspa()] };`,
+      });
       const r = await check(vite);
       expect(r.status("source")).toBe("error");
       expect(r.line("source").fix).toBe("Run `pnpm add -D @inspa/vite-plugin`.");
       expect(r.status("inspa-packages")).toBe("error");
-      const next = project({ "package.json": json({ scripts: { dev: "next dev" }, dependencies: { next: "15.0.0", react: "19.0.0" } }), "pages/index.tsx": "", "next.config.mjs": `import withInspa from "@inspa/next";\nexport default withInspa({});` });
+      const next = project({
+        "package.json": json({ scripts: { dev: "next dev" }, dependencies: { next: "15.0.0", react: "19.0.0" } }),
+        "pages/index.tsx": "",
+        "next.config.mjs": `import withInspa from "@inspa/next";\nexport default withInspa({});`,
+      });
       const n = await check(next);
       expect(n.status("source")).toBe("error");
       expect(n.line("source").fix).toBe("Run `npm install -D @inspa/next`.");
     });
 
     it("broken package.json: a problem that says to fix the JSON", async () => {
-      const r = await check(project({ "package.json": "{ \"name\": \"shop\", }" }));
+      const r = await check(project({ "package.json": '{ "name": "shop", }' }));
       expect(r.status("framework")).toBe("error");
       expect(r.line("framework").fix).toContain("Fix the JSON in package.json");
     });
 
     it("React 19.0 on Vite: zero-config is not supported, and the fix names inspa init", async () => {
-      const dir = project({ "package.json": viteApp("19.0.0"), "vite.config.ts": "export default {}", "node_modules/react/package.json": json({ version: "19.0.0" }) });
+      const dir = project({
+        "package.json": viteApp("19.0.0"),
+        "vite.config.ts": "export default {}",
+        "node_modules/react/package.json": json({ version: "19.0.0" }),
+      });
       const r = await check(dir);
       expect(r.status("source")).toBe("warning");
       expect(r.line("source").message).toContain("Zero-config mode: not supported");
@@ -132,7 +145,9 @@ describe("doctor project checks (#1444)", () => {
     });
 
     it("CRA: zero-config supported (#1614), and no plugin to add", async () => {
-      const dir = project({ "package.json": json({ scripts: { start: "react-scripts start" }, dependencies: { "react-scripts": "5.0.1", react: "^18.3.1" } }) });
+      const dir = project({
+        "package.json": json({ scripts: { start: "react-scripts start" }, dependencies: { "react-scripts": "5.0.1", react: "^18.3.1" } }),
+      });
       const r = await check(dir);
       expect(r.line("source").message).toContain("Plugin mode: no plugin for this bundler");
       expect(r.line("source").message).toContain("Zero-config mode: supported");
@@ -201,7 +216,13 @@ describe("doctor project checks (#1444)", () => {
     });
 
     it("the real install markers tell the managers apart", () => {
-      for (const [file, pm] of [["node_modules/.package-lock.json", "npm"], ["node_modules/.modules.yaml", "pnpm"], ["node_modules/.yarn-state.yml", "yarn"], ["node_modules/.yarn-integrity", "yarn"], [".pnp.cjs", "yarn"]] as const) {
+      for (const [file, pm] of [
+        ["node_modules/.package-lock.json", "npm"],
+        ["node_modules/.modules.yaml", "pnpm"],
+        ["node_modules/.yarn-state.yml", "yarn"],
+        ["node_modules/.yarn-integrity", "yarn"],
+        [".pnp.cjs", "yarn"],
+      ] as const) {
         expect(nodeInstalledBy(project({ [file]: "" })).managers).toEqual([pm]);
       }
       expect(nodeInstalledBy(project({ "package.json": "{}" }))).toEqual({ managers: [], newestMs: null });
@@ -228,14 +249,26 @@ describe("doctor project checks (#1444)", () => {
     it("the command inspa would run and where it expects the server", async () => {
       const dir = project({ "package.json": viteApp("^19.1.0", { scripts: { dev: "vite --port 3001" } }), "vite.config.ts": "export default {}" });
       const r = await check(dir);
-      expect(r.line("dev-script").message).toBe("Dev script: `npm run dev` (runs `vite --port 3001`), expected at http://localhost:3001 (set in the dev script).");
+      expect(r.line("dev-script").message).toBe(
+        "Dev script: `npm run dev` (runs `vite --port 3001`), expected at http://localhost:3001 (set in the dev script).",
+      );
       expect(r.line("dev-port").message).toContain("nothing is answering yet");
     });
 
     it("this app's server already running: ok, inspa attaches; nothing is started", async () => {
       const dir = project({ "package.json": viteApp(), "vite.config.ts": "export default {}" });
       const asked: number[] = [];
-      const server = { kind: "attached" as const, owned: false as const, url: "http://localhost:5173/", host: "localhost", port: 5173, pid: 9, verifiedBy: "cwd" as const, reason: "", stop: async () => {} };
+      const server = {
+        kind: "attached" as const,
+        owned: false as const,
+        url: "http://localhost:5173/",
+        host: "localhost",
+        port: 5173,
+        pid: 9,
+        verifiedBy: "cwd" as const,
+        reason: "",
+        stop: async () => {},
+      };
       const r = await check(dir, { findServer: async (p) => (asked.push(p.port!), { server, reason: "", checked: [] }) });
       expect(asked).toEqual([5173]);
       expect(r.status("dev-port")).toBe("ok");
@@ -244,7 +277,18 @@ describe("doctor project checks (#1444)", () => {
 
     it("another app on the port: a warning naming the process, and what inspa does instead", async () => {
       const dir = project({ "package.json": viteApp(), "vite.config.ts": "export default {}" });
-      const checked = [{ url: "http://localhost:5173", host: "localhost", port: 5173, verdict: "other-project" as const, reason: "it runs in /work/other, outside this app.", verifiedBy: "cwd" as const, pid: 4242, cwd: "/work/other" }];
+      const checked = [
+        {
+          url: "http://localhost:5173",
+          host: "localhost",
+          port: 5173,
+          verdict: "other-project" as const,
+          reason: "it runs in /work/other, outside this app.",
+          verifiedBy: "cwd" as const,
+          pid: 4242,
+          cwd: "/work/other",
+        },
+      ];
       const r = await check(dir, { findServer: async () => ({ server: null, reason: "", checked }) });
       expect(r.status("dev-port")).toBe("warning");
       expect(r.line("dev-port").message).toContain("process 4242, running in /work/other");
@@ -267,7 +311,11 @@ describe("doctor project checks (#1444)", () => {
     it("a secret-named variable's value is masked even when it is a path, from the environment or .env", async () => {
       const token = ["tk", "4f9e2b7c1d8a6035"].join("");
       const keyPath = `/keys/${token}`;
-      const dir = project({ "package.json": viteApp("^19.1.0", { scripts: { dev: `SIGNING_KEY_FILE=${keyPath} CERT_PATH=/certs/${token}.pem vite` } }), ".env": `CERT_PATH=/certs/${token}.pem\n`, "vite.config.ts": "export default {}" });
+      const dir = project({
+        "package.json": viteApp("^19.1.0", { scripts: { dev: `SIGNING_KEY_FILE=${keyPath} CERT_PATH=/certs/${token}.pem vite` } }),
+        ".env": `CERT_PATH=/certs/${token}.pem\n`,
+        "vite.config.ts": "export default {}",
+      });
       const r = await runProjectChecks(dir, deps(dir, { env: { SIGNING_KEY_FILE: keyPath, HOME: "/Users/dee shop" } }));
       const text = JSON.stringify(r);
       expect(text).not.toContain(token);
@@ -293,7 +341,11 @@ describe("doctor project checks (#1444)", () => {
 
     it("a secret in the dev script is not printed", async () => {
       const secret = ["sv", "9f8e7d6c5b4a3210"].join("");
-      const dir = project({ "package.json": viteApp("^19.1.0", { scripts: { dev: `API_TOKEN=${secret} vite` } }), ".env": `API_TOKEN=${secret}\n`, "vite.config.ts": "export default {}" });
+      const dir = project({
+        "package.json": viteApp("^19.1.0", { scripts: { dev: `API_TOKEN=${secret} vite` } }),
+        ".env": `API_TOKEN=${secret}\n`,
+        "vite.config.ts": "export default {}",
+      });
       const r = await check(dir);
       expect(r.line("dev-script").message).not.toContain(secret);
       expect(r.project?.devCommand).not.toContain(secret);
@@ -302,7 +354,12 @@ describe("doctor project checks (#1444)", () => {
 
   describe("framing", () => {
     const next = (config: string, extra: Record<string, string> = {}) =>
-      project({ "package.json": json({ scripts: { dev: "next dev" }, dependencies: { next: "15.0.0", react: "19.0.0" } }), "next.config.mjs": config, "pages/index.tsx": "", ...extra });
+      project({
+        "package.json": json({ scripts: { dev: "next dev" }, dependencies: { next: "15.0.0", react: "19.0.0" } }),
+        "next.config.mjs": config,
+        "pages/index.tsx": "",
+        ...extra,
+      });
 
     it("nothing found: ok", async () => {
       const r = await check(next("export default {}"));
@@ -317,7 +374,11 @@ describe("doctor project checks (#1444)", () => {
     });
 
     it("framing headers with the plugin: a warning pointing at --proxy", async () => {
-      const r = await check(next(`import withInspa from "@inspa/next";\nexport default withInspa({ headers: async () => [{ key: "Content-Security-Policy", value: "frame-ancestors 'none'" }] })`));
+      const r = await check(
+        next(
+          `import withInspa from "@inspa/next";\nexport default withInspa({ headers: async () => [{ key: "Content-Security-Policy", value: "frame-ancestors 'none'" }] })`,
+        ),
+      );
       expect(r.status("framing")).toBe("warning");
       expect(r.line("framing").fix).toContain("inspa --proxy");
     });
@@ -329,7 +390,11 @@ describe("doctor project checks (#1444)", () => {
     });
 
     it("a custom server: a warning", async () => {
-      const dir = project({ "package.json": json({ scripts: { dev: "node server.js" }, dependencies: { next: "15.0.0", react: "19.0.0" } }), "server.js": "", "next.config.mjs": "export default {}" });
+      const dir = project({
+        "package.json": json({ scripts: { dev: "node server.js" }, dependencies: { next: "15.0.0", react: "19.0.0" } }),
+        "server.js": "",
+        "next.config.mjs": "export default {}",
+      });
       const r = await check(dir);
       expect(r.status("framing")).toBe("warning");
       expect(r.line("framing").message).toContain("a custom server (`node server.js`)");
@@ -343,7 +408,12 @@ describe("doctor project checks (#1444)", () => {
     });
 
     it("in package.json but not installed: a warning", async () => {
-      const r = await check(project({ "package.json": viteApp("^19.1.0", { devDependencies: { vite: "^8", "@inspa/vite-plugin": "^1.0.0" } }), "vite.config.ts": "export default {}" }));
+      const r = await check(
+        project({
+          "package.json": viteApp("^19.1.0", { devDependencies: { vite: "^8", "@inspa/vite-plugin": "^1.0.0" } }),
+          "vite.config.ts": "export default {}",
+        }),
+      );
       expect(r.status("inspa-packages")).toBe("warning");
       expect(r.line("inspa-packages").message).toContain("@inspa/vite-plugin is in package.json but not installed");
     });
@@ -406,7 +476,9 @@ describe("doctor project checks (#1444)", () => {
     it("clean, with a remote: ok, naming its host only", async () => {
       const dir = app();
       const token = ["tok", "x".repeat(30)].join("");
-      const r = await check(dir, { commands: { "git remote -v": { code: 0, stdout: `origin\thttps://acme:${token}@github.com/acme/shop.git (push)\n`, stderr: "" } } });
+      const r = await check(dir, {
+        commands: { "git remote -v": { code: 0, stdout: `origin\thttps://acme:${token}@github.com/acme/shop.git (push)\n`, stderr: "" } },
+      });
       expect(r.line("git").message).toBe(`git: repository at ${dir}, no uncommitted changes; hand-off pushes to origin (github.com).`);
       expect(JSON.stringify(r.lines)).not.toContain(token);
     });
@@ -430,7 +502,18 @@ describe("doctor project checks (#1444)", () => {
     it("git missing (from the launcher's preflight): a problem, and git itself is never run", async () => {
       const ran: string[] = [];
       const r = await check(app(), {
-        gitPreflight: async () => ({ ...GOOD_GIT, ok: false, git: { ...GOOD_GIT.git, state: "missing" }, problem: { code: "missing", title: "Git isn't installed.", message: "Install it.", action: { kind: "link", label: "Get git", url: "https://git-scm.com" }, blocking: true } }),
+        gitPreflight: async () => ({
+          ...GOOD_GIT,
+          ok: false,
+          git: { ...GOOD_GIT.git, state: "missing" },
+          problem: {
+            code: "missing",
+            title: "Git isn't installed.",
+            message: "Install it.",
+            action: { kind: "link", label: "Get git", url: "https://git-scm.com" },
+            blocking: true,
+          },
+        }),
         run: async (cmd, args) => (ran.push([cmd, ...args].join(" ")), null),
       });
       expect(r.status("git")).toBe("error");
@@ -459,7 +542,10 @@ describe("doctor project checks (#1444)", () => {
 
   it("every line has an id, a status and a message; a line that is not ok has a fix", async () => {
     const dir = project({ "package.json": viteApp(), "vite.config.ts": "export default {}" });
-    const r = await check(dir, { installState: (d) => ({ needed: true, reason: "no-node-modules", root: d }), commands: { "git remote -v": { code: 0, stdout: "", stderr: "" } } });
+    const r = await check(dir, {
+      installState: (d) => ({ needed: true, reason: "no-node-modules", root: d }),
+      commands: { "git remote -v": { code: 0, stdout: "", stderr: "" } },
+    });
     for (const l of r.lines) {
       expect(l.id).toMatch(/^[a-z-]+$/);
       expect(l.message.length).toBeGreaterThan(0);
