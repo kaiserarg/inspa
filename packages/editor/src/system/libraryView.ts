@@ -16,7 +16,7 @@ import { createPanelCamera } from "../panels/flights.js";
 import type { Mention } from "../composer/mentions.js";
 import { useCommands, useDocApi, useSession, useView, useViewApi } from "../stores.js";
 import type { ViewState, ViewStore } from "../view.js";
-import type { LibraryData, LibraryPart, Repeat } from "./commands.js";
+import type { LibraryData, LibraryPart, RegistryLibrary, Repeat } from "./commands.js";
 import { libraryStyles, words, type LibraryStyles } from "./model.js";
 
 export type LibrarySection = "components" | "colors" | "text" | "spacing";
@@ -51,6 +51,8 @@ export interface LibraryView {
   /** The Add a library window. */
   adding: boolean;
   data: LibraryData | null;
+  /** What the libraries added by their link have and the project doesn't; read after `data`, over the network. */
+  registry?: RegistryLibrary[];
   tokens: LibToken[];
   /** Null until the pages were looked through. */
   repeats: Repeat[] | null;
@@ -140,7 +142,16 @@ export function useLibraryData(wanted: boolean): void {
     let live = true;
     const load = panels?.loadTokens?.() ?? Promise.resolve({ tokens: [] });
     Promise.all([library.load(), load]).then(
-      ([data, { tokens }]) => live && api.setState({ data, tokens }),
+      ([data, { tokens }]) => {
+        if (!live) return;
+        api.setState({ data, tokens });
+        if (!data.groups.some((g) => g.registry)) return api.setState({ registry: [] });
+        // Offline, their parts just aren't listed.
+        library.registryParts().then(
+          (registry) => live && api.setState({ registry }),
+          () => undefined,
+        );
+      },
       (e: unknown) => live && api.setState({ error: e instanceof Error ? e.message : String(e) }),
     );
     return () => {
