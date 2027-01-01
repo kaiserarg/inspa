@@ -1,0 +1,21 @@
+/*
+ * Settings › Interface size (interfaceSize.ts): Inspa's chrome is zoomed, and what shows the person's app is taken back
+ * to 100%, so its pages, their px and every press on them are untouched.
+ */
+:root[data-ui-size] { zoom: var(--ui-zoom); }
+/* The canvas: frames, connectors, drawings, outlines and handles, all in screen px as the camera places them. */
+:root[data-ui-size] .ed-canvas { zoom: calc(1 / var(--ui-zoom)); }
+/* The chrome that lives inside the canvas's element. */
+:root[data-ui-size] .ed-canvas :is(.ed-selbar, .ed-minimap, .ed-empty-card, .ed-pin-dialog, .ed-build-banner, .ed-pop):not(:is(.ed-selbar, .ed-empty-card, .ed-pin-dialog) *) { zoom: var(--ui-zoom); }
+/* A tab of Home's window is a page of its own, which takes the size itself. It starts under the zoomed strip. */
+:root[data-ui-size] .tb-frame {
+  zoom: calc(1 / var(--ui-zoom));
+  top: calc(var(--tb-h) * var(--ui-zoom));
+  height: calc(100% - var(--tb-h) * var(--ui-zoom));
+}
+/* Layers placed by screen px over the canvas: a drag's picture, a sent message in flight, the focus ring. */
+:root[data-ui-size] :is(.ed-ld, .ed-lg-pulse, .ed-flight, .ed-flight-ring, .ed-region-glow, .ed-focus-ring) { zoom: calc(1 / var(--ui-zoom)); }
+/* A menu taller than the room left scrolls. */
+:root[data-ui-size] .ed-pop[role="menu"] { max-height: calc(100vh / var(--ui-zoom) - 16px); overflow-y: auto; }
+/* The window's smallest size (surfaces.css) is in screen px: zoomed, it would put the chrome outside the window. */
+:root[data-ui-size] .ed { min-width: 0; min-height: 0; }

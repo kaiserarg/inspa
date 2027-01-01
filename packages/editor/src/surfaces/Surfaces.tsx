@@ -38,6 +38,7 @@ import { pauseUnder, toasts } from "./toasts.js";
 import { tip } from "./tips.js";
 import { ConfirmDialog, DropOverlay, SystemNotifications } from "./Overlays.js";
 import { Tooltips } from "./Tooltips.js";
+import { chromeRect, chromeWindow, toChrome } from "../settings/interfaceSize.js";
 
 /** The open surfaces of this page (one of each kind; Esc closes the top one). */
 export const surfaces = createSurfaceStack();
@@ -391,7 +392,7 @@ function Toasts() {
             onPointerMove={(e) => {
               const d = drag.current;
               if (!d || d.id !== t.id) return;
-              d.dy = Math.max(0, e.clientY - d.startY);
+              d.dy = Math.max(0, toChrome(e.clientY - d.startY));
               d.el.style.transform = d.dy > 0 ? `translateY(${d.dy}px)` : "";
             }}
             onPointerUp={() => {
@@ -456,12 +457,14 @@ function useClearOfTools(ref: { current: HTMLDivElement | null }, shown: boolean
     const host = (stack.offsetParent as HTMLElement | null) ?? stack.parentElement;
     if (!host) return;
     const place = () => {
-      const tools = host.querySelector('[data-testid="editor-tools"]')?.getBoundingClientRect();
+      const bar = host.querySelector('[data-testid="editor-tools"]');
+      const tools = bar ? chromeRect(bar) : null;
       if (!tools?.width) return;
-      const hr = host.getBoundingClientRect();
+      const hr = chromeRect(host);
       stack.style.setProperty("--ed-toasts-x", `${tools.left + tools.width / 2 - hr.left}px`);
       // The colours a draw tool opens sit above the tools, so a message goes above those.
-      const top = Math.min(tools.top, host.querySelector(".ed-inks")?.getBoundingClientRect().top ?? tools.top);
+      const inks = host.querySelector(".ed-inks");
+      const top = Math.min(tools.top, inks ? chromeRect(inks).top : tools.top);
       stack.style.setProperty("--ed-toasts-y", `${top - hr.bottom - 8}px`);
     };
     place();
@@ -512,20 +515,23 @@ function MenuBody({ open }: { open: OpenMenu; animate: boolean }) {
   const all = menuItems(open.target, open.context);
   const shown = filterItems(all, query);
   const rows = withSeparators(shown, all);
+  // Where the press was and the window, in the menu's own px.
+  const press = { x: toChrome(open.x), y: toChrome(open.y) };
+  const view = chromeWindow();
 
   useLiquid(ref, false, {
     spring: "glide",
-    origin: `${open.x + MENU_W > window.innerWidth - 8 ? "right" : "left"} ${open.y + all.length * MENU_ROW + 48 > window.innerHeight - 8 ? "bottom" : "top"}`,
+    origin: `${press.x + MENU_W > view.width - 8 ? "right" : "left"} ${press.y + all.length * MENU_ROW + 48 > view.height - 8 ? "bottom" : "top"}`,
   });
   useGlidePill(ref, pill, '[role="menuitem"]');
 
   // Inside the window: flip left or up from the pointer when it would run off.
   const h = all.length * MENU_ROW + 48;
-  const left = open.x + MENU_W > window.innerWidth - 8 ? Math.max(8, open.x - MENU_W) : open.x;
-  const top = open.y + h > window.innerHeight - 8 ? Math.max(8, open.y - h) : open.y;
-  const origin = `${left < open.x ? "right" : "left"} ${top < open.y ? "bottom" : "top"}`;
+  const left = press.x + MENU_W > view.width - 8 ? Math.max(8, press.x - MENU_W) : press.x;
+  const top = press.y + h > view.height - 8 ? Math.max(8, press.y - h) : press.y;
+  const origin = `${left < press.x ? "right" : "left"} ${top < press.y ? "bottom" : "top"}`;
   // A flipped menu is anchored by its far edge at the pointer, so its real size (not the estimate) decides where it sits.
-  const place: React.CSSProperties = top < open.y && open.y - h >= 8 ? { bottom: window.innerHeight - open.y, left } : { top, left };
+  const place: React.CSSProperties = top < press.y && press.y - h >= 8 ? { bottom: view.height - press.y, left } : { top, left };
 
   useLayoutEffect(() => {
     const el = ref.current;

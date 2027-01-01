@@ -4,6 +4,7 @@ import "./row-menu.css";
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { useLiquid } from "../useLiquid.js";
+import { chromeRect, chromeWindow } from "../settings/interfaceSize.js";
 
 export interface RowMenuItem {
   id: string;
@@ -51,9 +52,10 @@ function Menu({ label, items, chip, onClose }: { label: string; items: readonly 
   // Under the ⋯, its right edge on it; above it where there is no room below.
   useLayoutEffect(() => {
     const el = ref.current!;
-    const at = chip.getBoundingClientRect();
-    const left = Math.min(Math.max(8, at.right - el.offsetWidth), window.innerWidth - el.offsetWidth - 8);
-    const below = at.bottom + 4 + el.offsetHeight <= window.innerHeight - 8;
+    const at = chromeRect(chip);
+    const view = chromeWindow();
+    const left = Math.min(Math.max(8, at.right - el.offsetWidth), view.width - el.offsetWidth - 8);
+    const below = at.bottom + 4 + el.offsetHeight <= view.height - 8;
     el.style.left = `${left}px`;
     el.style.top = `${below ? at.bottom + 4 : at.top - 4 - el.offsetHeight}px`;
     el.style.transformOrigin = below ? "100% 0" : "100% 100%";

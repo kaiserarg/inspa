@@ -14,6 +14,7 @@ import { foldStep, type FoldState } from "./layout/foldOrder.js";
 import { isShort, sizeClass, type SizeClass } from "./layout/safeArea.js";
 import { panelLink } from "./panels/panelLink.js";
 import type { ViewStore } from "./view.js";
+import { chromeWindow } from "./settings/interfaceSize.js";
 
 export { sizeClass, type SizeClass };
 
@@ -26,7 +27,7 @@ const subscribe = (l: () => void) => {
 export function useSizeClass(): SizeClass {
   return useSyncExternalStore(
     subscribe,
-    () => sizeClass(window.innerWidth),
+    () => sizeClass(chromeWindow().width),
     () => "xl" as SizeClass,
   );
 }
@@ -35,7 +36,7 @@ export function useSizeClass(): SizeClass {
 export function useShortWindow(): boolean {
   return useSyncExternalStore(
     subscribe,
-    () => isShort(window.innerHeight),
+    () => isShort(chromeWindow().height),
     () => false,
   );
 }

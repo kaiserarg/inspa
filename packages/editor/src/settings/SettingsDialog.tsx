@@ -2,6 +2,7 @@
 import "@inspa/kit/sheets.css";
 import { useEffect, useState, type ReactNode } from "react";
 import { CloseIcon, Dialog, Segments } from "./Dialog.js";
+import { asSize, INTERFACE_SIZES, readSize, writeSize } from "./interfaceSize.js";
 import type { AgentsSetup, LicenseEntry, ProjectSetup, SetupApi } from "./setupApi.js";
 import { readTheme, switchTheme, writeTheme, THEMES, type Theme } from "./theme.js";
 
@@ -44,6 +45,7 @@ export function SettingsDialog({
   const [project, setProject] = useState<ProjectSetup | null>(null);
   const [agents, setAgents] = useState<AgentsSetup | null>(null);
   const [theme, setTheme] = useState<Theme>(() => readTheme());
+  const [size, setSize] = useState(() => readSize());
   const [licenses, setLicenses] = useState<LicenseEntry[] | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
@@ -181,6 +183,17 @@ export function SettingsDialog({
               onChange={(t) => {
                 setTheme(t);
                 switchTheme(() => writeTheme(t));
+              }}
+            />
+          </Row>
+          <Row title="Interface size" line="Inspa's own text and controls. Your pages stay as they are">
+            <Segments
+              label="Interface size"
+              value={String(size)}
+              choices={INTERFACE_SIZES.map((n) => ({ id: String(n), label: `${n}%` }))}
+              onChange={(v) => {
+                setSize(asSize(v));
+                writeSize(asSize(v));
               }}
             />
           </Row>

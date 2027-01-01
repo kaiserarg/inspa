@@ -4,7 +4,7 @@
 .e-panel.ed-fonts { z-index: 4; width: 264px; padding: 10px; }
 .ed-fonts-in { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .ed-fonts-in p { margin: 0; }
-.ed-fonts-list { display: flex; flex-direction: column; height: min(320px, 45vh); overflow-y: auto; overscroll-behavior: contain; }
+.ed-fonts-list { display: flex; flex-direction: column; height: min(320px, calc(45vh / var(--ui-zoom, 1))); overflow-y: auto; overscroll-behavior: contain; }
 .ed-fonts-list > .ed-label { padding: 6px 8px 4px; }
 .ed-fonts-list > .ed-quiet { padding: 6px 8px; font-size: var(--fs-small); }
 .ed-fonts-list > .ed-li { flex: none; width: 100%; border: 0; background: none; text-align: left; }
