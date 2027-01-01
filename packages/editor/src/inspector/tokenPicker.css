@@ -14,8 +14,24 @@
 /*
  * The scale as swatches, 8 to a row (T-INS-03). One 2-tone focus ring (paper inside, --sel outside) glides between them
  * on snap ([data-glide="swatch-ring"], MO-INS-12); the current token has a hairline tick under it.
+ * A long palette (Tailwind v4's has 242 colors) scrolls here, and what is above and under it keeps its height. The side
+ * padding, taken back by the margin, is room for the ring, which a scroller would cut off.
  */
-.ed-swatches { position: relative; display: grid; grid-template-columns: repeat(8, 24px); gap: 6px; justify-content: space-between; padding: 4px 2px 6px; }
+.ed-swatches {
+  position: relative;
+  display: grid;
+  flex: 0 1 auto;
+  grid-template-columns: repeat(8, 24px);
+  gap: 6px;
+  justify-content: space-between;
+  min-height: 0;
+  margin: 0 -4px;
+  padding: 4px 6px 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding: 6px;
+}
+.ed-tokpick:has(> .ed-swatches) > :not(.ed-swatches) { flex: none; }
 .ed-swatches > .sw {
   position: relative;
   z-index: 1;
@@ -30,7 +46,7 @@
 .ed-swatch-ring {
   position: absolute;
   top: 4px;
-  left: 2px;
+  left: 6px;
   z-index: 2;
   width: 24px;
   height: 24px;
