@@ -247,4 +247,11 @@ mod tests {
             assert!(MACOS_MENU.iter().any(|m| m.item == item && m.key.is_none()), "{item}");
         }
     }
+
+    /// Without this call nothing dragged reaches the page in the Windows app (test/drag-drop/drag.ps1 shows it there).
+    #[test]
+    fn the_windows_window_leaves_dragging_to_the_page() {
+        let code: String = include_str!("lib.rs").lines().map(str::trim).filter(|l| !l.starts_with("//")).collect();
+        assert!(code.contains("#[cfg(windows)]{builder = builder.disable_drag_drop_handler();}let window = builder.build()?;"));
+    }
 }
