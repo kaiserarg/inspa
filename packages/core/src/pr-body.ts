@@ -35,18 +35,22 @@ export function clipText(text: string, max: number): string {
 /** Zero-width joiner put after `@` so a mention in designer text doesn't ping anyone. */
 const ZWJ = "‍";
 
+/** `text` that reads the same but mentions nobody on GitHub, for where markdown isn't rendered: a title, a commit message. */
+export function withoutMentions(text: string): string {
+  return text.replace(/@(?=[A-Za-z0-9_-])/g, `@${ZWJ}`);
+}
+
 /**
  * Designer text made safe to paste into a markdown PR body: renders as the same text,
  * but can't open an HTML comment / tag (`<` → `&lt;`), a code span or fence (backticks
  * escaped, `~~~` fences escaped) or mention anyone (`@` + zero-width joiner).
  */
 export function safeText(text: string): string {
-  return text
+  return withoutMentions(text)
     .replace(/&(?=[#A-Za-z0-9]+;)/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/`/g, "\\`")
-    .replace(/^(\s*)~~~/gm, "$1\\~~~")
-    .replace(/@(?=[A-Za-z0-9_-])/g, `@${ZWJ}`);
+    .replace(/^(\s*)~~~/gm, "$1\\~~~");
 }
 
 /** What the prototypes added to the app only look as if they do: left for a developer, so the pull request says it. */

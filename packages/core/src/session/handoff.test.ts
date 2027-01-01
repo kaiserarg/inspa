@@ -486,6 +486,34 @@ describe("push only (#1067)", () => {
     expect(remoteTip()).toBe(theirs);
   });
 
+  it("mentions nobody in a commit message or the title: names, chat messages and places in the code keep their words", async () => {
+    const { run } = mockRunner();
+    const push = { baseRef: "main", run, push: true, screenshot: async () => [] };
+    s.name = "Polish for @octocat";
+    write("src/@modal/page.tsx", "export default () => null;\n");
+    await checkpoint(s, { kind: "prompt", prompt: "@hubot make it calmer, as @acme/design asked", src: "src/@modal/page.tsx:1:22" });
+    const message = (commit: string) => sh(bare, "log", "-1", "--format=%B", commit);
+    const pings = /@(?=[\w-])/;
+
+    const first = await handoffSession(s, { ...push, exclude: [3] });
+    const again = await handoffSession(s, push);
+    expect(again.commits).not.toEqual(first.commits);
+    for (const [res, said] of [
+      [first, "Inspa session"],
+      [again, "Updated from Inspa session"],
+    ] as const) {
+      const text = message(res.commits[0]!);
+      expect(text).not.toMatch(pings);
+      expect(text.replaceAll("\u200d", "")).toContain(`Polish for @octocat\n\n${said} "Polish for @octocat":\n1. rename the header`);
+      expect(text.replaceAll("\u200d", "")).toContain(". @hubot make it calmer, as @acme/design asked (src/@modal/page.tsx:1:22)");
+      // Merged by squashing, the title becomes a commit message too.
+      expect(res.prTitle).toBe("Polish for @\u200doctocat");
+    }
+
+    const perStep = await handoffSession(s, { baseRef: "main", run, commitPerStep: true, branch: "inspa/per-step" });
+    expect(sh(root, "log", "-1", "--format=%B", perStep.branch)).toBe("@\u200dhubot make it calmer, as @\u200dacme/design asked");
+  });
+
   it("a failed push is a plain error with the manual steps", async () => {
     sh(root, "remote", "set-url", "origin", path.join(dir, "nowhere.git"));
     const { run } = mockRunner();
