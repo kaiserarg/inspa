@@ -7,7 +7,7 @@
 import { ChatHint } from "../hints/HintCards.js";
 import { ORIGINAL_APP } from "@inspa/protocol";
 import { startsDesign } from "../designs/model.js";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { ThumbsContext } from "../inspector/thumbs.js";
 import { useStore } from "zustand";
@@ -117,7 +117,8 @@ export function chatWords(s: {
 const NO_RUNS: RunsHost = { store: createRunsStore(), commands: {} };
 const NO_CHATS = createStore<ChatsData>(() => ({ original: false, list: [], openId: null, title: null, messages: [], error: null }));
 
-export function ChatPanel({ runs = NO_RUNS, snapshots }: { runs?: RunsHost; snapshots?: SnapshotSource }) {
+/** It stays mounted behind the other parts (Rail.tsx): `memo`, so going to one and back draws none of its messages again. */
+export const ChatPanel = memo(function ChatPanel({ runs = NO_RUNS, snapshots }: { runs?: RunsHost; snapshots?: SnapshotSource }) {
   const [listing, setListing] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const role = useRole();
@@ -241,7 +242,7 @@ export function ChatPanel({ runs = NO_RUNS, snapshots }: { runs?: RunsHost; snap
       )}
     </>
   );
-}
+});
 
 /** The message box holds the open chat's draft. */
 function useChatDraft(composer: ComposerStore, chats: RunsHost["chats"], data: ChatsData): void {
