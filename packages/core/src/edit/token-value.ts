@@ -2,9 +2,9 @@
  * Edit a token's value (#423): the Tokens tab's **Edit** → **Keep** writes a new value
  * for an existing design token into the project's CSS tokens file.
  *
- * Exactly one declaration changes: the token's first declaration inside a `:root` block
- * (else its first declaration anywhere, e.g. in `html { … }`), and only its value, so
- * the indentation, comments, `!important` and every other line stay as they were.
+ * Exactly one declaration changes: the token's base value (`:root`, `html`, `@theme`), never a
+ * dark override while there is another (see `plainTarget`), and only its value, so the
+ * indentation, comments, `!important` and every other line stay as they were.
  * A token defined only in a tokens JSON file (W3C `$value`, flat or nested) is edited there
  * the same way, one value spliced in place (#1505, ./token-json.ts). A token defined
  * anywhere else (a TS theme object) can't be edited here: `TokenValueError("not-css")`.
@@ -41,8 +41,8 @@ export interface TokenValueEdit {
   value: string;
   /**
    * The mode (theme) to change: `base` (the `:root` / `@theme` value), a theme id (`dark`, `light`,
-   * `ocean`, …) or `all` (every mode's declaration). Absent: the pre-mode behaviour (the first
-   * `:root` declaration). See {@link setTokenModeValueInCss}.
+   * `ocean`, …) or `all` (every mode's declaration). Absent: the value a light page
+   * shows, in the token's own file. See {@link setTokenModeValueInCss}.
    */
   mode?: string;
 }
@@ -71,106 +71,39 @@ export function parseTokenValueEdit(raw: unknown): TokenValueEdit {
   return { ...edit, mode: mode === "default" ? BASE_MODE : mode };
 }
 
-/** Ranges of comments and quoted strings in `css`, so matches inside them are skipped. */
-function opaqueRanges(css: string): Array<[number, number]> {
-  const out: Array<[number, number]> = [];
-  for (let i = 0; i < css.length; i++) {
-    const ch = css[i];
-    if (ch === "/" && css[i + 1] === "*") {
-      const end = css.indexOf("*/", i + 2);
-      const stop = end < 0 ? css.length : end + 2;
-      out.push([i, stop]);
-      i = stop - 1;
-    } else if (ch === '"' || ch === "'") {
-      let j = i + 1;
-      while (j < css.length && css[j] !== ch) j += css[j] === "\\" ? 2 : 1;
-      out.push([i, j + 1]);
-      i = j;
-    }
-  }
-  return out;
+/** The prelude of the innermost known block around `d` (`:root`, `@theme inline`, …), without comments. */
+function preludeOf(css: string, blocks: readonly TokenBlock[], d: TokenDeclaration): string {
+  const around = blocks.filter((b) => b.open < d.start && d.start < b.close);
+  const open = Math.max(-1, ...around.map((b) => b.open));
+  if (open < 0) return "";
+  const before = css.slice(0, open).replace(/\/\*[\s\S]*?\*\//g, "");
+  return /[^{};]*$/.exec(before)![0].trim();
 }
 
-interface Decl {
-  /** Where the value starts (after `:` and spaces) and ends (before `!important`, spaces and `;`). */
-  start: number;
-  end: number;
-  value: string;
-  inRoot: boolean;
-}
-
-/** Every declaration of `name` in `css` (outside comments and strings). */
-function declarations(css: string, name: string): Decl[] {
-  const skip = opaqueRanges(css);
-  const inside = (i: number) => skip.some(([a, b]) => i >= a && i < b);
-  const esc = name.replace(/[-]/g, "\\-");
-  const re = new RegExp(`(?<![A-Za-z0-9_-])${esc}\\s*:`, "g");
-  const out: Decl[] = [];
-  for (let m = re.exec(css); m; m = re.exec(css)) {
-    if (inside(m.index)) continue;
-    // The declaration must be inside a block: the nearest unmatched `{` before it.
-    let depth = 0;
-    let open = -1;
-    for (let i = m.index - 1; i >= 0; i--) {
-      if (inside(i)) continue;
-      if (css[i] === "}") depth++;
-      else if (css[i] === "{") {
-        if (depth === 0) {
-          open = i;
-          break;
-        }
-        depth--;
-      }
-    }
-    if (open < 0) continue;
-    // The selector of that block: back to the previous `}`, `{` or `;`.
-    let s = open - 1;
-    while (s >= 0 && !"{};".includes(css[s]!)) s--;
-    const selector = css
-      .slice(s + 1, open)
-      .replace(/\/\*[\s\S]*?\*\//g, "")
-      .trim();
-    // The value: to the `;` (or the block's `}`) outside parentheses, strings and comments.
-    let i = m.index + m[0].length;
-    while (i < css.length && /[ \t]/.test(css[i]!)) i++;
-    const start = i;
-    let paren = 0;
-    let end = -1;
-    for (; i < css.length; i++) {
-      if (inside(i)) continue;
-      const ch = css[i];
-      if (ch === "(") paren++;
-      else if (ch === ")") paren--;
-      else if ((ch === ";" || ch === "}") && paren <= 0) {
-        end = i;
-        break;
-      }
-    }
-    if (end < 0) end = css.length;
-    let raw = css.slice(start, end);
-    // Keep `!important`, trailing spaces/comments where they are.
-    const tail = /(\s*!important)?(\s|\/\*[\s\S]*?\*\/)*$/.exec(raw);
-    if (tail) raw = raw.slice(0, raw.length - tail[0].length);
-    out.push({ start, end: start + raw.length, value: raw.trim(), inRoot: /(^|,)\s*:root\s*(,|$)/.test(selector) });
-  }
-  return out;
+/**
+ * The declaration an edit without a mode changes: the token's base value, else its `light` one (what
+ * a light page shows), else its first one anywhere. Of several base values the first in a `:root`
+ * block: it beats `html`, and `@theme`, which Tailwind puts in a layer.
+ */
+function plainTarget(css: string, name: string): TokenDeclaration | undefined {
+  const scan = scanCssTokenDeclarations(css);
+  const ds = scan.declarations.filter((d) => d.name === name);
+  const base = ds.filter((d) => d.modes.includes(BASE_MODE));
+  return base.find((d) => /(^|,)\s*:root\b/.test(preludeOf(css, scan.blocks, d))) ?? base[0] ?? ds.find((d) => d.modes.includes("light")) ?? ds[0];
 }
 
 /** The token's current value in `css` (the declaration `setTokenValueInCss` would change), or null. */
 export function tokenValueInCss(css: string, name: string): string | null {
-  const ds = declarations(css, name);
-  const d = ds.find((x) => x.inRoot) ?? ds[0];
-  return d ? d.value : null;
+  return plainTarget(css, name)?.value ?? null;
 }
 
 /**
- * `css` with the token's value replaced: exactly one declaration changes (its first one in
- * a `:root` block, else its first one anywhere). A colour keeps the declaration's notation and
+ * `css` with the token's value replaced: exactly one declaration changes (its base value, see
+ * `plainTarget`). A colour keeps the declaration's notation and
  * precision ({@link formatColourLike}, TK-5). Throws TokenValueError("not-found").
  */
 export function setTokenValueInCss(css: string, name: string, value: string): string {
-  const ds = declarations(css, name);
-  const d = ds.find((x) => x.inRoot) ?? ds[0];
+  const d = plainTarget(css, name);
   if (!d) throw new TokenValueError(`${name} isn't declared in this tokens file`, "not-found");
   return css.slice(0, d.start) + formatColourLike(d.value, value) + css.slice(d.end);
 }

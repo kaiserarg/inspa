@@ -80,6 +80,27 @@ describe("setTokenValueInCss", () => {
     expect(setTokenValueInCss(css, "--radius", "8px")).toBe("html {\n  --radius: 8px\n}\n");
   });
 
+  const DARK_ROOT = "@media (prefers-color-scheme: dark) {\n  :root { --c: #222222; }\n}\n";
+  it.each([
+    ["@theme before a dark @media :root", `@theme { --c: #111111; }\n${DARK_ROOT}`],
+    ["a dark @media :root before @theme", `${DARK_ROOT}@theme { --c: #111111; }\n`],
+    ["a dark @media :root before the base :root", `${DARK_ROOT}:root { --c: #111111; }\n`],
+    ["html before a dark @media :root", `html { --c: #111111; }\n${DARK_ROOT}`],
+    ["@theme with a comment in the way", `@theme { /* ink; */ --c: /* was #000 */ #111111; }\n${DARK_ROOT}`],
+    ["a :root in a width query before @theme", "@media (min-width: 40rem) { :root { --c: #222222; } }\n@theme { --c: #111111; }\n"],
+    ["a .dark block before @theme", ".dark { --c: #222222; }\n@theme { --c: #111111; }\n"],
+    ["an @variant dark inside @theme", "@theme { @variant dark { --c: #222222; } --c: #111111; }\n"],
+    [":root over @theme, which Tailwind puts in a layer", "@theme { --c: #222222; }\n:root { --c: #111111; }\n"],
+    ["the light theme when there is no base value", `${DARK_ROOT}[data-theme="light"] { --c: #111111; }\n`],
+    ["the only declaration, in a dark block", DARK_ROOT.replace("#222222", "#111111")],
+  ])("changes the value a light page shows: %s", (_, css) => {
+    expect(tokenValueInCss(css, "--c")).toContain("#111111");
+    const out = setTokenValueInCss(css, "--c", "#cccccc");
+    expect(out).toContain("#cccccc");
+    expect(out).not.toContain("#111111");
+    expect(out.match(/#222222/g)).toEqual(css.match(/#222222/g));
+  });
+
   it("throws not-found for a token the file doesn't declare (or only mentions in a comment)", () => {
     expect(() => setTokenValueInCss(CSS, "--color-missing", "#fff")).toThrow(TokenValueError);
     try {
@@ -94,7 +115,12 @@ describe("setTokenValueInCss", () => {
 describe("parseTokenValueEdit", () => {
   it("accepts a name and value, rejects bad ones as invalid", () => {
     expect(parseTokenValueEdit({ name: "--color-primary", value: " #fff " })).toEqual({ name: "--color-primary", value: "#fff" });
-    for (const bad of [{ name: "color", value: "#fff" }, { name: "--x", value: "" }, { name: "--x", value: "red; --y: 1" }, { name: "--x", value: "var(--x)" }]) {
+    for (const bad of [
+      { name: "color", value: "#fff" },
+      { name: "--x", value: "" },
+      { name: "--x", value: "red; --y: 1" },
+      { name: "--x", value: "var(--x)" },
+    ]) {
       expect(() => parseTokenValueEdit(bad)).toThrow(expect.objectContaining({ reason: "invalid" }));
     }
   });
@@ -133,6 +159,16 @@ describe("setTokenValue (files)", () => {
     const r = await setTokenValue(root, { name: "--background", value: "#fdfdfd" });
     expect(r).toEqual({ name: "--background", value: "#fdfdfd", previous: "#ffffff", tokensFile: "app/globals.css" });
     expect(changedLines(globals, readFileSync(path.join(root, "app/globals.css"), "utf8"))).toEqual(["  --background: #fdfdfd;"]);
+  });
+
+  it("writes a Tailwind v4 @theme value, not the dark override in a @media :root", async () => {
+    const css =
+      '@import "tailwindcss";\n\n@theme {\n  --color-ink: #1b1b1b;\n}\n\n' +
+      "@media (prefers-color-scheme: dark) {\n  :root {\n    --color-ink: #f2f2f2;\n  }\n}\n";
+    const root = project({ "src/index.css": css });
+    const r = await setTokenValue(root, { name: "--color-ink", value: "#cccccc" });
+    expect(r).toEqual({ name: "--color-ink", value: "#cccccc", previous: "#1b1b1b", tokensFile: "src/index.css" });
+    expect(readFileSync(path.join(root, "src/index.css"), "utf8")).toBe(css.replace("#1b1b1b", "#cccccc"));
   });
 
   it("refuses a token defined outside a CSS tokens file, and an unknown token", async () => {
