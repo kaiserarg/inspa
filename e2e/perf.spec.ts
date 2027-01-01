@@ -1821,10 +1821,64 @@ test("T-MO-08: opening and closing History on a long History (130 turns) five ti
         timeout: 10_000,
       });
     const count = HISTORY_TURNS;
+    // Whatever the machine's speed (1): a key press draws a screenful of rows, not all of them (the rest come in the
+    // frames after), and none of the chat's messages again. Read from the press to the frame after it, so that news
+    // from the daemon, which does draw the chat, isn't taken for it.
+    await page.evaluate(() => {
+      const presses: { rows: number; messages: number; unread: number; redrawn: number }[] = [];
+      (window as unknown as { __presses: typeof presses }).__presses = presses;
+      // React keeps an element's props on it, a new object each time the element is drawn.
+      const props = (e: Element) => (e as unknown as Record<string, unknown>)[Object.keys(e).find((k) => k.startsWith("__reactProps$")) ?? ""];
+      const press = (e: KeyboardEvent) => {
+        if (e.code !== "KeyH") return;
+        const messages = Array.from(document.querySelectorAll('[data-testid="chat-entry"]'));
+        const before = messages.map(props);
+        requestAnimationFrame(() => {
+          presses.push({
+            rows: document.querySelectorAll('[data-testid="history-entry"]').length,
+            messages: messages.length,
+            unread: before.filter((p) => !p).length,
+            redrawn: messages.filter((m, i) => !m.isConnected || props(m) !== before[i]).length,
+          });
+          if (presses.length === 2) window.removeEventListener("keydown", press, true);
+        });
+      };
+      window.addEventListener("keydown", press, true);
+    });
     await page.keyboard.press("Shift+H");
     await listed(count);
+    // Whatever the machine's speed (2): only what is in view is laid out, in History and in the chat behind it. Laying out
+    // all of both was the long task.
+    const laidOut = (items: string) =>
+      page.evaluate(async (items) => {
+        // What is in view is known once a frame has been drawn.
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        const all = Array.from(document.querySelectorAll(items));
+        return { all: all.length, laidOut: all.filter((e) => e.firstElementChild?.checkVisibility({ contentVisibilityAuto: true })).length };
+      }, items);
+    const rows = await laidOut('li:has(> [data-testid="history-entry"])');
+    expect(rows.all).toBeGreaterThanOrEqual(count);
+    expect(rows.laidOut, "History rows laid out").toBeGreaterThan(0);
+    expect(rows.laidOut, "History rows laid out").toBeLessThan(count / 2);
     await page.keyboard.press("Shift+H");
     await listed(0);
+    const presses = await page.evaluate(
+      () => (window as unknown as { __presses: { rows: number; messages: number; unread: number; redrawn: number }[] }).__presses,
+    );
+    expect(presses, "opening History, then going back").toHaveLength(2);
+    expect(presses[0]!.rows, "History rows drawn by the key press").toBeGreaterThan(0);
+    expect(presses[0]!.rows, "History rows drawn by the key press").toBeLessThan(count / 2);
+    for (const p of presses) {
+      expect(p.messages).toBeGreaterThanOrEqual(count);
+      expect(p.unread, "chat messages without React's props: this check can't see them").toBe(0);
+      expect(p.redrawn, "chat messages drawn again by the key press").toBe(0);
+    }
+    const messages = await laidOut('[data-testid="chat-entry"]');
+    expect(messages.all).toBeGreaterThanOrEqual(count);
+    expect(messages.laidOut, "chat messages laid out").toBeGreaterThan(0);
+    expect(messages.laidOut, "chat messages laid out").toBeLessThan(count / 2);
+    // The chat still opens at its end.
+    expect(await page.getByTestId("chat-body").evaluate((e) => e.scrollHeight - e.scrollTop - e.clientHeight)).toBeLessThan(2);
     const result = await motionLongTask(`History with ${count} turns opened and closed five times`, async () => {
       const ms: number[] = [];
       for (let i = 0; i < 5; i++) {
