@@ -87,3 +87,25 @@ it("a video is answered in the part a player asks for", async () => {
   expect((await call("GET", "/file?in=project&name=Walk.mp4")).text).toBe("0123456789");
   expect((await call("GET", "/file?in=project&name=Walk.mp4", undefined, { range: "bytes=20-" })).status).toBe(416);
 });
+
+it("shows what was kept under the folder's name alone, and brings and takes out that one", async () => {
+  await signIn();
+  await add("Brief.md", "Mine.");
+  await call("POST", "/cloud", { do: "keep", name: "Brief.md" });
+  const mine = cloud.context.get("Brief.md")!;
+  expect(mine.project).toMatch(/^shop #[0-9a-f]{10}$/);
+  cloud.blobs.set("old", Buffer.from("Made before."));
+  cloud.context.set("Old.md", { project: "shop", name: "Old.md", sha: "old", size: 12, title: "Old", kind: "file", at: 1 });
+  cloud.context.set("Theirs.md", { project: "shop #0000000000", name: "Theirs.md", sha: "old", size: 12, title: "Theirs", kind: "file", at: 1 });
+  expect(await items()).toEqual(
+    expect.arrayContaining([
+      ["Brief.md", "same"],
+      ["Old.md", "missing"],
+    ]),
+  );
+  expect((await items()).length).toBe(2);
+  await call("POST", "/cloud", { do: "bring", name: "Old.md" });
+  expect(await items()).toContainEqual(["Old.md", expect.not.stringMatching("missing")]);
+  await call("POST", "/cloud", { do: "take-out", name: "Old.md" });
+  expect([...cloud.context.keys()].sort()).toEqual(["Brief.md", "Theirs.md"]);
+});
