@@ -59,6 +59,7 @@ import { interactMessage, useInteractAttr } from "./interact.js";
 import { indexOf, useOverlayKeys, walkTo } from "./useOverlayKeys.js";
 import { useLockKeys, useLocks } from "./useLockKeys.js";
 import { useCopyPaste } from "./useCopyPaste.js";
+import { layersAt, selectLayerItem } from "./selectLayer.js";
 import { useDirectEdit } from "./useDirectEdit.js";
 import { caretPresses } from "./caretPresses.js";
 import { EDITING_TEXT_CHIP, FINDING_TEXT_CHIP, textEditingOf } from "./text-editing.js";
@@ -947,6 +948,38 @@ function OverlayDraw({ store }: { store: OverlayStore }) {
       if (track) inFrame = null;
       return null;
     };
+    /** Everything at the pointer, front first, as Select layer lists it. */
+    const layersUnder = (e: MouseEvent): ElementRef[] => {
+      const frameId = (e.target as Element).closest<HTMLElement>("[data-frame]")?.dataset.frame ?? selectedOne()?.frameId;
+      const tree = frameId && frameDrawnLive(root, frameId) ? trees.current.get(frameId)?.tree : undefined;
+      const point = tree ? pointIn(e, frameId!) : null;
+      if (!tree || !point) return [];
+      return layersAt(tree, point.x, point.y).map((i) => {
+        const ref = refOf(frameId!, tree, i);
+        const sec = sectionHit(tree, i, sectionsRef.current);
+        if (sec?.i === i) return { ...ref, section: sec.section.name };
+        return shellCache.has(tree, i) ? { ...ref, shared: true } : ref;
+      });
+    };
+    /** A row of Select layer is pointed at: its outline stays, whatever the boxes say meanwhile. */
+    let listed = false;
+    const pointAt = (ref: ElementRef) => {
+      listed = true;
+      store.getState().setHover(ref);
+      return () => {
+        listed = false;
+        store.getState().setHover(null);
+      };
+    };
+    const pickLayer = (ref: ElementRef) => {
+      const inside = boundary.getState().inside;
+      const tree = trees.current.get(ref.frameId)?.tree;
+      if (inside && tree) {
+        const [a, b] = [indexOf(tree, inside), indexOf(tree, ref)];
+        if (inside.frameId !== ref.frameId || a === null || b === null || !holds(tree, a, b)) boundary.getState().leave();
+      }
+      store.getState().select(ref);
+    };
     /** The element at a point of a frame's tree (in the frame's px), as a press or hover there sees it. */
     const hitIn = (frameId: string, tree: BoxTree, fx: number, fy: number, deep: boolean, sel: ElementRef | null): ElementRef | null => {
       const from = sel?.frameId === frameId ? indexOf(tree, sel) : null;
@@ -990,7 +1023,7 @@ function OverlayDraw({ store }: { store: OverlayStore }) {
       store.getState().setHover(hit);
     };
     rehover.current = () => {
-      if (!lastMove || store.getState().interact) return;
+      if (!lastMove || listed || store.getState().interact) return;
       const hit = at(lastMove, deep);
       last = null;
       store.getState().setHover(hit);
@@ -1147,7 +1180,8 @@ function OverlayDraw({ store }: { store: OverlayStore }) {
         const page = hit ? undefined : t.closest<HTMLElement>("[data-frame]")?.dataset.frame;
         if (page) v.select(page);
       }
-      if (!openMenu("element", e.clientX, e.clientY)) return;
+      const layers = v.tool === "edit" ? layersUnder(e) : [];
+      if (!openMenu("element", e.clientX, e.clientY, layers.length ? selectLayerItem(layers, pickLayer, pointAt) : undefined)) return;
       e.preventDefault();
       e.stopPropagation();
     };

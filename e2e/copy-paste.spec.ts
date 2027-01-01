@@ -104,7 +104,14 @@ test("right-click: a pill from the table goes on another page, with the word it 
   await expect(page.getByTestId("editor-edit-notice")).toHaveText("Copied StatusPill");
   const label = inPage(page, "s2").getByText("Company name");
   await pick(page, "s2", label, "label", "right");
-  await expect(page.getByRole("menuitem")).toHaveText([process.platform === "darwin" ? /Copy\s*⌘C/ : /Copy\s*Ctrl\+C/, /Cut/, /Paste/, /Duplicate/, /Delete/]);
+  await expect(page.getByRole("menuitem")).toHaveText([
+    process.platform === "darwin" ? /Copy\s*⌘C/ : /Copy\s*Ctrl\+C/,
+    /Cut/,
+    /Paste/,
+    /Duplicate/,
+    /Select layer/,
+    /Delete/,
+  ]);
   await page.getByRole("menuitem", { name: /^Paste/ }).click();
   const pill = inPage(page, "s2").locator(".pill");
   await expect(pill).toHaveText("Overdue", { timeout: 20_000 });

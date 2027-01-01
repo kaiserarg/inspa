@@ -19,6 +19,8 @@ export interface MenuItem {
   children?: readonly MenuItem[];
   /** Left out when missing (no handler yet, unless children provide actions). */
   run?: (() => void) | undefined;
+  /** For a submenu row: shows on the page what it stands for while it is pointed at; answers how to undo that. */
+  point?: () => () => void;
 }
 
 /** Runnable submenu entries of `item` (MO-SF-3). */
