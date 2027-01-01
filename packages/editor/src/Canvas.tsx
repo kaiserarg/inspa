@@ -93,6 +93,7 @@ import { createConnectorZoom, type ConnectorZoom } from "./flow/connectorZoom.js
 import { addNote, stepNumbers } from "./flow/flows.js";
 import { removeStep } from "./flow/removeStep.js";
 import { focusNoteWhenDrawn, NotesLayer } from "./flow/NotesLayer.js";
+import { ZoomHold } from "./ZoomHold.js";
 
 /** A press that moves less than this is a click (select), not a pan or a marquee. */
 const CLICK_SLOP = 4;
@@ -191,6 +192,11 @@ export function Canvas({ snapshots, runs }: { snapshots?: SnapshotSource; runs?:
     touched.current = true;
     glideFit();
   }, [glideFit]);
+  // The magnifier's moves (hold Z) stay inside the soft bounds, as the zoom keys' do.
+  const keepBounds = useCallback(
+    (c: Camera) => boundCamera(c, frameBounds(withDrawings(framesRef.current)), root.current?.clientWidth ?? 0, root.current?.clientHeight ?? 0),
+    [],
+  );
   const openCanvasMenu = useCallback((at: { x: number; y: number }) => openSurfaceMenu("canvas", at.x, at.y), []);
   // Where the pointer last was over the canvas, in canvas px: N and the menu's Add a note put a note there (FR-16).
   const pointer = useRef<{ x: number; y: number } | null>(null);
@@ -349,6 +355,7 @@ export function Canvas({ snapshots, runs }: { snapshots?: SnapshotSource; runs?:
       </div>
       <CanvasDraw root={root} world={world} />
       <OverlayLayer />
+      <ZoomHold root={root} motion={motion} touched={touched} safe={safe} bound={keepBounds} />
       <BuildBanner />
       <EmptyCanvas {...(runs ? { runs } : {})} />
       <PinDialog />
@@ -1023,6 +1030,8 @@ function useCanvasInput({ view, root, marquee, frames, fit, motion, touched, ope
     const onDown = (e: PointerEvent) => {
       const t = e.target as Element | null;
       if (!t || t.closest(".ed-isl, .ed-pop, .ed-conn-pop, .ed-note, button, a, input, textarea")) return;
+      // The magnifier takes its own presses (ZoomHold.tsx).
+      if (!space && (e.button ?? 0) === 0 && t.closest(".ed-zoom")) return;
       // Any input stops a flight where it is.
       motion.stop();
       // A press the overlay took for itself (a spacing or resize handle, #561) is neither a marquee nor a frame press.
@@ -1153,7 +1162,7 @@ function useCanvasInput({ view, root, marquee, frames, fit, motion, touched, ope
     // Right-click on the empty canvas: the canvas menu at the pointer. A frame's own menu comes with its slice.
     const onContextMenu = (e: MouseEvent) => {
       const t = e.target as Element | null;
-      if (!t || t.closest(".ed-isl, .ed-pop, .ed-note, [data-frame]")) return;
+      if (!t || t.closest(".ed-isl, .ed-pop, .ed-note, .ed-zoom, [data-frame]")) return;
       const here = local(e);
       pointer.current = toCanvas(cam(), here.x, here.y);
       if (!openMenu({ x: e.clientX, y: e.clientY })) return;
