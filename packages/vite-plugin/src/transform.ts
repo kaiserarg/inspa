@@ -15,9 +15,6 @@
 import { parse } from "@babel/parser";
 import MagicString from "magic-string";
 
-/** The statement a dev module ends with: the text it was compiled from and its stamps' marks (#1586, #1754). The Next loader appends it too. */
-export { pluginRevStatement } from "@inspa/overlay/runtime-source/plugin-revs";
-
 export const SRC_ATTR = "data-inspa-src";
 export const COMPONENT_ATTR = "data-inspa-component";
 export const USAGE_ATTR = "data-inspa-usage";
@@ -47,8 +44,7 @@ interface Node {
   [key: string]: unknown;
 }
 
-const isNode = (v: unknown): v is Node =>
-  typeof v === "object" && v !== null && typeof (v as Node).type === "string";
+const isNode = (v: unknown): v is Node => typeof v === "object" && v !== null && typeof (v as Node).type === "string";
 
 const isComponentName = (name: string | undefined): name is string => !!name && /^[A-Z]/.test(name);
 
@@ -89,9 +85,7 @@ function isFragmentTag(tag: string): boolean {
 
 function hasAttr(opening: Node, attr: string): boolean {
   const attrs = (opening.attributes as Node[]) ?? [];
-  return attrs.some(
-    (a) => a.type === "JSXAttribute" && isNode(a.name) && a.name.type === "JSXIdentifier" && a.name.name === attr,
-  );
+  return attrs.some((a) => a.type === "JSXAttribute" && isNode(a.name) && a.name.type === "JSXIdentifier" && a.name.name === attr);
 }
 
 const escapeAttr = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
@@ -110,12 +104,7 @@ function parserPlugins(filename: string): ("jsx" | "typescript")[] {
  * @param fallbackComponent  used when an element is not inside any named function (usually the file's basename)
  * @returns null when the file contains no stampable JSX
  */
-export function stampJsx(
-  code: string,
-  relPath: string,
-  fallbackComponent: string,
-  options: StampOptions = {},
-): StampResult | null {
+export function stampJsx(code: string, relPath: string, fallbackComponent: string, options: StampOptions = {}): StampResult | null {
   if (!code.includes("<")) return null;
   const stampComposites = options.stampComposites ?? true;
 
@@ -182,13 +171,12 @@ export function stampJsx(
       // Work out the name a function child would get from this context.
       let hint: string | undefined;
       if (node.type === "VariableDeclarator" && key === "init") hint = identName(node.id);
-      else if ((node.type === "ObjectProperty" || node.type === "ClassProperty") && key === "value")
-        hint = identName(node.key);
+      else if ((node.type === "ObjectProperty" || node.type === "ClassProperty") && key === "value") hint = identName(node.key);
       else if (node.type === "AssignmentExpression" && key === "right") hint = identName(node.left);
-      else if (node.type === "CallExpression" && key === "arguments") hint = nameHint; // memo(() => …), forwardRef(…)
+      else if (node.type === "CallExpression" && key === "arguments")
+        hint = nameHint; // memo(() => …), forwardRef(…)
       else if (node.type === "ExportDefaultDeclaration" && key === "declaration") hint = fallbackComponent;
-      else if (node.type === "TSAsExpression" || node.type === "TSSatisfiesExpression" || node.type === "ParenthesizedExpression")
-        hint = nameHint;
+      else if (node.type === "TSAsExpression" || node.type === "TSSatisfiesExpression" || node.type === "ParenthesizedExpression") hint = nameHint;
 
       if (Array.isArray(value)) {
         for (const child of value) if (isNode(child)) walk(child, hint);

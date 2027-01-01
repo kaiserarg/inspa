@@ -15,7 +15,8 @@ const packagesTest = {
   // #271, #294). 30s is well above their worst case under load and still catches a real hang.
   testTimeout: 30_000,
   hookTimeout: 60_000,
-  // Test packages against each other's source, so `npm test` works on a clean clone (no build).
+  // Test packages against each other's source, so vitest runs on a clone that was never built
+  // (scripts/vitest-no-build.test.mjs). Only the tests that start the built CLI or build an app need `npm run build`.
   alias: {
     "@inspa/core": fileURLToPath(new URL("./packages/core/src/index.ts", import.meta.url)),
     "@inspa/protocol/overlay/constants": fileURLToPath(new URL("./packages/protocol/src/overlay/constants.ts", import.meta.url)),
@@ -23,7 +24,9 @@ const packagesTest = {
     "@inspa/agents": fileURLToPath(new URL("./packages/agents/src/index.ts", import.meta.url)),
     "@inspa/data/node": fileURLToPath(new URL("./packages/data/src/node.ts", import.meta.url)),
     "@inspa/data": fileURLToPath(new URL("./packages/data/src/index.ts", import.meta.url)),
-    "@inspa/vite-plugin/transform": fileURLToPath(new URL("./packages/vite-plugin/src/transform.ts", import.meta.url)),
+    // Every subpath: the package's `./*` export is a file of src/.
+    "@inspa/overlay": fileURLToPath(new URL("./packages/overlay/src", import.meta.url)),
+    "@inspa/vite-plugin/transform": fileURLToPath(new URL("./packages/vite-plugin/src/transform-entry.ts", import.meta.url)),
     "@inspa/vite-plugin/preview-env": fileURLToPath(new URL("./packages/vite-plugin/src/preview-env.ts", import.meta.url)),
     // @inspa/next still imports the overlay by this name (packages/next/src/overlay-client.ts); it is @inspa/overlay's
     // client since #140, so the alias skips the plugin's forwarding re-export.
