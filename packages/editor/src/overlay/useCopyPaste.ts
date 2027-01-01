@@ -30,8 +30,8 @@ export interface CopyPaste {
   copy: () => void;
   cut: () => void;
   paste: () => void;
-  /** What a menu offers for the selection, each only when it can be done. */
-  items: () => MenuItem[];
+  /** What a menu offers for the selection, each only when it can be done, with `layers` (Select layer) before Delete. */
+  items: (layers?: MenuItem) => MenuItem[];
 }
 
 /** How long a paste may take to show on the page before the next one goes ahead without it. */
@@ -131,7 +131,7 @@ export function useCopyPaste(deps: CopyPasteDeps): CopyPaste {
   };
   const paste = () => void (turn.current = turn.current.then(pasteNow));
 
-  const items = (): MenuItem[] => {
+  const items = (layers?: MenuItem): MenuItem[] => {
     const { store, commands, structure } = d.current;
     const some = store.getState().selection.length > 0;
     const can = (cmd: unknown, run: () => void) => (some && cmd ? run : undefined);
@@ -140,7 +140,8 @@ export function useCopyPaste(deps: CopyPasteDeps): CopyPaste {
       { id: "cut", label: "Cut", keys: "⌘X", run: can(commands.copy && commands.structure, cut) },
       { id: "paste", label: "Paste", keys: "⌘V", run: commands.paste && copiedElements() ? paste : undefined },
       { id: "duplicate", label: "Duplicate", keys: "⌘D", run: can(commands.structure, () => structure("duplicate")) },
-      { id: "delete", label: "Delete", keys: "⌫", danger: true, run: can(commands.structure, () => structure("delete")) },
+      ...(layers ? [layers] : []),
+      { id: "delete", label: "Delete", keys: "⌫", danger: true, group: true, run: can(commands.structure, () => structure("delete")) },
     ];
   };
 
@@ -148,7 +149,7 @@ export function useCopyPaste(deps: CopyPasteDeps): CopyPaste {
   const latest = useRef(now);
   latest.current = now;
   useEffect(() => {
-    const off = registerMenu("element", () => latest.current.items());
+    const off = registerMenu("element", (layers) => latest.current.items(layers as MenuItem | undefined));
     const onKey = (e: KeyboardEvent) => {
       const { view, store, commands } = d.current;
       if (e.defaultPrevented || e.isComposing || !(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey) return;
