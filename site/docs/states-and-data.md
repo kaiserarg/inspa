@@ -19,7 +19,7 @@ The menu lists only the states the page really has a look for, such as **Loading
 
 Choose **New state** at the bottom of the menu and give it a name, such as "Trial ended". Then choose:
 
-- **Make it with Claude**: your AI adds the state to your app's code.
+- __Make it with__ and the name of your AI, such as __Make it with Claude Code__ or __Make it with Codex__: your AI adds the state to your app's code.
 - **Save what's on screen now**: Inspa remembers what you see and gets the page back to it.
 
 **Not designed yet** lists states the page can be in but shows nothing special for, such as loading that looks the same as always. Press one, and your AI designs it from your app's own components.
