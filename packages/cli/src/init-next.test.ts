@@ -172,7 +172,7 @@ describe("inspa init in a Next app", () => {
     expect(out).not.toContain(`npm install -D ${nextDir}`);
 
     let again = "";
-    expect(await runInit({ out: (t) => (again += t), err: () => {} }, dir)).toBe(0);
+    expect(await runInit({ out: (t) => (again += t), err: () => {} }, dir, undefined, { published: true })).toBe(0);
     expect(again).toContain("nothing to change");
   });
 
@@ -181,7 +181,7 @@ describe("inspa init in a Next app", () => {
     const src = `module.exports = require("./config");\nmodule.exports.x = 1;\nmodule.exports = 2;\n`;
     writeFileSync(file, src);
     let err = "";
-    const code = await runInit({ out: () => {}, err: (t) => (err += t) }, dir, join(dir, "node_modules", "inspa"));
+    const code = await runInit({ out: () => {}, err: (t) => (err += t) }, dir, join(dir, "node_modules", "inspa"), { published: true });
     expect(code).toBe(1);
     expect(err).toContain("couldn't edit next.config.js");
     expect(err).toContain("withInspa({ /* your existing Next config */ })");

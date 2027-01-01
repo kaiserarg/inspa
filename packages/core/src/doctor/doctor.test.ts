@@ -1,3 +1,4 @@
+import { PLUGIN_NOT_PUBLISHED } from "@inspa/protocol";
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -161,14 +162,14 @@ describe("checkVitePlugin", () => {
     const r = checkVitePlugin("/a", fakeDeps({ files: { "/a/vite.config.ts": src } }).deps);
     expect(r).toMatchObject({ id: "vite-plugin", ok: false, severity: "error" });
     expect(r.message).toContain("vite.config.ts does not use the Inspa Vite plugin");
-    expect(r.fix).toContain('import inspa from "@inspa/vite-plugin"');
-    expect(r.fix).toContain("inspa()");
+    expect(r.fix).toBe(PLUGIN_NOT_PUBLISHED);
   });
 
   it("uses the injected plugin install command in the fix, defaulting to the npm name (#684)", () => {
     const src = `export default { plugins: [] };`;
     const files = { "/a/vite.config.ts": src };
-    expect(checkVitePlugin("/a", fakeDeps({ files }).deps).fix).toMatch(/^npm install -D @inspa\/vite-plugin, then/);
+    // Not on npm yet, so no install command.
+    expect(checkVitePlugin("/a", fakeDeps({ files }).deps).fix).toBe(PLUGIN_NOT_PUBLISHED);
     const local = { ...fakeDeps({ files }).deps, pluginInstallCommand: "npm install -D /src/inspa/packages/vite-plugin" };
     const fix = checkVitePlugin("/a", local).fix ?? "";
     expect(fix).toMatch(/^npm install -D \/src\/inspa\/packages\/vite-plugin, then/);
@@ -215,10 +216,7 @@ describe("checkVitePlugin", () => {
       expect(r).toMatchObject({ id: "vite-plugin", ok: false, severity: "error" });
       expect(r.message).toContain("next.config.mjs does not use withInspa from @inspa/next");
       expect(r.message).not.toContain("vite.config");
-      expect(r.fix).toContain("inspa init");
-      expect(r.fix).toContain("npm install -D @inspa/next");
-      expect(r.fix).toContain('import withInspa from "@inspa/next"');
-      expect(r.fix).toContain("export default withInspa({");
+      expect(r.fix).toBe(PLUGIN_NOT_PUBLISHED);
     });
 
     it("checks the vite.config when both exist (Vite wins, as in detectFramework)", () => {
