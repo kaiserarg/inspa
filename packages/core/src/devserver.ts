@@ -41,6 +41,9 @@ export function getFreePort(): Promise<number> {
   });
 }
 
+/** Between two tries of a server that doesn't listen yet: a refused connection costs next to nothing, and a person waits. */
+const RETRY_MS = 50;
+
 /** Resolve once `url` answers any HTTP response, or reject after `timeoutMs`. */
 export async function waitForHttp(url: string, timeoutMs: number, isDead?: () => string | undefined): Promise<void> {
   const deadline = Date.now() + timeoutMs;
@@ -65,7 +68,7 @@ export async function waitForHttp(url: string, timeoutMs: number, isDead?: () =>
     });
     if (ok) return;
     if (Date.now() > deadline) throw new Error(`Timed out after ${timeoutMs / 1000}s waiting for ${url}`);
-    await new Promise((r) => setTimeout(r, 200));
+    await new Promise((r) => setTimeout(r, RETRY_MS));
   }
 }
 

@@ -203,8 +203,9 @@ export const tabInFront = (page: Page): Locator => page.locator('[data-testid="t
  * alone, and a spec about the canvas then drives one page. Tabs themselves are e2e/tabs.spec.ts.
  */
 export async function toCanvas(page: Page, timeout = 180_000): Promise<string> {
-  const src = await tabInFront(page).getAttribute("src", { timeout });
-  const url = new URL(src!);
+  // Looked for on every frame: a locator looks again only every 500 ms, and specs time how long an open takes.
+  const found = await page.waitForFunction(() => document.querySelector('[data-testid="tab-frame"][data-active]')?.getAttribute("src"), null, { timeout });
+  const url = new URL((await found.jsonValue())!);
   url.searchParams.delete("tab");
   await page.goto(url.toString(), { waitUntil: "commit" });
   return url.toString();
