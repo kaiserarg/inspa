@@ -397,11 +397,11 @@ describe("the bump workflow", () => {
     expect(job("ticket")).toMatch(/name: compat-real-world-bump\n\s+path: \$\{\{ runner\.temp \}\}\/compat-real-world-bump\n/);
   }, 30_000);
 
-  it("opens one platform-lane ticket with the table and the steps, then comments on it while it is open", async () => {
+  it("opens one issue with the table and the steps, then comments on it while it is open", async () => {
     const files = fresh();
     writeFileSync(join(files, "bump.md"), "| excalidraw | ... | bump; verified goes back to false |\n");
     const env = { FILES: files, TICKET_TITLE: "compat: bump the real-world pins" };
-    const opened = await runStep("open or update the bump ticket", {
+    const opened = await runStep("open or update the bump issue", {
       env,
       answers: [
         ["issues?state=open", "exit 0"],
@@ -409,18 +409,16 @@ describe("the bump workflow", () => {
       ],
     });
     expect(opened.code, opened.err).toBe(0);
-    expect(opened.log).toMatch(
-      /gh api repos\/o\/r\/issues -f title=compat: bump the real-world pins -F body=@.+ -f labels\[\]=todo -f labels\[\]=P3 -f labels\[\]=lane:platform --jq \.html_url/,
-    );
+    expect(opened.log).toMatch(/gh api repos\/o\/r\/issues -f title=compat: bump the real-world pins -F body=@.+ --jq \.html_url/);
     expect(opened.summary).toBe("real-world pins: opened https://github.com/o/r/issues/9\n");
     const body = readFileSync(join(opened.dir, "compat-real-world-bump-ticket.md"), "utf8");
     expect(body).toMatch(/\(\d{4}-\d{2}-\d{2}, \[run\]\(https:\/\/github\.com\/o\/r\/actions\/runs\/5\)\)/);
     expect(body).toContain("| excalidraw | ... | bump; verified goes back to false |");
     expect(body).toContain("`node scripts/compat/bump-real-world.mjs --write`");
     expect(body).toContain("`node scripts/compat/matrix.mjs --real-world <the bumped apps>`");
-    expect(body).toContain("`python3 tools/board.py pr-open <this ticket>`");
+    expect(body).toContain("Open a pull request with the table");
 
-    const commented = await runStep("open or update the bump ticket", {
+    const commented = await runStep("open or update the bump issue", {
       env,
       answers: [
         ["issues?state=open", "echo 12"],
@@ -430,6 +428,6 @@ describe("the bump workflow", () => {
     expect(commented.code, commented.err).toBe(0);
     expect(commented.log).toMatch(/gh api repos\/o\/r\/issues\/12\/comments -F body=@/);
     expect(commented.log).not.toMatch(/-f title=/);
-    expect(commented.summary).toBe("real-world pins: commented on the open ticket #12\n");
+    expect(commented.summary).toBe("real-world pins: commented on the open issue #12\n");
   }, 30_000);
 });

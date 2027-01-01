@@ -7,8 +7,7 @@
 # Its own workflow with a `paths` filter, as desktop.yml: a PR that touches none of these paths gets no run and waits
 # on nothing. The paths are what the two builds read: the CLI's init and hook writers (the files init writes), the MCP
 # server and its tool definitions (tools/list), the CLI entry and version, the protocol's MCP schemas, the scripts,
-# and this file. Not a required check (tools/board.py REQUIRED_CHECKS); when it runs, a red run holds the PR like any
-# other check. The release workflow builds the same two assets for each release (release.yml, `claude` job).
+# and this file. Not a required check. The release workflow builds the same two assets for each release (release.yml, `claude` job).
 name: claude-plugin
 
 on:

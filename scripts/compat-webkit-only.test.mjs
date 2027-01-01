@@ -674,7 +674,7 @@ describe("the workflow", () => {
     expect(quiet.log).not.toContain("issues");
     expect(quiet.summary).toContain("made the webview-rendering label");
 
-    // Broken, no open issue: one is opened with the board's labels.
+    // Broken, no open issue: one is opened.
     const files = fresh();
     writeFileSync(join(files, "webkit-only-stale.md"), "<!-- webkit-only-stale: #1,#2 -->\nbody\n");
     const opened = await runStep(name, {
@@ -687,9 +687,7 @@ describe("the workflow", () => {
     });
     expect(opened.code, opened.err).toBe(0);
     expect(opened.log).not.toContain("labels -f name");
-    expect(opened.log).toContain(
-      `gh api repos/o/r/issues -f title=WebKit-only bug older than a week -F body=@${files}/webkit-only-stale.md -f labels[]=todo -f labels[]=P2 -f labels[]=lane:platform --jq .html_url`,
-    );
+    expect(opened.log).toContain(`gh api repos/o/r/issues -f title=WebKit-only bug older than a week -F body=@${files}/webkit-only-stale.md --jq .html_url`);
     expect(opened.summary).toContain("WebKit-only bug older than a week: opened https://github.com/o/r/issues/9");
 
     // Broken, an open issue that already says this list: nothing posted. A new list: a comment.
