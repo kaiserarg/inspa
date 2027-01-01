@@ -4,11 +4,8 @@
  * (composer/commands.ts `registerCommand`); a command whose host command is missing is left out, so there is never a
  * row that does nothing.
  */
-import { shownKeys } from "./singleKeys.js";
 import { useEffect } from "react";
 import { SHOW_LINKS } from "./alpha.js";
-import { keyText } from "./keyText.js";
-import { toast } from "./surfaces/toasts.js";
 import { registerCommand } from "./composer/commands.js";
 import type { SessionStore } from "./session.js";
 import type { EditorCommands } from "./stores.js";
@@ -60,20 +57,4 @@ export function useShellCommands(view: ViewStore, session: SessionStore, command
     const off = list.map(registerCommand);
     return () => off.forEach((f) => f());
   }, [view, session, commands]);
-}
-
-const WELCOME_KEY = "inspa.editor.welcomed";
-
-/** First run (C01): once per browser, one toast that says where to start. Never again after it. */
-export function useFirstRun(): void {
-  useEffect(() => {
-    try {
-      if (localStorage.getItem(WELCOME_KEY)) return;
-      localStorage.setItem(WELCOME_KEY, "1");
-    } catch {
-      return;
-    }
-    const more = shownKeys("?") ? ", or ? to see all shortcuts" : "";
-    toast(keyText(`Welcome to Inspa. Press ⌘K to describe a change${more}`));
-  }, []);
 }
