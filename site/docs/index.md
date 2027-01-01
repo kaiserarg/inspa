@@ -13,6 +13,7 @@ There is no design file to keep in step with the product, because there is no de
 ## Where to start
 
 - **New here?** The [quickstart](quickstart.html) takes you from nothing to your first change.
+- **Coming from Figma?** [Your words, and what they are here](from-figma.html).
 - **Want feedback on a design?** [Share a link](share.html).
 - **Wondering if it opens your app?** See [supported apps](supported-apps.html).
 - **Want to chat with it?** [Set up your AI](agents.html), on a plan you already have or with your own key.
