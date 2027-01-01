@@ -41,9 +41,32 @@ const INVOICES = "src/billing/InvoicesPage.tsx";
 const SETTINGS = "src/settings/SettingsPage.tsx";
 const inPage = (page: Page, frame: string) => page.frameLocator(`[data-frame="${frame}"] iframe.ed-app`);
 
+/**
+ * Keeps the text of every notice the editor shows, from the next load on. A notice goes after 2.5 s, and on a busy
+ * machine the app can take longer than that to show what was pasted: looking for it after that finds nothing.
+ */
+async function recordNotices(page: Page) {
+  await page.addInitScript(() => {
+    if (window !== window.top) return;
+    const w = window as unknown as { __notices: string[] };
+    w.__notices = [];
+    let last: string | null = null;
+    new MutationObserver(() => {
+      const now = document.querySelector('[data-testid="editor-edit-notice"]')?.textContent ?? null;
+      if (now !== null && now !== last) w.__notices.push(now);
+      last = now;
+    }).observe(document, { childList: true, subtree: true, characterData: true });
+  });
+}
+
+/** The editor showed the notice `text`, now or earlier on this page. */
+const expectNotice = (page: Page, text: string) =>
+  expect.poll(() => page.evaluate(() => (window as unknown as { __notices: string[] }).__notices), { timeout: 10_000 }).toContain(text);
+
 async function open(page: Page) {
   // Nothing may be asked of an agent.
   page.on("request", (r) => expect(r.url()).not.toMatch(/\/api\/edit$/));
+  await recordNotices(page);
   await page.setViewportSize({ width: 2400, height: 1000 });
   await page.goto(new URL("/", baseUrl).toString());
   for (const s of ["s1", "s2"]) await expect(page.locator(`[data-frame="${s}"] iframe.ed-app`)).toHaveAttribute("data-loaded", "", { timeout: 60_000 });
@@ -83,7 +106,7 @@ test("copy and three quick pastes make a row, each its own step; cut takes one o
   const button = inPage(page, "s1").getByRole("button", { name: "New invoice" });
   await pick(page, "s1", button.first(), "Button");
   await page.keyboard.press("ControlOrMeta+c");
-  await expect(page.getByTestId("editor-edit-notice")).toHaveText("Copied Button");
+  await expectNotice(page, "Copied Button");
   for (let i = 0; i < 3; i++) await page.keyboard.press("ControlOrMeta+v");
   await expect(button).toHaveCount(4, { timeout: 40_000 });
   expect(source(INVOICES)).toBe(before.replace(NEW, NEW.repeat(4)));
@@ -94,14 +117,14 @@ test("copy and three quick pastes make a row, each its own step; cut takes one o
   await page.keyboard.press("ControlOrMeta+x");
   await expect(button).toHaveCount(3, { timeout: 20_000 });
   expect(source(INVOICES)).toBe(before.replace(NEW, NEW.repeat(3)));
-  await expect(page.getByTestId("editor-edit-notice")).toHaveText("Cut Button");
+  await expectNotice(page, "Cut Button");
 });
 
 test("right-click: a pill from the table goes on another page, with the word it showed and its import", async ({ page }) => {
   await open(page);
   await pick(page, "s1", inPage(page, "s1").locator(".pill", { hasText: "Overdue" }).first(), "StatusPill", "right");
   await page.getByRole("menuitem", { name: /^Copy/ }).click();
-  await expect(page.getByTestId("editor-edit-notice")).toHaveText("Copied StatusPill");
+  await expectNotice(page, "Copied StatusPill");
   const label = inPage(page, "s2").getByText("Company name");
   await pick(page, "s2", label, "label", "right");
   await expect(page.getByRole("menuitem")).toHaveText([
@@ -115,7 +138,7 @@ test("right-click: a pill from the table goes on another page, with the word it 
   await page.getByRole("menuitem", { name: /^Paste/ }).click();
   const pill = inPage(page, "s2").locator(".pill");
   await expect(pill).toHaveText("Overdue", { timeout: 20_000 });
-  await expect(page.getByTestId("editor-edit-notice")).toHaveText("Pasted StatusPill. It keeps the words you copied and won't change with your data.");
+  await expectNotice(page, "Pasted StatusPill. It keeps the words you copied and won't change with your data.");
   expect(source(SETTINGS)).toContain('import { StatusPill } from "../components/StatusPill.js";\n');
   expect(source(SETTINGS)).toContain('defaultValue="Ledgerly Inc." />\n        </label>\n        <StatusPill status="Overdue" />\n');
   // It is picked, on the page it went to.
