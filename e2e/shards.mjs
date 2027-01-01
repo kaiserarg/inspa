@@ -11,12 +11,10 @@
 //   node e2e/shards.mjs <shard> <shards> [--project=<name> ...]   this shard's spec files, one Playwright file filter
 //                                                                 per line (`/(?:^|\/)e2e\/x\.spec\.ts$/`: that file)
 //
-// Refresh the durations from a green full-suite run (all 4 shards did work):
-//   python3 tools/ci_metrics.py --spec-durations <run id> > e2e/durations.json
+// The durations are the seconds each spec took in a green full-suite run (the shards' logs).
 // The file drifts as specs are added (9 of 127 had none five hours after it landed), so shard 1 notes on stderr which
 // planned specs have no duration, as a CI ::warning:: once STALE_AT or more do (stdout stays the file filters only).
-// No workflow refreshes it on its own: a PR opened with a workflow's token starts no `check` run, so it never goes
-// green (compat-real-world-bump.yml); the platform lane refreshes it with the command above.
+// No workflow refreshes it: a pull request opened with a workflow's token starts no `check` run.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -84,7 +82,7 @@ export function stalenessNote(missing) {
   if (!missing.length) return "";
   const msg =
     `${missing.length} planned spec(s) have no duration in e2e/durations.json, so each counts as the mean: ` +
-    `${missing.join(", ")}. Refresh: python3 tools/ci_metrics.py --spec-durations <green full-suite run id> > e2e/durations.json`;
+    `${missing.join(", ")}. Add their seconds from a green full-suite run.`;
   return missing.length >= STALE_AT ? `::warning::${msg}` : msg;
 }
 

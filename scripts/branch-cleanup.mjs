@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Branch cleanup (#403). GitHub's "Automatically delete head branches" removes the branch of a merged PR, but not
-// the branch of a PR closed without merging, a branch pushed with no PR, or anything once that setting is off. This
-// does the rest, over GitHub's REST API with the workflow's token (.github/workflows/branch-cleanup.yml).
+// Branch cleanup (#403). Removes the branches nothing needs any more: of a pull request, merged or closed, and ones
+// pushed with no pull request (`fleet-check/*` among them). It works whether or not GitHub's "Automatically delete
+// head branches" is on, over GitHub's REST API with the workflow's token (.github/workflows/branch-cleanup.yml).
 //
 //   node scripts/branch-cleanup.mjs sweep [--dry-run]       every branch with no open PR whose last commit is over 3 days old
 //   node scripts/branch-cleanup.mjs closed <PR> [--dry-run] the head branch of one PR that was closed without merging
@@ -13,10 +13,9 @@
 // Never deleted: `main`, the default branch, `polish-evidence`, `release/*`, protected branches, the head or base
 // branch of an open PR. A branch of a merged PR goes only while it still points at the commit that PR merged (new
 // commits on it are new work). The sweep keeps a branch `agent/<N>-...` with no PR while issue #N is open: that is
-// where `board.py release` and `reap` leave partial work for the next engineer, and a branch with no PR has no
-// "Restore branch" button. A 404 for #N means no ticket (the other rules apply); any other answer keeps the branch
-// and fails the run. The sweep fails (exit 1) when `delete_branch_on_merge` is off or can't be read, after
-// the cleanup, and both commands fail when a delete or a per-branch lookup failed.
+// unfinished work, and a branch with no PR has no "Restore branch" button. A 404 for #N means no issue (the other
+// rules apply); any other answer keeps the branch and fails the run. Both commands fail when a delete or a
+// per-branch lookup failed.
 import { appendFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
@@ -68,12 +67,11 @@ export function client({ token, apiUrl = "https://api.github.com", fetch: fetchI
     "user-agent": "branch-cleanup (scheduled workflow)",
     ...(token ? { authorization: `Bearer ${token}` } : {}),
   };
-  async function call(method, urlOrPath, body) {
+  async function call(method, urlOrPath) {
     const url = urlOrPath.startsWith("http") ? urlOrPath : `${apiUrl}${urlOrPath}`;
     const res = await fetchImpl(url, {
       method,
-      headers: body ? { ...headers, "content-type": "application/json" } : headers,
-      body: body ? JSON.stringify(body) : undefined,
+      headers,
       signal: AbortSignal.timeout(30_000),
     });
     let json = null;
@@ -103,7 +101,6 @@ export function client({ token, apiUrl = "https://api.github.com", fetch: fetchI
       }
       return out;
     },
-    post: async (path, body) => (await call("POST", path, body)).json,
     /** Deletes a branch. Returns "deleted", or "gone" when it was already deleted. */
     async deleteBranch(repo, name) {
       try {
@@ -116,19 +113,6 @@ export function client({ token, apiUrl = "https://api.github.com", fetch: fetchI
       }
     },
   };
-}
-
-/** `delete_branch_on_merge`: true, false, or null when the token can't read it (REST, then GraphQL). */
-async function deleteOnMergeSetting(gh, repo, repoJson) {
-  if (typeof repoJson?.delete_branch_on_merge === "boolean") return repoJson.delete_branch_on_merge;
-  try {
-    const [owner, name] = repo.split("/");
-    const q = "query($o:String!,$n:String!){repository(owner:$o,name:$n){deleteBranchOnMerge}}";
-    const v = (await gh.post("/graphql", { query: q, variables: { o: owner, n: name } }))?.data?.repository?.deleteBranchOnMerge;
-    return typeof v === "boolean" ? v : null;
-  } catch {
-    return null;
-  }
 }
 
 async function mergedHeadShas(gh, repo, name) {
@@ -171,11 +155,10 @@ async function remove(gh, repo, name, reason, dryRun, report) {
   }
 }
 
-const emptyReport = (mode, dryRun) => ({ mode, dryRun, deleted: [], wouldDelete: [], kept: [], failed: [], setting: undefined });
+const emptyReport = (mode, dryRun) => ({ mode, dryRun, deleted: [], wouldDelete: [], kept: [], failed: [] });
 
 /**
- * The daily sweep. Returns the report: { deleted, wouldDelete, kept, failed } (each [{ name, reason }]) and
- * `setting` (delete_branch_on_merge: true, false or null).
+ * The daily sweep. Returns the report: { deleted, wouldDelete, kept, failed } (each [{ name, reason }]).
  */
 export async function sweep({ gh, repo, now = Date.now(), dryRun = false, maxAgeDays = MAX_AGE_DAYS }) {
   const report = emptyReport("sweep", dryRun);
@@ -218,7 +201,6 @@ export async function sweep({ gh, repo, now = Date.now(), dryRun = false, maxAge
       report.failed.push({ name, reason: `lookup failed: ${err.message}` });
     }
   }
-  report.setting = await deleteOnMergeSetting(gh, repo, repoJson);
   return report;
 }
 
@@ -232,7 +214,7 @@ export async function closedPr({ gh, repo, number, dryRun = false }) {
     return report;
   };
   if (pr.state !== "closed") return skip(`PR #${number} is ${pr.state}`);
-  if (pr.merged_at) return skip(`PR #${number} was merged (delete on merge handles it)`);
+  if (pr.merged_at) return skip(`PR #${number} was merged (the daily sweep handles it)`);
   if (pr.head?.repo?.full_name !== repo) return skip(`PR #${number} comes from another repository`);
   const repoJson = await gh.get(`/repos/${repo}`);
   let branch;
@@ -265,19 +247,7 @@ export function render(report) {
   else section("Deleted", report.deleted);
   if (report.failed.length) section("Failed", report.failed);
   section("Kept", report.kept);
-  let fail = report.failed.length > 0;
-  if (report.mode === "sweep") {
-    if (report.setting === false) {
-      lines.push("**ERROR: `delete_branch_on_merge` is off.** Turn on Settings > General > Automatically delete head branches.");
-      fail = true;
-    } else if (report.setting !== true) {
-      lines.push("**ERROR: could not read `delete_branch_on_merge`** (the token sees neither the REST field nor the GraphQL one).");
-      fail = true;
-    } else {
-      lines.push("`delete_branch_on_merge` is on.");
-    }
-  }
-  return { markdown: `${lines.join("\n")}\n`, fail };
+  return { markdown: `${lines.join("\n")}\n`, fail: report.failed.length > 0 };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -297,6 +267,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   process.stdout.write(markdown);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, markdown);
   for (const f of report.failed) console.log(`::error::${f.name}: ${f.reason}`);
-  if (report.mode === "sweep" && report.setting !== true) console.log("::error::delete_branch_on_merge is off or unreadable");
   process.exit(fail ? 1 : 0);
 }

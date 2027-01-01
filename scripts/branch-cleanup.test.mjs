@@ -11,7 +11,7 @@ const daysAgo = (d) => new Date(NOW - d * 24 * 60 * 60 * 1000).toISOString();
  * branches: [{ name, sha, protected?, date }]; pulls: [{ number, state, merged?, head, sha, base?, fork? }];
  * issues: { [number]: "open" | "closed" | <error status> } (a missing number answers 404).
  */
-function fakeGitHub({ branches = [], pulls = [], issues = {}, repo = {}, graphql, perPage = 100, failCommit, deleteStatus } = {}) {
+function fakeGitHub({ branches = [], pulls = [], issues = {}, repo = {}, perPage = 100, failCommit, deleteStatus } = {}) {
   const calls = [];
   const pr = (p) => ({
     number: p.number,
@@ -34,13 +34,12 @@ function fakeGitHub({ branches = [], pulls = [], issues = {}, repo = {}, graphql
     calls.push({ method, url });
     const u = new URL(url);
     const path = decodeURIComponent(u.pathname);
-    if (method === "POST" && path === "/graphql") return graphql ? answer(200, graphql) : answer(403, { message: "no" });
     if (method === "DELETE") {
       const name = path.replace(`/repos/${REPO}/git/refs/heads/`, "");
       if (deleteStatus) return answer(deleteStatus[name] ?? 204, deleteStatus[name] ? { message: "Reference does not exist" } : null);
       return answer(204, null);
     }
-    if (path === `/repos/${REPO}`) return answer(200, { full_name: REPO, default_branch: "main", delete_branch_on_merge: true, ...repo });
+    if (path === `/repos/${REPO}`) return answer(200, { full_name: REPO, default_branch: "main", ...repo });
     if (path === `/repos/${REPO}/branches`) {
       return page(
         branches.map((b) => ({ name: b.name, commit: { sha: b.sha }, protected: !!b.protected })),
@@ -172,7 +171,6 @@ describe("branch-cleanup sweep (#403)", () => {
     ]);
     expect(report.kept.find((k) => k.name === "agent/6-merged-moved").reason).toMatch(/commits after its merged PR #6/);
     expect(report.failed).toEqual([]);
-    expect(report.setting).toBe(true);
     expect(render(report).fail).toBe(false);
   });
 
@@ -188,24 +186,26 @@ describe("branch-cleanup sweep (#403)", () => {
     expect(markdown).toContain("`gh-readonly-queue/main/pr-9-abc`");
   });
 
-  it("fails loudly when delete_branch_on_merge is off, after cleaning up", async () => {
+  it("does not need delete_branch_on_merge to be on", async () => {
     const f = fakeGitHub({ ...backlog(), repo: { delete_branch_on_merge: false } });
     const report = await sweep({ gh: f.gh, repo: REPO, now: NOW });
-    expect(report.deleted.length).toBe(4);
+    expect(f.deletes().length).toBeGreaterThan(0);
     const { fail, markdown } = render(report);
-    expect(fail).toBe(true);
-    expect(markdown).toMatch(/delete_branch_on_merge` is off/);
+    expect(fail).toBe(false);
+    expect(markdown).not.toContain("delete_branch_on_merge");
   });
 
-  it("reads the setting from GraphQL when REST leaves it out, and fails when neither has it", async () => {
-    const withGraphql = fakeGitHub({ repo: { delete_branch_on_merge: undefined }, graphql: { data: { repository: { deleteBranchOnMerge: true } } } });
-    expect((await sweep({ gh: withGraphql.gh, repo: REPO, now: NOW })).setting).toBe(true);
-    const neither = fakeGitHub({ repo: { delete_branch_on_merge: undefined } });
-    const report = await sweep({ gh: neither.gh, repo: REPO, now: NOW });
-    expect(report.setting).toBeNull();
-    const { fail, markdown } = render(report);
-    expect(fail).toBe(true);
-    expect(markdown).toMatch(/could not read `delete_branch_on_merge`/);
+  it("deletes a fleet-check branch once it is over 3 days old", async () => {
+    const day = (n) => new Date(new Date(NOW).getTime() - n * 86_400_000).toISOString();
+    const f = fakeGitHub({
+      branches: [
+        { name: "fleet-check/abc123", sha: "old", date: day(5) },
+        { name: "fleet-check/def456", sha: "new", date: day(1) },
+      ],
+      repo: { delete_branch_on_merge: false },
+    });
+    await sweep({ gh: f.gh, repo: REPO, now: NOW });
+    expect(f.deletes()).toEqual(["fleet-check/abc123"]);
   });
 
   it("an already-deleted branch counts as gone; another failed delete or lookup fails the run", async () => {
@@ -225,7 +225,7 @@ describe("branch-cleanup sweep (#403)", () => {
     expect(render(report).fail).toBe(true);
   });
 
-  // Released or reaped partial work (board.py release / reap) lives only on an agent/<N>- branch with no PR.
+  // Unfinished work can live only on an agent/<N>- branch with no PR.
   const released = (issues) =>
     fakeGitHub({
       branches: [
