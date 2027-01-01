@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { reportText, reportTitle, reportUrl, takesReports, withoutHome } from "./report.js";
+import { aboutLines, reportText, reportTitle, reportUrl, takesReports, withoutHome } from "./report.js";
 
 const answer = (status: number, body: unknown = {}) => (() => Promise.resolve(new Response(JSON.stringify(body), { status }))) as typeof fetch;
 
@@ -40,5 +40,12 @@ describe("a problem report", () => {
     expect(await takesReports(answer(200, { has_issues: true }))).toBe(true);
     expect(await takesReports(answer(403))).toBe(true);
     expect(await takesReports((() => Promise.reject(new Error("offline"))) as typeof fetch)).toBe(true);
+  });
+
+  it("says that the window's page stopped, when it has", () => {
+    const about = { version: "1.2.0", system: "Windows 11 (x64)" };
+    expect(aboutLines(about, "desktop app", "Vite")).toBe("Inspa 1.2.0, desktop app\nWindows 11 (x64)\nProject: Vite");
+    expect(aboutLines({ ...about, pageStops: 1 }, "desktop app")).toContain("page stopped once since Inspa opened");
+    expect(aboutLines({ ...about, pageStops: 3 }, "desktop app")).toContain("page stopped 3 times");
   });
 });
