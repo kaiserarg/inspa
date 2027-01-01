@@ -22,6 +22,8 @@ import { findJsxElement } from "./edit/text.js";
 import { installedAt, isPackageName, packageComponents } from "./library-packages.js";
 
 export const LIBRARY_FILE = "inspa/library.json";
+/** A registry's short name, as components.json has it. */
+export const REGISTRY_NAME = /^@[A-Za-z0-9][\w-]{0,63}$/;
 const MAX_NOTE = 2000;
 
 export interface CopiedFrom {
@@ -31,6 +33,19 @@ export interface CopiedFrom {
   from: string;
 }
 
+/** A library in shadcn's registry format that was added by its link or name (library-registries.ts). */
+export interface LinkedRegistry {
+  title: string;
+  /** Its address with `{name}` where a part's name goes; none when only components.json should hold it. */
+  url?: string;
+  /** Its website, to open. */
+  site?: string;
+  /** How many parts it listed when it was added. */
+  parts?: number;
+  /** Inspa wrote the entry in components.json, so removing the library takes it out again. */
+  wrote?: true;
+}
+
 export interface LibrarySettings {
   /** The library new screens use ({@link DESIGN_LIBRARIES} id, or a package in `added`); unset: the project's own parts. */
   newScreens?: string;
@@ -38,6 +53,8 @@ export interface LibrarySettings {
   added?: string[];
   /** Started without a library or ready-made parts: agents make what they need, and add no library by themselves. */
   custom?: true;
+  /** Libraries added by their link, by their short name (`@acme`). */
+  registries?: Record<string, LinkedRegistry>;
   /** Where files copied in from somebody else's library came from, by their path. */
   copied?: Record<string, CopiedFrom>;
   /** When to use a part, by its id (`file#Name`). */
@@ -61,10 +78,27 @@ export function readLibrarySettings(root: string): LibrarySettings {
   const copied = Object.entries(raw.copied && typeof raw.copied === "object" ? (raw.copied as Record<string, Partial<CopiedFrom> | null>) : {}).flatMap(
     ([file, c]) => (typeof c?.part === "string" && typeof c.from === "string" && /^https:\/\//.test(c.from) ? [[file, { part: c.part, from: c.from }]] : []),
   );
+  const registries = Object.entries(
+    raw.registries && typeof raw.registries === "object" ? (raw.registries as Record<string, Partial<LinkedRegistry> | null>) : {},
+  ).flatMap(([name, r]) => {
+    if (!REGISTRY_NAME.test(name) || typeof r?.title !== "string") return [];
+    const https = (v: unknown) => (typeof v === "string" && /^https:\/\/[^\s"'<>]+$/.test(v) ? v : undefined);
+    const url = https(r.url);
+    const site = https(r.site);
+    const entry: LinkedRegistry = {
+      title: r.title,
+      ...(url ? { url } : {}),
+      ...(site ? { site } : {}),
+      ...(typeof r.parts === "number" ? { parts: r.parts } : {}),
+      ...(r.wrote === true ? { wrote: true as const } : {}),
+    };
+    return [[name, entry] as const];
+  });
   const added = Array.isArray(raw.added) ? raw.added.filter((x): x is string => typeof x === "string" && isPackageName(x) && !libraryById(x)) : [];
   return {
     ...(typeof raw.newScreens === "string" && (libraryById(raw.newScreens) || added.includes(raw.newScreens)) ? { newScreens: raw.newScreens } : {}),
     ...(added.length ? { added } : {}),
+    ...(registries.length ? { registries: Object.fromEntries(registries) } : {}),
     ...(copied.length ? { copied: Object.fromEntries(copied) as Record<string, CopiedFrom> } : {}),
     ...(raw.custom === true ? { custom: true as const } : {}),
     notes,
