@@ -1,0 +1,51 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Drag test</title>
+<style>
+  body { margin: 0; font: 14px sans-serif; }
+  div { position: absolute; box-sizing: border-box; border: 1px solid #888; width: 160px; height: 60px; padding: 8px; }
+  #first { left: 40px; top: 40px; }
+  #second { left: 40px; top: 160px; }
+  #files { left: 320px; top: 40px; height: 180px; }
+</style>
+<!-- The same events the editor listens for: a row dragged onto a row (scene/DrawnLayers.tsx), files and folders
+     dragged in from outside (surfaces/Overlays.tsx, the message box, Context, setup's .env). -->
+<div id="first" draggable="true">first</div>
+<div id="second" draggable="true">second</div>
+<div id="files">drop files here</div>
+<script>
+  const say = (what) => fetch("/log", { method: "POST", body: JSON.stringify(what) });
+  const TYPE = "application/x-drag-test";
+  for (const row of [first, second]) {
+    row.addEventListener("dragstart", (e) => {
+      e.dataTransfer.setData(TYPE, row.id);
+      e.dataTransfer.effectAllowed = "move";
+      say({ event: "dragstart", from: row.id });
+    });
+    row.addEventListener("dragover", (e) => e.preventDefault());
+    row.addEventListener("drop", (e) => {
+      e.preventDefault();
+      say({ event: "reorder", from: e.dataTransfer.getData(TYPE), to: row.id });
+    });
+  }
+  // A file let go anywhere else must not replace the page.
+  addEventListener("dragover", (e) => e.preventDefault());
+  addEventListener("drop", (e) => e.preventDefault());
+  files.addEventListener("drop", async (e) => {
+    const entries = [...e.dataTransfer.items].map((item) => item.webkitGetAsEntry());
+    const list = [...e.dataTransfer.files];
+    // The contents too: every drop reads what it was given.
+    const read = await Promise.all(list.map((f) => f.text().then((text) => ({ text }), (e) => ({ error: String(e) }))));
+    say({
+      event: "files",
+      files: list.map((f, i) => ({ name: f.name, size: f.size, ...read[i] })),
+      folders: entries.filter((x) => x && x.isDirectory).map((x) => x.name),
+    });
+  });
+  const middle = (el) => {
+    const r = el.getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  };
+  // After a frame, so the window is on screen.
+  requestAnimationFrame(() => setTimeout(() => say({ event: "ready", scale: devicePixelRatio, first: middle(first), second: middle(second), files: middle(files) }), 500));
+</script>
