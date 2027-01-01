@@ -18,6 +18,14 @@ The **Design** tab on the right shows what the thing you picked has: layout and 
 
 Where your app has its own colors, text styles and spacing, they're offered first.
 
+## Hover, pressed and focus
+
+Pick one thing. Above its settings are **Default**, **Hover**, **Pressed** and **Focus**. Choose one and the page holds it that way, so you see what you're changing. Focus is how it looks when someone reaches it with the keyboard.
+
+A fill, text color, stroke, shadow, corners or opacity you change now is for that state only, at every screen size and in both themes. The other settings are faded: they are the same in every state.
+
+A yellow dot marks what the state sets itself. Click it to take that back. A border that shows only in one state would move what is around it, so Inspa offers **Use an inside line** instead.
+
 ## Keep it or take it back
 
 When you change something by hand, a bar appears at the bottom. Click the number of changes to see each one, and undo any of them.

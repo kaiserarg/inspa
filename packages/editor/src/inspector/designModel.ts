@@ -324,6 +324,8 @@ function heldFrameOf(id: string): HTMLIFrameElement | null {
 interface Shown {
   prop: string;
   value: string;
+  /** Applies only while the element is in this state, real or held. */
+  state?: "hover" | "active" | "focus-visible";
 }
 
 export interface DesignTarget {
@@ -360,6 +362,8 @@ export function useDesignTarget(frame: Frame | null, els: readonly ElementRef[],
   const [styles, setStyles] = useState<Record<string, string>[] | null>(null);
   const [a11y, setA11y] = useState<A11yLite | null>(null);
   const bridge = useRef<Bridge | null>(null);
+  // The state the page is held in, so a page swapped in is held in it too.
+  const held = useRef<object | null>(null);
   const seq = useRef(0);
   // A preview nothing has written yet is on the frame. It can change the element's size, and what the frame would answer
   // then is the preview: a write that starts from it says the code has that value already. So nothing is read until it is
@@ -397,11 +401,15 @@ export function useDesignTarget(frame: Frame | null, els: readonly ElementRef[],
     bridge.current = b;
     // A page swapped in (the first change's own design) can't answer until it is up: asked again once it says so.
     const ready = (e: MessageEvent) => {
-      if ((e.data as { type?: unknown } | null)?.type === "inspa:ready" && e.source && e.source === iframeOf(id)?.contentWindow) setTick((n) => n + 1);
+      if ((e.data as { type?: unknown } | null)?.type !== "inspa:ready" || !e.source || e.source !== iframeOf(id)?.contentWindow) return;
+      if (held.current) b.post(held.current as never);
+      setTick((n) => n + 1);
     };
     window.addEventListener("message", ready);
     return () => {
       window.removeEventListener("message", ready);
+      // Nothing is left holding a state once the panel goes.
+      if (held.current) b.post({ type: "inspa:force-state", version: PROTOCOL_VERSION, state: null } as never);
       b.close();
       if (bridge.current === b) bridge.current = null;
     };
@@ -474,7 +482,7 @@ export function useDesignTarget(frame: Frame | null, els: readonly ElementRef[],
       if (!original.current && !held && !late.current) written.current.clear();
       for (const { spot, own } of last) {
         given.current.set(placeKey(id, spot), seq.current);
-        const kept = (written.current.get(JSON.stringify(spot)) ?? []).filter((w) => !own.some((c) => c.prop === w.prop));
+        const kept = (written.current.get(JSON.stringify(spot)) ?? []).filter((w) => !own.some((c) => c.prop === w.prop && c.state === w.state));
         const message = { type: "inspa:style-preview" as const, version: PROTOCOL_VERSION, ...spot, changes: [...kept, ...own] };
         b.post(message);
         held?.contentWindow?.postMessage(message, frameOrigin(held.src, location.href) ?? location.origin);
@@ -485,8 +493,12 @@ export function useDesignTarget(frame: Frame | null, els: readonly ElementRef[],
       a11y,
       preview,
       // Names the element (#1685): the editor keeps the selection, so the overlay has none of its own to force.
-      forceState: (state: "hover" | "active" | "focus-visible" | null) =>
-        bridge.current?.post({ type: "inspa:force-state", version: PROTOCOL_VERSION, state, ...(targets.at(-1) ?? {}) }),
+      forceState: (state: "hover" | "active" | "focus-visible" | null) => {
+        const el = els.at(-1);
+        const message = { type: "inspa:force-state" as const, version: PROTOCOL_VERSION, state, ...(targets.at(-1) ?? {}), ...(el ? { nth: el.nth } : {}) };
+        held.current = state ? message : null;
+        bridge.current?.post(message);
+      },
       replay: (which: "enter" | "exit", ms: number, hiddenClass?: string) =>
         targets.length &&
         bridge.current?.post({
@@ -509,7 +521,7 @@ export function useDesignTarget(frame: Frame | null, els: readonly ElementRef[],
         // preview in the meantime keeps it.
         for (const { spot, own } of last) {
           const key = JSON.stringify(spot);
-          const before = (written.current.get(key) ?? []).filter((w) => !own.some((c) => c.prop === w.prop));
+          const before = (written.current.get(key) ?? []).filter((w) => !own.some((c) => c.prop === w.prop && c.state === w.state));
           written.current.set(key, [...before, ...own]);
         }
         if (original.current) return;
