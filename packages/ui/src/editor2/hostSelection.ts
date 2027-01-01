@@ -3,7 +3,7 @@
  * agent outside Inspa: the MCP tool `get_selection` answers from it. The server also gets its own agent ready on it.
  */
 import type { DocStore, OverlayCommands } from "@inspa/editor";
-import { withSelection } from "../api/source-rev.js";
+import { notePicked, withSelection } from "../api/source-rev.js";
 
 type ElementRef = Parameters<NonNullable<OverlayCommands["selected"]>>[0][number];
 
@@ -31,6 +31,7 @@ export function createHostSelection(
   let sent = "null";
   return {
     selected(elements) {
+      notePicked(elements[0]?.src ?? null);
       clearTimeout(timer);
       timer = setTimeout(() => {
         const page = doc.getState().frames.find((f) => f.id === elements[0]?.frameId)?.route;

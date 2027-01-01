@@ -13,7 +13,7 @@ import "@inspa/kit/surfaces.css";
 import "./overlay.css";
 import { dur } from "@inspa/kit/motion";
 import { PROTOCOL_VERSION, type BoxesMessage, type LayerNode, type MarkBox } from "@inspa/protocol";
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Frame } from "../doc.js";
 import { sectionHit, sectionRootIn } from "./sectionHit.js";
 import { SectionNote } from "./SectionNote.js";
@@ -234,7 +234,8 @@ function OverlayDraw({ store }: { store: OverlayStore }) {
   });
   useLockKeys(store, commands, locks, announceLock);
   const { selected } = commands;
-  useEffect(() => selected?.(selection), [selected, selection]);
+  // Before the effects of any panel: what they ask the server about it needs the host to know what is picked.
+  useLayoutEffect(() => selected?.(selection), [selected, selection]);
   // Direct edits (↵ / double-click text, ⌘D, Delete, ⌘↑ ⌘↓): written to the code with no agent; the notice says how it went.
   const [notice, setNotice] = useState<{ text: string; failed: boolean; offer?: NoticeOffer } | null>(null);
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -755,6 +756,15 @@ function OverlayDraw({ store }: { store: OverlayStore }) {
           const was = proofs.current.get(at);
           if (token && token !== was) {
             ran = was !== undefined || (m.type === "inspa:select" && !!m.restored);
+            proofs.current.set(at, token);
+          }
+        }
+        // The same for a place around the element, which the page proves without selecting it.
+        if (m.type === "inspa:location-proof") {
+          const token = m.tokens[m.src];
+          const at = `${f.id} ${m.src}`;
+          if (token && token !== proofs.current.get(at)) {
+            ran ||= proofs.current.has(at);
             proofs.current.set(at, token);
           }
         }

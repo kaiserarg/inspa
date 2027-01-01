@@ -164,6 +164,11 @@ export const SelectSrcMessageSchema = z.object({
   srcs: z.array(z.string()).optional(),
   /** Leave the page where it is: the location is only asked for its proof (ui source-rev.ts), not shown to anyone. */
   stay: z.boolean().optional(),
+  /**
+   * Select nothing: only prove the location, answered with `inspa:location-proof`. An overlay that doesn't know this
+   * selects the element and answers `inspa:select`, which proves it too.
+   */
+  keep: z.boolean().optional(),
 });
 export type SelectSrcMessage = z.infer<typeof SelectSrcMessageSchema>;
 
@@ -226,6 +231,18 @@ export const SelectionProofMessageSchema = z.object({
 });
 export type SelectionProofMessage = z.infer<typeof SelectionProofMessageSchema>;
 
+/**
+ * App → UI: the token of a location asked for with `keep` (`inspa:select-src`), and again when the page runs another
+ * text of its file. Says nothing about what is selected.
+ */
+export const LocationProofMessageSchema = z.object({
+  type: z.literal("inspa:location-proof"),
+  version: VersionSchema,
+  src: z.string(),
+  tokens: z.record(z.string(), z.string()),
+});
+export type LocationProofMessage = z.infer<typeof LocationProofMessageSchema>;
+
 /** This family's messages by direction: `./index.ts` builds `OverlayToUiMessage` / `UiToOverlayMessage` from these. */
 export const SelectionToUiMessageSchema = z.discriminatedUnion("type", [
   HoverMessageSchema,
@@ -235,6 +252,7 @@ export const SelectionToUiMessageSchema = z.discriminatedUnion("type", [
   PinMessageSchema,
   SelectMissingMessageSchema,
   SelectionProofMessageSchema,
+  LocationProofMessageSchema,
   HitMessageSchema,
 ]);
 export type SelectionToUiMessage = z.infer<typeof SelectionToUiMessageSchema>;

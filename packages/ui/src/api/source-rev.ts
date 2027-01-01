@@ -85,6 +85,26 @@ export function isIgnoredFrameWindow(win: unknown): boolean {
  */
 let selectionSource: object | null = null;
 
+/** The location of what the page has selected, as its latest `inspa:select` said. */
+let selectedSrc: string | undefined;
+
+/** The location of what the designer has picked (null: nothing); undefined until the editor says. */
+let picked: string | null | undefined;
+
+/**
+ * What the designer has picked in the editor. Only this is selected in the page when its location is proven; any
+ * other location a request names is proven without (see `proveLocations`).
+ */
+export function notePicked(src: string | null): void {
+  if (src === picked) return;
+  picked = src;
+  // Held only as a place around an earlier pick: proven again with the next request, which selects it in the page.
+  if (src !== null && src !== selectedSrc) tokens.delete(src);
+}
+
+/** The locations being asked for now, each with how many requests wait for it (see `proveLocations`). */
+const asking = new Map<string, number>();
+
 /**
  * Take the selection a frame reports, with its tokens; forget it when the frame says it is gone.
  * `source` is the message's `event.source` (absent: the message is taken as from the selection's frame).
@@ -99,6 +119,7 @@ export function noteFrameMessage(data: unknown, source?: unknown): void {
     if (from && selectionSource && from !== selectionSource && !(selectionSource as Partial<Window>).closed) return;
     tokens = new Map();
     selectionSource = null;
+    selectedSrc = undefined;
     tokensChanged();
     return;
   }
@@ -113,12 +134,28 @@ export function noteFrameMessage(data: unknown, source?: unknown): void {
     tokensChanged();
     return;
   }
+  if (data.type === "inspa:location-proof") {
+    // A location asked for, or its file's new text since. An answer nothing waits for any more is not taken.
+    const { src } = data;
+    if (typeof src !== "string" || !(asking.has(src) || tokens.has(src))) return;
+    // Every frame on the canvas is asked, and another design has the same file names with other texts: what no request
+    // waits for is only taken from the frame the selection is in.
+    if (!asking.has(src) && from && selectionSource && from !== selectionSource) return;
+    const given = new Map<string, string>();
+    tokensOf(data, given);
+    const token = given.get(src);
+    if (token === undefined) return;
+    tokens.set(src, token);
+    tokensChanged();
+    return;
+  }
   if (data.type !== "inspa:select") return;
   const next = new Map<string, string>();
   tokensOf(data, next);
   if (Array.isArray(data.multi)) for (const element of data.multi.slice(0, MAX_TOKENS)) tokensOf(element, next);
   tokens = next;
   selectionSource = from;
+  selectedSrc = typeof data.src === "string" ? data.src : undefined;
   tokensChanged();
 }
 
@@ -130,6 +167,7 @@ function forgetClosed(): void {
   if (!(selectionSource as Partial<Window> | null)?.closed) return;
   tokens = new Map();
   selectionSource = null;
+  selectedSrc = undefined;
   tokensChanged();
 }
 
@@ -316,6 +354,9 @@ export function resetSelection(): void {
   tokenPaths.clear();
   provenPaths.clear();
   ownEdits.clear();
+  asking.clear();
+  selectedSrc = undefined;
+  picked = undefined;
   textAt = undefined;
   typingSince = undefined;
 }
@@ -546,6 +587,9 @@ const PROOF_WAIT_MS = 1500;
  * naming the element selected now would go with the header of the old one and be refused for want of a token. The
  * frames are asked to describe each such location again, as `inspa:select-src` does for a panel's row, and the
  * request goes with the token the page proves for it now, which is the one the selection has.
+ *
+ * The page selects what the designer picked, and only that: it proves its selection again after a hot update. The
+ * places around it that a request names too (where its component is used) are asked for with `keep`.
  */
 async function proveLocations(locations: Set<string>): Promise<boolean> {
   // A page-scan frame is not on the canvas: it is never asked (and its answer would not be heard).
@@ -563,15 +607,20 @@ async function proveLocations(locations: Set<string>): Promise<boolean> {
     }
     // Typing may have begun while an earlier location was proven: what is left is not asked (it would end the typing).
     if (typingInFrame()) break;
+    const keep = picked !== undefined && src !== picked;
+    asking.set(src, (asking.get(src) ?? 0) + 1);
     const waiting = newTokenFor(src, undefined, PROOF_WAIT_MS);
     for (const frame of frames) {
       try {
-        frame.contentWindow?.postMessage({ type: "inspa:select-src", version: PROTOCOL_VERSION, src, stay: true }, "*");
+        frame.contentWindow?.postMessage({ type: "inspa:select-src", version: PROTOCOL_VERSION, src, stay: true, ...(keep ? { keep } : {}) }, "*");
       } catch {
         // a frame that cannot be reached does not prove anything
       }
     }
     await waiting;
+    const others = (asking.get(src) ?? 1) - 1;
+    if (others) asking.set(src, others);
+    else asking.delete(src);
     const token = tokens.get(src);
     if (token !== undefined) proven.set(src, token);
   }

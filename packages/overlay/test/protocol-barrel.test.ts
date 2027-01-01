@@ -59,6 +59,7 @@ type KnownType =
   | "inspa:insert-drop"
   | "inspa:inspect"
   | "inspa:key"
+  | "inspa:location-proof"
   | "inspa:mark-edits"
   | "inspa:measure"
   | "inspa:mode"
