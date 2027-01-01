@@ -14,8 +14,8 @@
  *
  * Dark mode comes from Tailwind's `darkMode` setting (v3) or `@custom-variant dark` (v4), then a dark theme
  * selector in the CSS (`.dark`, `[data-theme="dark"]`, … as `token-themes` reads them), then
- * `@media (prefers-color-scheme: dark)`. A Tailwind app that leaves `darkMode` at its default and only writes
- * `dark:` utilities is not seen yet (no stylesheet says so).
+ * `@media (prefers-color-scheme: dark)`, then the `dark:` classes of a Tailwind app that leaves its dark variant at the
+ * default, which is `prefers-color-scheme` too (`tailwind/dark-classes.ts`).
  *
  * Stylesheets are the project's (`projectCssFiles`), without the `inspa/` design workspace: drafts are not the app.
  * Pure reads; the daemon caches the answer on the project's source fingerprint (`GET /api/app/viewports`).
@@ -25,8 +25,9 @@ import path from "node:path";
 import ts = require("typescript");
 import { parseCssBreakpoints, projectCssFiles } from "./breakpoints.js";
 import { walkProjectFiles } from "./context.js";
+import { findDarkClass } from "./tailwind/dark-classes.js";
 import { themeDeclarations } from "./tailwind/theme.js";
-import { stripTailwindTheme } from "./tailwind-tokens.js";
+import { isTailwindV4Css, stripTailwindTheme } from "./tailwind-tokens.js";
 import { selectorTheme } from "./token-themes.js";
 
 /** Where a breakpoint was read from. */
@@ -271,6 +272,8 @@ interface TailwindConfigFacts {
   /** The config's screens, or null when they can't be read statically. */
   screens: Array<[string, number]> | null;
   darkMode?: AppDarkMode;
+  /** Nothing in the config sets `darkMode`, so `dark:` classes follow `prefers-color-scheme`. Absent when a preset or a spread may set it. */
+  darkModeDefault?: true;
 }
 
 /** Read a Tailwind v3 config's screens and `darkMode` without running it. */
@@ -292,6 +295,8 @@ export function readTailwindConfig(text: string, file: string): TailwindConfigFa
     const sel = rest.join(", ").trim();
     if (kind === "class" || kind === "selector") out.darkMode = sel ? darkFromSelector(sel, file) : { has: true, mechanism: "class", selector: ".dark", file };
     else if (kind === "variant" && sel) out.darkMode = darkFromSelector(sel, file);
+  } else if (dark === undefined && prop(config, "presets", values) === undefined && !config.properties.some(ts.isSpreadAssignment)) {
+    out.darkModeDefault = true;
   }
 
   const themeExpr = prop(config, "theme", values);
@@ -405,25 +410,30 @@ export function cssDarkMode(css: string, file = ""): AppDarkMode {
   return { has: false };
 }
 
-/** Whether the app has a dark mode: Tailwind's setting first, then a dark class or attribute in its CSS, then `prefers-color-scheme`. */
+/** Whether the app has a dark mode: Tailwind's setting first, then a dark class or attribute in its CSS, then `prefers-color-scheme`, then `dark:` classes. */
 export function appDarkMode(root: string): AppDarkMode {
+  let byDefault = false;
   const config = findTailwindConfig(root);
   if (config) {
     try {
-      const dark = readTailwindConfig(readFileSync(path.join(root, config), "utf8"), config).darkMode;
-      if (dark) return dark;
+      const facts = readTailwindConfig(readFileSync(path.join(root, config), "utf8"), config);
+      if (facts.darkMode) return facts.darkMode;
+      byDefault = facts.darkModeDefault === true;
     } catch {
       /* unreadable config: the CSS still says */
     }
   }
   let media: AppDarkMode | undefined;
   for (const { file, css } of appStylesheets(root)) {
+    byDefault ||= isTailwindV4Css(css);
     const found = cssDarkMode(css, file);
     if (!found.has) continue;
     if (found.mechanism !== "media") return found;
     media ??= found;
   }
-  return media ?? { has: false };
+  if (media) return media;
+  const file = byDefault ? findDarkClass(root) : undefined;
+  return file ? { has: true, mechanism: "media", selector: MEDIA_DARK, file } : { has: false };
 }
 
 /** FR-5 and FR-6 in one answer: the app's breakpoints, the presets and its dark mode. */
