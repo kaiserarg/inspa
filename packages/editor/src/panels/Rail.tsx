@@ -55,6 +55,7 @@ import { HistoryPanel } from "../history/HistoryPanel.js";
 import type { RunsHost } from "../runs/cards.js";
 import type { SnapshotSource } from "../snapshots.js";
 import { createPanelStore, PANEL_MAX, PANEL_MIN, PANEL_WIDTH, panelDef, panelsIn, snapWidth, type PanelId, type PanelStore } from "./store.js";
+import { toChrome, uiScale } from "../settings/interfaceSize.js";
 
 /** The panel's element id, for the rail buttons' aria-controls. */
 export const PANEL_ELEMENT_ID = "ed-panel";
@@ -97,15 +98,19 @@ export function Rail({ runs, snapshots }: { runs?: RunsHost; snapshots?: Snapsho
         const frames = doc.getState().frames.filter((f) => ids.has(f.id));
         if (!frames.length) return;
         const { w, h } = canvasSize(ref.current);
-        const to = clearOfPanelAll(v.camera, frames, w, h, s.width);
-        if (!to) return;
+        // The panel's geometry is in the chrome's px, `k` screen px each: worked out there, then taken back.
+        const k = uiScale();
+        const cam = { x: v.camera.x / k, y: v.camera.y / k, zoom: v.camera.zoom / k };
+        const moved = clearOfPanelAll(cam, frames, w / k, h / k, s.width);
+        if (!moved) return;
+        const to = { x: moved.x * k, y: moved.y * k, zoom: moved.zoom * k };
         // MO-CV-3 (#1157): the shift must not carry the other whole frames under the chrome on the far side (the
         // inspector, already open). The canvas's safe area is still the one before this opening (the panel mounts on
         // the next render); the panel's edge plus the margin is the new left.
         const canvas = (ref.current?.closest(".ed") ?? document).querySelector<HTMLElement>('[data-testid="editor-canvas"]');
         if (!canvas) return camera.shift(to);
         const prevSafe = canvasSafeArea(canvas);
-        const nextSafe = { ...prevSafe, left: Math.max(prevSafe.left, panelRight(s.width) + SAFE_MARGIN) };
+        const nextSafe = { ...prevSafe, left: Math.max(prevSafe.left, panelRight(s.width) * k + SAFE_MARGIN) };
         camera.shift(shiftKeepingRoom(v.camera, to, doc.getState().frames, frames.map(frameBox), prevSafe, nextSafe, w, h));
       }),
     [store, view, doc, camera],
@@ -470,7 +475,7 @@ function PanelEdge({ store, width }: { store: PanelStore; width: number }) {
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
     const d = drag.current;
     if (!d || d.id !== e.pointerId) return;
-    store.getState().setWidth(d.w + (e.clientX - d.x));
+    store.getState().setWidth(d.w + toChrome(e.clientX - d.x));
   };
   const onPointerUp = (e: PointerEvent<HTMLDivElement>) => {
     if (!drag.current || drag.current.id !== e.pointerId) return;

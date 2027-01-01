@@ -3,7 +3,7 @@
  * shows. A tab that is not in front stays as it is, out of sight: its canvas, its chat and what an agent does in it.
  */
 import { useEffect, useRef, useState, type Dispatch, type KeyboardEvent, type ReactNode } from "react";
-import { Swirl } from "@inspa/editor/settings";
+import { asSize, readSize, Swirl, writeSize } from "@inspa/editor/settings";
 import { getAppearance, setAppearance } from "../kit/appearance.js";
 import { nativeFolderPicker } from "../shell/launcherLink.js";
 import { DESKTOP_TAB, tabKeyOf, type FromTab, type TabTarget, type ToTab } from "../shell/tabLink.js";
@@ -101,6 +101,8 @@ export function TabsWindow({
         if (leaving.current.has(id)) acts.current.gone(id);
       } else if (m?.type === "inspa:tab-theme") {
         if (m.theme !== getAppearance()) setAppearance(m.theme);
+      } else if (m?.type === "inspa:tab-size") {
+        writeSize(asSize(m.size));
       } else if (m?.type === "inspa:tab-pick-folder") {
         const answer = (folder?: string | null) => acts.current.tell(id, { type: "inspa:window-folder", folder });
         const pick = nativeFolderPicker(win, m.title);
@@ -139,11 +141,17 @@ export function TabsWindow({
       for (const id of frames.current.keys()) acts.current.tell(id, { type: "inspa:window-theme", theme: getAppearance() });
     });
     themed.observe(document.documentElement, { attributeFilter: ["data-theme"] });
+    // So is the interface size.
+    const sized = new MutationObserver(() => {
+      for (const id of frames.current.keys()) acts.current.tell(id, { type: "inspa:window-size", size: readSize() });
+    });
+    sized.observe(document.documentElement, { attributeFilter: ["data-ui-size"] });
     window.addEventListener("message", hear);
     window.addEventListener("keydown", key);
     return () => {
       delete win.__inspaNotificationClick;
       themed.disconnect();
+      sized.disconnect();
       window.removeEventListener("message", hear);
       window.removeEventListener("keydown", key);
     };
