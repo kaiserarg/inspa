@@ -51,6 +51,8 @@ test.afterAll(async () => {
 
 async function open(page: Page) {
   await page.setViewportSize({ width: 1440, height: 900 });
+  // Past the first run: its welcome toast would sit over the canvas for the first seconds.
+  await page.addInitScript(() => localStorage.setItem("inspa.editor.welcomed", "1"));
   await page.goto(new URL("/?editor=2", baseUrl).toString());
   await expect(page.getByTestId("editor")).toBeVisible({ timeout: 30_000 });
   const iframe = page.locator("iframe.ed-app");
@@ -390,24 +392,17 @@ async function doubleClickText(page: Page, called: string, selector: string) {
   return m;
 }
 
-/** A click on the empty canvas beside the frame (it clears the selection). */
+/** A click on the empty canvas (it clears the selection). */
 async function focusCanvas(page: Page) {
-  const f = await page.locator("iframe.ed-app").boundingBox();
-  if (!f) throw new Error("no frame");
-  // Beside the page or above it, where no panel or bar is in the way.
-  const at = await page.evaluate(
-    (points) =>
-      points.find(({ x, y }) => {
+  // Anywhere no frame, panel, bar or toast is in the way: which parts those cover changes with the camera.
+  const at = await page.evaluate(() => {
+    for (let y = 20; y < innerHeight; y += 40)
+      for (let x = 20; x < innerWidth; x += 40) {
         const t = document.elementFromPoint(x, y);
-        return !!t?.closest("[data-testid=editor-canvas]") && !t.closest("[data-frame], button");
-      }),
-    [
-      { x: f.x - 30, y: f.y + f.height / 2 },
-      { x: f.x + f.width + 30, y: f.y + f.height / 2 },
-      { x: f.x + f.width / 2, y: f.y - 60 },
-      { x: f.x + f.width / 2, y: f.y + f.height + 60 },
-    ],
-  );
+        if (t?.closest("[data-testid=editor-canvas]") && !t.closest("[data-frame], button")) return { x, y };
+      }
+    return null;
+  });
   if (!at) throw new Error("no empty canvas to click");
   await page.mouse.click(at.x, at.y);
 }
