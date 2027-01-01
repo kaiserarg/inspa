@@ -5,7 +5,7 @@
 import { useEffect, useState } from "react";
 import { PanelSearch } from "../panels/PanelParts.js";
 import { useCommands, useSession } from "../stores.js";
-import type { FoundPackage, KnownLibrary } from "./commands.js";
+import type { FoundLink, FoundPackage, KnownLibrary, LinkedLibrary } from "./commands.js";
 import { KNOWN } from "./libraries.js";
 import { LibraryLogo } from "./LibraryLogo.js";
 import { useLibrary, useLibraryApi } from "./libraryView.js";
@@ -13,12 +13,17 @@ import { PickDialog } from "./PickDialog.js";
 
 const OWN = "own";
 
+/** An address, a registry's name or a `shadcn add` command: the host says when it is a package after all. */
+const LINK = /^(?:\$\s+)?(?:(?:npx|pnpm|yarn|bunx|bun|npm)\s.*\bshadcn\b|https?:\/\/|@[\w-]+(?:\/|$)|[\w-]+(?:\.[\w-]+)+\/)|\{name\}/i;
+const isCommand = (text: string) => /^(?:\$\s+)?(?:npx|pnpm|yarn|bunx|bun|npm)\s.*\bshadcn\b/.test(text);
+
 export function AddLibrary() {
   const api = useLibraryApi();
   const { library, libraryEdits } = useCommands();
   const project = useSession((s) => s.project);
   const parts = useLibrary((s) => s.data?.parts.length);
-  const [known, setKnown] = useState<{ libraries: KnownLibrary[]; newScreens: string | null } | null>(null);
+  const [known, setKnown] = useState<{ libraries: KnownLibrary[]; linked?: LinkedLibrary[]; newScreens: string | null } | null>(null);
+  const [link, setLink] = useState<FoundLink | null>(null);
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<string>("shadcn");
   const [busy, setBusy] = useState(false);
@@ -37,12 +42,20 @@ export function AddLibrary() {
   const current = (known?.newScreens ?? OWN) === picked;
   /** The package that was looked up, while it is the one picked. */
   const other = found && picked === found.name && !lib ? found : null;
-  const work = (what: Promise<unknown>, done: string) => {
+  const from = link && picked === `link:${link.id}` ? link : null;
+  const linked = (known?.linked ?? []).filter((l) => !q || l.name.toLowerCase().includes(q) || l.title.toLowerCase().includes(q));
+  const kept = known?.linked?.find((l) => picked === `kept:${l.name}`);
+  const text = query.trim();
+  const isLink = LINK.test(text);
+  const work = (what: Promise<unknown>, done: string, after?: () => void) => {
     setBusy(true);
     setSaid(null);
     what
       .then(
-        () => setSaid({ text: done }),
+        () => {
+          after?.();
+          setSaid({ text: done });
+        },
         (e: unknown) => setSaid({ text: e instanceof Error ? e.message : String(e), err: true }),
       )
       .then(read)
@@ -53,26 +66,33 @@ export function AddLibrary() {
     setLooking(true);
     setSaid(null);
     setFound(null);
-    library!
-      .findPackage(query.trim())
-      .then(
-        (f) => {
-          setFound(f);
-          setPicked(f.known ?? f.name);
-        },
-        (e: unknown) => setSaid({ text: e instanceof Error ? e.message : String(e), err: true }),
-      )
-      .finally(() => setLooking(false));
+    setLink(null);
+    const asPackage = () =>
+      library!.findPackage(text).then((f) => {
+        setFound(f);
+        setPicked(f.known ?? f.name);
+      });
+    const looked = isLink
+      ? library!.findLink(text).then((f) => {
+          if (!f) return asPackage();
+          setLink(f);
+          setPicked(`link:${f.id}`);
+        })
+      : asPackage();
+    looked.catch((e: unknown) => setSaid({ text: e instanceof Error ? e.message : String(e), err: true })).finally(() => setLooking(false));
   };
   const pick = (id: string) => {
     if (busy) return;
     setPicked(id);
     setSaid(null);
   };
-  const name = lib?.name ?? other?.name ?? own;
-  const blocked = lib?.blocked ?? other?.blocked;
+  const name = from?.title ?? kept?.title ?? lib?.name ?? other?.name ?? own;
+  const blocked = from?.blocked ?? lib?.blocked ?? other?.blocked;
   const add = lib ?? other;
-  const lines = add ? (add.inUse ? ["Already in this project"] : blocked ? [] : add.plan) : [inUse];
+  const byLink = from ?? kept;
+  const lines = from ? from.plan : kept ? [`Kept as ${kept.name}`] : add ? (add.inUse ? ["Already in this project"] : blocked ? [] : add.plan) : [inUse];
+  /** The kept name of what is shown, to remove it again. */
+  const removable = kept?.name ?? (from?.kept ? from.name : undefined);
   return (
     <PickDialog
       title="Add a library"
@@ -88,7 +108,7 @@ export function AddLibrary() {
               find();
             }}
           >
-            <PanelSearch value={query} onChange={setQuery} label="Search, or paste a package name" testid="library-add-search" />
+            <PanelSearch value={query} onChange={setQuery} label="Search, or paste a name or link" testid="library-add-search" />
           </form>
           <div className="ed-add-rows">
             {!q && (
@@ -107,11 +127,25 @@ export function AddLibrary() {
                 {l.inUse && <em>In use</em>}
               </button>
             ))}
+            {linked.map((l) => (
+              <button
+                key={l.name}
+                type="button"
+                aria-pressed={picked === `kept:${l.name}`}
+                onClick={() => pick(`kept:${l.name}`)}
+                data-testid={`library-linked-${l.name}`}
+              >
+                <LibraryLogo id="package" size={22} />
+                <b>{l.title}</b>
+                <small>{l.name}</small>
+                <em>In use</em>
+              </button>
+            ))}
             {q && (
               <button type="button" onClick={find} disabled={looking} data-testid="library-add-find">
                 <LibraryLogo id="package" size={22} />
-                <b>{looking ? "Looking…" : "Find this package"}</b>
-                <small>{query.trim()}</small>
+                <b>{looking ? "Looking…" : !isLink ? "Find this package" : isCommand(text) ? "Read this command" : "Read this link"}</b>
+                <small>{text}</small>
               </button>
             )}
           </div>
@@ -119,7 +153,25 @@ export function AddLibrary() {
       }
     >
       <h3>{name}</h3>
-      <p>{other ? other.description : lib ? (KNOWN[lib.id]?.line ?? "Added by its package name") : "The components your pages use now"}</p>
+      <p>
+        {byLink
+          ? "A library of components you copy into your project"
+          : other
+            ? other.description
+            : lib
+              ? (KNOWN[lib.id]?.line ?? "Added by its package name")
+              : "The components your pages use now"}
+      </p>
+      {byLink && (
+        <p data-testid="library-add-facts">
+          {[
+            byLink.parts !== undefined && `${from?.more ? "More than " : ""}${byLink.parts} ${byLink.parts === 1 ? "component" : "components"}`,
+            from?.part && `Names ${from.part}`,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+      )}
       {other && (
         <p data-testid="library-add-facts">
           {[other.version && `Version ${other.version}`, other.license && `${other.license} license`, other.needs.length && `Needs ${other.needs.join(", ")}`]
@@ -136,7 +188,7 @@ export function AddLibrary() {
           )}
           {!!lines.length && (
             <>
-              <h4>{add && !add.inUse ? "What this does" : "In this project"}</h4>
+              <h4>{(from && from.canAdd) || (add && !add.inUse) ? "What this does" : "In this project"}</h4>
               <ul>
                 {lines.map((l) => (
                   <li key={l}>{l}</li>
@@ -144,7 +196,7 @@ export function AddLibrary() {
               </ul>
             </>
           )}
-          {!blocked && (
+          {!blocked && !byLink && (
             <>
               <h4>Used for</h4>
               <div className="ed-add-for">
@@ -152,6 +204,11 @@ export function AddLibrary() {
                 <span>{current ? `Claude builds them with ${add ? name : "your own components"}. ` : ""}Your existing pages don't change.</span>
               </div>
             </>
+          )}
+          {byLink?.link && (
+            <a href={byLink.link} target="_blank" rel="noreferrer">
+              {byLink.link.replace(/^https:\/\//, "").replace(/\/$/, "")}
+            </a>
           )}
           {lib && (
             <a href={KNOWN[lib.id]?.docs ?? lib.docs} target="_blank" rel="noreferrer">
@@ -169,7 +226,37 @@ export function AddLibrary() {
         <button type="button" className="ed-lib-btn" onClick={close} disabled={busy}>
           {said && !said.err ? "Done" : "Cancel"}
         </button>
-        {known && add && !add.inUse && !blocked && (
+        {removable && (
+          <button
+            type="button"
+            className="ed-lib-btn"
+            disabled={busy}
+            onClick={() =>
+              work(libraryEdits!.removeLink(removable), `${name} was removed. Components you copied stay.`, () => {
+                setLink(null);
+                setPicked("shadcn");
+              })
+            }
+          >
+            Remove
+          </button>
+        )}
+        {from?.canAdd && (
+          <button
+            type="button"
+            className="ed-lib-btn ed-lib-btn--ink"
+            disabled={busy}
+            onClick={() =>
+              work(libraryEdits!.addLink(from.id), `${from.part ?? from.title} is in your project. You can undo this in History.`, () => {
+                setLink(null);
+                setPicked(from.name ? `kept:${from.name}` : "shadcn");
+              })
+            }
+          >
+            Add {from.part ?? from.title}
+          </button>
+        )}
+        {known && add && !from && !kept && !add.inUse && !blocked && (
           <button
             type="button"
             className="ed-lib-btn ed-lib-btn--ink"
@@ -179,7 +266,7 @@ export function AddLibrary() {
             Add {name}
           </button>
         )}
-        {known && !other && (!lib || lib.inUse) && !current && (
+        {known && !other && !byLink && (!lib || lib.inUse) && !current && (
           <button
             type="button"
             className="ed-lib-btn ed-lib-btn--ink"

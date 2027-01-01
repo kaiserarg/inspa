@@ -29,14 +29,18 @@ export interface SeenPlan {
   plan: RegistryPlan;
   /** The library's site, for messages. */
   site: string;
-  /** Plans the same again from the answers of the first time. */
-  again: () => Promise<RegistryPlan>;
+  /** Plans the same again, for the project at `root`, from the answers of the first time. */
+  again: (root: string) => Promise<RegistryPlan>;
 }
+
+/**
+ * Shown plans, by a random id, for every project in this process. Not for one folder: a plan may be looked at in the
+ * project and added from its design copy, which Inspa makes at the first write and serves by routes of its own.
+ */
+const SHOWN = new Map<string, SeenPlan>();
 
 /** The plans that were shown, by an id. */
 export class SeenPlans {
-  private readonly seen = new Map<string, SeenPlan>();
-
   constructor(
     private readonly root: string,
     private readonly ask: RegistryGet = getPublic,
@@ -58,17 +62,17 @@ export class SeenPlans {
       return answer;
     };
     const id = randomUUID();
-    this.seen.set(id, { plan, site: new URL(registryLink(link).template).hostname, again: () => planPart(this.root, link, name, { get: replay }) });
-    for (const old of this.seen.keys()) if (this.seen.size > KEPT_PLANS) this.seen.delete(old);
+    SHOWN.set(id, { plan, site: new URL(registryLink(link).template).hostname, again: (root) => planPart(root, link, name, { get: replay }) });
+    for (const old of SHOWN.keys()) if (SHOWN.size > KEPT_PLANS) SHOWN.delete(old);
     return { id, plan };
   }
 
   find(id: string): SeenPlan | undefined {
-    return this.seen.get(id);
+    return SHOWN.get(id);
   }
 
   forget(id: string): void {
-    this.seen.delete(id);
+    SHOWN.delete(id);
   }
 }
 
@@ -85,7 +89,7 @@ export async function addFrom(root: string, { plan, site, again }: SeenPlan, run
     );
     if (clashes.length) throw no(`${clashes.join(", ")} ${clashes.length > 1 ? "are" : "is"} in your project already, and Inspa doesn't write over a file.`);
     const key = (p: RegistryPlan) => JSON.stringify([p.files, p.styles, ...(installed ? [] : [p.packages, p.devPackages])]);
-    const now = await again().catch(() => null);
+    const now = await again(root).catch(() => null);
     if (!now || key(now) !== key(plan)) throw no("Your project has changed since you looked at it. Look at it again, then add it.");
   };
   await check(false);
