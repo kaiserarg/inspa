@@ -30,7 +30,10 @@ Every step is a commit and every edit is one undo, so nothing is lost.
 
 inspa ships no model and holds no API key.
 It is an MCP server, so your coding agent can see and change the canvas, and it drives the agent you already use (Claude Code first) on your own account.
-Your code goes nowhere: the only network calls are to your own agent and your own dev server.
+Your code leaves your computer only when you do something that sends it:
+asking your agent, which sends what it reads to its own provider; making a share link, which holds a build of your app;
+creating a pull request on your own GitHub repository; or posting a problem report, which can hold your app's log.
+inspa sends no analytics and no crash reports. [SECURITY.md](SECURITY.md) lists what leaves your computer, and when.
 
 ```sh
 claude mcp add inspa -- inspa mcp
@@ -78,9 +81,9 @@ Open inspa, pick your project folder, and it starts your dev server and opens th
 The desktop app, the canvas, the MCP server and the CLI are free and public under the [Functional Source License](LICENSE) (FSL-1.1-ALv2).
 You can use, read, change and run them for any purpose except building a product that competes with inspa, and each release becomes Apache 2.0 two years after it ships.
 
-inspa Cloud is a separate, optional paid service for teams: multiplayer sessions, browser sessions, review links on the real product, voting on options, and hosting for HTML/CSS projects.
-It is $16 per editor a month; reviewers, viewers and developers are always free.
-Nothing local ever needs it.
+inspa Cloud is a separate, optional service for two things:
+share links that anybody can open in a browser and comment on, and a copy of the context you choose to keep.
+Accounts are by invitation for now. Nothing local needs one.
 
 ## Build from source
 
