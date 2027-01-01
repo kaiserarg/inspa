@@ -15,6 +15,7 @@ order: 20
 | `inspa mcp` | The server your own agent talks to |
 | `inspa check` | Finds new colors and sizes in your changes that [bypass your own](design-system.html#check-the-work) |
 | `inspa open <pull request>` | Gets a GitHub pull request's branch and opens it, once you confirm |
+| `inspa review <file>` | Opens a design that came as one file, to look around in. You don't need its project, and nothing is installed |
 | `inspa where` | How the command is reached on this computer |
 
 For a folder of HTML and CSS there are two more: `inspa export --zip` writes the site as a zip, and `inspa handoff "<title>"` makes a package for engineers.
