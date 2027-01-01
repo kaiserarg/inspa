@@ -8,6 +8,7 @@ import type { SharedLink, SharedLinkDetail, SharePage } from "@inspa/protocol";
 import { api, CloudError, credentialsPath, readCredentials, type ApiReply, type CloudDeps } from "./cloud-auth.js";
 import { projectKey, type ProjectKey, projectName } from "./project-key.js";
 import { shareData } from "./share-data.js";
+import { keepMade, treeOf } from "./design-link.js";
 import { forgetPages, keepPages, withPages } from "./share-pages.js";
 
 /** Its message is a sentence for the person. */
@@ -103,6 +104,8 @@ export interface CreateLink {
 export async function createLink(deps: CloudDeps, root: string, opts: CreateLink): Promise<{ link: SharedLinkDetail; leftOut: string[] }> {
   // First: a build takes a while, and is for nothing without a sign-in.
   const { filesOrigin } = await asPerson<{ filesOrigin: string }>(deps, "GET", "/api/me");
+  // What the build is made from, for the design's pull request (design-link.ts).
+  const tree = await treeOf(root);
   const made = await buildSnapshot({
     root,
     siteUrl: filesOrigin,
@@ -146,5 +149,6 @@ export async function createLink(deps: CloudDeps, root: string, opts: CreateLink
     about: opts.about,
   });
   keepPages(deps.env, link, opts.pages);
+  keepMade(deps.env, link, root, tree);
   return { link: marked(withPages(deps.env, link), project), leftOut: made.leftOut };
 }

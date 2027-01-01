@@ -4,9 +4,18 @@
  */
 import type { IncomingMessage } from "node:http";
 import { snapshotKindOf } from "@inspa/core";
-import { answerCommentCommand, changeLinkCommand, createLinkCommand, resolveCommentCommand, shareSignInCommand, type ShareState } from "@inspa/protocol";
+import {
+  answerCommentCommand,
+  changeLinkCommand,
+  chooseDesignLinkCommand,
+  createLinkCommand,
+  resolveCommentCommand,
+  shareSignInCommand,
+  type ShareState,
+} from "@inspa/protocol";
 import type { CloudDeps } from "../cloud-auth.js";
 import { changeSignIn, signInState } from "../cloud-sign-in.js";
+import { chooseLink, designLink, linkChoice } from "../design-link.js";
 import { BadJsonError, BodyTooLargeError, bodyErrorStatus, readJsonBody, sendJson } from "../http.js";
 import { projectName } from "../project-key.js";
 import { createLink, onLink, readLinks, ShareError } from "../share.js";
@@ -39,6 +48,18 @@ export function shareRoutes(deps: CloudDeps = {}): RouteFactory {
       if (path === "/api/share/sign-in" && req.method === "POST") {
         await changeSignIn(deps, shareSignInCommand.request.parse(await read()).action);
         return stateOf(deps, root!);
+      }
+      if (path === "/api/share/design-link" && req.method === "GET") {
+        // Cloud not answering only means there is no link to offer.
+        const link = await designLink(deps, root!).catch((e: unknown) => {
+          if (e instanceof ShareError) return null;
+          throw e;
+        });
+        return { link, add: await linkChoice(deps, root!) };
+      }
+      if (path === "/api/share/design-link" && req.method === "POST") {
+        await chooseLink(deps, root!, chooseDesignLinkCommand.request.parse(await read()).add);
+        return { ok: true };
       }
       if (path === "/api/share/links" && req.method === "POST") return createLink(deps, root!, createLinkCommand.request.parse(await read()));
       if (!path.startsWith("/api/share/links/")) return undefined;

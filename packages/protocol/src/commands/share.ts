@@ -100,6 +100,29 @@ export const ABOUT_MAX = 300;
 export const LINK_PASSWORD_MIN = 6;
 const Password = z.string().min(LINK_PASSWORD_MIN).max(200);
 
+/** The open design's own live link, for the pull request that is being made. */
+export const DesignLinkSchema = z.object({
+  id: Id,
+  url: z.string().url(),
+  /** The version people see, and its note. */
+  version: z.number().int(),
+  note: z.string().nullable(),
+  password: z.boolean(),
+  /** The design has changed since this version was made. */
+  stale: z.boolean(),
+  /** Its pages, when known: an update sends the same ones. */
+  pages: SharedPagesSchema.optional(),
+});
+export type DesignLink = z.infer<typeof DesignLinkSchema>;
+
+export const DesignLinkStateSchema = z.object({
+  /** Null without a sign-in, without a live link made from this design, or when Inspa Cloud doesn't answer. */
+  link: DesignLinkSchema.nullable(),
+  /** Whether the person chose to add the link to this project's pull requests. */
+  add: z.boolean(),
+});
+export type DesignLinkState = z.infer<typeof DesignLinkStateSchema>;
+
 export const shareStateCommand = defineCommand({
   name: "share.state",
   group: "share",
@@ -118,6 +141,26 @@ export const shareSignInCommand = defineCommand({
   summary: "Start signing in to Inspa Cloud (the reply's `waiting.url` is where to allow it), cancel that, or sign out.",
   request: z.object({ action: z.enum(["start", "cancel", "sign-out"]) }),
   response: ShareStateSchema,
+});
+
+export const designLinkCommand = defineCommand({
+  name: "share.designLink",
+  group: "share",
+  method: "GET",
+  path: "/api/share/design-link",
+  summary: "The open design's live share link, and whether it goes into pull requests.",
+  request: NoRequestSchema,
+  response: DesignLinkStateSchema,
+});
+
+export const chooseDesignLinkCommand = defineCommand({
+  name: "share.chooseDesignLink",
+  group: "share",
+  method: "POST",
+  path: "/api/share/design-link",
+  summary: "Remember, for this project, whether pull requests get the share link.",
+  request: z.object({ add: z.boolean() }),
+  response: z.object({ ok: z.literal(true) }),
 });
 
 export const createLinkCommand = defineCommand({
@@ -209,6 +252,8 @@ export const resolveCommentCommand = defineCommand({
 export const shareCommands = [
   shareStateCommand,
   shareSignInCommand,
+  designLinkCommand,
+  chooseDesignLinkCommand,
   createLinkCommand,
   readLinkCommand,
   changeLinkCommand,

@@ -13,7 +13,7 @@ order: 40
 | The address of a Figma frame, with your Figma token | You import a Figma design | Figma |
 | A build of your app with sample data. Data recorded from a real API is left out. For Next.js, React Router and TanStack Start apps, the build also holds data its pages load while it is built, which can be real. Check for anything private first | You press **Share** and make a link | Inspa Cloud |
 | A piece of [context](chat.html#context) | You choose **Keep in Inspa Cloud** on it | Your own account on Inspa Cloud |
-| A branch, and pictures of before and after | You create a pull request | Your own repository on GitHub |
+| A branch, pictures of before and after and, if you tick it, your share link | You create a pull request | Your own repository on GitHub |
 | What you write and, unless you untick them, lines about Inspa and your computer and your app's log. **Your report** shows the exact words | You press **Continue on GitHub** in **Report a problem** | GitHub. It is public once you post it |
 
 While a design with an open pull request is open, Inspa asks GitHub for the comments on it, with your own GitHub sign-in. When you press **Ask to fix**, that comment goes to the AI too.
