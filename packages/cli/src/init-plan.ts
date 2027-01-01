@@ -16,6 +16,7 @@
  * - `unifiedDiff(name, before, after)` is the diff itself: standard unified format (`git apply`
  *   and `patch` accept it), three lines of context, line endings compared byte for byte.
  */
+import { PACKAGES_PUBLISHED } from "@inspa/protocol";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
@@ -45,9 +46,6 @@ const ADD_DEV: Readonly<Record<PackageManager, string>> = {
   bun: "bun add -d",
 };
 
-/** The install command once the plugin is on npm (#34), for an npm project. */
-export const INSTALL_COMMAND = `npm install -D ${PLUGIN_PACKAGE}`;
-
 /** This CLI package's root folder (src/ and dist/ both sit one level below it), symlinks resolved. */
 export function defaultCliRoot(): string {
   const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -75,23 +73,32 @@ function checkoutPackageDir(pkg: string, folder: string, cliRoot: string): { dir
 
 /**
  * The command that installs `pkg` as a dev dependency with `manager`. When this CLI runs from a
- * local checkout of the repo (not from a node_modules install), the package isn't on npm yet, so
- * point at the checkout's `packages/<folder>` by absolute path. Otherwise use the registry name.
+ * local checkout of the repo (not from a node_modules install), point at the checkout's
+ * `packages/<folder>` by absolute path. Otherwise use the registry name, or nothing while the
+ * packages aren't published (`PACKAGES_PUBLISHED`).
  */
-export function packageInstallCommand(pkg: string, folder: string, cliRoot: string, manager: PackageManager = "npm"): string {
+export function packageInstallCommand(
+  pkg: string,
+  folder: string,
+  cliRoot: string,
+  manager: PackageManager = "npm",
+  published: boolean = PACKAGES_PUBLISHED,
+): string | undefined {
   const local = checkoutPackageDir(pkg, folder, cliRoot);
+  if (!local && !published) return undefined;
   return `${ADD_DEV[manager]} ${local ? shellPath(local.dir) : pkg}`;
 }
 
 /** The command that installs the Vite plugin (see `packageInstallCommand`). */
-export function installCommand(cliRoot: string = defaultCliRoot(), manager: PackageManager = "npm"): string {
-  return packageInstallCommand(PLUGIN_PACKAGE, "vite-plugin", cliRoot, manager);
+export function installCommand(cliRoot: string = defaultCliRoot(), manager: PackageManager = "npm", published?: boolean): string | undefined {
+  return packageInstallCommand(PLUGIN_PACKAGE, "vite-plugin", cliRoot, manager, published);
 }
 
 /** How to install @inspa/next: the commands to run in order, and one sentence about them when they need it. */
 export interface NextInstall {
   /** The commands, one per line (one command, or two when the checkout is packed first). */
-  install: string;
+  /** Unset when there is nothing that can be installed (`packageInstallCommand`). */
+  install?: string;
   note?: string;
 }
 
@@ -153,7 +160,7 @@ const COUNT_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seve
 
 /**
  * The install of @inspa/next that works for this project's bundler (#1618).
- * - From an install of this CLI: the registry name.
+ * - From an install of this CLI: the registry name, or nothing while it isn't published.
  * - From a checkout, webpack: the checkout's folder, which the package manager links.
  * - From a checkout, Turbopack: Turbopack does not load a package whose real folder is outside the
  *   project, so a link gives `Can't resolve '@inspa/next/client'`. The checkout is packed into the
@@ -161,9 +168,9 @@ const COUNT_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seve
  *   which is on a registry yet: `checkoutClosure`, #673) and all the tarballs are installed, which
  *   leaves real folders in node_modules.
  */
-export function nextInstall(cliRoot: string, manager: PackageManager = "npm", turbopack = false): NextInstall {
+export function nextInstall(cliRoot: string, manager: PackageManager = "npm", turbopack = false, published: boolean = PACKAGES_PUBLISHED): NextInstall {
   const next = checkoutPackageDir(NEXT_PACKAGE, "next", cliRoot);
-  if (!next) return { install: `${ADD_DEV[manager]} ${NEXT_PACKAGE}` };
+  if (!next) return published ? { install: `${ADD_DEV[manager]} ${NEXT_PACKAGE}` } : {};
   const closure = turbopack ? checkoutClosure(NEXT_PACKAGE, cliRoot) : null;
   if (!closure) {
     return {
@@ -360,7 +367,7 @@ export interface InitPlan {
   notes?: string[];
   /** The package to install (@inspa/vite-plugin or @inspa/next), when there is a target. */
   package?: string;
-  /** The command that installs it with the project's package manager; two commands on two lines when a checkout is packed first (`nextInstall`). */
+  /** Unset when it can't be installed from this copy of inspa. The command that installs it with the project's package manager; two commands on two lines when a checkout is packed first (`nextInstall`). */
   install?: string;
   /** One sentence about `install`, when it needs one (a linked folder and Turbopack). */
   installNote?: string;
@@ -370,6 +377,8 @@ export interface InitPlan {
 export interface PlanInitOptions {
   /** This CLI's package root, for the install command (tests inject it). */
   cliRoot?: string | undefined;
+  /** Whether the packages are on npm (tests inject it; default `PACKAGES_PUBLISHED`). */
+  published?: boolean | undefined;
 }
 
 /** The `"type"` field of the nearest package.json at or above `dir` (how Vite decides the module system of a `.js`/`.ts` config). */
@@ -501,7 +510,7 @@ export function planInit(cwd: string, options: PlanInitOptions = {}): InitPlan {
   const vitePath = findViteConfig(cwd);
   const nextName = vitePath ? undefined : NEXT_CONFIG_FILES.find((f) => existsSync(join(cwd, f)));
   const nextBase = () => {
-    const how = nextInstall(cliRoot, packageManager, detectProject(cwd, nodeDetectFs).next?.turbopack ?? false);
+    const how = nextInstall(cliRoot, packageManager, detectProject(cwd, nodeDetectFs).next?.turbopack ?? false, options.published);
     return { package: NEXT_PACKAGE, install: how.install, ...(how.note ? { installNote: how.note } : {}) };
   };
   if (!vitePath && !nextName) {
@@ -534,7 +543,7 @@ export function planInit(cwd: string, options: PlanInitOptions = {}): InitPlan {
     ...(first ? { reason: first.reason, manual: first.manual } : {}),
     manualSteps,
     ...(notes.length ? { notes } : {}),
-    ...(vitePath ? { package: PLUGIN_PACKAGE, install: installCommand(cliRoot, packageManager) } : nextBase()),
+    ...(vitePath ? { package: PLUGIN_PACKAGE, install: installCommand(cliRoot, packageManager, options.published) } : nextBase()),
     packageManager,
   };
 }

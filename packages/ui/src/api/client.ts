@@ -55,7 +55,7 @@ export interface InspaApi
     ProposalsApi,
     StaticHandoffApi {}
 
-/** Fetch-based client for the local Inspa server (`npx inspa`). */
+/** Fetch-based client for the local Inspa server (`inspa`). */
 export function createApi(base = "", fetchImpl: typeof fetch = (...a) => fetch(...a)): InspaApi {
   const http = createHttp(base, fetchImpl);
   return {
