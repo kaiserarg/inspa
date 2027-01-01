@@ -31,7 +31,7 @@
 .v-sb:focus-visible { box-shadow: var(--focus-ring); }
 .v-sb:is(:disabled, [aria-disabled="true"]) { opacity: 0.45; pointer-events: none; }
 
-/* ================= Home, its dialogs, Settings and Agents (docs/revamp/design: Home, NewProject, Opening, ...) ================= */
+/* ================= Home, its dialogs, Settings and Agents ================= */
 /* On the grey ground (Home, a dialog, a whole page) the controls are white or ghost; see --ground in tokens.css. */
 .st-ground, .st-dlg { --fill: var(--ctl); --fill-hover: var(--ctl-hover); --fill-on: var(--ctl-on); --st-track: var(--ctl-track); --st-sh: var(--ctl-sh); }
 .st-dlg {
