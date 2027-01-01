@@ -11,6 +11,7 @@ import { LibraryLogo } from "./LibraryLogo.js";
 import { libraryOf, OWN } from "./LibraryPick.js";
 import { useDrawnParts, useLibrary, useLibraryApi } from "./libraryView.js";
 import { usual, words } from "./model.js";
+import { allow, type Asking, mustAsk, PlanAsk } from "./registryParts.js";
 import { Previews, Tile } from "./Previews.js";
 
 export const usesLine = (n: number) => `${n} ${n === 1 ? "use" : "uses"}`;
@@ -89,7 +90,101 @@ export function LibraryScreen({ group }: { group: LibraryGroup }) {
         </section>
       )}
       {!!group.missing.length && <Missing group={group} />}
+      {group.registry && <RegistryMissing group={group} />}
     </div>
+  );
+}
+
+/** What a library added by its link has for the project: Add copies it in, asking the first time. */
+function RegistryMissing({ group }: { group: LibraryGroup }) {
+  const { library, libraryEdits } = useCommands();
+  const { go } = useLibraryApi().getState();
+  const list = useLibrary((s) => s.registry?.find((l) => l.id === group.id));
+  const parts = useLibrary((s) => s.data!.parts);
+  const [query, setQuery] = useState("");
+  const [adding, setAdding] = useState<string | null>(null);
+  const [asking, setAsking] = useState<Asking | null>(null);
+  const [said, setSaid] = useState<string | null>(null);
+  const wanted = useRef<string | null>(null);
+  /** Answers the box when the screen goes. */
+  const cancel = useRef(() => {});
+  useEffect(() => () => cancel.current(), []);
+  // Added and read again: straight to it.
+  useEffect(() => {
+    const part = wanted.current && parts.find((p) => p.library === group.id && p.file.replace(/^.*\/|\.\w+$/g, "") === wanted.current);
+    if (part) go({ at: "component", id: part.id });
+  }, [parts, group.id, go]);
+  if (!list) return null;
+  if (list.error)
+    return (
+      <p className="ed-lib-err" role="alert">
+        Couldn't read what {group.name} has. {list.error}
+      </p>
+    );
+  if (!list.parts.length) return null;
+  const add = async (name: string) => {
+    setAdding(name);
+    setSaid(null);
+    try {
+      const plan = await library!.planPart(list.link, name);
+      if (mustAsk(list.link, plan)) {
+        const yes = await new Promise<boolean>((answer) => {
+          cancel.current = () => answer(false);
+          setAsking({ plan, from: group.name, answer });
+        });
+        setAsking(null);
+        if (!yes) return;
+        allow(list.link);
+      }
+      wanted.current = name;
+      await libraryEdits!.addFrom(plan.plan);
+    } catch (e) {
+      wanted.current = null;
+      setSaid(e instanceof Error ? e.message : String(e));
+    } finally {
+      setAdding(null);
+    }
+  };
+  const q = query.trim().toLowerCase();
+  const shown = list.parts.filter((p) => p.title.toLowerCase().includes(q) || p.name.includes(q) || p.description.toLowerCase().includes(q));
+  return (
+    <section className="ed-lc" aria-label={`More from ${group.name}`} data-testid="library-missing">
+      <header>
+        <h3>More from {group.name}</h3>
+        <span>Inspa copies what you add into your code. You can undo it.</span>
+      </header>
+      {list.parts.length > 9 && <PanelSearch value={query} onChange={setQuery} label={`Search ${group.name}`} testid="library-missing-search" />}
+      {said && (
+        <p className="ed-lib-err" role="alert">
+          {said}
+        </p>
+      )}
+      {asking && <PlanAsk {...asking} />}
+      <ul className="ed-lc-more">
+        {shown.map((p) => (
+          <li key={p.name}>
+            <span>
+              <b>{p.title}</b>
+              <small>{p.description}</small>
+            </span>
+            {libraryEdits && (
+              <button
+                type="button"
+                className="ed-lib-btn ed-lib-btn--sm"
+                disabled={!!adding}
+                aria-label={`Add ${p.title}`}
+                onClick={() => void add(p.name)}
+                data-testid="library-add-part"
+                data-name={p.name}
+              >
+                {adding === p.name ? "Adding…" : "Add"}
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {!shown.length && <p className="ed-lc-none">Nothing matches "{query.trim()}".</p>}
+    </section>
   );
 }
 

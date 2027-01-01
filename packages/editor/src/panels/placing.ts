@@ -14,6 +14,7 @@ import { createBridge, frameOrigin } from "../overlay/bridge.js";
 import { sceneDrop } from "../scene/sceneDrop.js";
 import { useCommands, useDocApi, useViewApi } from "../stores.js";
 import type { LibraryPart } from "../system/commands.js";
+import { allow, type Asking, mustAsk } from "../system/registryParts.js";
 import { type ChosenLook, useLibraryApi } from "../system/libraryView.js";
 import { cardProps, setProps, words } from "../system/model.js";
 import type { PanelsApi } from "./commands.js";
@@ -48,6 +49,13 @@ export interface PlacingNote {
   err?: boolean;
 }
 
+/** A part that is being copied in, for the loader at its place. */
+export interface Installing {
+  frame: Frame;
+  spot: DropSpot;
+  name: string;
+}
+
 export interface Placing {
   /** Whether components can go on a page at all: not for a reviewer, nor in a look at the past. */
   can: boolean;
@@ -58,6 +66,9 @@ export interface Placing {
   /** The part whose place is picked with the arrow keys, and the name of that place. */
   walking: { part: LibraryPart; place: string; at: number } | null;
   note: PlacingNote | null;
+  /** The box that asks before a library's first part is copied in. */
+  asking: Asking | null;
+  installing: Installing | null;
   /** The pointer is on `c`: its ghost gets ready. */
   ready: (c: LibraryPart) => void;
   /** Pressed on `c`: moving on from there drags it. */
@@ -73,6 +84,12 @@ export function usePlacing(ghostEl: RefObject<HTMLElement | null>): Placing {
   const view = useViewApi();
   const doc = useDocApi();
   const library = useLibraryApi();
+  const { library: reads, libraryEdits } = useCommands();
+  const [asking, setAsking] = useState<Asking | null>(null);
+  const [installing, setInstalling] = useState<Installing | null>(null);
+  /** One is copied in at a time; `cancel` answers the box when the panel goes. */
+  const adding = useRef<{ cancel: () => void } | null>(null);
+  useEffect(() => () => adding.current?.cancel(), []);
   const [inHand, setInHand] = useState<LibraryPart | null>(null);
   const [waiting, setWaiting] = useState<{ c: LibraryPart; source: HTMLElement } | null>(null);
   const [note, setNote] = useState<PlacingNote | null>(null);
@@ -100,8 +117,9 @@ export function usePlacing(ghostEl: RefObject<HTMLElement | null>): Placing {
   };
   const pageAt = (x: number, y: number) => frameAt(doc.getState().frames, view.getState().camera, canvasEl()!.getBoundingClientRect(), x, y);
   /** The canvas takes the drop itself where no page is, and on a drawn frame, which wins over a page under it. */
-  const isFree = (x: number, y: number) => {
-    const s = sceneDrop();
+  const isFree = (c: LibraryPart, x: number, y: number) => {
+    // What isn't in the project can only go on a page.
+    const s = c.remote ? null : sceneDrop();
     return !!s && (s.frameUnder(x, y) || !pageAt(x, y));
   };
 
@@ -122,8 +140,43 @@ export function usePlacing(ghostEl: RefObject<HTMLElement | null>): Placing {
     void pulseInserted(h, frame, src);
     selectWhenThere(frame.id, src);
   };
+  /** Copies a part the project hasn't got in and writes it at `spot`, as one step; the first time for its library it asks. */
+  const copyIn = async (c: LibraryPart, spot: DropSpot, frame: Frame) => {
+    const { link, part, libraryName } = c.remote!;
+    const name = words(c.name);
+    if (adding.current) return setNote({ text: "Another component is being added. Try again when it is done.", err: true });
+    const here = { cancel: () => {} };
+    adding.current = here;
+    const loading = { frame, spot, name };
+    setInstalling(loading);
+    try {
+      const plan = await reads!.planPart(link, part);
+      if (mustAsk(link, plan)) {
+        setInstalling(null);
+        setNote(null);
+        const yes = await new Promise<boolean>((answer) => {
+          here.cancel = () => answer(false);
+          setAsking({ plan, from: libraryName, answer });
+        });
+        setAsking(null);
+        if (!yes) return;
+        allow(link);
+        setInstalling(loading);
+      }
+      setNote({ text: `Adding ${name} to ${frame.name}…` });
+      const done = await libraryEdits!.placePart({ plan: plan.plan, target: spot.site, where: spot.where });
+      setNote({ text: `Added ${name}` });
+      settled(frame, done.src);
+    } catch (e) {
+      setNote({ text: `Couldn't add ${name}: ${reasonOf(e).replace(/^Couldn't add [^.]*\. /, "")}`, err: true });
+    } finally {
+      setInstalling(null);
+      adding.current = null;
+    }
+  };
   /** Writes the component at `spot`. */
   const commit = async (c: LibraryPart, spot: DropSpot, frame: Frame) => {
+    if (c.remote) return copyIn(c, spot, frame);
     const name = words(c.name);
     const put = (where: Where) => insert!({ target: spot.site, where, ...asSet(c, library.getState().chosen[c.id]) });
     try {
@@ -139,7 +192,7 @@ export function usePlacing(ghostEl: RefObject<HTMLElement | null>): Placing {
   };
   /** Lets go of the part in hand: it lands where the canvas was showing. */
   const drop = async (c: LibraryPart, ghost: Ghost, x: number, y: number) => {
-    if (isFree(x, y)) {
+    if (isFree(c, x, y)) {
       ghost.land({ x, y });
       view.getState().setDropping(null);
       sceneDrop()!.put({ name: c.name, props: cardProps(c) }, x, y);
@@ -169,7 +222,7 @@ export function usePlacing(ghostEl: RefObject<HTMLElement | null>): Placing {
   const press = (c: LibraryPart, e: ReactPointerEvent<HTMLElement>) => {
     wasDragged.current = false;
     // A finger scrolls the list; it can still pick a component and tap its place.
-    if (!insert || e.button !== 0 || e.pointerType === "touch") return;
+    if (!insert || (c.remote && !libraryEdits) || e.button !== 0 || e.pointerType === "touch") return;
     const source = e.currentTarget;
     const from = { x: e.clientX, y: e.clientY };
     const { pointerId } = e;
@@ -194,7 +247,7 @@ export function usePlacing(ghostEl: RefObject<HTMLElement | null>): Placing {
         }
       }
       const over = onCanvas(m.clientX, m.clientY);
-      ghost.move(m.clientX, m.clientY, over && isFree(m.clientX, m.clientY), over);
+      ghost.move(m.clientX, m.clientY, over && isFree(c, m.clientX, m.clientY), over);
     };
     const up = (u: PointerEvent) => {
       if (u.pointerId !== pointerId) return;
@@ -246,13 +299,13 @@ export function usePlacing(ghostEl: RefObject<HTMLElement | null>): Placing {
     const move = (e: PointerEvent) => {
       const over = onCanvas(e.clientX, e.clientY);
       if (over && !ghost) ghost = lift(source, { x: e.clientX, y: e.clientY });
-      ghost?.move(e.clientX, e.clientY, over && isFree(e.clientX, e.clientY), over);
+      ghost?.move(e.clientX, e.clientY, over && isFree(c, e.clientX, e.clientY), over);
     };
     const click = (e: PointerEvent | MouseEvent) => {
       if (e.button !== 0 || !onCanvas(e.clientX, e.clientY)) return;
       e.preventDefault();
       e.stopPropagation();
-      if (e.type !== "click" || !(pageAt(e.clientX, e.clientY) || isFree(e.clientX, e.clientY))) return;
+      if (e.type !== "click" || !(pageAt(e.clientX, e.clientY) || isFree(c, e.clientX, e.clientY))) return;
       const held = ghost ?? lift(source, { x: e.clientX, y: e.clientY });
       ghost = null;
       if (held) void drop(c, held, e.clientX, e.clientY);
@@ -348,6 +401,8 @@ export function usePlacing(ghostEl: RefObject<HTMLElement | null>): Placing {
     waiting: waiting?.c ?? null,
     walking: walk && { part: walk.c, place: words(walk.slots[walk.i]!.name), at: walk.i },
     note,
+    asking,
+    installing,
     ready: (c) => {
       if (!stop.current && !waiting && !walk) setInHand(c);
     },

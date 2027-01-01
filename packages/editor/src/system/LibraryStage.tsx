@@ -161,6 +161,8 @@ function Glance({ section }: { section?: string }) {
   const few = useLibraries().length > 1 && !query;
   const drawn = useLibrary((s) => s.drawn);
   const more = (parts: readonly LibraryPart[]) => few && parts.filter((p) => drawn[p.id] !== "alone").length > FEW;
+  const registry = useLibrary((s) => s.registry);
+  const toAdd = (g: LibraryGroup) => g.missing.length || (registry?.find((l) => l.id === g.id)?.parts.length ?? 0);
   const none = !!query && !own.length && !groups.length && !(colors.length + text.length + spacing.length + corners.length);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -194,7 +196,7 @@ function Glance({ section }: { section?: string }) {
               <LibraryLogo id={g.id} size={18} />
               <h3>{g.name}</h3>
               <button type="button" className="ed-lib-btn ed-lib-btn--sm" onClick={() => go({ at: "library", id: g.id })}>
-                {more(parts) ? "Show all" : g.missing.length ? `${g.missing.length} more to add` : "Open"}
+                {more(parts) ? "Show all" : toAdd(g) ? `${toAdd(g)} more to add` : "Open"}
               </button>
             </header>
             {!!parts.length && <PartTiles parts={parts} few={few} />}
