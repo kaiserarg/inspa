@@ -76,11 +76,14 @@ export class SeenPlans {
   }
 }
 
+/** More to write once the part is there; `keep` is told of every file before it changes. Resolves with those files. */
+export type Then = (keep: (file: string) => void) => Promise<string[]>;
+
 /** Writes what the plan shows and installs its packages. Resolves with the files; throws {@link LibraryAddError} with nothing changed. */
-export async function addFrom(root: string, { plan, site, again }: SeenPlan, runner: Runner = runTool): Promise<string[]> {
+export async function addFrom(root: string, { plan, site, again }: SeenPlan, runner: Runner = runTool, then?: Then): Promise<string[]> {
   const { title, files, styles, packages, devPackages, origins } = plan;
   const no = (why: string) => new LibraryAddError(`Couldn't add ${title}. ${why} Nothing was changed.`);
-  if (!files.length && !styles) throw new LibraryAddError(`${title} is already in this project.`);
+  if (!files.length && !styles && !then) throw new LibraryAddError(`${title} is already in this project.`);
 
   const check = async (installed: boolean) => {
     const clashes = filesInTheWay(
@@ -149,6 +152,7 @@ export async function addFrom(root: string, { plan, site, again }: SeenPlan, run
       writeLibrarySettings(root, { ...now, copied: { ...now.copied, ...Object.fromEntries(sources) } });
       changed.push(LIBRARY_FILE);
     }
+    if (then) changed.push(...(await then(keep)));
   } catch (e) {
     const left: string[] = [];
     for (const [file, was] of before) {

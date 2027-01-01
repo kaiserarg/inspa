@@ -276,3 +276,101 @@ describe("installFlags", () => {
     expect(installFlags({ pm: pm(field) }, version)).toEqual([]);
   });
 });
+
+describe("putting a part of an added library on a page", () => {
+  const PAGE = "export const App = () => (\n  <main>\n    <h1>Hi</h1>\n    <input />\n  </main>\n);\n";
+  const ALL = [
+    "src/App.tsx",
+    "src/components/glow.tsx",
+    "src/components/ui/ticker.tsx",
+    "src/lib/utils.ts",
+    "src/index.css",
+    LIBRARY_FILE,
+    "package-lock.json",
+    "package.json",
+  ];
+  beforeEach(async () => {
+    await start({ ...VITE, "src/App.tsx": PAGE, [LIBRARY_FILE]: JSON.stringify({ registries: { "@acme": { title: "Acme", url: `${SITE}/{name}.json` } } }) });
+    pages[`${SITE}/registry.json`] = {
+      name: "acme",
+      items: [TICKER, GLOW, { name: "use-thing", type: "registry:hook" }, { name: "env", type: "registry:ui", envVars: { KEY: "1" } }],
+    };
+  });
+
+  const listed = async () => ((await get("/registry-parts")) as { libraries: { id: string; name: string; parts: { name: string }[] }[] }).libraries;
+  const get = async (p: string) => (await fetch(base + p)).json();
+  const place = async (plan: string, target: string, where: string) => {
+    const res = await fetch(`${base}/place`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ plan, target, where }),
+    });
+    return { status: res.status, body: (await res.json()) as { error?: string; src?: string } };
+  };
+
+  it("lists what the project hasn't got, then copies it in and writes it there as one step", async () => {
+    expect(await listed()).toEqual([
+      {
+        id: "@acme",
+        name: "Acme",
+        link: `${SITE}/{name}.json`,
+        parts: [expect.objectContaining({ name: "ticker" }), expect.objectContaining({ name: "glow" })],
+      },
+    ]);
+    const { plan } = await look();
+    const done = await place(plan, "src/App.tsx:3:5", "after");
+    expect(done).toMatchObject({ status: 200, body: { src: expect.stringMatching(/^src\/App\.tsx:5:/) } });
+    expect(read("src/App.tsx")).toMatch(/import \{ Ticker \} from "\.\/components\/ui\/ticker"/);
+    expect(read("src/App.tsx")).toMatch(/<h1>Hi<\/h1>\n\s+<Ticker/);
+    expect(changes()).toEqual([...ALL].sort());
+    // No longer something to add, and it stands under its library's name.
+    expect((await listed())[0]!.parts).toEqual([]);
+    const library = (await get("")) as { parts: { name: string; library?: string }[]; groups: { id: string; name: string }[] };
+    expect(library.parts.find((p) => p.name === "Ticker")!.library).toBe("@acme");
+    expect(library.groups).toContainEqual(expect.objectContaining({ id: "@acme", name: "Acme" }));
+
+    await session.act("undo");
+    expect(changes()).toEqual([]);
+  });
+
+  it("puts it beside what can't hold anything", async () => {
+    const { plan } = await look();
+    expect((await place(plan, "src/App.tsx:4:5", "inside")).status).toBe(200);
+    expect(read("src/App.tsx")).toMatch(/<input \/>\n\s+<Ticker/);
+  });
+
+  it.each([
+    ["the install fails", () => void (during = () => "npm said no."), /npm said no/],
+    ["the page changes during the install", () => void (during = () => put("src/App.tsx", `// mine\n${PAGE}`)), /page changed/],
+  ])("leaves everything as it was when %s", async (_, arrange, why) => {
+    const { plan } = await look();
+    arrange();
+    const done = await place(plan, "src/App.tsx:3:5", "after");
+    expect([done.status, done.body.error]).toEqual([422, expect.stringMatching(why)]);
+    expect(changes().filter((f) => f !== "src/App.tsx")).toEqual([]);
+    expect(read("src/App.tsx")).toContain("<h1>Hi</h1>\n    <input />");
+  });
+
+  it("takes the copy out again when there is no such place, or the part has no component", async () => {
+    const { plan } = await look();
+    const lost = await place(plan, "src/App.tsx:90:1", "after");
+    expect(lost.status).toBe(422);
+    expect(changes()).toEqual([]);
+    pages[`${SITE}/bare.json`] = { name: "bare", type: "registry:ui", files: [{ path: "bare.tsx", type: "registry:ui", content: "export const one = 1;\n" }] };
+    const bare = await look("bare");
+    const done = await place(bare.plan, "src/App.tsx:3:5", "after");
+    expect([done.status, done.body.error]).toEqual([422, expect.stringMatching(/no component.*Nothing was changed/)]);
+    expect(changes()).toEqual([]);
+  });
+
+  it("lists a copied part under its library in an app whose components are in no shared folder", async () => {
+    rmSync(at("src"), { recursive: true });
+    put("app/globals.css", VITE["src/index.css"]);
+    put("app/page.tsx", "export default function Page() {\n  return <main />;\n}\n");
+    pages[`${SITE}/glow.json`] = { ...GLOW, files: [{ ...GLOW.files[0], content: "export const Glow = () => <i />;\n" }] };
+    const { plan } = await look("glow");
+    expect((await place(plan, "app/page.tsx:2:10", "inside")).status).toBe(200);
+    const { parts } = (await get("")) as { parts: { name: string; library?: string }[] };
+    expect(parts.map((p) => [p.name, p.library])).toEqual([["Glow", "@acme"]]);
+  });
+});
