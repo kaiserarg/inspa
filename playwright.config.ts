@@ -35,6 +35,9 @@ process.env[TAG] = worktreeRootOf(fileURLToPath(new URL(".", import.meta.url)));
 
 // The config is re-evaluated in every worker; workers inherit the runner's env,
 // so storing the ports there keeps them identical across processes.
+// The server keeps how a canvas was left, and specs expect a fresh one: only view-across-starts turns this on.
+process.env.INSPA_KEEP_VIEW ??= "0";
+
 process.env.INSPA_E2E_DEV_PORT ??= String(await freePort());
 process.env.INSPA_E2E_PROD_PORT ??= String(await freePort());
 const devPort = Number(process.env.INSPA_E2E_DEV_PORT);

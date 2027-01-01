@@ -53,6 +53,7 @@ import { prototypeDocCommands } from "./prototype-doc.js";
 import { exploreDraftsCommands } from "./explore-drafts.js";
 import { exportCommands } from "./export.js";
 import { shareCommands } from "./share.js";
+import { viewStateCommands } from "./view-state.js";
 import { draftSceneCommands } from "./draft-scene.js";
 
 export * from "./command.js";
@@ -98,6 +99,7 @@ export * from "./prototype-doc.js";
 export * from "./explore-drafts.js";
 export * from "./export.js";
 export * from "./share.js";
+export * from "./view-state.js";
 export * from "./draft-scene.js";
 export * from "./decisions.js";
 export * from "./connectors.js";
@@ -162,6 +164,7 @@ export const COMMANDS: readonly Command[] = [
   ...fixturesCommands,
   ...dataCommands,
   ...designSystemCommands,
+  ...viewStateCommands,
 ];
 
 /** The command for one request, or undefined. `path` is the URL's pathname (no query string). */
