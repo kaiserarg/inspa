@@ -24,6 +24,7 @@ import { InspectorProvider } from "./inspector/InspectorProvider.js";
 import { type OverlayCommands, OverlayCommandsContext } from "./overlay/commands.js";
 import { useEditorKeys } from "./keys.js";
 import { useShellCommands } from "./shellCommands.js";
+import { useWindowMenu } from "./windowMenu.js";
 import { useWindowSize } from "./windowSize.js";
 import { LibraryStage } from "./system/LibraryStage.js";
 import { Rail } from "./panels/Rail.js";
@@ -145,6 +146,7 @@ export function Editor({
   const value = useMemo(() => ({ session, doc, view, commands: withStarts }), [session, doc, view, withStarts]);
   useEditorKeys(view, session, commands);
   useShellCommands(view, session, commands);
+  useWindowMenu(view, commands);
   useWindowSize(view);
   useFileDepth(session, view, depth);
   useOpenAt(doc, view, openAt, commands.addPages);
