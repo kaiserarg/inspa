@@ -4,13 +4,14 @@
 // what adding a well-known library would do. Nothing here installs anything.
 import type { ChildProcess } from "node:child_process";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { fakeHold, type FakeHold } from "./fake-hold";
 import { designDir, killTree, libraryUrl, makeDemoCopy, removeDir, seedWorkspace, startInspa } from "./helpers";
 
 let app = "";
+let registry = "";
 let inspa: ChildProcess | undefined;
 let baseUrl = "";
 let hold: FakeHold | undefined;
@@ -33,13 +34,30 @@ test.beforeAll(async () => {
   });
   hold = fakeHold(app);
   hold.release();
-  const started = await startInspa(app, hold.env);
+  // A registry that is a file of answers: nothing is asked over the network.
+  registry = join(designDir(app), "..", `${basename(app)}.registry.json`);
+  const parts = "https://parts.example";
+  const shine = {
+    name: "shine",
+    title: "Shine",
+    type: "registry:ui",
+    files: [{ path: "shine.tsx", type: "registry:ui", content: "export const Shine = () => null;\n" }],
+  };
+  writeFileSync(
+    registry,
+    JSON.stringify({
+      [`${parts}/r/registry.json`]: { name: "parts", homepage: parts, items: [shine, { name: "glow", type: "registry:ui" }] },
+      [`${parts}/r/shine.json`]: shine,
+    }),
+  );
+  const started = await startInspa(app, { ...hold.env, INSPA_REGISTRY_STAND_IN: registry });
   inspa = started.child;
   baseUrl = started.url;
 });
 test.afterAll(async () => {
   if (inspa) await killTree(inspa);
   hold?.remove();
+  if (registry) rmSync(registry, { force: true });
   if (app) await removeDir(app);
 });
 
@@ -214,4 +232,44 @@ test("adding a library says what it does first, and what can't be added says why
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   expect(read("package.json")).not.toContain("mantine");
+});
+
+test("a library added by its link is kept, copies only the part a command names, and can be removed", async ({ page }) => {
+  await open(page);
+  await page.getByTestId("library-new").click();
+  await page.getByRole("menuitem", { name: /Add a library/ }).click();
+  const dialog = page.getByTestId("library-add-dialog");
+  const search = dialog.getByTestId("library-add-search");
+  const said = dialog.getByTestId("library-add-said");
+  const find = async (text: string) => {
+    await search.fill(text);
+    await search.press("Enter");
+  };
+
+  await find("https://example.org");
+  await expect(said).toContainText("isn't a library Inspa can read", { timeout: 30_000 });
+  await expect(said).toContainText("npx shadcn add");
+
+  await find("https://parts.example");
+  await expect(dialog.getByTestId("library-add-facts")).toHaveText("2 components", { timeout: 30_000 });
+  await expect(dialog).toContainText("Copies no component into your project yet");
+  await expect(dialog.getByRole("link", { name: "parts.example" })).toHaveAttribute("href", "https://parts.example");
+  await dialog.getByRole("button", { name: "Add parts" }).click();
+  await expect(said).toContainText("is in your project", { timeout: 30_000 });
+  expect(JSON.parse(read("inspa/library.json")).registries["@parts"].url).toBe("https://parts.example/r/{name}.json");
+  expect(existsSync(join(designDir(app), "src/components/ui/shine.tsx"))).toBe(false);
+
+  await find("pnpm dlx shadcn@latest add @parts/shine");
+  await expect(dialog).toContainText("Copies src/components/ui/shine.tsx", { timeout: 30_000 });
+  await dialog.getByRole("button", { name: "Add Shine" }).click();
+  await expect(said).toContainText("Shine is in your project", { timeout: 30_000 });
+  expect(read("src/components/ui/shine.tsx")).toContain("Shine");
+
+  await search.fill("");
+  await dialog.getByTestId("library-linked-@parts").click();
+  await dialog.getByRole("button", { name: "Remove" }).click();
+  await expect(said).toContainText("Components you copied stay", { timeout: 30_000 });
+  await expect(dialog.getByTestId("library-linked-@parts")).toHaveCount(0);
+  expect(read("inspa/library.json")).not.toContain("registries");
+  expect(read("src/components/ui/shine.tsx")).toContain("Shine");
 });

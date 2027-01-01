@@ -13,15 +13,20 @@
  *   POST /api/library/add-parts { names }     → { message }: more of shadcn/ui's parts
  *   GET  /api/library/plan-from?link=…&name=… → { plan, … }: what adding a part of somebody else's library takes (library-add-from.ts)
  *   POST /api/library/add-from { plan }       → { message }: adds exactly that
+ *   GET  /api/library/link?q=…                → { found }: a library by its address, name or command (library-link.ts)
+ *   POST /api/library/add-link { link }       → { message }: keeps that library, and copies the part it named
+ *   POST /api/library/remove-link { name }    → { message }: forgets it; copied parts stay
  *   POST /api/library/new-screens { id|null } → { ok }
  *
  * Every write is one step in History, undone like any other. Writes answer 409 while another edit runs.
  */
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import {
   ExtractComponentError,
   findRepeats,
+  keepRegistry,
   LIBRARY_FILE,
   libraryById,
   libraryGroups,
@@ -29,6 +34,7 @@ import {
   libraryStatuses,
   makeRepeat,
   readLibrarySettings,
+  removeRegistry,
   repeatAt,
   resolveInsideRoot,
   styleUses,
@@ -41,13 +47,21 @@ import { parseRoute } from "./edit-routes/request.js";
 import { readJsonBody, sendJson } from "./http.js";
 import { addLibrary, addParts, addPlan, LibraryAddError } from "./library-add.js";
 import { addFrom, type AddFromOptions, SeenPlans } from "./library-add-from.js";
+import { type FoundRegistry, linkPlan, lookUpLink } from "./library-link.js";
 import { findPackage, PackageLookupError } from "./library-package.js";
 import { createLibraryPreview } from "./library-preview.js";
 import { RegistryError } from "./registry.js";
+import { standInRegistry } from "./registry-stand-in.js";
 import { readTokens } from "./routes/tokens.js";
 import { failure } from "./scope-refusal.js";
 
 const PREFIX = "/api/library";
+/**
+ * The newest looked-up libraries, by a random id: only what was shown can be added. Not one list per folder, for the
+ * reason the plans aren't (library-add-from.ts).
+ */
+const links = new Map<string, FoundRegistry>();
+const KEPT_LINKS = 10;
 
 class Refused extends Error {}
 
@@ -57,7 +71,8 @@ const websiteOfPackage = (name: string) => `https://www.npmjs.com/package/${name
 
 export function createLibraryApi(opts: EditApiOptions, from: AddFromOptions = {}) {
   const { root } = opts;
-  const plans = new SeenPlans(root, from.get);
+  const get0 = from.get ?? standInRegistry();
+  const plans = new SeenPlans(root, get0);
   const preview = createLibraryPreview({ root, devUrl: opts.devUrl ?? opts.shots?.url });
 
   const step = stepRecorder(opts);
@@ -135,6 +150,36 @@ export function createLibraryApi(opts: EditApiOptions, from: AddFromOptions = {}
         return { kind: "manual", message: `Added ${seen.plan.title} from ${seen.site}`, files };
       });
     }
+    if (what === "add-link") {
+      const id = text("link");
+      const found = links.get(id);
+      const gone = () => new Refused("Inspa doesn't have that library any more. Look it up again, then add it.");
+      if (!found) throw gone();
+      if (found.blocked) throw new Refused(found.blocked);
+      const seen = found.part && plans.find(found.part.id);
+      if (found.part && !seen) throw gone();
+      const copies = !!seen && (seen.plan.files.length > 0 || !!seen.plan.styles);
+      const kept = !!found.name && !!settings.registries?.[found.name];
+      if (!copies && (!found.name || kept)) throw new Refused(`${seen?.plan.title ?? found.title} is already in this project.`);
+      return step(res, route, async () => {
+        const files = copies ? await addFrom(root, seen, from.runner) : [];
+        if (found.part) plans.forget(found.part.id);
+        links.delete(id);
+        if (found.name) {
+          const { title, url, site, parts } = found;
+          const entry = { title, ...(url ? { url } : {}), ...(site ? { site } : {}), ...(parts === undefined ? {} : { parts }) };
+          files.push(...keepRegistry(root, found.name, entry));
+        }
+        const what = copies ? `${seen.plan.title} from ${found.title}` : found.title;
+        return { kind: "manual", message: `Added ${what}`, files: [...new Set(files)] };
+      });
+    }
+    if (what === "remove-link") {
+      const name = text("name");
+      const entry = settings.registries?.[name];
+      if (!entry) throw new Refused("That library isn't in this project.");
+      return step(res, route, () => ({ kind: "manual", message: `Removed ${entry.title}`, files: removeRegistry(root, name) }));
+    }
     sendJson(res, 404, { error: "not found" });
   };
 
@@ -179,12 +224,41 @@ export function createLibraryApi(opts: EditApiOptions, from: AddFromOptions = {}
       const { id, plan } = await plans.look(q.get("link") ?? "", q.get("name") ?? undefined);
       return sendJson(res, 200, { ...plan, plan: id });
     }
+    if (what === "link") {
+      const q = new URL(req.url ?? "/", "http://x").searchParams.get("q") ?? "";
+      const found = await lookUpLink(root, q, plans, get0);
+      if (!found) return sendJson(res, 200, { found: null });
+      const id = randomUUID();
+      links.set(id, found);
+      for (const old of links.keys()) if (links.size > KEPT_LINKS) links.delete(old);
+      const plan = found.part?.plan;
+      return sendJson(res, 200, {
+        found: {
+          id,
+          title: found.title,
+          link: found.link,
+          ...(found.name ? { name: found.name } : {}),
+          ...(found.parts === undefined ? {} : { parts: found.parts, more: !!found.more }),
+          ...(plan ? { part: plan.title } : {}),
+          ...(found.blocked ? { blocked: found.blocked } : {}),
+          kept: found.kept,
+          canAdd: !found.blocked && ((!!found.name && !found.kept) || !!plan?.files.length || !!plan?.styles),
+          plan: found.blocked ? [] : linkPlan(root, found),
+        },
+      });
+    }
     if (what === "libraries") {
       const libraries = [
         ...libraryStatuses(root).map((l) => ({ ...l, plan: l.inUse || l.blocked ? [] : addPlan(root, libraryById(l.id)!) })),
         ...(readLibrarySettings(root).added ?? []).map((name) => ({ id: name, name, packages: [name], docs: websiteOfPackage(name), inUse: true, plan: [] })),
       ];
-      return sendJson(res, 200, { libraries, newScreens: readLibrarySettings(root).newScreens ?? null });
+      const linked = Object.entries(readLibrarySettings(root).registries ?? {}).map(([name, r]) => ({
+        name,
+        title: r.title,
+        ...(r.site ? { link: r.site } : r.url ? { link: new URL(r.url.replaceAll("{name}", "x").replaceAll("{style}", "x")).origin } : {}),
+        ...(r.parts === undefined ? {} : { parts: r.parts }),
+      }));
+      return sendJson(res, 200, { libraries, linked, newScreens: readLibrarySettings(root).newScreens ?? null });
     }
     sendJson(res, 404, { error: "not found" });
   };
