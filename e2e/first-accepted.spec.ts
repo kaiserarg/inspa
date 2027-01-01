@@ -157,7 +157,8 @@ for (const s of STACKS) {
       // Read outside the timed window: whether the machine is fit to judge a phase on (#1601).
       const machine: MachineReading[] = [await readMachine()];
       const t0 = Date.now();
-      launcher = await startLauncher(runtime ? { runtime } : {});
+      const checkTiming = info.outputPath("check-timing.jsonl");
+      launcher = await startLauncher({ ...(runtime ? { runtime } : {}), env: { INSPA_CHECK_TIMING: checkTiming } });
       at.launch = Date.now();
 
       await page.setViewportSize({ width: 1440, height: 900 });
@@ -301,6 +302,15 @@ for (const s of STACKS) {
         `total     ${String(total).padStart(6)}   ${String(TOTAL_MS).padStart(6)}`,
       ].join("\n");
       console.log(`\nInstall to first accepted change (#1530), ${s.key} (${s.fixture}):\n${table}\n`);
+      // Where the check render's time went (ms from the prompt); a notice, so a CI run shows it without its artifact.
+      const steps = existsSync(checkTiming)
+        ? readFileSync(checkTiming, "utf8")
+            .trim()
+            .split("\n")
+            .map((l) => JSON.parse(l) as { step: string; at: number; ms: number; note?: string })
+            .map((c) => `${c.step} +${c.at - at.prompt!}${c.ms ? ` ${c.ms}` : ""}${c.note ? ` (${c.note})` : ""}`)
+        : [];
+      console.log(`::notice title=check render ${s.key}::landed ${ms.landed}; ${steps.join("; ")}`);
       await info.attach(`first-accepted-${s.key}.txt`, { body: table, contentType: "text/plain" });
       info.annotations.push({ type: "timing", description: `${s.key} ${JSON.stringify({ ...ms, total })}` });
 
