@@ -97,14 +97,42 @@ export interface FoundPackage {
   plan: string[];
 }
 
+/** A library that a link, name or command leads to (`shadcn`'s registry format). */
+export interface FoundLink {
+  /** For `addLink`. */
+  id: string;
+  title: string;
+  link: string;
+  /** The short name it is kept under; none for shadcn/ui. */
+  name?: string;
+  parts?: number;
+  more?: boolean;
+  /** The one component the text names, which Add copies. */
+  part?: string;
+  blocked?: string;
+  kept: boolean;
+  canAdd: boolean;
+  plan: string[];
+}
+
+/** A library added by its link. */
+export interface LinkedLibrary {
+  name: string;
+  title: string;
+  link?: string;
+  parts?: number;
+}
+
 export interface LibraryApi {
   load: () => Promise<LibraryData>;
   /** All of them, or with `at` the piece written there and the others like it. */
   repeats: (at?: string) => Promise<Repeat[]>;
   /** The file a part is written in. */
   code: (id: string) => Promise<string>;
-  libraries: () => Promise<{ libraries: KnownLibrary[]; newScreens: string | null }>;
+  libraries: () => Promise<{ libraries: KnownLibrary[]; linked?: LinkedLibrary[]; newScreens: string | null }>;
   findPackage: (input: string) => Promise<FoundPackage>;
+  /** Null when the text is a package name, which `findPackage` takes. */
+  findLink: (input: string) => Promise<FoundLink | null>;
 }
 
 export interface LibraryEdits {
@@ -118,6 +146,8 @@ export interface LibraryEdits {
   notComponent: (id: string) => Promise<void>;
   setNote: (id: string, text: string) => Promise<void>;
   add: (id: string) => Promise<{ message: string }>;
+  addLink: (id: string) => Promise<{ message: string }>;
+  removeLink: (name: string) => Promise<{ message: string }>;
   /** Copies more of shadcn/ui's parts into the project, by their names there. */
   addParts: (names: string[]) => Promise<{ message: string }>;
   /** The library new screens are made with; null is the project's own. */

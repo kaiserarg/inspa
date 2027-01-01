@@ -258,7 +258,7 @@ export function registryLink(link: string): { template: string; part?: string } 
 }
 
 const DEFAULT_STYLE = "new-york-v4";
-const SHADCN = "https://ui.shadcn.com/r/styles/{style}/{name}.json";
+export const SHADCN = "https://ui.shadcn.com/r/styles/{style}/{name}.json";
 /** Where registries sign up with a short name (`@magicui`). */
 const DIRECTORY = "https://ui.shadcn.com/r/registries.json";
 const addressOf = (template: string, name: string, style: string) => template.replaceAll("{style}", style).replaceAll("{name}", encodeURIComponent(name));
