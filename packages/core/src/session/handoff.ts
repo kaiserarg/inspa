@@ -236,18 +236,20 @@ export interface SessionHandoffResult extends HandoffResult {
   decisions: Decision[];
 }
 
-/** `InvoiceTable · src/InvoiceTable.tsx:42` (or just the location / component). */
-export function stepElement(cp: Pick<Checkpoint, "component" | "src">): string | undefined {
-  if (cp.component && cp.src) return `${cp.component} · ${cp.src}`;
-  return cp.src ?? cp.component ?? undefined;
-}
+/** A `src` without the mark Inspa finds the element by (`…:15:5#<hex>.<hex>`, a selection token). */
+const place = (src: string) => src.replace(/(:\d+)#[\w.]+$/, "$1");
 
-/** An element's place without the mark Inspa finds it by (`…:15:5#80ecc`). */
-const place = (element: string) => element.replace(/#\w+$/, "");
+/** `InvoiceTable · src/InvoiceTable.tsx:42` (or just the location / component). None when nothing was picked. */
+export function stepElement(cp: Pick<Checkpoint, "component" | "src" | "unpicked">): string | undefined {
+  if (cp.unpicked) return undefined;
+  const src = cp.src && place(cp.src);
+  if (cp.component && src) return `${cp.component} · ${src}`;
+  return src || cp.component || undefined;
+}
 
 /** The steps as a commit message lists them. */
 function stepList(steps: readonly SessionStep[]): string {
-  return steps.map((s, i) => `${i + 1}. ${s.text}${s.element ? ` (${place(s.element)})` : ""}`).join("\n");
+  return steps.map((s, i) => `${i + 1}. ${s.text}${s.element ? ` (${s.element})` : ""}`).join("\n");
 }
 
 function oneLine(text: string): string {
@@ -276,8 +278,9 @@ function stepText(cp: Checkpoint): string {
   return oneLine(cp.prompt ?? cp.summary ?? "") || `${cp.kind} edit`;
 }
 
-/** CSS selector for elements the Vite plugin stamped with `src` (`file:line` or `file:line:col`). */
-export function srcSelector(src: string): string {
+/** CSS selector for elements the Vite plugin stamped with `src` (`file:line` or `file:line:col`; a token's mark is left out). */
+export function srcSelector(at: string): string {
+  const src = place(at);
   const esc = (v: string) => v.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
   return /:\d+:\d+$/.test(src) ? `[data-inspa-src="${esc(src)}"]` : `[data-inspa-src^="${esc(src)}:"]`;
 }
@@ -294,12 +297,12 @@ function prototypeSlug(src: string): string | undefined {
 
 /**
  * A pair per page the steps were made on (the app's address when none names one), plus one per distinct element
- * they touched, on its page. An element of a
+ * they touched, on its page (none for a step nobody picked an element for). An element of a
  * prototype screen (`inspa/drafts/<slug>/A.tsx`, #437, #28) is shot at its prototype route
  * `/__inspa/proto/<slug>` on the after preview only (#915): it isn't on the app's page at
  * `afterUrl`, and the base has no such screen. Each touched prototype also gets a page shot.
  */
-export function sessionShots(steps: Pick<Checkpoint, "component" | "src" | "route">[], beforeUrl: string, afterUrl: string): SessionShot[] {
+export function sessionShots(steps: Pick<Checkpoint, "component" | "src" | "route" | "unpicked">[], beforeUrl: string, afterUrl: string): SessionShot[] {
   const at = (route: string | undefined) => {
     const page = routePath(route) ?? "/";
     return { beforeUrl: new URL(page, beforeUrl).href, afterUrl: new URL(page, afterUrl).href };
@@ -309,13 +312,14 @@ export function sessionShots(steps: Pick<Checkpoint, "component" | "src" | "rout
   const seen = new Set<string>();
   const protos = new Set<string>();
   for (const s of steps) {
-    if (!s.src || seen.has(s.src)) continue;
-    seen.add(s.src);
-    const slug = prototypeSlug(s.src);
+    const src = s.src && place(s.src);
+    if (!src || seen.has(src)) continue;
+    if (!s.unpicked) seen.add(src);
+    const slug = prototypeSlug(src);
     // Any other draft (a component proposal's element) is not on any page of the branch.
-    if (slug === undefined && inDrafts(s.src)) continue;
+    if (slug === undefined && inDrafts(src)) continue;
     if (slug === undefined) {
-      shots.push({ label: stepElement(s)!, ...at(s.route), selector: srcSelector(s.src) });
+      if (!s.unpicked) shots.push({ label: stepElement(s)!, ...at(s.route), selector: srcSelector(src) });
       continue;
     }
     const protoUrl = new URL(`${PROTO_ROUTE}/${encodeURIComponent(slug)}`, afterUrl).href;
@@ -323,7 +327,7 @@ export function sessionShots(steps: Pick<Checkpoint, "component" | "src" | "rout
       protos.add(slug);
       shots.push({ label: `Prototype screen \`${slug}\``, afterUrl: protoUrl });
     }
-    shots.push({ label: stepElement(s)!, afterUrl: protoUrl, selector: srcSelector(s.src) });
+    if (!s.unpicked) shots.push({ label: stepElement(s)!, afterUrl: protoUrl, selector: srcSelector(src) });
   }
   return shots;
 }
@@ -497,7 +501,7 @@ export function sessionPrBody(input: SessionPrBodyInput): string {
       const behaviour = behaviourChangeLine(s);
       if (behaviour) lines.push(`   - ${behaviour}`);
       if (s.kind === "tokens") lines.push("   - **Design-system change:** edits the shared tokens, so it affects every screen that uses them.");
-      if (s.element) lines.push(`   - Element: \`${place(s.element)}\``);
+      if (s.element) lines.push(`   - Element: \`${s.element}\``);
       const check = stepCheckLine(s);
       if (check) lines.push(`   - Check: ${check}`);
       const credit = stepCreditLine(s);

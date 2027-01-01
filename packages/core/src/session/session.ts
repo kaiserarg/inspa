@@ -83,8 +83,10 @@ export interface CheckpointInput {
   kind: CheckpointKind;
   /** The designer's prompt, for `prompt` / `variant` checkpoints (a description of the change for `text`). */
   prompt?: string;
-  /** Source location the edit targeted, e.g. `src/App.tsx:12`. */
+  /** Source location the edit targeted, e.g. `src/App.tsx:12`, maybe with the mark Inspa finds the element by. */
   src?: string;
+  /** Nobody picked an element: `src` is only where Inspa started the run (the app's entry, or a whole screen's page). */
+  unpicked?: true;
   component?: string;
   /** Multi-select (#257, #277): the other elements the same edit ran on, besides `src`. */
   also?: Array<{ src: string; component?: string }>;
