@@ -821,7 +821,7 @@ test.describe("motion on: a toast, the frame menu's exit, the other sheets (2b-v
   test("T-MO-05: a toast (Copy link) arrives on soft, compositor-only, to data-state=open", async ({ page }) => {
     test.setTimeout(180_000);
     // V3-09 took the landed toast away (the run's own line says it), so the toast here is the project menu's Copy link
-    // ("Link copied", or "Couldn't copy the link" where the clipboard is shut); the welcome toast is left out.
+    // ("Link copied", or "Couldn't copy the link" where the clipboard is shut).
     await open(page);
     await page.getByTestId("editor-project").click();
     const sampling = sampleOpening(page, '[data-testid="editor-toast"]', { timeout: 60_000, text: "link" });
@@ -1003,8 +1003,10 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     test("M4: a toast leaves on the fade when its time is up (closing, inert, its own test id), then goes", async ({ page }) => {
       test.setTimeout(60_000);
       await open(page);
-      // The first-run welcome toast (C01) stays 5 s, then its timer drops it.
-      const toast = page.getByTestId("editor-toast").filter({ hasText: "Welcome to inspa" });
+      // The project menu's Copy link says a toast that stays a few seconds, then its timer drops it.
+      await page.getByTestId("editor-project").click();
+      await page.getByTestId("project-menu-copy").click();
+      const toast = page.getByTestId("editor-toast").filter({ hasText: "link" });
       await expect(toast).toHaveAttribute("data-state", "open");
       const span = await exitSpan(
         page,

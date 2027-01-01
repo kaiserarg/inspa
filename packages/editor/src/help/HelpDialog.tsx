@@ -19,6 +19,8 @@ export interface HelpDialogProps {
   /** What an app that stopped printed: goes with the report unless the person takes it out. */
   printed?: string;
   onShortcuts?: () => void;
+  /** In the editor only: brings the first-run hints back. */
+  onShowHints?: () => void;
 }
 
 export function HelpDialog({ report = false, ...props }: HelpDialogProps) {
@@ -41,7 +43,7 @@ function Head({ title, onClose }: { title: string; onClose: () => void }) {
   );
 }
 
-function Topics({ onClose, onShortcuts, onReport }: HelpDialogProps & { onReport: () => void }) {
+function Topics({ onClose, onShortcuts, onShowHints, onReport }: HelpDialogProps & { onReport: () => void }) {
   return (
     <Dialog key="help" label="Help" top={92} width={640} onClose={onClose} testId="help">
       <Head title="Help" onClose={onClose} />
@@ -62,6 +64,11 @@ function Topics({ onClose, onShortcuts, onReport }: HelpDialogProps & { onReport
         {onShortcuts ? (
           <button type="button" className="st-btn" onClick={onShortcuts}>
             Keyboard shortcuts
+          </button>
+        ) : null}
+        {onShowHints ? (
+          <button type="button" className="st-btn" data-testid="help-hints" onClick={onShowHints}>
+            Show the hints again
           </button>
         ) : null}
         <span className="grow" />

@@ -22,7 +22,7 @@ import { Inspector } from "./inspector/Inspector.js";
 import { InspectorProvider } from "./inspector/InspectorProvider.js";
 import { type OverlayCommands, OverlayCommandsContext } from "./overlay/commands.js";
 import { useEditorKeys } from "./keys.js";
-import { useFirstRun, useShellCommands } from "./shellCommands.js";
+import { useShellCommands } from "./shellCommands.js";
 import { useWindowSize } from "./windowSize.js";
 import { LibraryStage } from "./system/LibraryStage.js";
 import { Rail } from "./panels/Rail.js";
@@ -145,7 +145,6 @@ export function Editor({
   useEditorKeys(view, session, commands);
   useShellCommands(view, session, commands);
   useWindowSize(view);
-  useFirstRun();
   useFileDepth(session, view, depth);
   useOpenAt(doc, view, openAt, commands.addPages);
   useEffect(() => watchOsThemeCrossfade(), []);

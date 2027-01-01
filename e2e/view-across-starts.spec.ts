@@ -1,5 +1,5 @@
 // Playwright project `view-across-starts` (derived from this file, see e2e/projects.mjs): every start has another port,
-// so another localStorage. The zoom, a moved page and the welcome are as they were left all the same.
+// so another localStorage. The zoom, a moved page and a closed hint are as they were left all the same.
 import type { ChildProcess } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -33,11 +33,12 @@ async function start(page: Page): Promise<string> {
 const pages = (page: Page) =>
   page.locator("[data-frame]").evaluateAll((els) => els.map((el) => `${(el as HTMLElement).style.left} ${(el as HTMLElement).style.top}`));
 
-test("the zoom, a moved page and the welcome are as they were left", async ({ page }) => {
+test("the zoom, a moved page and a closed hint are as they were left", async ({ page }) => {
   test.setTimeout(200_000);
   const first = await start(page);
-  const welcome = page.getByText("Welcome to Inspa.");
-  await expect(welcome).toBeVisible();
+  const hint = page.getByTestId("editor-hint-edit");
+  await hint.getByRole("button", { name: "Close this hint" }).click();
+  await expect(hint).toHaveCount(0);
   const before = await pages(page);
   const head = (await page.getByTestId("editor-frame-header").first().boundingBox())!;
   await page.mouse.move(head.x + 20, head.y + 11);
@@ -65,5 +66,5 @@ test("the zoom, a moved page and the welcome are as they were left", async ({ pa
   expect(second).not.toBe(first);
   await expect(pct).toHaveText("100%");
   expect(await pages(page)).toEqual(moved);
-  await expect(welcome).toBeHidden();
+  await expect(hint).toHaveCount(0);
 });
