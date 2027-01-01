@@ -128,6 +128,8 @@ interface FieldSpec {
   group?: string;
   /** What its number is of: "%", "°". */
   unit?: string;
+  /** It holds only a number: words can't be typed into it. */
+  numeric?: true;
   /** How far ↑ and ↓ go where there are no tokens. */
   step?: number;
   /** About where this one is, so Copy style leaves it. */
@@ -632,6 +634,8 @@ export function DesignSections({
           tokens={list}
           testId={`editor-field-${spec.id}`}
           {...(spec.step ? { step: spec.step } : {})}
+          unit={spec.unit ?? (spec.numeric ? "" : undefined)}
+          about={els.map((e) => `${e.src} ${e.sites?.join(" ") ?? ""}`).join()}
           {...(spec.id === "shadow"
             ? { note: null }
             : spec.unit
@@ -771,6 +775,7 @@ export function DesignSections({
   ): FieldSpec =>
     prop(id, label, name, css, "raw", NO_TOKENS, {
       read: (s) => ({ raw: `${show(s)}px` }),
+      numeric: true,
       change: (v, s) => raw(css, say(numberIn(v) ?? show(s), s), s[css]),
       ...(unit ? { unit } : {}),
     });

@@ -2,6 +2,7 @@
  * The Motion section's pure parts: its choices in the words a designer reads, the patch each one sends to
  * `POST /api/motion`, and how Your edits names it.
  */
+import { readSum, WRONG } from "./sums.js";
 import type { HoverPreset, MotionAnim, MotionAnimPatch, MotionInfo, MotionPatch, MotionPreset, MotionTransition } from "./commands.js";
 
 export interface Choice<T extends string = string> {
@@ -116,9 +117,11 @@ export function clearPatch(info: MotionInfo): MotionPatch {
 }
 
 /** Milliseconds from what was typed ("200", "200ms", "0.2s"); null when it isn't a time. */
-export function parseMs(text: string): number | null {
+export function parseMs(text: string, now = 0): number | null {
   const m = /^\s*(\d*\.?\d+)\s*(ms|s)?\s*$/.exec(text);
-  if (!m) return null;
-  const n = Number(m[1]) * (m[2] === "s" ? 1000 : 1);
-  return Number.isFinite(n) && n <= 60_000 ? Math.round(n) : null;
+  // A sum (`200+50`, `*2` of the time there) is in ms; `1s+200ms` counts the seconds as such.
+  const sum = m ? null : readSum(text.replace(/(\d*\.?\d+)\s*s(?![a-z])/gi, "($1*1000)").replace(/ms/gi, ""), String(now));
+  if (!m && (!sum || sum === WRONG || sum.unit)) return null;
+  const n = m ? Number(m[1]) * (m[2] === "s" ? 1000 : 1) : (sum as { n: number }).n;
+  return Number.isFinite(n) && n >= 0 && n <= 60_000 ? Math.round(n) : null;
 }

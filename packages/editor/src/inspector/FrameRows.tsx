@@ -3,6 +3,7 @@
  * frame facts and written through FrameCommands (the same commands the header chips call). A row whose command the host
  * leaves out is disabled.
  */
+import { useEffect, useState } from "react";
 import { SHOW_LINKS } from "../alpha.js";
 import type { Frame } from "../doc.js";
 import { useAppViewports, useFrameCommands, useFrameFacts, useHasThemes } from "../frames/facts.js";
@@ -10,6 +11,8 @@ import { resizeTo } from "../frames/resizeTo.js";
 import { currentRow, sizeChipLine, sizeRows, THEMES, themeLabel } from "../frames/sizes.js";
 import { COMING_SOON } from "../frames/commands.js";
 import { useDoc, useView, useViewApi } from "../stores.js";
+import "./field.css";
+import { parseTyped } from "./fieldModel.js";
 
 function Row({ label, children, id }: { label: string; children: React.ReactNode; id: string }) {
   return (
@@ -77,23 +80,7 @@ export function FrameRows({ frame }: { frame: Frame }) {
           </select>
         </Row>
       )}
-      <Row label="Height" id="height">
-        <input
-          key={frame.h}
-          className="val"
-          type="number"
-          aria-label="Height in px"
-          min={120}
-          defaultValue={Math.round(frame.h)}
-          disabled={!commands.resize}
-          onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-          onBlur={(e) => {
-            const h = Math.round(Number(e.target.value));
-            if (h >= 120 && h !== Math.round(frame.h)) commands.resize?.(frame.id, frame.w, h);
-          }}
-        />
-        <span className="u">px</span>
-      </Row>
+      <HeightRow key={frame.id} height={Math.round(frame.h)} resize={commands.resize && ((h) => commands.resize?.(frame.id, frame.w, h))} />
       {SHOW_LINKS && out.length > 0 && (
         <div className="v-sec" data-testid="editor-inspector-frame-links">
           <span className="v-sh">
@@ -106,6 +93,63 @@ export function FrameRows({ frame }: { frame: Frame }) {
             </button>
           ))}
         </div>
+      )}
+    </div>
+  );
+}
+
+/** The frame's height: ↵ or leaving it resizes. A sum works too (`+200`, `800*2`). */
+function HeightRow({ height, resize }: { height: number; resize: ((h: number) => void) | undefined }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const [wrong, setWrong] = useState<string | null>(null);
+  const back = () => {
+    setDraft(null);
+    setWrong(null);
+  };
+  useEffect(back, [height]);
+  const commit = () => {
+    if (!draft?.trim()) return back();
+    const typed = parseTyped(draft, [], { raw: `${height}px` }, "px");
+    if (!typed || typeof typed !== "object" || !("raw" in typed)) return setWrong("Can't read that as a height.");
+    const h = Math.round(parseFloat(typed.raw));
+    if (!(h >= 120)) return setWrong("A screen is at least 120 px high.");
+    back();
+    if (h !== height) resize?.(h);
+  };
+  return (
+    <div className="ed-f-wrap">
+      <Row label="Height" id="height">
+        <input
+          className="val"
+          inputMode="decimal"
+          aria-label="Height in px"
+          aria-invalid={wrong ? true : undefined}
+          value={draft ?? String(height)}
+          disabled={!resize}
+          spellCheck={false}
+          onChange={(e) => {
+            setDraft(e.target.value);
+            setWrong(null);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.currentTarget.blur();
+            else if (e.key === "Escape" && draft !== null) {
+              e.preventDefault();
+              e.stopPropagation();
+              back();
+            } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+              e.preventDefault();
+              setDraft(String((parseFloat(draft ?? "") || height) + (e.key === "ArrowUp" ? 1 : -1) * (e.shiftKey ? 10 : 1)));
+            }
+          }}
+          onBlur={commit}
+        />
+        <span className="u">px</span>
+      </Row>
+      {wrong && (
+        <p className="ed-f-note" role="status" data-testid="editor-inspector-height-wrong">
+          {wrong}
+        </p>
       )}
     </div>
   );

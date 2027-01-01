@@ -5,6 +5,7 @@
  * Every change is one step in Your edits and one undo (`POST /api/motion`, through the host's `writeMotion`). Replay
  * writes nothing: it plays the motion again on the page.
  */
+import "./field.css";
 import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Frame } from "../doc.js";
 import { OverlayContext, useOverlay, type ElementRef } from "../overlay/selection.js";
@@ -47,13 +48,21 @@ const lessMotion = () => typeof matchMedia === "function" && matchMedia("(prefer
 /** A time in ms: Enter or leaving it saves, Esc puts it back. */
 function Time({ label, name, value, testId, onCommit }: { label: string; name: string; value: number; testId: string; onCommit: (ms: number) => void }) {
   const [draft, setDraft] = useState<string | null>(null);
-  const commit = () => {
-    const ms = draft === null ? null : parseMs(draft);
+  // Typed and not a time: it stays, marked.
+  const [wrong, setWrong] = useState(false);
+  const back = () => {
     setDraft(null);
+    setWrong(false);
+  };
+  useEffect(back, [value, name]);
+  const commit = () => {
+    const ms = draft === null ? null : parseMs(draft, value);
+    if (ms === null && draft?.trim()) return setWrong(true);
+    back();
     if (ms !== null && ms !== value) onCommit(ms);
   };
-  return (
-    <label className="v-f">
+  const field = (
+    <label className="v-f" data-wrong={wrong ? "" : undefined}>
       <span className="k">{label}</span>
       <input
         className="val"
@@ -61,7 +70,11 @@ function Time({ label, name, value, testId, onCommit }: { label: string; name: s
         data-testid={testId}
         value={draft ?? String(value)}
         spellCheck={false}
-        onChange={(e) => setDraft(e.target.value)}
+        aria-invalid={wrong ? true : undefined}
+        onChange={(e) => {
+          setDraft(e.target.value);
+          setWrong(false);
+        }}
         onBlur={commit}
         onKeyDown={(e) => {
           if (e.key === "Enter") {
@@ -71,12 +84,22 @@ function Time({ label, name, value, testId, onCommit }: { label: string; name: s
           } else if (e.key === "Escape" && draft !== null) {
             e.preventDefault();
             e.stopPropagation();
-            setDraft(null);
+            back();
           }
         }}
       />
       <span className="u">ms</span>
     </label>
+  );
+  return (
+    <div className="ed-f-wrap">
+      {field}
+      {wrong && (
+        <p className="ed-f-note" role="status">
+          Can't read that as a time.
+        </p>
+      )}
+    </div>
   );
 }
 
