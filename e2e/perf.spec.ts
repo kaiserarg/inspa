@@ -50,6 +50,8 @@ const config = JSON.parse(readFileSync(join(product, "e2e", "perf-budgets.json")
 const { warmup: WARMUP, samples: SAMPLES } = config;
 /** `frame40x8` (#126, #416): the canvas holds this many frames of the demo while it pans and zooms. */
 const MANY_SCREENS = 40;
+/** The budget rows of the canvas and daemon test; every other row of perf-budgets.json is the editor test's. */
+const CANVAS_AND_DAEMON = ["frame40x8", "longTask40x8", "daemonStart", "devToCanvas"];
 /** `devToCanvas` (#126): each sample is a whole start of `inspa`, so there are few of them and their median is judged. */
 const DEV_WARMUP = 1;
 const DEV_STARTS = 5;
@@ -656,11 +658,8 @@ async function centre(l: Locator) {
   return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
 }
 
-test("the editor, the daemon and the edit loop stay within the speed budgets", async ({ browser, page }) => {
-  // Up to `rounds` rounds of every metric.
-  test.setTimeout(420_000 * rules.rounds);
-  await page.setViewportSize({ width: 1440, height: 900 });
-  const results: Result[] = [];
+/** The reader of one test's budget rows: each call measures one and adds it to `results`. */
+function budgetReader(results: Result[]) {
   /**
    * Measure the budget `key`: rounds of `sample`, each one's p95 (or `stat`: devToCanvas has too few samples for a
    * p95 and takes their median); the median of the rounds is judged.
@@ -698,6 +697,15 @@ test("the editor, the daemon and the edit loop stay within the speed budgets", a
       ),
     );
   };
+  return metric;
+}
+
+test("the editor, the daemon and the edit loop stay within the speed budgets", async ({ browser, page }) => {
+  // Up to `rounds` rounds of every metric.
+  test.setTimeout(420_000 * rules.rounds);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const results: Result[] = [];
+  const metric = budgetReader(results);
 
   // SY-6's rows on the editor (#416; master doc › E14-System › SY-6, E03-Canvas › Done when): the hover outline (ms and
   // frames), any click to a visible change and the longest task during hover and drag. On this file's `inspa` and demo
@@ -1290,6 +1298,21 @@ test("the editor, the daemon and the edit loop stay within the speed budgets", a
     });
   }
 
+  // Every budget of this test was measured: a metric that is in the file and in neither test's run is a hole. The cold
+  // rows run only where INSPA_PERF_COLD is set (main-e2e), so a PR-tier run doesn't expect them (#1490).
+  const cold = new Set(["firstFrameCold", "whiteBoxCold"]);
+  const expected = Object.keys(config.budgets).filter((k) => !CANVAS_AND_DAEMON.includes(k) && (process.env.INSPA_PERF_COLD || !cold.has(k)));
+  expect(results.map((r) => r.key).sort()).toEqual(expected.sort());
+  await conclude("perf budgets (#742):", results, test.info());
+});
+
+// The rows that start their own demo copy and `inspa`, so they read nothing the test above leaves behind: a test of
+// their own, which ci.yml's `perf` runs on a second runner (by this title) to keep a landing's check short.
+test("the canvas of 40 frames and the daemon's start stay within the speed budgets", async ({ browser }) => {
+  test.setTimeout(420_000 * rules.rounds);
+  const results: Result[] = [];
+  const metric = budgetReader(results);
+
   // Pan and zoom with 40 frames, 8 live, at 60 fps, and no task over 50 ms during a camera move (#416, master doc ›
   // E14-System › SY-6; E03-Canvas › Done when, both bullets of its first column): the new editor, whose
   // level of detail (SH-3) keeps at most 8 frames live, on its own `inspa` and copy of the demo seeded with the same 40
@@ -1461,12 +1484,8 @@ test("the editor, the daemon and the edit loop stay within the speed budgets", a
     }
   });
 
-  // Every budget in the file was measured: a metric that is in the file and not in the run is a hole. The cold rows run
-  // only where INSPA_PERF_COLD is set (main-e2e), so a PR-tier run doesn't expect them (#1490).
-  const cold = new Set(["firstFrameCold", "whiteBoxCold"]);
-  const expected = Object.keys(config.budgets).filter((k) => process.env.INSPA_PERF_COLD || !cold.has(k));
-  expect(results.map((r) => r.key).sort()).toEqual(expected.sort());
-  await conclude("perf budgets (#742):", results, test.info());
+  expect(results.map((r) => r.key).sort()).toEqual([...CANVAS_AND_DAEMON].sort());
+  await conclude("perf budgets, canvas and daemon (#742):", results, test.info());
 });
 
 /** T-MO-08's budget (master doc › V3-01 Motion › Tests): no main-thread task over 50 ms. */

@@ -1,4 +1,5 @@
 // ci.yml's `plan` job outputs (#1687): the same selection as each shard's and perf's own plan before, as job outputs.
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { CI_SHARDS, ciPlan, perfPlan } from "./affected.mjs";
 import { ciJobPlan, ciJobPlanOutput, shardMatrix } from "./ci-plan.mjs";
@@ -63,5 +64,39 @@ describe("ciJobPlanOutput", () => {
   it("writes one line per key, so $GITHUB_OUTPUT reads each", () => {
     const lines = ciJobPlanOutput(ciJobPlan(["packages/ui/src/App.tsx"])).split("\n");
     expect(lines.map((l) => l.slice(0, l.indexOf("=")))).toEqual(["all", "shards", "projects", "summary", "matrix", "perf", "perf_summary"]);
+  });
+});
+
+// A landing waits for all of ci.yml, so its two long jobs are split over runners. Nothing may fall between the parts.
+describe("ci.yml's split jobs", () => {
+  const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8").replaceAll("\r\n", "\n");
+  const yml = read("../.github/workflows/ci.yml");
+  const job = (name) => new RegExp(`^ {2}${name}:\\n(?:(?: {4,}.*| {2,}#.*|)\\n)*`, "m").exec(yml)?.[0] ?? "";
+
+  it("runs every perf test in one of its two parts", () => {
+    const part = job("perf-part");
+    // One part takes the tests that match, the other all the rest.
+    expect([...part.matchAll(/^ {12}grep: (.*)$/gm)].map((m) => m[1]).sort()).toEqual(["--grep", "--grep-invert"]);
+    expect(part).toContain('npx playwright test --project perf ${{ matrix.grep }} "$PERF_SECOND"');
+    const second = new RegExp(/PERF_SECOND: "(.*)"/.exec(part)[1]);
+    const titles = [...read("./perf.spec.ts").matchAll(/^test\("(.*)",/gm)].map((m) => m[1]);
+    // Neither part is empty, and the long budgets test has its runner to itself.
+    expect(titles.filter((t) => !second.test(t))).toEqual(["the editor, the daemon and the edit loop stay within the speed budgets"]);
+    expect(titles.filter((t) => second.test(t)).length).toBeGreaterThan(1);
+  });
+
+  it("has one `perf` job that fails unless every part passed", () => {
+    const perf = job("perf");
+    expect(perf).toContain("needs: [plan, perf-part]");
+    expect(perf).toContain("PARTS: ${{ needs.perf-part.result }}");
+    expect(perf).toContain('run: test "$PARTS" = success');
+    expect(perf).not.toContain("continue-on-error");
+  });
+
+  it("runs every shard of the unit tests", () => {
+    const unit = job("unit");
+    const shards = /shard: \[([\d, ]+)\]/.exec(unit)[1].split(",").map(Number);
+    expect(shards).toEqual(shards.map((_, i) => i + 1));
+    expect(unit).toContain(`node e2e/affected.mjs --vitest --shard=\${{ matrix.shard }}/${shards.length}`);
   });
 });
