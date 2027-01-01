@@ -26,6 +26,7 @@ import type { DeleteCommands } from "./deletes/deletes.js";
 import type { PrototypeCommands } from "./drafts/prototypes.js";
 import type { ReviewCommands } from "./panels/review-store.js";
 import type { StepShotsView } from "./history/turns.js";
+import type { WindowMenu } from "./windowMenu.js";
 
 /**
  * What the editor asks the host to do. The editor holds no project state, so every change goes out as a command;
@@ -48,6 +49,8 @@ export interface EditorCommands {
   quit?: () => void;
   /** In the desktop app: is there a newer Inspa? Its window says. */
   updates?: () => void;
+  /** In the Mac app: its menu bar (windowMenu.ts). */
+  windowMenu?: WindowMenu;
   /**
    * The project popover (SH-9): switch to a recent project, open a folder. A folder dropped on the window (E12 SF-8)
    * passes what the drop knows: its name, and its path when the host's File carries one; with no path the host asks.

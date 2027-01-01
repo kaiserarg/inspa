@@ -6,6 +6,7 @@
  * the project's server keeps a design open for each tab. An editor that is not in a tab (opened alone in a browser)
  * has no {@link tabLink}, and goes to other designs and to Home in its own page.
  */
+import type { MenuAsk, MenuCan } from "@inspa/editor";
 import { TAB_HEADER } from "@inspa/protocol";
 import type { Appearance } from "../kit/appearance.js";
 
@@ -41,12 +42,16 @@ export type FromTab =
   | { type: "inspa:tab-size"; size: number }
   /** Is there a newer Inspa? The window's dialog says. */
   | { type: "inspa:tab-updates" }
+  /** In the Mac app: what of the menu bar can be used here. */
+  | { type: "inspa:tab-menu"; can: MenuCan }
   | { type: "inspa:tab-notify"; title: string; body: string; tag: string }
   /** A folder is wanted from the computer's own dialog, which only the window reaches. */
   | { type: "inspa:tab-pick-folder"; title: string };
 
 export type ToTab =
   | { type: "inspa:window-close" }
+  /** An item of the Mac app's menu bar was chosen. */
+  | { type: "inspa:window-menu"; ask: MenuAsk }
   /** The theme was changed in another tab. */
   | { type: "inspa:window-theme"; theme: Appearance }
   | { type: "inspa:window-size"; size: number }
