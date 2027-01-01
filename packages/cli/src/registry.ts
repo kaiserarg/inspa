@@ -501,6 +501,12 @@ export function filesInTheWay(root: string, files: readonly string[]): string[] 
   return files.flatMap((f) => project.existing(f) ?? []);
 }
 
+/** Whether the project has a part of this name already, in any folder a part goes to. */
+export function hasParts(root: string): (name: string) => boolean {
+  const project = new Project(root);
+  return (name) => (["ui", "components"] as const).some((kind) => !!project.existing(project.place(kind, name)));
+}
+
 interface Source {
   file: PlannedFile;
   /** The address of its part; none for the helper Inspa writes itself. */
