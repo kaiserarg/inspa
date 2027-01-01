@@ -8,6 +8,8 @@
  *
  * - `GET  /api/launcher/devserver?path=`     the view. Without `path`: `{ servers: DevServerView[] }`, every
  *                                            dev server this launcher has been asked to run.
+ *                                            With `&while=starting` the answer is held until the app runs or
+ *                                            stops, for {@link HOLD_MS} at most.
  * - `POST /api/launcher/devserver/start`     start it (no-op when it runs). Answers at once with `starting`;
  *                                            ask the view again for `running` or `crashed`.
  * - `POST /api/launcher/devserver/stop`      stop it and its whole process tree; answers once it is gone.
@@ -266,6 +268,24 @@ function view(launcher: LauncherContext, root: string, entry: Entry | undefined)
   };
 }
 
+/** The longest an ask with `while=starting` is held before it is answered as things are. */
+const HOLD_MS = 10_000;
+
+/** Resolves once the app is no longer starting, or after {@link HOLD_MS}. */
+function startEnded(manager: DevServerManager): Promise<void> {
+  if (manager.status().state !== "starting") return Promise.resolve();
+  return new Promise((resolve) => {
+    const end = () => {
+      clearTimeout(timer);
+      off();
+      resolve();
+    };
+    const timer = setTimeout(end, HOLD_MS);
+    timer.unref();
+    const off = manager.onStatus((status) => status.state !== "starting" && end());
+  });
+}
+
 /** Start the app again, for Fix with AI (fix.ts): why it stopped, or null once it runs. */
 export async function restartApp(launcher: LauncherContext, root: string, signal: AbortSignal): Promise<{ reason: string; log: string } | null> {
   const entry = await withToolchain(launcher, root);
@@ -298,7 +318,7 @@ export const routes: LauncherRoute[] = [
   {
     method: "GET",
     path: BASE,
-    handle({ url, launcher }) {
+    async handle({ url, launcher }) {
       const entries = entriesOf(launcher);
       const asked = url.searchParams.get("path");
       if (asked === null) return { body: { servers: [...entries.values()].filter((e) => !e.leaving).map((e) => view(launcher, e.root, e)) } };
@@ -308,6 +328,9 @@ export const routes: LauncherRoute[] = [
       if (isStaticProject(root)) throw new OpenError(409, "This HTML/CSS project needs no dev server: Inspa serves its files itself.");
       // Nor does a workspace target with no script of its own (Nx): its session knows how to start it, or says why not.
       if (!entries.has(root) && !detectProject(root, nodeDetectFs).devScript) throw new OpenError(409, "This project has no dev script of its own.");
+      // `while=starting`: answered the moment the app runs or stops, so the page opens its editor without a poll's delay.
+      const starting = entries.get(root);
+      if (starting && url.searchParams.get("while") === "starting") await startEnded(starting.manager);
       return { body: view(launcher, root, entries.get(root)) };
     },
   },
