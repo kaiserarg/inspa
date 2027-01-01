@@ -43,6 +43,10 @@ tauri-plugin-notification = "2.8"
 # unplugged screens and windows that grew on every start.
 tauri-plugin-window-state = "2.5.1"
 
+# WebView2's ProcessFailed event (src/page_recovery.rs): the version tauri itself uses.
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+
 [profile.release]
 # Small binary; the shell does little work itself.
 codegen-units = 1
