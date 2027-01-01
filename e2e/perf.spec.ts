@@ -17,7 +17,7 @@
 // The machine that runs this is often busy, and a busy machine is not a slow product (#1601,
 // e2e/perf-fitness.ts). A budget is never scaled: each metric is measured in rounds and the MEDIAN of
 // three rounds' p95 is held to the budget as written, with no retry of the test. An over-budget metric
-// fails the test only when the machine was fit to measure on (load average per core and a fixed CPU
+// fails the test only when the machine was fit to measure on (the CPU other programs took and a fixed CPU
 // benchmark in a Node worker, read outside the page before, between and after the rounds); on a busy
 // machine the run says "perf not measured: machine busy" and the test is skipped, not passed.
 //

@@ -7,9 +7,11 @@
 //     of a GitHub-hosted runner), and the perf projects get no retry: a pass is a pass of the median, not
 //     the best of several tries. The table shows the budget as written and the line it fails at.
 //   - Whether the machine is fit to measure on is decided outside the page and outside the product, before,
-//     between and after a metric's rounds: the operating system's load average per core, and a fixed
-//     pure-CPU benchmark in a Node worker, against a reference recorded on a quiet machine (`fitness` in
-//     e2e/perf-budgets.json, with the date and the load at the time). A product regression cannot move either.
+//     between and after a metric's rounds: the share of the CPU other programs took meanwhile
+//     (e2e/perf-others.mjs; the load average per core where that can't be read), and a fixed pure-CPU
+//     benchmark in a Node worker, against a reference recorded on a quiet machine (`fitness` in
+//     e2e/perf-budgets.json, with the date and the load at the time). The load average is shown but not judged
+//     on Linux: it counts the browser, daemon and dev server under test, so the product alone could read as busy.
 //   - Within budget is a pass (a busy machine only makes things slower). Over budget on a fit machine is a
 //     failure. Over budget on a busy machine is "perf not measured: machine busy": the test is SKIPPED,
 //     never passed, and that line is what the merge train reports.
@@ -20,6 +22,7 @@ import { basename, join } from "node:path";
 import { Worker } from "node:worker_threads";
 import { test, type TestInfo } from "@playwright/test";
 import { product } from "./helpers";
+import { othersShare, OWN_MARK, snapshot, type Snapshot } from "./perf-others.mjs";
 import { allowedMs, finalVerdict, type Fitness, fitness, type FitnessLimits, median, NOT_MEASURED, type Reading, roundsVerdict } from "./perf-stats.mjs";
 
 interface Config {
@@ -56,9 +59,30 @@ export function benchmark(): Promise<number> {
 
 export type MachineReading = Reading & Fitness;
 
+// Everything this worker starts from here on carries the mark, so it is never taken for another program.
+process.env[OWN_MARK] = String(process.pid);
+
+/** The least time the share of other programs is taken over, ms: two readings in a row are too close to say. */
+const SHARE_WINDOW = 5000;
+const first = snapshot();
+const snapshots: Snapshot[] = first ? [first] : [];
+
+/**
+ * The share of the CPU other programs took since the previous reading, or over SHARE_WINDOW if that is longer (since
+ * this file was loaded, at most).
+ */
+function shareOfOthers(): number | null {
+  const now = snapshot();
+  if (!now || !snapshots.length) return null;
+  while (snapshots.length > 1 && now.at - snapshots[1]!.at >= SHARE_WINDOW) snapshots.shift();
+  const share = othersShare(snapshots[0]!, now);
+  snapshots.push(now);
+  return Math.round(share * 100) / 100;
+}
+
 /** One reading of the machine, and whether it is fit to measure on. */
 export async function readMachine(): Promise<MachineReading> {
-  const reading = { loadPerCore: Math.round((os.loadavg()[0]! / os.cpus().length) * 100) / 100, benchMs: await benchmark() };
+  const reading = { loadPerCore: Math.round((os.loadavg()[0]! / os.cpus().length) * 100) / 100, othersShare: shareOfOthers(), benchMs: await benchmark() };
   return { ...reading, ...fitness(reading, config.fitness) };
 }
 
@@ -148,11 +172,11 @@ export function resultsTable(results: Result[]): string {
   const busy = (r: Result) => [...new Set(r.machine.flatMap((m) => m.why))];
   const n = (r: Result, v: number | string) => (r.unit ? `${v} ${r.unit}` : `${v}`);
   return [
-    "| metric | rounds ms | median ms | budget ms | fails over ms | machine (load per core; CPU benchmark ms) | |",
+    "| metric | rounds ms | median ms | budget ms | fails over ms | machine (load per core; CPU benchmark ms; other programs' CPU) | |",
     "|---|---|---|---|---|---|---|",
     ...results.map(
       (r) =>
-        `| ${r.label} | ${n(r, r.rounds.join(", "))} | ${n(r, median(r.rounds))} | ${n(r, `${r.budget}${r.slack ? ` + ${r.slack}` : ""}`)} | ${n(r, limitOf(r))} | ${busy(r).length ? `BUSY: ${busy(r).join("; ")}` : "fit"} (${r.machine.map((m) => `${m.loadPerCore}; ${m.benchMs}`).join(" / ")}) | ${word(r)} |`,
+        `| ${r.label} | ${n(r, r.rounds.join(", "))} | ${n(r, median(r.rounds))} | ${n(r, `${r.budget}${r.slack ? ` + ${r.slack}` : ""}`)} | ${n(r, limitOf(r))} | ${busy(r).length ? `BUSY: ${busy(r).join("; ")}` : "fit"} (${r.machine.map((m) => `${m.loadPerCore}; ${m.benchMs}${m.othersShare == null ? "" : `; ${Math.round(m.othersShare * 100)}%`}`).join(" / ")}) | ${word(r)} |`,
     ),
   ].join("\n");
 }
