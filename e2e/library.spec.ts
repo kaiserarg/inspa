@@ -238,6 +238,44 @@ test("adding a library says what it does first, and what can't be added says why
   expect(read("package.json")).not.toContain("mantine");
 });
 
+test("the chat copies a component of the library that new pages use, as part of its change", async ({ page }) => {
+  test.setTimeout(120_000);
+  await open(page);
+  await page.getByTestId("library-new").click();
+  await page.getByRole("menuitem", { name: /Add a library/ }).click();
+  const dialog = page.getByTestId("library-add-dialog");
+  const said = dialog.getByTestId("library-add-said");
+  await dialog.getByTestId("library-add-search").fill("https://parts.example");
+  await dialog.getByTestId("library-add-search").press("Enter");
+  await dialog.getByRole("button", { name: "Add parts" }).click({ timeout: 30_000 });
+  await expect(said).toContainText("is in your project", { timeout: 30_000 });
+  await dialog.getByTestId("library-add-search").fill("");
+  await dialog.getByTestId("library-linked-@parts").click();
+  await dialog.getByRole("button", { name: "Use for new pages" }).click();
+  await expect(said).toHaveText("New pages now use parts.", { timeout: 30_000 });
+  await expect(dialog).toContainText("Claude builds them with parts");
+  expect(JSON.parse(read("inspa/library.json"))).toMatchObject({
+    newScreens: "@parts",
+    registries: { "@parts": { list: [{ name: "shine" }, { name: "glow" }] } },
+  });
+  await page.keyboard.press("Escape");
+
+  await page.locator('[data-testid="library-part"][data-name="Button"]').click();
+  await page.getByTestId("composer-input").fill("Put a shine on it, library: shine");
+  await page.keyboard.press("Enter");
+  const entry = page.getByTestId("chat-entry").last();
+  await expect(entry).toContainText("Put a shine on it");
+  await expect(entry).toHaveAttribute("data-status", /landed|done/, { timeout: 60_000 });
+  expect(read("src/components/ui/shine.tsx")).toContain("Shine");
+
+  // One step: the component goes with the change it came with. Then the two steps of the library.
+  expect(await undo(page)).toBe(200);
+  expect(existsSync(join(designDir(app), "src/components/ui/shine.tsx"))).toBe(false);
+  expect(read("inspa/library.json")).toContain("newScreens");
+  expect(await undo(page)).toBe(200);
+  expect(await undo(page)).toBe(200);
+});
+
 test("a library added by its link is kept, copies only the part a command names, and can be removed", async ({ page }) => {
   await open(page);
   await page.getByTestId("library-new").click();

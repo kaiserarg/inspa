@@ -73,7 +73,11 @@ describe("inspa mcp server", () => {
     // The registry is the tools/ folder (tools/index.ts discovers it); a hand-written list here once pinned
     // an incomplete registry as "correct". tools/registry.test.ts checks registry == folder.
     const names = (await client.listTools()).tools.map((t) => t.name).sort();
-    expect(names).toEqual(ALL_TOOLS.map((t) => t.name).sort());
+    expect(names).toEqual(
+      ALL_TOOLS.filter((t) => !t.chatOnly)
+        .map((t) => t.name)
+        .sort(),
+    );
     for (const n of ["get_selection", "handoff", "compare_with_main", "get_component", "get_page_errors", "record_step"]) expect(names).toContain(n);
   });
 

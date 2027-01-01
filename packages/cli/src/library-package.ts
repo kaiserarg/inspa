@@ -65,6 +65,13 @@ async function view(root: string, spec: string, name: string): Promise<Manifest>
   return one;
 }
 
+/** The newest version of a package, as the project's own registry has it. Throws {@link PackageLookupError}. */
+export async function latestVersion(root: string, name: string): Promise<string> {
+  const { version } = await view(root, name, name);
+  if (!version) throw new PackageLookupError(`The registry names no version of ${name}.`);
+  return version;
+}
+
 /** Whether React `major` is one a declared range accepts (`^18.0.0 || ^19.0.0`, `>=17`). A range it can't read does. */
 export function reactFits(range: string, major: number): boolean {
   return range.split("||").some((part) => {

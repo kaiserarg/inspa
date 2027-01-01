@@ -141,7 +141,7 @@ import {
 import type { PrototypeDoc } from "@inspa/protocol";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join as joinPath, relative } from "node:path";
-import { installPackages } from "./library-add.js";
+import { type InstallListed, installListed } from "./part-packages.js";
 import {
   startStepShots,
   sharedStepShooter,
@@ -203,6 +203,7 @@ import {
   type Session,
   editRunEvents,
   runEdit,
+  ADD_PART_TOOL,
   SAVE_TOOL,
   sessionPrimer,
   snapshot,
@@ -265,7 +266,7 @@ export interface EditApiOptions {
   /** Passed to `runEdit` (default 5 minutes). */
   timeoutMs?: number;
   /** Installs what package.json lists once a change to it landed (for tests; default `installPackages`). */
-  install?: (root: string) => Promise<string | null>;
+  install?: InstallListed;
   /**
    * The design session (#204): each successful edit that changed files is recorded as a
    * `prompt` step. Best effort: when the session can't start (e.g. no commits yet), edits
@@ -445,8 +446,7 @@ export function createEditApi(opts: EditApiOptions) {
 
   /** What landed may ask for packages that aren't there yet; a failed install is said in the page's own error. */
   const addPackages = async (files: readonly string[]) => {
-    if (!files.some((f) => /(^|\/)package\.json$/.test(f))) return;
-    const why = await (opts.install ?? installPackages)(opts.root);
+    const why = await installListed(opts.root, files, opts.install);
     if (why) console.warn(`inspa: the packages could not be installed. ${why}`);
   };
 
@@ -1073,7 +1073,7 @@ export function createEditApi(opts: EditApiOptions) {
         askFirst: Object.assign(askFirstOpts, { step: askFirstStep }),
         // RN-6: the agent's ask_designer; the run waits on the designer's answer (and may clash, RN-7).
         ask: (q) => desk.ask(job.id, q),
-        look: { ...lookServer(opts.root), ...(copied ? { tools: [SAVE_TOOL] } : {}) },
+        look: { ...lookServer(opts.root, root), ...(copied ? { tools: [SAVE_TOOL, ADD_PART_TOOL] } : {}) },
         saves: thread.saves(threadId),
         ...(servers.length ? { servers } : {}),
         signal: controller.signal, // a cancel during setup cancels the job at once
