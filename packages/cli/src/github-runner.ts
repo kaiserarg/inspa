@@ -136,6 +136,7 @@ export function createGithubRunner(deps: GithubRunnerDeps = {}): core.CommandRun
       if (what === "repo view") {
         const repo = await ask("GET", `/repos/${rest[0]}`);
         if (!worked(repo)) return bad(refusal(repo));
+        if (flags.get("json") === "visibility") return ok(text(repo.body.visibility).toUpperCase());
         const can = (repo.body.permissions ?? {}) as Record<string, unknown>;
         return ok(can.admin ? "ADMIN" : can.maintain ? "MAINTAIN" : can.push ? "WRITE" : "READ");
       }
