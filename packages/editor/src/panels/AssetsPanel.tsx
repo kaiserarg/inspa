@@ -8,7 +8,7 @@ import { createPortal } from "react-dom";
 import "./library.css";
 import { External } from "../icons.js";
 import { plural, why } from "../designs/model.js";
-import { useCommands, useSession, useViewApi } from "../stores.js";
+import { useCommands, useDocApi, useSession, useViewApi } from "../stores.js";
 import { tip } from "../surfaces/tips.js";
 import type { LibraryPart } from "../system/commands.js";
 import { useDrawnParts, useLibrary, useLibraryApi, useLibraryData, type ChosenLook } from "../system/libraryView.js";
@@ -18,10 +18,12 @@ import { LibraryMenu, libraryOf, useLibraries } from "../system/LibraryPick.js";
 import { usual, words } from "../system/model.js";
 import { PartFields } from "../system/PartFields.js";
 import { Previews, Tile, type PreviewCell } from "../system/Previews.js";
+import { PlanAsk, useAllParts } from "../system/registryParts.js";
+import { Swirl } from "../icons.js";
+import { toScreen, landingPoint } from "./libraryDrag.js";
 import { Marked, PanelError, PanelSearch, PanelState, Skeleton } from "./PanelParts.js";
 import { usePlacing, type Placing } from "./placing.js";
 
-const NONE: readonly LibraryPart[] = [];
 const NOTHING: ChosenLook = { props: {} };
 
 const lookOf = (c: LibraryPart, chosen: ChosenLook | undefined): Pick<PreviewCell, "id" | "props" | "words"> => ({
@@ -35,7 +37,8 @@ export function AssetsPanel() {
   const { library, openLibrary } = useCommands();
   const data = useLibrary((s) => s.data);
   const error = useLibrary((s) => s.error);
-  const open = useLibrary((s) => s.data?.parts.find((p) => p.id === s.asset));
+  const asset = useLibrary((s) => s.asset);
+  const open = useAllParts().find((p) => p.id === asset);
   const [query, setQuery] = useState("");
   const ghost = useRef<HTMLDivElement>(null);
   const placing = usePlacing(ghost);
@@ -70,6 +73,8 @@ export function AssetsPanel() {
         {open && <Details key={open.id} part={open} placing={placing} />}
       </div>
       <Said placing={placing} open={!!open} />
+      {placing.asking && <PlanAsk {...placing.asking} />}
+      {placing.installing && <PlaceLoader {...placing.installing} />}
       <GhostPart ref={ghost} part={placing.inHand} />
     </>
   );
@@ -78,14 +83,14 @@ export function AssetsPanel() {
 function Tiles({ query, placing }: { query: string; placing: Placing }) {
   const api = useLibraryApi();
   const onDrawn = useDrawnParts();
-  const parts = useLibrary((s) => s.data?.parts ?? NONE);
+  const parts = useAllParts();
   const libraries = useLibraries();
   const from = useLibrary((s) => s.from);
   const preview = useLibrary((s) => !!s.data?.preview);
   const drawn = useLibrary((s) => s.drawn);
   const chosen = useLibrary((s) => s.chosen);
   /** The parts that only make sense inside a page stay out; one nobody has drawn yet is drawn out of sight first. */
-  const seen = (c: LibraryPart) => !preview || drawn[c.id] === "drawn";
+  const seen = (c: LibraryPart) => !preview || !!c.remote || drawn[c.id] === "drawn";
   const q = query.trim().toLowerCase();
   const shown = parts.filter((c) => drawn[c.id] !== "alone" && (!q || c.name.toLowerCase().includes(q) || words(c.name).toLowerCase().includes(q)));
   const able = libraries.filter((l) => parts.some((p) => libraryOf(p) === l.id && drawn[p.id] !== "alone"));
@@ -105,7 +110,7 @@ function Tiles({ query, placing }: { query: string; placing: Placing }) {
         )}
         <Previews className="ed-lib-tiles" onDrawn={onDrawn}>
           {sections.map((g) => [
-            sections.length > 1 && g.parts.some(seen) && (
+            (sections.length > 1 || g.parts.some((p) => p.remote)) && g.parts.some(seen) && (
               <h3 key={g.id}>
                 <LibraryLogo id={g.id} size={14} />
                 {g.name}
@@ -125,7 +130,14 @@ function Tiles({ query, placing }: { query: string; placing: Placing }) {
                 onPointerDown={(e) => placing.press(c, e)}
                 onClick={() => placing.dragged() || api.setState({ asset: c.id })}
               >
-                <Tile cell={{ key: c.id, ...lookOf(c, chosen[c.id]), ...(seen(c) ? {} : { away: true }) }} />
+                {c.remote ? (
+                  <span className="ed-pv ed-as-remote">
+                    <LibraryLogo id={g.id} size={18} />
+                    Not in your project yet
+                  </span>
+                ) : (
+                  <Tile cell={{ key: c.id, ...lookOf(c, chosen[c.id]), ...(seen(c) ? {} : { away: true }) }} />
+                )}
                 <b>
                   <Marked text={words(c.name)} query={query} />
                 </b>
@@ -176,13 +188,19 @@ function Details({ part, placing }: { part: LibraryPart; placing: Placing }) {
           onPointerEnter={() => placing.ready(part)}
           onPointerDown={(e) => placing.press(part, e)}
         >
-          <Previews>
-            <Tile cell={{ key: part.id, ...lookOf(part, chosen) }} />
-          </Previews>
+          {part.remote ? (
+            <span className="ed-pv">{words(part.name)}</span>
+          ) : (
+            <Previews>
+              <Tile cell={{ key: part.id, ...lookOf(part, chosen) }} />
+            </Previews>
+          )}
         </div>
         <h3>{words(part.name)}</h3>
         {(part.about ?? part.description) && <p>{part.about ?? part.description}</p>}
-        <p className="ed-as-uses">{part.uses ? `Used in ${placesLine(part)}` : "Not used yet"}</p>
+        <p className="ed-as-uses">
+          {part.remote ? `From ${part.remote.libraryName}. Adding it copies it into your project.` : part.uses ? `Used in ${placesLine(part)}` : "Not used yet"}
+        </p>
         {part.note && (
           <ul className="ed-as-notes" aria-label="When to use it">
             {part.note
@@ -193,7 +211,7 @@ function Details({ part, placing }: { part: LibraryPart; placing: Placing }) {
               ))}
           </ul>
         )}
-        <PartFields part={part} chosen={chosen} choose={choose} />
+        {!part.remote && <PartFields part={part} chosen={chosen} choose={choose} />}
       </div>
       <div className="ed-as-foot">
         {placing.can && (
@@ -207,7 +225,7 @@ function Details({ part, placing }: { part: LibraryPart; placing: Placing }) {
             Add to a page
           </button>
         )}
-        {openLibrary && (
+        {openLibrary && !part.remote && (
           <button type="button" className="ed-lib-btn" onClick={() => openLibrary(part.id)} data-testid="assets-main">
             Go to main component
           </button>
@@ -241,6 +259,36 @@ function Said({ placing, open }: { placing: Placing; open: boolean }) {
   return placing.can && !open ? <p className="ed-lib-hint">Drag a component onto a page, or click it for details.</p> : null;
 }
 
+/** The loader at the place a part is being copied in for, as the line showed it. */
+function PlaceLoader({ frame, spot, name }: NonNullable<Placing["installing"]>) {
+  const view = useViewApi();
+  const doc = useDocApi();
+  const el = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let raf = 0;
+    const follow = () => {
+      const canvas = document.querySelector(".ed-canvas");
+      // The design the first change makes has frames of its own, under the same ids.
+      const at = doc.getState().frames.find((f) => f.id === frame.id) ?? frame;
+      if (canvas && el.current) {
+        const p = landingPoint(spot);
+        const to = toScreen(at, view.getState().camera, canvas.getBoundingClientRect(), p.x, p.y);
+        el.current.style.transform = `translate3d(${to.x}px, ${to.y}px, 0)`;
+      }
+      raf = requestAnimationFrame(follow);
+    };
+    follow();
+    return () => cancelAnimationFrame(raf);
+  }, [frame, spot, view, doc]);
+  return createPortal(
+    <div ref={el} className="ed-lg-wait" role="status" data-testid="library-installing">
+      <Swirl />
+      Adding {name}
+    </div>,
+    document.body,
+  );
+}
+
 /** The component in hand, alone and as big as on a page. It is there before it is needed, so it has something to show at once. */
 function GhostPart({ part, ref }: { part: LibraryPart | null; ref: React.Ref<HTMLDivElement> }) {
   const size = useLibrary((s) => (part ? s.sizes[part.id] : undefined));
@@ -250,7 +298,11 @@ function GhostPart({ part, ref }: { part: LibraryPart | null; ref: React.Ref<HTM
     <div ref={ref} className="ed-lg" aria-hidden="true" data-testid="library-ghost" style={{ width: size?.w ?? 160, height: size?.h ?? 44 }}>
       <div className="ed-lg-in">
         <Previews onDrawn={(id, status, s) => status === "drawn" && onDrawn(id, status, s)}>
-          {part && <Tile cell={{ key: part.id, ...lookOf(part, chosen), bare: true }} alone={words(part.name)} waiting={words(part.name)} />}
+          {part?.remote ? (
+            <span className="ed-pv">{words(part.name)}</span>
+          ) : (
+            part && <Tile cell={{ key: part.id, ...lookOf(part, chosen), bare: true }} alone={words(part.name)} waiting={words(part.name)} />
+          )}
         </Previews>
       </div>
     </div>,

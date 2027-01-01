@@ -256,6 +256,39 @@ export const addFromCommand = defineCommand({
   response: Written,
 });
 
+export const registryPartsCommand = defineCommand({
+  name: "components.library-registry-parts",
+  group: "components",
+  method: "GET",
+  path: "/api/library/registry-parts",
+  summary: "What the libraries added by their link list and the project doesn't have yet. Reads their lists over the network.",
+  request: NoRequestSchema,
+  response: z.object({
+    libraries: z.array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        /** For `components.library-plan-from`. */
+        link: z.string(),
+        parts: z.array(z.object({ name: z.string(), title: z.string(), description: z.string() })),
+        error: z.string().optional(),
+      }),
+    ),
+  }),
+});
+
+export const placePartCommand = defineCommand({
+  name: "components.library-place",
+  group: "components",
+  method: "POST",
+  path: "/api/library/place",
+  summary:
+    "Add exactly what a plan of `components.library-plan-from` showed and put its component before, after or inside an element, as one step. Nothing changes when either can't be done.",
+  request: z.object({ plan: Id, target: Id, where: z.enum(["before", "after", "inside"]), route }),
+  /** `src`: where the new element starts. */
+  response: Written.extend({ src: z.string() }),
+});
+
 export const newScreensCommand = defineCommand({
   name: "components.library-new-screens",
   group: "components",
@@ -280,6 +313,8 @@ export const libraryCommands = [
   addPartsCommand,
   planFromCommand,
   addFromCommand,
+  registryPartsCommand,
+  placePartCommand,
   libraryLinkCommand,
   libraryKeyCommand,
   removeLibraryKeyCommand,
