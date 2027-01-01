@@ -13,6 +13,8 @@
  *   POST /api/library/add-parts { names }     → { message }: more of shadcn/ui's parts
  *   GET  /api/library/plan-from?link=…&name=… → { plan, … }: what adding a part of somebody else's library takes (library-add-from.ts)
  *   POST /api/library/add-from { plan }       → { message }: adds exactly that
+ *   GET  /api/library/registry-parts          → { libraries }: what libraries added by their link have and the project doesn't
+ *   POST /api/library/place { plan, target, where } → { message, src }: adds a planned part and puts it on a page (library-place.ts)
  *   GET  /api/library/link?q=…                → { found }: a library by its address, name or command (library-link.ts)
  *   POST /api/library/add-link { link }       → { message }: keeps that library, and copies the part it named
  *   POST /api/library/remove-link { name }    → { message }: forgets it; copied parts stay
@@ -26,6 +28,8 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import {
   ExtractComponentError,
   findRepeats,
+  INSERT_WHERE,
+  type InsertWhere,
   keepRegistry,
   LIBRARY_FILE,
   libraryById,
@@ -48,6 +52,7 @@ import { readJsonBody, sendJson } from "./http.js";
 import { addLibrary, addParts, addPlan, LibraryAddError } from "./library-add.js";
 import { addFrom, type AddFromOptions, SeenPlans } from "./library-add-from.js";
 import { type FoundRegistry, linkPlan, lookUpLink } from "./library-link.js";
+import { linkedParts, placeFrom } from "./library-place.js";
 import { findPackage, PackageLookupError } from "./library-package.js";
 import { createLibraryPreview } from "./library-preview.js";
 import { RegistryError } from "./registry.js";
@@ -150,6 +155,20 @@ export function createLibraryApi(opts: EditApiOptions, from: AddFromOptions = {}
         return { kind: "manual", message: `Added ${seen.plan.title} from ${seen.site}`, files };
       });
     }
+    if (what === "place") {
+      const id = text("plan");
+      const where = text("where") as InsertWhere;
+      const target = text("target");
+      if (!INSERT_WHERE.includes(where)) throw new Refused("where must be before, after or inside");
+      const seen = plans.find(id);
+      if (!seen) throw new Refused("Inspa doesn't have that plan any more. Drag the component again.");
+      return step(res, route, async () => {
+        const { name, src, files } = await placeFrom(root, seen, { target, where }, from.runner);
+        plans.forget(id);
+        const message = `Added ${seen.plan.title} from ${seen.site} and put it on the page`;
+        return { kind: "insert", message, files, component: name, src, body: { src } };
+      });
+    }
     if (what === "add-link") {
       const id = text("link");
       const found = links.get(id);
@@ -224,6 +243,7 @@ export function createLibraryApi(opts: EditApiOptions, from: AddFromOptions = {}
       const { id, plan } = await plans.look(q.get("link") ?? "", q.get("name") ?? undefined);
       return sendJson(res, 200, { ...plan, plan: id });
     }
+    if (what === "registry-parts") return sendJson(res, 200, { libraries: await linkedParts(root, get0) });
     if (what === "link") {
       const q = new URL(req.url ?? "/", "http://x").searchParams.get("q") ?? "";
       const found = await lookUpLink(root, q, plans, get0);

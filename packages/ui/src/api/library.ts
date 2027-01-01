@@ -17,6 +17,8 @@ export function libraryApi({ call, postJson }: Http): Required<LibraryApi> {
       code: async (id) => (await call<{ code: string }>(at("code", "id", id))).code,
       libraries: () => call("/api/library/libraries"),
       findPackage: (input) => call(at("package", "q", input)),
+      registryParts: async () => (await call<{ libraries: Awaited<ReturnType<EditorLibrary["registryParts"]>> }>("/api/library/registry-parts")).libraries,
+      planPart: (link, name) => call(`${at("plan-from", "link", link)}&name=${encodeURIComponent(name)}`),
       findLink: async (input) => (await call<{ found: Awaited<ReturnType<EditorLibrary["findLink"]>> }>(at("link", "q", input))).found,
     },
     libraryEdits: {
@@ -27,6 +29,8 @@ export function libraryApi({ call, postJson }: Http): Required<LibraryApi> {
       addLink: (link) => postJson("/api/library/add-link", { link }),
       removeLink: (name) => postJson("/api/library/remove-link", { name }),
       addParts: (names) => postJson("/api/library/add-parts", { names }),
+      addFrom: (plan) => postJson("/api/library/add-from", { plan }),
+      placePart: (req) => postJson("/api/library/place", req),
       setNewScreens: async (id) => void (await postJson("/api/library/new-screens", { id })),
     },
   };
