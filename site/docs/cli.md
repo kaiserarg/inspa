@@ -1,6 +1,8 @@
 ---
 title: Commands
 description: What inspa can do from the terminal.
+section: Reference
+order: 20
 ---
 `inspa` here stands for `node /path/to/inspa/packages/cli/bin/inspa.js`, unless you [gave it a short name](install.html#in-your-browser). Add `--help` to any command for all it takes.
 

@@ -1,6 +1,8 @@
 ---
 title: Designs, history and undo
 description: Your original app stays as it is while you try things.
+section: Design
+order: 70
 ---
 ## Designs
 

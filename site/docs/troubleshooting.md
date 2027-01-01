@@ -1,6 +1,8 @@
 ---
 title: Troubleshooting
 description: What to try when something doesn't work.
+section: Reference
+order: 30
 ---
 Start with `inspa doctor` in your app's folder. It checks the usual causes and says how to fix them.
 

@@ -1,6 +1,8 @@
 ---
 title: MCP servers
 description: Let the chat reach another app, like your notes, your issues or your content.
+section: Your AI
+order: 30
 ---
 ![Adding Linear: the list of servers on the left, what it is and a button to add it on the right](app-mcp-servers)
 

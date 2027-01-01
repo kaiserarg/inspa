@@ -6,6 +6,7 @@ import { dirname, join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Marked } from "marked";
 import { build as buildShop } from "vite";
+import { menuOf } from "./menu.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const BRAND = join(HERE, "../brand");
@@ -20,15 +21,8 @@ const REPO = "https://github.com/kaiserarg/inspa";
 /** Opens sign-in, or your shared links when you are signed in. Accounts are by invitation. */
 const CLOUD = "https://inspa-cloud.grumpygame.workers.dev/";
 
-/** The docs, in reading order. Each file starts with its title and description. */
-const SECTIONS = [
-  { title: "Start here", pages: ["index", "quickstart", "install", "supported-apps"] },
-  { title: "Using inspa", pages: ["canvas", "edit-by-hand", "chat", "versions", "prototypes", "draw-and-comment", "library", "designs", "export"] },
-  { title: "Your AI", pages: ["agents", "skills", "mcp-servers", "mcp"] },
-  { title: "Reference", pages: ["shortcuts", "cli", "troubleshooting", "security"] },
-];
-/** Built and linked to, but not in the menu. */
-const UNLISTED = ["no-project-hosting"];
+/** The docs' sections, in reading order. Each file names its own and its place in it, above its title. */
+const SECTIONS = ["Start here", "Design", "Your design system", "Work with your team", "Your AI", "Reference"];
 
 const escape = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const plain = (html) =>
@@ -77,7 +71,7 @@ function shot(name, label, root) {
 
 function renderDoc(file) {
   const [, head, body] = read("docs", `${file}.md`).match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/) ?? [];
-  if (!head) throw new Error(`docs/${file}.md needs a title and a description at the top`);
+  if (!head) throw new Error(`docs/${file}.md needs a title, a description, a section and an order at the top`);
   const meta = Object.fromEntries(head.split("\n").map((line) => [line.slice(0, line.indexOf(":")), line.slice(line.indexOf(":") + 1).trim()]));
   const headings = [];
   const marked = new Marked({
@@ -233,20 +227,26 @@ writeFileSync(
   }),
 );
 
-const order = SECTIONS.flatMap((s) => s.pages);
-const docs = new Map([...order, ...UNLISTED].map((file) => [file, renderDoc(file)]));
-const stray = readdirSync(at("docs")).filter((f) => f.endsWith(".md") && !docs.has(f.slice(0, -3)));
-if (stray.length) throw new Error(`Not in the menu in build.mjs: ${stray.join(", ")}`);
+const docs = new Map(
+  readdirSync(at("docs"))
+    .filter((f) => f.endsWith(".md"))
+    .sort()
+    .map((f) => [f.slice(0, -3), renderDoc(f.slice(0, -3))]),
+);
+const sections = menuOf(SECTIONS, [...docs.values()]);
+const order = sections.flatMap((s) => s.pages);
 
 const docShell = read("src/doc.html");
 const search = [];
 for (const [file, doc] of docs) {
-  const menu = SECTIONS.map(
-    (s) =>
-      `<div class="menu-group"><h2>${s.title}</h2><ul>${s.pages
-        .map((p) => `<li><a href="${p}.html"${p === file ? ' aria-current="page"' : ""}>${escape(docs.get(p).title)}</a></li>`)
-        .join("")}</ul></div>`,
-  ).join("");
+  const menu = sections
+    .map(
+      (s) =>
+        `<div class="menu-group"><h2>${s.title}</h2><ul>${s.pages
+          .map((p) => `<li><a href="${p}.html"${p === file ? ' aria-current="page"' : ""}>${escape(docs.get(p).title)}</a></li>`)
+          .join("")}</ul></div>`,
+    )
+    .join("");
   const toc = doc.headings.filter((h) => h.depth === 2 || h.depth === 3);
   const i = order.indexOf(file);
   const next = i >= 0 && order[i + 1] ? docs.get(order[i + 1]) : null;

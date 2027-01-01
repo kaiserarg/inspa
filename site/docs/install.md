@@ -1,6 +1,8 @@
 ---
 title: Install and update
 description: Run inspa from its source, in your browser or as a desktop app.
+section: Start here
+order: 30
 ---
 > There are no installers to download yet. When there are, this page will have them.
 

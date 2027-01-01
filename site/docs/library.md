@@ -1,6 +1,8 @@
 ---
 title: Your library
 description: The components, colors and text styles your app already has.
+section: Your design system
+order: 10
 ---
 ![The library, with the app's own Flower, Nav and Seed card components and how often each is used](app-library)
 

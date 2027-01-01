@@ -1,6 +1,8 @@
 ---
 title: Privacy and security
 description: What inspa can touch, and what leaves your computer.
+section: Reference
+order: 40
 ---
 ## What leaves your computer
 

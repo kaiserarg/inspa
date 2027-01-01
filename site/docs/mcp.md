@@ -1,6 +1,8 @@
 ---
 title: Connect your own agent
 description: Let Claude Code, Cursor or Codex see your canvas and work on it.
+section: Your AI
+order: 40
 ---
 inspa is also an MCP server. Your agent can then see what you picked, read your comments, look at the pages and record what it did in your history.
 

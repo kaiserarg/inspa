@@ -1,6 +1,8 @@
 ---
 title: Shortcuts
 description: Every key, in one place. Press ? in inspa to see them there.
+section: Reference
+order: 10
 ---
 On Windows and Linux, [[⌘]] is [[Ctrl]] and [[⌥]] is [[Alt]].
 

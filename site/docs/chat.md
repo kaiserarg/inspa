@@ -1,6 +1,8 @@
 ---
 title: Ask in the chat
 description: Say what you want, and your own AI changes the real code.
+section: Design
+order: 30
 ---
 ![The chat is asked to show the flowers next to each order, and the Orders page changes](film:ask)
 

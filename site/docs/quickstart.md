@@ -1,6 +1,8 @@
 ---
 title: Quickstart
 description: From nothing to your first change in an app you already have.
+section: Start here
+order: 20
 ---
 You need [Git](https://git-scm.com) and [Node 22](https://nodejs.org), which brings npm.
 

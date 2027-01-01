@@ -1,6 +1,8 @@
 ---
 title: Several versions
 description: Ask for three ideas and get three pages, side by side.
+section: Design
+order: 40
 ---
 Say how many you want: "try three versions of the home page", or "make me four landing pages". You get exactly that many. Or send any message with [[⌘↵]] to get three.
 
