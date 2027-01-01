@@ -18,7 +18,7 @@ To show your work to someone without handing over code, [share a link](share.htm
 
 inspa puts your changes on a branch, pushes it and opens a **draft** pull request, with pictures of each page before and after. Keep editing if you like: new changes can go to the same pull request.
 
-inspa never merges it.
+inspa never merges it. Never opened one? Start with [your first pull request](first-pull-request.html).
 
 Your project has to be on GitHub (see below), and inspa uses GitHub's own tool: install [gh](https://cli.github.com) and sign in with `gh auth login`. The branch it compares with is under **Settings**, **Pull requests go into**.
 
