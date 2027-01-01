@@ -664,6 +664,24 @@ export interface LibraryGroup {
   /** Its website; empty when its package names none. */
   docs: string;
   missing: Array<{ name: string; line: string }>;
+  /** A library that was added by its link: its address with `{name}`. Its list is read over the network, apart. */
+  registry?: string;
+}
+
+/** For a file that was copied in: the short name of the library added by its link that it came from. */
+function linkedLibrary({ registries = {}, copied = {} }: LibrarySettings): (file: string) => string | undefined {
+  const addresses = Object.entries(registries).flatMap(([name, { url }]) => {
+    if (!url) return [];
+    const pattern = url
+      .split(/\{name\}|\{style\}/)
+      .map((piece) => piece.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+      .join("[^/?#]+");
+    return [[name, new RegExp(`^${pattern}$`)] as const];
+  });
+  return (file) => {
+    const from = copied[file]?.from;
+    return from === undefined ? undefined : addresses.find(([, address]) => address.test(from))?.[0];
+  };
 }
 
 /** The libraries in use: the company's own, the ones Inspa knows, then the rest; `parts` are the project's, to find the others in. */
@@ -683,14 +701,18 @@ export function libraryGroups(root: string, parts: readonly LibraryPart[]): Libr
           : [],
     }));
   const added = readLibrarySettings(root).added ?? [];
-  const others = [...new Set([...added, ...parts.flatMap((p) => p.library ?? [])])].filter((id) => !libraryById(id));
+  const others = [...new Set([...added, ...parts.flatMap((p) => p.library ?? [])])].filter(
+    (id) => !libraryById(id) && !readLibrarySettings(root).registries?.[id],
+  );
   const deps = packagesOf(root) ?? {};
+  const registries = Object.entries(readLibrarySettings(root).registries ?? {});
+  const linked: LibraryGroup[] = registries.flatMap(([id, r]) => (r.url ? [{ id, name: r.title, docs: r.site ?? "", missing: [], registry: r.url }] : []));
   const group = (id: string): LibraryGroup => ({ id, name: id, docs: websiteOf(root, id), missing: [] });
   const [company, rest] = [
     others.filter((id) => isWorkspacePackage(root, id, deps[id] ?? "")),
     others.filter((id) => !isWorkspacePackage(root, id, deps[id] ?? "")),
   ];
-  return [...company.sort().map(group), ...known, ...rest.sort().map(group)];
+  return [...company.sort().map(group), ...known, ...rest.sort().map(group), ...linked];
 }
 
 /** The names of the well-known libraries a project uses, from its package.json alone: quick enough for a list of projects. */
@@ -880,12 +902,15 @@ function neededProps(props: readonly ComponentProp[]): Record<string, string | n
 /** Every part of the project's library, most used first. */
 export function libraryParts(root: string, config: InspaConfig = loadConfig(root)): LibraryPart[] {
   const { components, callSites } = componentScan(root, config);
-  const notes = readLibrarySettings(root).notes;
+  const settings = readLibrarySettings(root);
+  const notes = settings.notes;
+  const linked = linkedLibrary(settings);
   const byFile = new Map<string, Omit<CatalogComponent, "uses">[]>();
   // The components folders are the library; a project without one gets every component that is used more than once.
   const anyShared = components.some((c) => c.shared);
   for (const c of components) {
-    if (anyShared ? c.shared : (callSites.get(c.name)?.length ?? 0) > 1) byFile.set(c.file, [...(byFile.get(c.file) ?? []), c]);
+    // What was copied from an added library is one too, wherever it went: a Next.js app without `src` has no shared folder.
+    if (linked(c.file) || (anyShared ? c.shared : (callSites.get(c.name)?.length ?? 0) > 1)) byFile.set(c.file, [...(byFile.get(c.file) ?? []), c]);
   }
   const files = new Map<string, ts.SourceFile>();
   const source = (file: string): ts.SourceFile => {
@@ -994,6 +1019,7 @@ export function libraryParts(root: string, config: InspaConfig = loadConfig(root
       props0: neededProps(main.props),
       ...(notes[id] ? { note: notes[id] } : {}),
       ...(folder && path.posix.dirname(file) === folder ? { library: "shadcn" } : {}),
+      ...(linked(file) ? { library: linked(file)! } : {}),
       ...(snippet ? { snippet, about: known!.line, ...(known!.opens ? { opens: known!.opens } : {}) } : {}),
       flags: [
         ...new Set([
