@@ -4,7 +4,7 @@
 // - a dark-mode edit of color.brand.500 (`POST /api/tokens/value { mode: "dark" }`) changes one line of
 //   tokens/tokens.json and the matching line of src/tokens.css, and the live frame shows it without a reload;
 // - the fixture's own token build afterwards leaves the new value in place (and the built file unchanged);
-// - one Undo reverts both files;
+// - one Undo reverts both files, and the page follows, also when it comes right after the token build wrote the CSS;
 // - a token only in the built file, with no source, is refused with a reason naming the file;
 // - `GET /api/tokens/model` says the built definitions are generated from tokens/tokens.json.
 import type { ChildProcess } from "node:child_process";
@@ -101,6 +101,19 @@ test("a dark-mode edit goes to tokens/tokens.json, the built CSS follows live, t
   expect(undo.status(), await undo.text()).toBe(200);
   expect(git("diff")).toBe("");
   await expect.poll(() => brand(page), { timeout: 20_000 }).toBe("#748ffc");
+
+  // The dev server's watcher drops a change that comes within 50 ms of the one before. This app has no Inspa plugin to
+  // look again, so an Undo right after a build could leave the page on the new value for good. Not every time: five rounds.
+  const css = join(designDir(app), "src", "tokens.css");
+  for (let round = 0; round < 5; round++) {
+    const again = await request.post(url("/api/tokens/value"), { headers: headers(), data: { name: "--color-brand-500", value: NEW, mode: "dark" } });
+    expect(again.status(), await again.text()).toBe(200);
+    await expect.poll(() => brand(page), { timeout: 20_000 }).toBe(NEW);
+    writeFileSync(css, readFileSync(css, "utf8"));
+    const back = await request.post(url("/api/session/undo"), { headers: headers(), data: {} });
+    expect(back.status(), await back.text()).toBe(200);
+    await expect.poll(() => brand(page), { timeout: 20_000, message: `the page after Undo, round ${round + 1}` }).toBe("#748ffc");
+  }
 });
 
 test("the model marks the built CSS as generated from tokens/tokens.json; a built-only token is refused, naming the file", async ({ request }) => {

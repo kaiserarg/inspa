@@ -3,9 +3,11 @@
 // file in that moment: it then hot-reloads an empty module ("export removed"), and its watcher
 // can drop the follow-up change event, so the app stays blank until the file changes again.
 // A rename is atomic, so every read sees either the old file or the whole new one.
+// A write right after another one is a change that watcher drops too: see touch-again.ts.
 import { AsyncLocalStorage } from "node:async_hooks";
 import { chmodSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { chmod, rename, rm, stat, writeFile } from "node:fs/promises";
+import { touchAgainIfJustChanged } from "./touch-again.js";
 import { markInspaWrite } from "./write-marks.js";
 
 let counter = 0;
@@ -32,15 +34,12 @@ const isHeld = (e: unknown) => ["EPERM", "EACCES", "EBUSY"].includes((e as NodeJ
  */
 export async function writeFileAtomic(file: string, data: string | Uint8Array, encoding?: BufferEncoding, modeOverride?: number): Promise<void> {
   const tmp = `${file}.inspa-${process.pid}-${++counter}.tmp`;
-  const mode =
-    modeOverride ??
-    (await stat(file).then(
-      (s) => s.mode & 0o7777,
-      () => undefined,
-    ));
+  const before = await stat(file).catch(() => undefined);
+  const mode = modeOverride ?? (before && before.mode & 0o7777);
   try {
     await writeFile(tmp, data, encoding);
     if (mode !== undefined) await chmod(tmp, mode);
+    const after = await stat(tmp);
     noteBefore(file);
     markInspaWrite(file);
     for (const until = Date.now() + HELD_MS; ; ) {
@@ -52,6 +51,7 @@ export async function writeFileAtomic(file: string, data: string | Uint8Array, e
         await new Promise((done) => setImmediate(done));
       }
     }
+    touchAgainIfJustChanged(file, before, after);
   } catch (e) {
     await rm(tmp, { force: true });
     throw e;
@@ -67,17 +67,12 @@ export async function writeFileAtomic(file: string, data: string | Uint8Array, e
  */
 export function writeFileAtomicSync(file: string, data: string | Uint8Array, encoding?: BufferEncoding, modeOverride?: number): void {
   const tmp = `${file}.inspa-${process.pid}-${++counter}.tmp`;
-  let mode = modeOverride;
-  if (mode === undefined) {
-    try {
-      mode = statSync(file).mode & 0o7777;
-    } catch {
-      mode = undefined;
-    }
-  }
+  const before = statSync(file, { throwIfNoEntry: false });
+  const mode = modeOverride ?? (before && before.mode & 0o7777);
   try {
     writeFileSync(tmp, data, encoding);
     if (mode !== undefined) chmodSync(tmp, mode);
+    const after = statSync(tmp);
     noteBefore(file);
     markInspaWrite(file);
     for (const until = Date.now() + HELD_MS; ; ) {
@@ -88,6 +83,7 @@ export function writeFileAtomicSync(file: string, data: string | Uint8Array, enc
         if (Date.now() >= until || !isHeld(e)) throw e;
       }
     }
+    touchAgainIfJustChanged(file, before, after);
   } catch (e) {
     rmSync(tmp, { force: true });
     throw e;
