@@ -3,7 +3,8 @@
  * shows the pages as they were then, read-only, with the bar at the top (surfaces/Surfaces.tsx) to come back or to go
  * back to that point.
  */
-import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactElement } from "react";
+import { flushSync } from "react-dom";
 import { pageName, plural } from "../designs/model.js";
 import { Swirl } from "../icons.js";
 import { onRowKeys } from "../panels/rowKeys.js";
@@ -30,6 +31,9 @@ export function madeBy(e: HistoryEntry, frames: readonly Frame[]): string {
   return `${who}, on ${routes.length === 1 ? pageName(frames, routes[0]!) : plural(routes.length, "page")}`;
 }
 
+/** The rows drawn as the panel opens, a screenful; each frame after it adds as many, so a long History isn't one long task. */
+const ROWS = 30;
+
 export function HistoryPanel() {
   const steps = useSession((s) => s.steps);
   const cur = useSession((s) => s.cur);
@@ -43,6 +47,29 @@ export function HistoryPanel() {
   const view = useViewApi();
   const list = useRef<HTMLUListElement>(null);
   const entries = useMemo(() => entriesOf(steps, cur, you), [steps, cur, you]);
+  // A step it is opened on is among the first rows, however old.
+  const atRow = at === null ? -1 : entries.findIndex((e) => e.steps.some((s) => s.n === at));
+  const [drawn, setDrawn] = useState(ROWS);
+  const rows = Math.max(drawn, atRow + 1);
+  const all = rows >= entries.length;
+  useEffect(() => {
+    // All of it, and what comes later too.
+    if (all) return setDrawn(Infinity);
+    // Once this frame is painted.
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const f = requestAnimationFrame(() => {
+      t = setTimeout(() => setDrawn(rows + ROWS));
+    });
+    return () => {
+      cancelAnimationFrame(f);
+      clearTimeout(t);
+    };
+  }, [all, rows]);
+  const onKeys = (e: KeyboardEvent<HTMLElement>) => {
+    // End goes to the oldest step, drawn or not.
+    if (e.key === "End" && !all) flushSync(() => setDrawn(Infinity));
+    onRowKeys(e);
+  };
 
   // The times keep up while History is open.
   const [now, setNow] = useState(() => Date.now());
@@ -53,19 +80,25 @@ export function HistoryPanel() {
 
   // Opened on one step (a landed change's "See changes"): its row takes focus.
   useEffect(() => {
-    const e = at === null ? undefined : entries.find((x) => x.steps.some((s) => s.n === at));
+    const e = entries[atRow];
     if (e) list.current?.querySelector<HTMLElement>(`[data-entry="${e.id}"]`)?.focus();
   }, [at]);
 
   const latest = entries.find((e) => !e.undone)?.id ?? 0;
   const viewed = viewing === null ? undefined : entries.find((e) => e.id === viewing);
   const since = viewing === null || viewed?.undone ? 0 : entries.filter((e) => !e.undone && e.id > viewing).length;
-  const look = (n: number, time: number | undefined, changed: readonly string[]) => {
-    const { focusedFrame, focusFrame, viewStep } = view.getState();
-    // With one page open alone, a step on another page opens that page: the change would be on a page nobody sees.
-    if (focusedFrame && changed.length && !changed.includes(focusedFrame)) focusFrame(changed[0]!);
-    viewStep(n === latest ? null : { n, at: relativeTime(time, now).replace("just now", "a moment ago") || "an earlier point", frames: changed });
-  };
+  const look = useCallback(
+    (n: number) => {
+      const e = entries.find((x) => x.id === n);
+      const time = e ? e.at : design && Date.parse(design.created);
+      const changed = e ? framesChanged(e, frames) : [];
+      const { focusedFrame, focusFrame, viewStep } = view.getState();
+      // With one page open alone, a step on another page opens that page: the change would be on a page nobody sees.
+      if (focusedFrame && changed.length && !changed.includes(focusedFrame)) focusFrame(changed[0]!);
+      viewStep(n === latest ? null : { n, at: relativeTime(time, now).replace("just now", "a moment ago") || "an earlier point", frames: changed });
+    },
+    [entries, design, frames, view, latest, now],
+  );
 
   return (
     <>
@@ -80,8 +113,8 @@ export function HistoryPanel() {
           </div>
         </div>
       ) : (
-        <ul ref={list} className="pl-list" aria-label="Steps, newest first" data-testid="history" onKeyDown={onRowKeys}>
-          {entries.map((e, i) => (
+        <ul ref={list} className="pl-list" aria-label="Steps, newest first" data-testid="history" onKeyDown={onKeys}>
+          {entries.slice(0, rows).map((e, i) => (
             <Row
               key={e.id}
               id={e.id}
@@ -92,10 +125,10 @@ export function HistoryPanel() {
               undone={e.undone}
               on={viewing === null ? e.id === latest : viewing === e.id}
               tabStop={i === 0}
-              onClick={() => look(e.id, e.at, framesChanged(e, frames))}
+              onLook={look}
             />
           ))}
-          {design && (
+          {design && all && (
             <Row
               id={0}
               glyph={GLYPH.created}
@@ -104,7 +137,7 @@ export function HistoryPanel() {
               time={latest === 0 ? "Now" : shortTime(Date.parse(design.created), now)}
               on={viewing === null ? latest === 0 : viewing === 0}
               tabStop={!entries.length}
-              onClick={() => look(0, Date.parse(design.created), [])}
+              onLook={look}
             />
           )}
         </ul>
@@ -120,7 +153,7 @@ export function HistoryPanel() {
   );
 }
 
-function Row({
+const Row = memo(function Row({
   id,
   glyph,
   title,
@@ -129,7 +162,7 @@ function Row({
   undone,
   on,
   tabStop,
-  onClick,
+  onLook,
 }: {
   id: number;
   /** Null for an agent's step: its spark. */
@@ -140,10 +173,10 @@ function Row({
   undone?: boolean;
   on: boolean;
   tabStop: boolean;
-  onClick: () => void;
+  onLook: (id: number) => void;
 }) {
   return (
-    <li data-on={on ? "" : undefined} data-undone={undone ? "" : undefined}>
+    <li className="hs-item" data-on={on ? "" : undefined} data-undone={undone ? "" : undefined}>
       <button
         type="button"
         className="hs-row"
@@ -152,7 +185,7 @@ function Row({
         aria-current={on ? "step" : undefined}
         tabIndex={tabStop ? 0 : -1}
         data-testid="history-entry"
-        onClick={onClick}
+        onClick={() => onLook(id)}
       >
         {glyph ? (
           <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -167,4 +200,4 @@ function Row({
       </button>
     </li>
   );
-}
+});
