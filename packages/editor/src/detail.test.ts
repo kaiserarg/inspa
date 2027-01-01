@@ -65,7 +65,7 @@ function manualClock() {
 const at = (zoom: number, cx: number, cy: number) => ({ zoom, x: VW / 2 - cx * zoom, y: VH / 2 - cy * zoom });
 
 function setup(opts: { n?: number; snapshots?: ReturnType<typeof createFakeSnapshotSource> | typeof NO_SNAPSHOTS } = {}) {
-  const view = createViewStore({ reducedMotion: false, camera: at(0.5, 700, 200) });
+  const view = createViewStore({ reducedMotion: false, placed: true, camera: at(0.5, 700, 200) });
   const doc = createDocStore({ frames: frames(opts.n ?? 16), loaded: true });
   const c = manualClock();
   const snapshots = opts.snapshots ?? createFakeSnapshotSource();
@@ -80,6 +80,65 @@ describe("createDetailStore", () => {
     expect(detail.get("f0")).toBe("live");
     expect(detail.get("f15")).toBe("snapshot");
     expect(detail.get("nope")).toBe("block");
+  });
+
+  describe("before the first view is set", () => {
+    function opening() {
+      // As the canvas opens: the store's own camera (100% at the corner), which nobody chose.
+      const view = createViewStore({ reducedMotion: false });
+      const doc = createDocStore({ frames: frames(2), loaded: true });
+      const c = manualClock();
+      const detail = createDetailStore({ view, doc, snapshots: createFakeSnapshotSource(), clock: c.clock, vw: VW, vh: VH });
+      detail.connect();
+      const details = () => [detail.get("f0"), detail.get("f1")];
+      const wait = (ms: number) => {
+        c.advance(ms);
+        c.tick();
+      };
+      return { view, details, wait, ...c };
+    }
+
+    it("no app starts, however long it takes, nor when the view then fits below 40%", () => {
+      const { view, details, wait, pendingTimers } = opening();
+      expect(details()).toEqual(["snapshot", "snapshot"]);
+      wait(STILL_MS * 10);
+      expect(details()).toEqual(["snapshot", "snapshot"]);
+      // It waits for the view, not for a clock.
+      expect(pendingTimers()).toBe(0);
+      view.getState().setCamera(at(0.37, 720, 200), "open");
+      wait(0);
+      wait(STILL_MS);
+      expect(details()).toEqual(["snapshot", "snapshot"]);
+    });
+
+    it("a picked screen waits too, and starts once the view is set", () => {
+      const { view, details, wait } = opening();
+      view.getState().select("f1");
+      wait(0);
+      wait(STILL_MS);
+      expect(details()).toEqual(["snapshot", "snapshot"]);
+      view.getState().setCamera(at(0.37, 720, 200), "open");
+      wait(0);
+      wait(STILL_MS);
+      expect(details()).toEqual(["snapshot", "live"]);
+    });
+
+    it("a saved view elsewhere starts only its own apps, not those the store's camera looked at", () => {
+      const { view, details, wait } = opening();
+      wait(0);
+      view.getState().setCamera(at(0.5, 30000, 30000), "restore");
+      wait(0);
+      wait(STILL_MS);
+      expect(details()).toEqual(["snapshot", "snapshot"]);
+    });
+
+    it("the apps in reach start once the view is set at 40% or more, also when it is the camera the store began with", () => {
+      const { view, details, wait } = opening();
+      view.getState().setCamera(view.getState().camera, "open");
+      wait(0);
+      wait(STILL_MS);
+      expect(details()).toEqual(["live", "live"]);
+    });
   });
 
   it("follows the camera once per animation frame, and tells only the frames whose detail changed", () => {

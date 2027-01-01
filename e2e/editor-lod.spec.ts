@@ -2,6 +2,7 @@
 // (#407, master doc › E03 Canvas, SH-3) on examples/ledgerly, with the fake snapshot source (`?snapshots=fake`):
 //   1. Below 40%, however far out, every frame is its snapshot tile under its header (name and route), and nothing is
 //      live: a real app's overview opens under 15%.
+//      Opening there starts no app either, not even before the view is set.
 //   2. With the daemon's shots, a picture is asked for a few at a time and shown once it is here.
 //   3. From 40% the frames in the camera plus one screen of margin are live iframes, never more than 8.
 //   4. Snapshot to live is a 120 ms opacity crossfade over the snapshot, never a white flash. The guard is a watcher
@@ -186,6 +187,32 @@ async function checkCrossfade(page: Page) {
   expect(style).toEqual({ property: "opacity", duration: "0.12s", timing: "linear" });
 }
 
+test("opening at a fit below 40% starts no app, not even for a moment before the view is set", async ({ page }) => {
+  // Counts every iframe put in a frame, also one that is gone again before the test could look.
+  await page.addInitScript(() => {
+    const w = window as unknown as { __started: number };
+    w.__started = 0;
+    new MutationObserver((changes) => {
+      for (const c of changes)
+        for (const n of Array.from(c.addedNodes)) {
+          if (!(n instanceof Element)) continue;
+          const all = n.matches("iframe") ? [n] : Array.from(n.querySelectorAll("iframe"));
+          const inFrame = (c.target as Element).closest?.("[data-testid=editor-frame-body]");
+          w.__started += all.filter((el) => inFrame || el.closest("[data-testid=editor-frame-body]")).length;
+        }
+    }).observe(document, { childList: true, subtree: true });
+  });
+  const started = () => page.evaluate(() => (window as unknown as { __started: number }).__started);
+  await open(page);
+  await expect(page.getByTestId("editor-canvas")).toHaveAttribute("data-placed", "", { timeout: 30_000 });
+  expect(await zoomOf(page)).toBeLessThan(0.4);
+  await expect.poll(async () => (await details(page)).every((d) => d === "snapshot")).toBe(true);
+  expect(await started()).toBe(0);
+  // The count does see a frame's app start.
+  await zoomInto(page, 0.45, 0.6);
+  await expect.poll(started).toBeGreaterThan(0);
+});
+
 for (const [lo, hi] of [
   [0.05, 0.13],
   [0.2, 0.3],
@@ -262,8 +289,17 @@ test("a tile still being rendered: nothing for 300 ms, then a skeleton, then the
   // When the first frame and the first skeleton enter the page.
   await page.addInitScript(() => {
     const w = window as unknown as { __frameAt?: number; __skelAt?: number };
+    // The frame as it is put in, not from the observer: that one runs only when the whole canvas has mounted, tens of ms
+    // after the frames' own 300 ms began.
+    for (const put of ["appendChild", "insertBefore"] as const) {
+      const real = Node.prototype[put] as (this: Node, ...args: unknown[]) => Node;
+      (Node.prototype as unknown as Record<string, unknown>)[put] = function (this: Node, ...args: unknown[]) {
+        const node = real.apply(this, args);
+        if (w.__frameAt === undefined && document.querySelector('[data-testid="editor-frame-body"]')) w.__frameAt = performance.now();
+        return node;
+      };
+    }
     new MutationObserver(() => {
-      if (w.__frameAt === undefined && document.querySelector('[data-testid="editor-frame-body"]')) w.__frameAt = performance.now();
       if (w.__skelAt === undefined && document.querySelector('[data-testid="editor-frame-skeleton"]')) w.__skelAt = performance.now();
     }).observe(document, { childList: true, subtree: true });
   });
