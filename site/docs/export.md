@@ -16,6 +16,8 @@ Choose **Pull request**, **Image** or another form in the menu.
 
 inspa puts your changes on a branch, pushes it and opens a **draft** pull request, with pictures of each page before and after. Keep editing if you like: new changes can go to the same pull request.
 
+If the design has a share link you made on this computer, tick **Add the share link** to put it in the pull request, above the pictures. It is off until you tick it, because anyone who can see the pull request can see the link. When the design is newer than the link, press **Update link** first. A link's password is never added.
+
 inspa never merges it.
 
 Your project has to be on GitHub (see below), and inspa uses GitHub's own tool: install [gh](https://cli.github.com) and sign in with `gh auth login`. The branch it compares with is under **Settings**, **Pull requests go into**.
