@@ -25,6 +25,7 @@ import { isMixed, resolvedText, sameValue, tokenLabel, type FieldValue, type Tok
 import { placeThumb } from "./segThumb.js";
 import { hexForInput, tokenEditValue, type TokenChange, type TokenEditTarget } from "./tokenEdit.js";
 import { canLand, isOwnValue, moveRow, moveSwatch, pickerModel, rowValue, startRow, swatchAt, swatchGrid, type PickerRow } from "./tokenPickerModel.js";
+import { chromeRect, chromeWindow } from "../settings/interfaceSize.js";
 
 export interface TokenPickerProps {
   /** The field it opened from: the picker grows out of it and focus goes back to it. */
@@ -120,12 +121,13 @@ export function TokenPicker({
 
   // Under the field (6 px gap), or above it when there is no room below; inside the window.
   useLayoutEffect(() => {
-    const r = anchor?.getBoundingClientRect();
+    const r = anchor && chromeRect(anchor);
+    const view = chromeWindow();
     if (!r) return setPos({ left: EDGE, top: EDGE, above: false });
     const h = box.current?.offsetHeight || 360;
-    const above = r.bottom + GAP + h > window.innerHeight - EDGE && r.top - GAP - h >= EDGE;
-    const left = Math.max(EDGE, Math.min(r.right - WIDTH, window.innerWidth - EDGE - WIDTH));
-    setPos({ left, top: above ? r.top - GAP - h : Math.max(EDGE, Math.min(r.bottom + GAP, window.innerHeight - EDGE - h)), above });
+    const above = r.bottom + GAP + h > view.height - EDGE && r.top - GAP - h >= EDGE;
+    const left = Math.max(EDGE, Math.min(r.right - WIDTH, view.width - EDGE - WIDTH));
+    setPos({ left, top: above ? r.top - GAP - h : Math.max(EDGE, Math.min(r.bottom + GAP, view.height - EDGE - h)), above });
   }, [anchor]);
 
   // MO-INS-11: it comes from the field, on glide; it leaves on the fade.

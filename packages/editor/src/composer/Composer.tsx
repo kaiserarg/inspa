@@ -71,6 +71,7 @@ import { useRole, useYou } from "../people/useRole.js";
 import { tip } from "../surfaces/tips.js";
 import { focusCanvas, pulseSelection } from "../regions.js";
 import { proposes, REVIEWER_PLACEHOLDER, reviewerHint, reviewerNotes, reviewerSendLabel } from "./review.js";
+import { uiScale } from "../settings/interfaceSize.js";
 
 /** The editor's root (`.ed`), which the composer is placed in: its parent is the default chrome's `display: contents` wrapper (#1192), which has no box. */
 const editorRoot = (el: HTMLElement | null | undefined): HTMLElement | null => el?.closest<HTMLElement>(".ed") ?? el?.parentElement ?? null;
@@ -558,8 +559,8 @@ export function Composer({
   const fly = useCallback(
     (f: Frame) => {
       const host = editorRoot(wrapRef.current);
-      const w = host?.clientWidth || window.innerWidth;
-      const h = host?.clientHeight || window.innerHeight;
+      const w = host?.clientWidth ? host.clientWidth * uiScale() : window.innerWidth;
+      const h = host?.clientHeight ? host.clientHeight * uiScale() : window.innerHeight;
       view.getState().select(f.id);
       createPanelCamera(view, () => ({ w, h })).fly(flyTarget(view.getState().camera, f, w, h, null));
     },

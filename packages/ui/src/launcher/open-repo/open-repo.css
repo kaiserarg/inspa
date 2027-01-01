@@ -23,7 +23,7 @@
 .ipl-open-repo-link { margin: 0; font-family: var(--ip-mono); font-size: var(--ip-fs-xs); line-height: var(--ip-lh-xs); color: var(--ip-text); overflow-wrap: anywhere; user-select: all; }
 .ipl-open-repo-waiting { display: flex; align-items: center; gap: var(--ip-space-8); margin: 0; font-size: var(--ip-fs-sm); line-height: var(--ip-lh-md); }
 
-.ipl-open-repo-list { display: flex; flex-direction: column; gap: var(--ip-space-2); max-height: 40vh; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.ipl-open-repo-list { display: flex; flex-direction: column; gap: var(--ip-space-2); max-height: calc(40vh / var(--ui-zoom, 1)); margin: 0; padding: 0; overflow-y: auto; list-style: none; }
 .ipl-open-repo-list:empty { display: none; }
 .ipl-open-repo-option {
   display: flex; flex-direction: column; gap: var(--ip-space-2); min-width: 0; padding: var(--ip-space-6) var(--ip-space-8);

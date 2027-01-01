@@ -26,7 +26,7 @@
 .ipl-install-copied { font-size: var(--ip-fs-xs); line-height: var(--ip-lh-xs); color: var(--ip-text-2); }
 
 .ipl-install-log {
-  margin: 0; max-height: 40vh; overflow: auto; padding: var(--ip-space-8) var(--ip-space-12);
+  margin: 0; max-height: calc(40vh / var(--ui-zoom, 1)); overflow: auto; padding: var(--ip-space-8) var(--ip-space-12);
   border: 1px solid var(--ip-border); border-radius: var(--ip-radius-md); background: var(--ip-bg-raised);
   font-family: var(--ip-mono); font-size: var(--ip-fs-xs); line-height: var(--ip-lh-md); white-space: pre-wrap; overflow-wrap: anywhere;
 }

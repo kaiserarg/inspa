@@ -12,6 +12,7 @@ import type { Camera } from "./doc.js";
 import { sizeClass } from "./layout/safeArea.js";
 import { endGesture, enterDraw, leaveDraw, toggleLock } from "./scene/mode.js";
 import type { Depth } from "./session.js";
+import { chromeWindow } from "./settings/interfaceSize.js";
 
 /** A popover hung off an island (master doc › E07 Islands; V3-05: project/zoom; V3-12: more ⋯). One at a time. */
 export type Popover = "menu" | "project-menu" | "project" | "status" | "designs" | "zoom" | "more" | "export" | "share";
@@ -311,7 +312,7 @@ export function createViewStore(init: Partial<ViewData> = {}): ViewStore {
         drawSelection: layers,
       })),
     reducedMotion: readReducedMotion(),
-    minimap: typeof window === "undefined" || sizeClass(window.innerWidth) !== "md",
+    minimap: typeof window === "undefined" || sizeClass(chromeWindow().width) !== "md",
     chromeHidden: false,
     depth: "repo",
     allConnectors: readConnectors(),

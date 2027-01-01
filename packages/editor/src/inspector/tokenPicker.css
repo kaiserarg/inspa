@@ -1,6 +1,6 @@
 /* IN-14 Token picker (V3-07 › Token picker; #547): layout only; the look is the kit's .v-tokpick (@inspa/kit/inspector.css). */
 /* Above the islands, like the scope menu (E02 layer 7, inspector.css .ed-insp-menu). 272 px, radius 14, --sh-lift. */
-.ed-tokpick { position: fixed; z-index: 4; max-height: min(440px, calc(100vh - 16px)); border-radius: var(--r-4); box-shadow: var(--sh-lift); }
+.ed-tokpick { position: fixed; z-index: 4; max-height: min(440px, calc(calc(100vh / var(--ui-zoom, 1)) - 16px)); border-radius: var(--r-4); box-shadow: var(--sh-lift); }
 /* It grows out of its field and leaves on the fade (liquid.morph / liquid.exit, inline transform and opacity): no CSS motion here. */
 .ed-tokpick-list { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .ed-tokpick-none { margin: 0; padding: 6px 8px; color: var(--muted); font-size: var(--fs-label); }
