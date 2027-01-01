@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync 
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { checkDraftImports, resolveDraftImport } from "./draft-imports.js";
+import { checkDraftImports, moduleImports, resolveDraftImport } from "./draft-imports.js";
 
 let root: string;
 
@@ -166,5 +166,14 @@ describe("resolveDraftImport", () => {
     expect(resolveDraftImport(root, "#icon", root)).toBeUndefined();
     write("inspa/drafts/welcome/A.tsx", 'import { Button } from "#components/Button";\nexport default Button;\n');
     expect(checkDraftImports(root)).toEqual([]);
+  });
+});
+
+describe("moduleImports", () => {
+  it("says where each name stands, between its quotes", () => {
+    const code = `import "./a";\nexport * from './b';\nconst c = import("@/c");\nimport type { D } from "d";\n`;
+    const found = moduleImports(code);
+    expect(found.map((f) => f.specifier)).toEqual(["./a", "./b", "@/c", "d"]);
+    for (const f of found) expect(code.slice(f.start, f.end)).toBe(f.specifier);
   });
 });
