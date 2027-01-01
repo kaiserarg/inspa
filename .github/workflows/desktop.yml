@@ -72,6 +72,34 @@ jobs:
         shell: powershell
         run: powershell -NoProfile -ExecutionPolicy Bypass -File apps/desktop/test/drag-drop/drag.ps1 apps/desktop/src-tauri/target/debug/inspa-desktop.exe
 
+  # The window opens where it was left: a real start, resize, quit and start of the built shell, the window moved and
+  # read from outside. A debug build and a stand-in launcher, as above.
+  window-place:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+      - name: build the shell
+        working-directory: apps/desktop/src-tauri
+        run: cargo build --locked
+      # The Windows image's screen is 1024 x 768, which is smaller than the window's smallest size with its frame.
+      - name: a larger screen
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+      - name: the window opens where it was left
+        timeout-minutes: 8
+        shell: bash
+        run: node apps/desktop/test/window-place/run.mjs apps/desktop/src-tauri/target/debug/inspa-desktop${{ runner.os == 'Windows' && '.exe' || '' }}
+
   # The inspa command (#1670, ON-7b): cli_shim.rs is std only, so a Linux runner tests it without Tauri's system
   # libraries: install, `inspa --version` in a new shell, remove, command gone; and every OS's path builder. The macOS
   # run of the same tests is the `cargo test` above.
