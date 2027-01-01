@@ -38,4 +38,17 @@
   if (choice === "system") el.removeAttribute("data-theme");
   else el.setAttribute("data-theme", choice);
   el.removeAttribute("data-canvas");
+
+  // Settings > Interface size (editor/src/settings/interfaceSize.ts): the same keys, the cookie first.
+  var size = null;
+  try {
+    var picked = /(?:^|; )inspa-size=(\d+)/.exec(document.cookie);
+    size = picked ? picked[1] : localStorage.getItem("inspa:interface-size");
+  } catch (_e) {
+    /* storage blocked: 100% */
+  }
+  if (/^(90|110|125|150)$/.test(size)) {
+    el.setAttribute("data-ui-size", size);
+    el.style.setProperty("--ui-zoom", String(size / 100));
+  }
 })();

@@ -29,6 +29,7 @@ import {
 } from "./camera.js";
 import { PAN_ONLY, type CameraRequest } from "./cameraRequest.js";
 import type { ViewStore } from "./view.js";
+import { uiScale } from "./settings/interfaceSize.js";
 
 /** After the last wheel event, how long the canvas waits before it eases back inside the bounds (trackpad momentum). */
 export const WHEEL_IDLE_MS = 140;
@@ -282,6 +283,8 @@ const opening = (el: Element | null) => {
 export function readChrome(canvas: HTMLElement): Chrome {
   const doc = canvas.ownerDocument;
   const c = canvas.getBoundingClientRect();
+  // The chrome's offsets are in its own px, `k` screen px each.
+  const k = uiScale();
   const vw = canvas.clientWidth;
   const vh = canvas.clientHeight;
   const visible = (el: HTMLElement | null): el is HTMLElement => !!el && el.offsetWidth > 0 && !el.closest("[data-hidden]");
@@ -291,20 +294,20 @@ export function readChrome(canvas: HTMLElement): Chrome {
   const side = doc.querySelector<HTMLElement>('[data-testid="editor-side"]');
   const rail = doc.querySelector<HTMLElement>('[data-testid="editor-rail"]');
   const col = rail?.querySelector<HTMLElement>(".v-railcol") ?? rail;
-  if (visible(rail) && col) right = layoutRect(col).left + col.offsetWidth - c.left;
+  if (visible(rail) && col) right = (layoutRect(col).left + col.offsetWidth) * k - c.left;
   const panel = doc.querySelector<HTMLElement>('[data-testid="editor-panel"]');
   const panelOpen = !!panel && (side ? opening(side) : opening(panel));
   if (visible(rail) && panel && panelOpen) {
     const r = layoutRect(panel);
-    right = Math.max(right, r.left + r.width - c.left);
+    right = Math.max(right, (r.left + r.width) * k - c.left);
   }
   const insp = doc.querySelector<HTMLElement>('[data-testid="editor-inspector"]');
   const inspOpen = !!insp && opening(insp) && insp.offsetWidth > 0;
-  const inspLeft = inspOpen ? layoutRect(insp).left - c.left : vw;
+  const inspLeft = inspOpen ? layoutRect(insp).left * k - c.left : vw;
   let toolsTop = vh;
   const tools = doc.querySelector<HTMLElement>('[data-testid="editor-tools"]');
   if (visible(tools)) toolsTop = tools.getBoundingClientRect().top - c.top;
-  let top = ISLANDS_BOTTOM;
+  let top = ISLANDS_BOTTOM * k;
   for (const el of doc.querySelectorAll<HTMLElement>(".ed-isl")) {
     if (!visible(el)) continue;
     const r = el.getBoundingClientRect();
@@ -327,7 +330,11 @@ const OPEN_PAGE_BOTTOM = 136;
 /** The camera for a page open alone: as large as the free canvas allows, at most 100%, in the middle of it. */
 export function openPageCamera(canvas: HTMLElement, page: Box): Camera {
   const safe = canvasSafeArea(canvas);
-  return fitBox(page, canvas.clientWidth, canvas.clientHeight, { ...safe, top: OPEN_PAGE_TOP, bottom: Math.max(safe.bottom, OPEN_PAGE_BOTTOM) });
+  return fitBox(page, canvas.clientWidth, canvas.clientHeight, {
+    ...safe,
+    top: OPEN_PAGE_TOP * uiScale(),
+    bottom: Math.max(safe.bottom, OPEN_PAGE_BOTTOM * uiScale()),
+  });
 }
 
 /** The room the first open's fit has for the pages (fitFrames), before the canvas has any; null with no canvas laid out. */

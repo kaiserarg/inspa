@@ -187,7 +187,7 @@ button.ed-lc-style:hover code { color: var(--ink); }
 .ed-lib-check { display: flex; align-items: center; gap: 8px; min-height: 28px; font-size: var(--fs-ui); }
 .ed-lib-check small { flex: 1; min-width: 0; overflow: hidden; color: var(--muted); font-size: var(--fs-small); text-align: right; text-overflow: ellipsis; white-space: nowrap; }
 
-.ed-add { width: min(860px, calc(100vw - 32px)); max-width: none; height: min(713px, calc(100vh - 48px)); max-height: none; margin: clamp(24px, calc((100vh - 713px) / 2), 92px) auto auto; padding: 0; border: 0; border-radius: var(--r-5); background: var(--float); color: var(--ink); box-shadow: var(--sh-3); font: 400 var(--fs-ui) / 19px var(--sans); overflow: hidden; }
+.ed-add { width: min(860px, calc(calc(100vw / var(--ui-zoom, 1)) - 32px)); max-width: none; height: min(713px, calc(calc(100vh / var(--ui-zoom, 1)) - 48px)); max-height: none; margin: clamp(24px, calc((calc(100vh / var(--ui-zoom, 1)) - 713px) / 2), 92px) auto auto; padding: 0; border: 0; border-radius: var(--r-5); background: var(--float); color: var(--ink); box-shadow: var(--sh-3); font: 400 var(--fs-ui) / 19px var(--sans); overflow: hidden; }
 .ed-add::backdrop { background: var(--scrim); }
 .ed-add-in { display: grid; grid-template-columns: 316px minmax(0, 1fr); height: 100%; }
 .ed-add h2, .ed-add h3 { margin: 0; font: 600 var(--fs-heading) / 22px var(--sans); }

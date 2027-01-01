@@ -25,7 +25,7 @@
 :is(.ed-cmenu, .ed-cpop) .v-li > :last-child:not(:first-child, .ed-plus-ic + span) { margin-left: auto; }
 
 /* The + , the model and the mode: a popover over its button. */
-.ed-pop.ed-cpop { width: 300px; max-height: min(560px, calc(100vh - 120px)); border-radius: var(--r-4); background: var(--float); font-size: var(--fs-small); }
+.ed-pop.ed-cpop { width: 300px; max-height: min(560px, calc(calc(100vh / var(--ui-zoom, 1)) - 120px)); border-radius: var(--r-4); background: var(--float); font-size: var(--fs-small); }
 .ed-cpop > .ed-pop-arrow { display: none; }
 .ed-cpop-in { display: flex; flex-direction: column; min-height: 0; padding: var(--pad-popover); overflow-y: auto; }
 .ed-cpop .v-gh { padding: 6px 8px 2px; }
@@ -142,7 +142,7 @@
 }
 
 /* Signing in, over the message box. */
-.ed-signin { max-height: 60vh; overflow: auto; padding: 14px 14px 6px; border-radius: var(--r-4); background: var(--float); box-shadow: var(--sh-3); }
+.ed-signin { max-height: calc(60vh / var(--ui-zoom, 1)); overflow: auto; padding: 14px 14px 6px; border-radius: var(--r-4); background: var(--float); box-shadow: var(--sh-3); }
 .ed .ed-signin > .st-signin:focus { outline: none; box-shadow: none; /* allow-focus: focus is moved here by script when it opens; the section is not a control */ }
 .ed-signin .st-agent { flex-wrap: wrap; gap: 6px 10px; }
 .ed-signin .st-agent > div { flex-basis: 150px; }

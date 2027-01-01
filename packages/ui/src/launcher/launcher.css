@@ -36,7 +36,7 @@
 /* Home and its dialogs. What Settings and Agents use too is in @inspa/kit/sheets.css (st-). */
 #root:has(.st-home) { height: 100%; background: var(--ground); }
 .st-home { min-height: 100%; background: var(--ground); color: var(--ink); font: var(--fw-regular) var(--fs-ui) / 19px var(--sans); }
-.st-home > main { padding: 28px max(24px, min(160px, 11.1vw)) 48px; }
+.st-home > main { padding: 28px max(24px, min(160px, calc(11.1vw / var(--ui-zoom, 1)))) 48px; }
 .st-home p { margin: 0; }
 
 .hm-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -99,7 +99,7 @@ section[aria-busy="true"] { opacity: 0.5; pointer-events: none; }
 .hm-find-top { display: flex; align-items: center; gap: 14px; height: 58px; padding: 0 20px; border-bottom: 1px solid var(--line); color: var(--muted); }
 .hm-find-top input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: var(--fs-heading); outline: 0; /* allow-focus: the only field, with the caret in it from the start */ }
 .hm-find-top input::placeholder { color: var(--muted); }
-.hm-find-list { display: flex; flex-direction: column; gap: 6px; max-height: calc(100vh - 300px); overflow: auto; padding: 14px 10px; }
+.hm-find-list { display: flex; flex-direction: column; gap: 6px; max-height: calc(calc(100vh / var(--ui-zoom, 1)) - 300px); overflow: auto; padding: 14px 10px; }
 .hm-find-list > p { padding: 0 10px; }
 .hm-find-list [role="option"] { min-height: 44px; }
 .hm-find-foot { padding: 14px 20px; border-top: 1px solid var(--line); }
