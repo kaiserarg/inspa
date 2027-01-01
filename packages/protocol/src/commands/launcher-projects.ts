@@ -504,7 +504,7 @@ export const aboutCommand = defineCommand({
   path: "/api/launcher/setup/about",
   summary: "Inspa's version and the system it runs on, for a problem report.",
   request: SetupRequest,
-  response: z.object({ version: z.string(), system: z.string() }),
+  response: z.object({ version: z.string(), system: z.string(), pageStops: z.number().int().positive().optional() }),
 });
 
 // ── the designer's repositories ──
