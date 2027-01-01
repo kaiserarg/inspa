@@ -1,5 +1,5 @@
 // scripts/onboarding-os.mjs (#1611, ON-9): the profile with spaces and a non-ASCII user name, one OS's results from a
-// Playwright JSON report, the summary of every OS and the lane bug's body. And the workflow that calls it.
+// Playwright JSON report, the summary of every OS and the bug issue's body. And the workflow that calls it.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

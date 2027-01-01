@@ -235,7 +235,7 @@ group("e2e/affected.mjs", () => {
   });
 
   it("changes outside product/ run no e2e project", () => {
-    const sel = select(["tools/ci.py", ".github/workflows/ci.yml"]);
+    const sel = select([".claude/settings.json", ".github/workflows/ci.yml"]);
     expect(sel.projects).toEqual([]);
     expect(sel.productFiles).toEqual([]);
   });
@@ -680,8 +680,8 @@ group("e2e/affected.mjs", () => {
     }
   });
 
-  it("ci plan: no product file changed runs no shard (tools/, .claude/, a root *.md; select's own rule)", () => {
-    for (const files of [["tools/board.py"], [".claude/skills/engineer/SKILL.md"], ["CLAUDE.md", "tools/test_board.py"]]) {
+  it("ci plan: no product file changed runs no shard (.claude/, a root *.md; select's own rule)", () => {
+    for (const files of [[".claude/settings.json"], [".claude/skills/engineer/SKILL.md"], ["CLAUDE.md", ".claude/settings.json"]]) {
       const plan = ciPlan(files);
       expect(plan, files.join()).toEqual({ all: false, shards: 0, projects: [], summary: "e2e: none (no product file changed)" });
     }
@@ -720,22 +720,22 @@ group("e2e/affected.mjs", () => {
 
 // #674: the PR tier's perf job and check's vitest run only for what a change affects; main runs both in full.
 group("perf and unit plans (#674)", () => {
-  it("a tools/-only PR runs neither perf nor product vitest", () => {
-    for (const files of [["tools/board.py"], ["tools/board.py", "tools/test_board.py", ".claude/skills/x/SKILL.md"]]) {
+  it("a .claude/-only PR runs neither perf nor product vitest", () => {
+    for (const files of [[".claude/settings.json"], [".claude/settings.json", ".claude/settings.json", ".claude/skills/x/SKILL.md"]]) {
       expect(perfPlan(files)).toEqual({ run: false, summary: "perf skipped: no product file changed" });
       expect(unitPlan(files)).toMatchObject({ run: false, all: false, dirs: [] });
     }
-    expect(perfPlanOutput(perfPlan(["tools/board.py"]))).toBe("run=false\nsummary=perf skipped: no product file changed");
+    expect(perfPlanOutput(perfPlan([".claude/settings.json"]))).toBe("run=false\nsummary=perf skipped: no product file changed");
   });
 
   it("a .github/ change runs perf and the whole unit suite", () => {
     expect(perfPlan([".github/workflows/ci.yml"])).toMatchObject({ run: true, summary: expect.stringContaining("CI changed") });
     expect(perfPlan([".github/scripts/playwright-install.sh"])).toMatchObject({ run: true, summary: expect.stringContaining("CI changed") });
-    expect(unitPlan([".github/workflows/ci.yml", "tools/board.py"])).toMatchObject({ run: true, all: true });
+    expect(unitPlan([".github/workflows/ci.yml", ".claude/settings.json"])).toMatchObject({ run: true, all: true });
   });
 
   it("another workflow (not ci.yml or what it calls) runs no e2e shard and no perf, but still the whole unit suite (#1135)", () => {
-    for (const f of [".github/workflows/release.yml", ".github/workflows/main-e2e.yml", ".github/workflows/merge-check.yml"]) {
+    for (const f of [".github/workflows/release.yml", ".github/workflows/main-e2e.yml", ".github/workflows/site.yml"]) {
       expect(ciPlan([f]), f).toEqual({ all: false, shards: 0, projects: [], summary: "e2e: none (no product file changed)" });
       expect(perfPlan([f]), f).toEqual({ run: false, summary: "perf skipped: no product file changed" });
       // scripts/ tests read the workflow files (scripts/gate11/workflow.test.mjs, compat-*.test.mjs).

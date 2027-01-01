@@ -276,7 +276,7 @@ Persistence: decide `inspa/canvas.json` vs `.inspa/workspace.json` once on #1085
 
 ## 7. Tickets (feature-sized; fill the existing DR ids, don't duplicate)
 
-Only DR-9 (#1085) is on the board. Each below should be created with `board.py create` and named by its DR id. Lanes follow `docs/ownership.md`:
+Only DR-9 (#1085) is on the board. Each below should be named by its DR id:
 - editor owns `packages/editor/` and `packages/ui/src` TS
 - engine owns `packages/protocol`, `core`, `cli`
 - drafts owns explore and draft files

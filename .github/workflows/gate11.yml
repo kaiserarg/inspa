@@ -18,7 +18,7 @@
 #
 # Red on a full run of main (every prompt, on main; a scheduled run is always one), or a scheduled run that was
 # cancelled (its time limit): opens an issue "gate 11 harness below threshold on main" with the table, or comments on
-# the one still open, as a platform-lane board ticket (`bug`, `todo`, `P3`, `lane:platform`).
+# the one still open (label `bug`).
 #
 # Permissions: the job that runs code can read the repository and nothing else, and the token is not left in the
 # checkout. Only the `notify` job, which runs no code from the repository, may write issues.
@@ -158,6 +158,6 @@ jobs:
             echo "gate 11 harness still red: commented on #$NUM" >> "$GITHUB_STEP_SUMMARY"
           else
             URL=$(gh api "repos/$GITHUB_REPOSITORY/issues" -f "title=$BUG_TITLE" -F "body=@$BODY" \
-              -f "labels[]=bug" -f "labels[]=todo" -f "labels[]=P3" -f "labels[]=lane:platform" --jq .html_url)
+              -f "labels[]=bug" --jq .html_url)
             echo "gate 11 harness red: opened $URL" >> "$GITHUB_STEP_SUMMARY"
           fi

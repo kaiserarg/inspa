@@ -8,7 +8,7 @@
 # job summary; the run stays green either way.
 #
 # When it says stable: the first time, the notify job opens one issue "Tauri CEF runtime is stable: try
-# Chromium frames on macOS" as a platform-lane ticket (`todo`, `P2`, `lane:platform`) with the version and
+# Chromium frames on macOS" as a GitHub issue with the version and
 # its release link. After that it comments on that issue (found by its title with the search API, open or closed, so it is
 # never opened twice) only when the version changes: each body carries a `cef-watch version: <v>` line.
 #
@@ -100,7 +100,7 @@ jobs:
             --jq "[.items[] | select(.title == env.TITLE)][0].number // empty")
           if [ -z "$NUM" ]; then
             URL=$(gh api "repos/$GITHUB_REPOSITORY/issues" -f "title=$TITLE" -F "body=@$BODY" \
-              -f "labels[]=todo" -f "labels[]=P2" -f "labels[]=lane:platform" --jq .html_url)
+              --jq .html_url)
             echo "Tauri CEF runtime stable ($VERSION): opened $URL" >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
