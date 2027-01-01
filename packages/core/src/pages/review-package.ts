@@ -251,8 +251,16 @@ async function manifestValue(entry: ZipEntry | undefined): Promise<Record<string
 export async function readReviewPackage(from: string | Uint8Array): Promise<ReviewPackage> {
   const zip = typeof from === "string" ? await bytesOf(from) : Buffer.from(from.buffer, from.byteOffset, from.byteLength);
   if (zip.length > MAX_PACKAGE) throw tooLarge();
+  return readReviewEntries(() => zipEntries(zip, REVIEW_PACKAGE_LIMITS));
+}
+
+/**
+ * The package in a list of files, wherever they are kept. `list` has held the names and sizes to the rules of
+ * `zipEntries`, and throws an `UnzipError` as it does. Throws {@link ReviewPackageError}.
+ */
+export async function readReviewEntries(list: () => ZipEntry[]): Promise<ReviewPackage> {
   try {
-    const entries = zipEntries(zip, REVIEW_PACKAGE_LIMITS);
+    const entries = list();
     const value = await manifestValue(entries.find((e) => e.path === REVIEW_MANIFEST_FILE));
     // First: a newer Inspa may have changed everything else.
     if (!Number.isSafeInteger(value.format) || (value.format as number) < 1) throw broken();
