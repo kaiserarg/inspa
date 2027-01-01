@@ -24,7 +24,7 @@ describe("ciJobPlanOutput", () => {
   // Each case: the shards and perf that ran before #1687 (each job's own `--ci-plan` / `--perf-plan`) must be the ones
   // the plan job starts now, with the same projects.
   const cases = {
-    "no product file (tools/ only)": ["tools/board.py"],
+    "no product file (.claude/ only)": [".claude/settings.json"],
     "docs only": ["docs/company.md"],
     "cli/core": ["packages/cli/src/index.ts", "packages/core/src/index.ts"],
     "packages/ui": ["packages/ui/src/App.tsx"],
@@ -46,7 +46,7 @@ describe("ciJobPlanOutput", () => {
   }
 
   it("starts no shard and no perf for a change with no product file", () => {
-    const out = planOf(["tools/board.py", ".claude/skills/engineer/SKILL.md"]);
+    const out = planOf([".claude/settings.json", ".claude/skills/engineer/SKILL.md"]);
     expect(out.matrix).toBe("[]");
     expect(out.shards).toBe("0");
     expect(out.perf).toBe("false");

@@ -22,7 +22,7 @@ name: warm-main
 on:
   push:
     branches: [main]
-    # What the `check-*` key hashes, the lockfile and the configs a build reads. Docs, tools/ and .claude/ pushes skip.
+    # What the `check-*` key hashes, the lockfile and the configs a build reads. Docs and .claude/ pushes skip.
     paths:
       - "packages/**"
       - "apps/**"

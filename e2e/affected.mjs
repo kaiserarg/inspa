@@ -8,7 +8,7 @@
 //                                             of changed paths, as key=value lines for $GITHUB_OUTPUT
 //   node e2e/affected.mjs --perf-plan <file> whether ci.yml's `perf` job runs (`perfPlan`, #674), the same way
 //   node e2e/affected.mjs --unit-plan <changed files...>  the unit plan as JSON (`unitPlan`, #674, for debugging)
-//   node e2e/affected.mjs --vitest           ci.yml's `check` (and merge-check.yml): `npx vitest run` for only the
+//   node e2e/affected.mjs --vitest           ci.yml's `check`: `npx vitest run` for only the
 //                                             workspaces the change (HEAD^1..HEAD) touches and their dependents
 //                                             (`unitPlan`, #674); INSPA_UNIT_ALL=1 or any planning error runs it all
 //
@@ -353,7 +353,7 @@ export function select(files, map = loadMap(), carveOuts = SHARED_CARVE_OUTS, no
     const f = raw.trim().replace(/\\/g, "/");
     if (!f) continue;
     if (f.startsWith("product/")) productFiles.push(f.slice("product/".length));
-    else if (!/^(tools|\.github|\.claude)\//.test(f) && !/^[A-Z_]+.md$/.test(f)) productFiles.push(f); // product-relative
+    else if (!/^(\.github|\.claude)\//.test(f) && !/^[A-Z_]+.md$/.test(f)) productFiles.push(f); // product-relative
   }
   // SHARED_CARVE_OUTS and SHARED_UNIT_TESTS (#1135): cli/core files that only some specs reach, selected below.
   const carved = [...Object.values(carveOuts).flat(), ...SHARED_UNIT_TESTS];
@@ -418,7 +418,7 @@ export function describe(sel) {
 }
 
 /**
- * The e2e shards ci.yml runs on a pull request (`e2e (1)` .. `e2e (6)`; tools/board.py requires those the plan starts).
+ * The e2e shards ci.yml runs on a pull request (`e2e (1)` .. `e2e (6)`).
  * The whole suite runs on all of them. 6, not 4 (#1522 part 4): a shard's test step takes its spec seconds over its 2
  * workers, plus about 1 min of setup (run 49034051089: 53 s from checkout to the first test). e2e/durations.json plus
  * the mean for its unrecorded specs comes to about 5,300 test-s: 11 min of test step per shard on 4, 8.8 on 5 (about
@@ -444,8 +444,8 @@ export const CI_SKIP = ["perf", "draw-perf"];
 /**
  * The .github/ paths a pull request's e2e shards and perf job run (#1135): ci.yml itself and what its steps call
  * (.github/scripts/, any local .github/actions/). A change there can break any shard, so it runs everything. Every
- * other workflow (main-e2e.yml, merge-check.yml, release.yml, compat*.yml, ...) runs on its own trigger and nothing
- * in a PR's shards or perf job reads it, so it selects no e2e project and no perf run: like tools/, `select` drops
+ * other workflow (main-e2e.yml, release.yml, compat*.yml, ...) runs on its own trigger and nothing
+ * in a PR's shards or perf job reads it, so it selects no e2e project and no perf run: `select` drops
  * it. Before this, a release.yml-only PR ran the whole suite on 4 shards plus perf (about 45 runner-minutes) while
  * the 20 hosted runners were full. check's vitest still runs the whole suite for any .github/ change (unitPlan):
  * scripts/ tests read the workflow files.
@@ -463,7 +463,7 @@ const ciPrChanged = (changed) => changed.filter((f) => matches(CI_PR_PATHS, f));
  *             selection is half the suite or more (one big project then beats 70 small ones, see oneProjectRun).
  *   shards    how many of the CI_SHARDS run tests: 1 per CI_PER_SHARD selected projects (under half the suite, so
  *             at most 5); the others never start.
- *             0 when no product file changed (only tools/, .claude/, another .github/ workflow or a root *.md:
+ *             0 when no product file changed (only .claude/, another .github/ workflow or a root *.md:
  *             `select` drops those, and no e2e spec can see them).
  *   projects  the selected project names, without CI_SKIP (`--project` arguments for the shards).
  * main still runs every spec every 2 hours (main-e2e.yml).
@@ -569,7 +569,7 @@ export function perfPlanOutput(plan) {
 
 /** The roots whose subfolders are unit-test workspaces (a folder, with or without a package.json: apps/desktop). */
 const UNIT_ROOTS = ["packages", "apps", "examples"];
-/** Folders whose tests check runs on every product change: they scan the whole tree (board.py's TREE_SCRIPTS). */
+/** Folders whose tests check runs on every product change: they scan the whole tree. */
 export const UNIT_ALWAYS = ["e2e/", "scripts/"];
 /**
  * Product paths that run the whole unit suite (#674): what every workspace's tests are built, configured or run
@@ -722,8 +722,7 @@ export function unitGraph(root = product, dirs = unitDirs(root)) {
 /**
  * Which unit tests check runs on a pull request (#674). `files` are the changed paths (as for ciPlan). Returns
  * { run, all, dirs, summary }:
- *   run false  no product file changed (only tools/, .claude/): no vitest (the board tool's own
- *              Python tests are a step of their own and always run).
+ *   run false  no product file changed (only .claude/): no vitest.
  *   all        the whole suite: a .github/ file, a UNIT_ALL path, or a path in no workspace (root configs, docs/, README.md)
  *              changed, or the selection is every workspace.
  *   dirs       otherwise the workspaces touched, the ones that depend on them (unitGraph), and UNIT_ALWAYS, each
@@ -736,9 +735,9 @@ export function unitPlan(files, { graph, dirs } = {}) {
   const all = (why) => ({ run: true, all: true, dirs: [], summary: `vitest: the whole suite (${why})` });
   const ci = changed.filter((f) => f.startsWith(".github/"));
   if (ci.length) return all(`CI changed: ${list(ci)}`);
-  // Only tools/ and .claude/ are outside the product's tests. Unlike `select`, a root *.md stays: a scripts/ test reads
+  // Only .claude/ is outside the product's tests. Unlike `select`, a root *.md stays: a scripts/ test reads
   // README.md (scripts/compat-real-world-readme.test.mjs), so it runs the whole suite below.
-  const productFiles = changed.map((f) => f.replace(/^product\//, "")).filter((f) => !/^(tools|\.claude)\//.test(f));
+  const productFiles = changed.map((f) => f.replace(/^product\//, "")).filter((f) => !/^\.claude\//.test(f));
   if (!productFiles.length) return { run: false, all: false, dirs: [], summary: "vitest: none (no product file changed)" };
   const forced = productFiles.filter((f) => matches(UNIT_ALL, f));
   if (forced.length) return all(`it covers every workspace: ${list(forced)}`);

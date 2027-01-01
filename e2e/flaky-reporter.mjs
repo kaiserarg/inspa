@@ -3,7 +3,6 @@
 // $INSPA_FLAKY_JSON) and, on GitHub Actions, adds a "Flaky (passed on retry)" section to the job summary. It only
 // reports: it never skips, quarantines or retries anything. Used on CI beside `list`:
 //   npx playwright test --reporter=list,./e2e/flaky-reporter.mjs
-// tools/flake_ledger.py merges the flaky.json artifacts into the one ledger comment on the flaky-tests ticket.
 import { appendFileSync, writeFileSync } from "node:fs";
 import { dirname, relative } from "node:path";
 
@@ -51,7 +50,7 @@ export function summaryMarkdown(entries) {
 
 export default class FlakyReporter {
   onBegin(config, suite) {
-    // Paths relative to the config's folder (the repo root here), so `e2e/x.spec.ts` matches docs/ownership.md.
+    // Paths relative to the config's folder (the repo root here), so `e2e/x.spec.ts`.
     this.rootDir = config.configFile ? dirname(config.configFile) : config.rootDir;
     this.suite = suite;
   }

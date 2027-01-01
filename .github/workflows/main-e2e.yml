@@ -3,19 +3,16 @@
 # every 2 hours tests the newest main, whatever landed since. Since #674 it also runs the whole unit suite (`unit`) and
 # the whole perf project (`perf`): a PR's ci.yml runs only the vitest workspaces and the perf run its change affects
 # (e2e/affected.mjs --vitest and --perf-plan), so these are the net for a mapping that missed something. The rest of
-# `check` (lint, typecheck, format) doesn't run here: a PR is merged only on its own green ci.yml run, and on a
-# merge-check run of main plus the PR when main has moved (merge-check.yml).
+# `check` (lint, typecheck, format) doesn't run here: ci.yml runs it on every commit before it lands.
 #
-#   gh workflow run main-e2e.yml          # after a fix for a red main lands, so the board sees green without waiting
+#   gh workflow run main-e2e.yml          # after a fix for a red main lands, to see main green without waiting
 #
 # `gate` skips the shards when main's HEAD already has a green main-e2e run (nothing landed since the last good
 # run). That run then ends green with its shards skipped, which is true: it rests on the earlier green run of the same
 # commit. A HEAD whose last run was red runs again (a flake clears; a real break stays red).
 #
-# A red run reaches the board through `notify`: it opens a P1 `bug` ticket in lane:platform ("main-e2e is red on
-# main"), or comments on the open one, with the run URL and the failing tests; the platform lane's orchestrator claims
-# it like any other ticket. tools/board.py's base_red reads this workflow's newest finished run, so pr-merge keeps a PR
-# whose merge-check fails while main is red: with a 2-hour schedule that verdict can lag, hence the dispatch above.
+# A red run is reported by `notify`: it opens an issue "main-e2e is red on main" (label `bug`), or comments on the
+# open one, with the run URL and the failing tests.
 #
 # Build once (#322): `warm` builds main cold, runs lint and typecheck:built to fill ESLint's and tsc's caches, and saves
 # them with Turborepo's task cache under ci.yml's `check-*` key. The 6 shards restore that exact entry in the same run,
@@ -167,14 +164,6 @@ jobs:
             echo "::warning::e2e/shards.mjs failed; splitting by test count (--shard)"
             npx playwright test --shard="$SHARD/$SHARDS" --reporter=list,./e2e/flaky-reporter.mjs
           fi
-      # #749: the tests that passed only on their retry (e2e/flaky-reporter.mjs), for tools/flake_ledger.py.
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: flaky-e2e-${{ matrix.shard }}
-          path: flaky.json
-          if-no-files-found: ignore
-          retention-days: 14
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -269,14 +258,6 @@ jobs:
       - timeout-minutes: 8
         run: bash .github/scripts/playwright-install.sh chromium
       - run: npx playwright test --project perf --reporter=list,./e2e/flaky-reporter.mjs
-      # #749: the tests that passed only on their retry (e2e/flaky-reporter.mjs), for tools/flake_ledger.py.
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: flaky-perf
-          path: flaky.json
-          if-no-files-found: ignore
-          retention-days: 14
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -284,48 +265,7 @@ jobs:
           path: test-results/
           retention-days: 7
 
-  # The flake ledger (#749), on green runs and red ones: this run's flaky-* files (the tests that passed only on their
-  # retry) go into the one ledger comment on the flaky-tests ticket, then `gather` sweeps the runs that finished since
-  # the last schedule (pull requests' ci.yml shards and perf, and the vitest names of a red attempt a rerun turned
-  # green). It only reports, and never opens a ticket: a red run still reaches the board through `notify`, as before.
-  # A run is counted once per test, so the overlapping 3-hour window adds nothing twice.
-  # continue-on-error: a ledger that can't reach the API must never turn the run red (board.py's base_red and `gate`
-  # read the run's conclusion).
-  ledger:
-    needs: [gate, e2e, perf]
-    if: ${{ always() && github.ref == 'refs/heads/main' }}
-    continue-on-error: true
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      actions: read
-      contents: read
-      issues: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      INSPA_REPO: ${{ github.repository }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        if: needs.gate.outputs.run == 'true'
-        continue-on-error: true
-        with:
-          pattern: flaky-*
-          path: flaky
-      - name: this run's flaky tests
-        run: |
-          set -uo pipefail
-          files=$(find flaky -name flaky.json 2>/dev/null | sort)
-          if [ -n "$files" ]; then
-            python3 tools/flake_ledger.py post --run-id "$GITHUB_RUN_ID" \
-              --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" $files | tee -a "$GITHUB_STEP_SUMMARY"
-          else
-            echo "No flaky.json in this run (shards skipped or not run)." >> "$GITHUB_STEP_SUMMARY"
-          fi
-      - name: the runs since the last schedule
-        run: python3 tools/flake_ledger.py gather --hours 3 | tee -a "$GITHUB_STEP_SUMMARY"
-
-  # The ticket for a red main. No checkout and no code from the repository: it reads the shards' logs through the API
+  # The issue for a red main. No checkout and no code from the repository: it reads the shards' logs through the API
   # and posts. A scheduled run reports when its shards end in any way but success, cancelled included (a shard that hits
   # its time limit ends as cancelled, and nothing cancels a scheduled run otherwise: the concurrency group never
   # does); an on-demand run reports a failure, not a cancel a person made. A run the gate skipped never reports, nor
@@ -343,7 +283,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       BUG_TITLE: "main-e2e is red on main"
     steps:
-      - name: open or update the bug ticket
+      - name: open or update the bug issue
         run: |
           set -uo pipefail
           RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
@@ -351,7 +291,7 @@ jobs:
           SPECS="$RUNNER_TEMP/failing-tests.txt"
           : > "$SPECS"
           # What the API refused, one line each (#1131): gh's stderr used to go to /dev/null, so a log the API would not
-          # serve read as "No failing test could be read" with no cause. It goes into the ticket and this step's log.
+          # serve read as "No failing test could be read" with no cause. It goes into the issue and this step's log.
           UNREAD="$RUNNER_TEMP/unreadable.txt"
           ERR="$RUNNER_TEMP/gh.err"
           : > "$UNREAD"
@@ -368,7 +308,7 @@ jobs:
             || { unreadable "the run's job list" "$ERR"; RED=; }
           # The list reporter ends a failing shard with one line per failed test: `  1) [project] › e2e/x.spec.ts:12:3 › title`.
           # Each log gets 4 tries, 10 s apart. Timing is not the known cause (run 48669574731's old notify could not read
-          # perf's log 4 min after perf ended); the refusal's text, now in the ticket, is what will say why.
+          # perf's log 4 min after perf ended); the refusal's text, now in the issue, is what will say why.
           while IFS=$'\t' read -r id name; do
             [ -n "$id" ] || continue
             LOG="$RUNNER_TEMP/job-$id.log"
@@ -411,7 +351,7 @@ jobs:
             fi
             echo
             echo "Reproduce one with \`INSPA_AGENT=fake npx playwright test <spec>\`."
-            echo "After the fix merges, run \`gh workflow run main-e2e.yml\` so the board sees main green without waiting for the 2-hour schedule; close this when that run is green."
+            echo "After the fix merges, run \`gh workflow run main-e2e.yml\` to check it without waiting for the 2-hour schedule; close this when that run is green."
           } > "$BODY"
           NUM=$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&labels=bug&per_page=100" \
             --jq "[.[] | select(.pull_request == null and .title == env.BUG_TITLE)][0].number // empty")
@@ -420,6 +360,6 @@ jobs:
             echo "main-e2e still red: commented on #$NUM" >> "$GITHUB_STEP_SUMMARY"
           else
             URL=$(gh api "repos/$GITHUB_REPOSITORY/issues" -f "title=$BUG_TITLE" -F "body=@$BODY" \
-              -f "labels[]=bug" -f "labels[]=todo" -f "labels[]=P1" -f "labels[]=lane:platform" --jq .html_url)
+              -f "labels[]=bug" --jq .html_url)
             echo "main-e2e red: opened $URL" >> "$GITHUB_STEP_SUMMARY"
           fi

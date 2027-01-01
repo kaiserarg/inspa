@@ -1537,13 +1537,9 @@ describe("the workflow", () => {
     expect(existsSync(join(PRODUCT, "scripts", "compat", "budgets.json"))).toBe(true);
   });
 
-  it("opens its issues as platform-lane board tickets", () => {
-    const bug = stepScript("open or update the bug issue");
-    expect(bug).toMatch(/-f "labels\[\]=bug" -f "labels\[\]=todo" -f "labels\[\]=P2" -f "labels\[\]=lane:platform"/);
-    const flips = stepScript("say which expected failures now pass");
-    expect(flips).toMatch(/-f "labels\[\]=todo" -f "labels\[\]=P3" -f "labels\[\]=lane:platform"/);
-    // A status, a priority and a lane on each, nothing else (tools/board.py lists only such issues).
-    for (const label of yml.match(/labels\[\]=[^"]+/g)) expect(label).toMatch(/^labels\[\]=(bug|todo|P[123]|lane:platform)$/);
+  it("opens plain issues: bug is the only label it sets", () => {
+    expect(stepScript("open or update the bug issue")).toContain('-f "labels[]=bug"');
+    expect(yml.match(/labels\[\]=[^"]+/g)).toEqual(["labels[]=bug"]);
   });
 
   it("names nothing outside the public repository", () => {

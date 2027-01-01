@@ -14,7 +14,7 @@
 //       `--why` says which step ended the job, for when there is no report. One OS's results from Playwright's JSON report: per spec and stack, the test's outcome and its phase times
 //       (the `timing` annotation both specs write).
 //   node scripts/onboarding-os.mjs summary --dir <folder of collect outputs> --out <file.md> [--bug <file.md>]
-//       One table for every OS: outcome, phase times and total per stack. `--bug` writes the body of the lane bug
+//       One table for every OS: outcome, phase times and total per stack. `--bug` writes the body of the bug issue
 //       when any OS is red (nothing when all are green).
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir, platform } from "node:os";
@@ -185,7 +185,7 @@ export function annotations(result) {
   return out;
 }
 
-/** The lane bug's body when any OS is red, else "". */
+/** The bug issue's body when any OS is red, else "". */
 export function bugMarkdown(results, { runUrl = "", sha = "" } = {}) {
   const red = results.filter(isRed);
   if (red.length === 0) return "";

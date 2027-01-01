@@ -217,7 +217,7 @@ describe("the real-world workflow", () => {
     expect(evaluate("workflow_dispatch", "cancelled", "true")).toBe(false);
   });
 
-  it("files one bug per failing app in the lane that owns it, and comments on an app's bug while it is open", async () => {
+  it("files one bug per failing app, and comments on an app's bug while it is open", async () => {
     const files = fresh();
     mkdirSync(join(files, "real-world"));
     // What matrix.mjs writes for a run with a deliberately broken canvas entry and a failed install.
@@ -263,7 +263,7 @@ describe("the real-world workflow", () => {
     const calls = run.log.trim().split("\n");
     expect(calls).toHaveLength(3);
     expect(calls[1]).toMatch(
-      /^gh api repos\/o\/r\/issues -f title=compat real-world: broken-canvas failing on main -F body=@.+ -f labels\[\]=bug -f labels\[\]=todo -f labels\[\]=P2 -f labels\[\]=lane:engine --jq \.html_url$/,
+      /^gh api repos\/o\/r\/issues -f title=compat real-world: broken-canvas failing on main -F body=@.+ -f labels\[\]=bug --jq \.html_url$/,
     );
     expect(calls[2]).toMatch(/^gh api repos\/o\/r\/issues\/44\/comments -F body=@/);
     expect(run.log).not.toMatch(/issues\/45|apps failing on main/);
@@ -294,7 +294,7 @@ describe("the real-world workflow", () => {
     expect(run.log).not.toMatch(/-f title=/);
   }, 30_000);
 
-  it("opens one platform-lane ticket with the table when no app result was written, then comments on it while it is open", async () => {
+  it("opens one issue with the table when no app result was written, then comments on it while it is open", async () => {
     const files = fresh();
     mkdirSync(join(files, "real-world"));
     writeFileSync(join(files, "real-world", "report.md"), "| excalidraw | vite-react | **fail**: dev: timed out |\n");
@@ -307,9 +307,7 @@ describe("the real-world workflow", () => {
       ],
     });
     expect(opened.code, opened.err).toBe(0);
-    expect(opened.log).toMatch(
-      /gh api repos\/o\/r\/issues -f title=compat real-world apps failing on main -F body=@.+ -f labels\[\]=bug -f labels\[\]=todo -f labels\[\]=P2 -f labels\[\]=lane:platform --jq \.html_url/,
-    );
+    expect(opened.log).toMatch(/gh api repos\/o\/r\/issues -f title=compat real-world apps failing on main -F body=@.+ -f labels\[\]=bug --jq \.html_url/);
     expect(opened.summary).toBe("compat real-world apps failing on main: opened https://github.com/o/r/issues/9\n");
     const body = readFileSync(join(opened.dir, "compat-real-world-bug.md"), "utf8");
     expect(body).toContain("at `abcdef0` ([run](https://github.com/o/r/actions/runs/5))");
