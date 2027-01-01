@@ -644,6 +644,10 @@ div.ed-frame-note { display: block; max-width: calc(100% * var(--k-zoom, 1) - 16
   pointer-events: none;
 }
 .ed-marquee[hidden] { display: none; }
+/* Hold Z (ZoomHold.tsx): the magnifier, over the pages and the tools, under the islands. */
+.ed-canvas > .ed-zoom { position: absolute; inset: 0; z-index: 2; cursor: zoom-in; }
+.ed-canvas > .ed-zoom[data-out] { cursor: zoom-out; }
+.ed-canvas[data-panning] > .ed-zoom { cursor: grabbing; }
 
 /* Something pinned to the bottom-right corner (the composer keeps clear of it). */
 .ed-br { right: 12px; bottom: 12px; }
