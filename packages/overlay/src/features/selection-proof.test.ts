@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SRC_ATTRIBUTE, USAGE_ATTRIBUTE } from "../constants.js";
+import { askLocation, checkAsked, MAX_ASKED } from "../asked-locations.js";
+import { COMPONENT_ATTRIBUTE, SRC_ATTRIBUTE, USAGE_ATTRIBUTE } from "../constants.js";
 import type { OverlayContext } from "../context.js";
 import { describeElement } from "../element.js";
 import type { OverlayToUiMessage } from "../protocol.js";
@@ -25,6 +26,7 @@ let dispose: (() => void) | undefined;
 function install(): void {
   const ctx = {
     win: window,
+    doc: document,
     post: (message: OverlayToUiMessage) => posted.push(message),
     get selected() {
       return selected;
@@ -33,11 +35,13 @@ function install(): void {
       return extras;
     },
   } as unknown as OverlayContext;
+  context = ctx;
   const feature = installSelectionProof(ctx);
   dispose = () => feature.dispose?.();
   render = () => feature.render?.();
 }
 let render: () => void = () => {};
+let context: OverlayContext;
 
 function stamped(src: string, usage?: string): Element {
   const el = document.createElement("h1");
@@ -245,5 +249,137 @@ describe("inspa:selection-proof: the page re-shares the selection when it runs a
     expect(posted).toMatchObject([
       { element: { src: `${FILE}:1:25`, usage: "src/Page.tsx:4:5" }, extras: [{ src: `${FILE}:2:1`, rev: { [FILE]: hashSource(V2) } }] },
     ]);
+  });
+});
+
+describe("inspa:location-proof: a place around the selection, asked for without selecting it", () => {
+  const AT = `${FILE}:1:26`;
+  const proofIn = (text: string) => ({
+    type: "inspa:location-proof",
+    version: expect.any(Number),
+    src: AT,
+    tokens: { [AT]: `${AT}#${hashSource(text)}.${sourceMark(text, 1, 26)!.text}` },
+  });
+  const hotUpdate = () => window.dispatchEvent(new Event(HOT_UPDATE_EVENT));
+
+  it("is proven at once, and again when its file has another text, also drawn anew", () => {
+    runModule(FILE, V1, [[1, 26]]);
+    install();
+    selected = stamped("src/Title.tsx:1:1");
+    const around = stamped(AT);
+    askLocation(context, AT, around);
+    expect(posted).toEqual([proofIn(V1)]);
+    hotUpdate();
+    expect(posted).toHaveLength(1);
+    around.remove();
+    runModule(FILE, V2, [[1, 26]]);
+    hotUpdate();
+    expect(posted).toHaveLength(1); // not there in the middle of the update
+    stamped(AT);
+    hotUpdate();
+    expect(posted).toEqual([proofIn(V1), proofIn(V2)]);
+  });
+
+  it("is forgotten when something else is selected", () => {
+    runModule(FILE, V1, [[1, 26]]);
+    install();
+    selected = stamped("src/Title.tsx:1:1");
+    askLocation(context, AT, stamped(AT));
+    selected = stamped("src/Title.tsx:2:1");
+    runModule(FILE, V2, [[1, 26]]);
+    hotUpdate();
+    expect(posted).toEqual([proofIn(V1)]);
+  });
+
+  describe("only ever for the element that was asked about", () => {
+    const PAGE = "src/Page.tsx";
+    const SITE = `${PAGE}:2:3`;
+    const page = (...titles: string[]) => `<main>\n${titles.map((title) => `  <Card title="${title}" />\n`).join("")}</main>\n`;
+    /** The module runs with this text. */
+    const load = (...titles: string[]) =>
+      runModule(
+        PAGE,
+        page(...titles),
+        titles.map((_, i) => [i + 2, 3]),
+      );
+    const tokenIn = (text: string) => ({ [SITE]: `${SITE}#${hashSource(text)}.${sourceMark(text, 2, 3)!.text}` });
+    /** The root of a `<Card>` used on `line`: no text of its own, so every use has the same fingerprint. */
+    const card = (line: number, title: string, component = "Card") => {
+      const el = stamped("src/Card.tsx:3:5", `${PAGE}:${line}:3`);
+      el.setAttribute(COMPONENT_ATTRIBUTE, component);
+      el.innerHTML = `<b>${title}</b>`;
+      return el;
+    };
+    const proofs = () => posted.flatMap((m) => (m.type === "inspa:location-proof" ? [m.tokens] : []));
+    /** Asks about the first of these cards; then the page runs `after`, as `draw` leaves it. */
+    const shift = (before: string[], after: string[], draw: (cards: Element[]) => void) => {
+      load(...before);
+      install();
+      selected = stamped("src/Title.tsx:1:1");
+      const cards = before.map((title, i) => card(i + 2, title));
+      askLocation(context, SITE, cards[0]!);
+      expect(proofs()).toEqual([tokenIn(page(...before))]);
+      draw(cards);
+      load(...after);
+      hotUpdate();
+      return proofs().slice(1);
+    };
+    const redraw =
+      (...titles: string[]) =>
+      (cards: Element[]) => {
+        for (const el of cards) el.remove();
+        titles.forEach((title, i) => card(i + 2, title));
+      };
+
+    const moved: [string, string[], string[], (cards: Element[]) => void][] = [
+      ["another use added above it, all drawn anew", ["a"], ["new", "a"], redraw("new", "a")],
+      ["another use added above it, React reusing the node", ["a"], ["new", "a"], ([el]) => ((el!.innerHTML = "<b>new</b>"), card(3, "a"))],
+      ["it was removed and the next one moved up", ["a", "b"], ["b"], redraw("b")],
+      ["it changed places with the next one", ["a", "b"], ["b", "a"], redraw("b", "a")],
+      ["the node stayed and moved down a line", ["a"], ["new", "a"], ([el]) => (card(2, "new"), el!.setAttribute(USAGE_ATTRIBUTE, `${PAGE}:3:3`))],
+      ["another component there", ["a"], ["c"], (cards) => (cards[0]!.remove(), card(2, "c", "Panel"))],
+      ["the node stayed and is another component now", ["a"], ["c"], ([el]) => el!.setAttribute(COMPONENT_ATTRIBUTE, "Panel")],
+    ];
+    it.each(moved)("no proof: %s", (_, before, after, draw) => {
+      expect(shift(before, after, draw)).toEqual([]);
+    });
+
+    it("no proof: another element with its own text at the location, in a new node or the same one", () => {
+      for (const reuse of [false, true]) {
+        document.body.innerHTML = "";
+        posted = [];
+        runModule(FILE, V1, [[1, 26]]);
+        install();
+        selected = stamped("src/Title.tsx:1:1");
+        const title = stamped(AT);
+        title.textContent = "one";
+        askLocation(context, AT, title);
+        if (!reuse) title.remove();
+        (reuse ? title : stamped(AT)).textContent = "two";
+        runModule(FILE, V2, [[1, 26]]);
+        hotUpdate();
+        expect(posted).toEqual([proofIn(V1)]);
+        dispose?.();
+      }
+    });
+
+    it("the same use drawn anew, or with other words in it, is proven again", () => {
+      expect(shift(["a", "b"], ["a", "c"], redraw("a", "c"))).toEqual([tokenIn(page("a", "c"))]);
+      document.body.innerHTML = "";
+      posted = [];
+      dispose?.();
+      expect(shift(["a", "b"], ["other", "b"], redraw("other", "b"))).toEqual([tokenIn(page("other", "b"))]);
+    });
+  });
+
+  it("with nothing ever selected, as in the frame of another design, only the last ones asked are kept", () => {
+    runModule(FILE, V1, [[1, 26]]);
+    install();
+    const first = stamped(AT);
+    askLocation(context, AT, first);
+    for (let i = 0; i < MAX_ASKED; i++) askLocation(context, `src/Other.tsx:${i + 1}:1`, stamped(`src/Other.tsx:${i + 1}:1`));
+    runModule(FILE, V2, [[1, 26]]);
+    checkAsked(context);
+    expect(posted).toEqual([proofIn(V1)]);
   });
 });

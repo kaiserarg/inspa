@@ -16,6 +16,7 @@
  * Looked at on each overlay frame, at each Vite hot update, when the runtime lookup's versions
  * change, and once a second while something is selected (a hot update that changed nothing on screen).
  */
+import { checkAsked } from "../asked-locations.js";
 import { SRC_ATTRIBUTE } from "../constants.js";
 import type { OverlayContext } from "../context.js";
 import { locationProof } from "../element.js";
@@ -78,16 +79,25 @@ export function installSelectionProof(ctx: OverlayContext): OverlayFeature {
       // a page in the middle of an update: the next look will do
     }
   };
+  /** The selection, and the locations around it that the UI asked for (../asked-locations.ts). */
+  const look = (): void => {
+    safeCheck();
+    try {
+      checkAsked(ctx);
+    } catch {
+      // as above
+    }
+  };
   // A page of the build plugin: note which text each element's stamps were rendered from when a module runs again (#1754).
   const removeHook = runtime ? undefined : installPluginRevHook(win);
-  win.addEventListener(HOT_UPDATE_EVENT, safeCheck);
-  const stopVersions = runtime ? sourceVersionsOf(win).onUpdate(safeCheck) : undefined;
-  const timer = typeof win.setInterval === "function" ? win.setInterval(() => ctx.selected && safeCheck(), PROOF_CHECK_MS) : undefined;
+  win.addEventListener(HOT_UPDATE_EVENT, look);
+  const stopVersions = runtime ? sourceVersionsOf(win).onUpdate(look) : undefined;
+  const timer = typeof win.setInterval === "function" ? win.setInterval(() => ctx.selected && look(), PROOF_CHECK_MS) : undefined;
 
   return {
     render: safeCheck,
     dispose() {
-      win.removeEventListener(HOT_UPDATE_EVENT, safeCheck);
+      win.removeEventListener(HOT_UPDATE_EVENT, look);
       removeHook?.();
       stopVersions?.();
       if (timer !== undefined) win.clearInterval(timer);

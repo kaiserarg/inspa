@@ -13,6 +13,7 @@ export type {
   HitMessage,
   HitTestMessage,
   HoverMessage,
+  LocationProofMessage,
   PinAnchor,
   PinMessage,
   SelectMatchingMessage,

@@ -1340,6 +1340,14 @@ describe("full-screen variant messages (#187)", () => {
     }
   });
 
+  it("inspa:select-src with `keep` leaves the selection as it is", () => {
+    send({ type: "inspa:select-src", src: "src/billing/InvoiceTable.tsx:42" });
+    const before = messages.length;
+    send({ type: "inspa:select-src", src: "src/billing/InvoiceTable.tsx:57:9", stay: true, keep: true });
+    expect(overlay.selected).toBe($("table"));
+    expect(messages.slice(before).map((m) => m.msg.type)).not.toContain("inspa:select");
+  });
+
   it("inspa:select-src answers inspa:select-missing when nothing on the page matches (#210)", () => {
     send({ type: "inspa:select-src", src: "src/other/Page.tsx:3:5" });
     expect(overlay.selected).toBeNull();

@@ -5,6 +5,7 @@
  *
  * client.ts reads `matchingNote` when it posts `inspa:select`.
  */
+import { askLocation } from "../asked-locations.js";
 import type { OverlayContext } from "../context.js";
 import type { MessageHandlers } from "../features.js";
 import { type MatchScope, findMatching, parseMatchScope } from "../matching.js";
@@ -16,12 +17,13 @@ export type Finds = ReturnType<typeof installFind>;
 export function installFind(ctx: OverlayContext) {
   const { doc, post, select, selectAll } = ctx;
   /** `inspa:select-src` (#210): select a call site or source location, preferring the call site stamp. */
-  function selectSrc(src: string, stay: boolean) {
+  function selectSrc(src: string, stay: boolean, keep: boolean) {
     const el = findBySrc(doc, src);
     if (!el) {
       post({ type: "inspa:select-missing", version: PROTOCOL_VERSION, src });
       return;
     }
+    if (keep) return askLocation(ctx, src, el);
     try {
       if (!stay) el.scrollIntoView({ block: "center", inline: "nearest" });
     } catch {
@@ -62,7 +64,7 @@ export function installFind(ctx: OverlayContext) {
       if (typeof data.src === "string" && data.src) {
         const srcs = Array.isArray(data.srcs) ? data.srcs.filter((x: unknown): x is string => typeof x === "string") : null;
         if (srcs) selectInstances(data.src, srcs);
-        else selectSrc(data.src, data.stay === true);
+        else selectSrc(data.src, data.stay === true, data.keep === true);
       }
     },
     "inspa:select-matching": (data) => selectMatching(parseMatchScope(data.scope)),
