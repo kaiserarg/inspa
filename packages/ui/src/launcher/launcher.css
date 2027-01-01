@@ -130,6 +130,10 @@ section[aria-busy="true"] { opacity: 0.5; pointer-events: none; }
 .hm-cx-head { position: sticky; z-index: 1; top: calc(-1 * var(--cx-pad)); --cx-pad: 24px; display: flex; align-items: center; gap: 8px; margin: calc(-1 * var(--cx-pad)) calc(-1 * var(--cx-pad)) -16px; padding: var(--cx-pad) var(--cx-pad) 10px; background: inherit; }
 .hm-cx-head h2 { flex: 1; min-width: 0; }
 .hm-foot .grow { flex: 1; }
+.hm-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; margin: 0; }
+.hm-facts dt { color: var(--muted); }
+.hm-facts dd { margin: 0; overflow-wrap: anywhere; }
+.hm-pull-title { font-weight: var(--fw-semibold); overflow-wrap: anywhere; }
 .hm-folder { display: flex; flex-direction: column; gap: 16px; }
 
 /* New project */

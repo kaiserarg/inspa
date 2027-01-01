@@ -5,7 +5,7 @@
  *
  * What the designer sees, by state:
  * - GitHub sign-in is not set up in this build: one sentence saying so. Open a folder (the screen above) still works.
- * - Signed out: **Open a repo** starts a sign-in and shows the code with **Copy code** and **Open GitHub**. The screen
+ * - Signed out (./GithubSignIn.tsx): **Open a repo** starts a sign-in and shows the code with **Copy code** and **Open GitHub**. The screen
  *   asks the launcher every {@link POLL_MS} until the code was entered, ran out of time or was refused; each has its
  *   own sentence, and **Cancel** stops waiting.
  * - Signed in (also when the launcher starts signed in): the list at once, most recently pushed first, with a search
@@ -20,10 +20,10 @@
  */
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { useLauncher } from "../context.js";
-import { cloneStream, request, RepoRequestError, type DeviceCode, type GithubStatus, type Repo, type RepoPage } from "./client.js";
+import { cloneStream, request, RepoRequestError, type GithubStatus, type Repo, type RepoPage } from "./client.js";
+import { GithubSignIn, POLL_MS } from "./GithubSignIn.js";
 import "./open-repo.css";
 
-export const POLL_MS = 2000;
 export const SEARCH_DELAY_MS = 250;
 
 const LOGIN = "/api/launcher/github/login";
@@ -31,9 +31,6 @@ const LOGOUT = "/api/launcher/github/logout";
 const REPOS = "/api/launcher/repos";
 const CLONE = "/api/launcher/clone";
 
-const WAITING = "Enter the code on GitHub to continue.";
-const SIGN_IN_STOPPED = "You stopped signing in.";
-const SIGN_IN_ENDED = "Sign-in didn't finish. Start again to get a new code.";
 const INTERRUPTED = "The download was interrupted. Try again.";
 const STOPPED = "You stopped the download.";
 
@@ -62,8 +59,7 @@ type Phase =
   | { kind: "unavailable"; message: string }
   /** The launcher did not answer the first question. */
   | { kind: "problem"; message: string }
-  | { kind: "signed-out"; note?: string; failed?: boolean; busy?: boolean }
-  | { kind: "code"; userCode: string; verificationUri: string; notice?: string }
+  | { kind: "signed-out"; note?: string; failed?: boolean; focus?: boolean }
   | { kind: "list"; login: string | null }
   | { kind: "cloning"; login: string | null; repo: Repo; text: string; percent?: number; stopping?: boolean };
 
@@ -92,13 +88,10 @@ export function OpenRepo({ pollMs = POLL_MS, searchDelayMs = SEARCH_DELAY_MS }: 
   const [listError, setListError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
-  const [copied, setCopied] = useState<"yes" | "no" | null>(null);
 
   const kind = phase.kind;
   const search = useRef<HTMLInputElement>(null);
-  const heading = useRef<HTMLHeadingElement>(null);
   const moving = useRef<HTMLParagraphElement>(null);
-  const start = useRef<HTMLButtonElement>(null);
   /** Set by something the person did here, so focus follows the change; never on the first draw. */
   const follow = useRef(false);
   const stopping = useRef(false);
@@ -106,9 +99,8 @@ export function OpenRepo({ pollMs = POLL_MS, searchDelayMs = SEARCH_DELAY_MS }: 
 
   /** GitHub no longer accepts the sign-in: back to the start, with the route's sentence. */
   const toSignedOut = useCallback((message: string) => {
-    follow.current = true;
     setListing(null);
-    setPhase({ kind: "signed-out", note: message, failed: true });
+    setPhase({ kind: "signed-out", note: message, failed: true, focus: true });
   }, []);
 
   // Is anyone signed in? Asked once, and again from Try again.
@@ -132,35 +124,6 @@ export function OpenRepo({ pollMs = POLL_MS, searchDelayMs = SEARCH_DELAY_MS }: 
       live = false;
     };
   }, [attempt]);
-
-  // Waiting for the code to be entered: ask until signed in, refused or out of time. The launcher asks GitHub no
-  // more often than GitHub allows, however often it is asked.
-  useEffect(() => {
-    if (kind !== "code") return;
-    let live = true;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const ask = async () => {
-      try {
-        const s = await request<GithubStatus>("GET", LOGIN);
-        if (!live) return;
-        if (s.signedIn) {
-          follow.current = true;
-          return setPhase({ kind: "list", login: s.login }); // the code is gone with the old phase
-        }
-        if (!s.pending) return toSignedOut(s.message ?? SIGN_IN_ENDED);
-        setPhase((p) => (p.kind === "code" && p.notice !== s.message ? { ...p, notice: s.message } : p));
-      } catch (e) {
-        if (!live) return;
-        setPhase((p) => (p.kind === "code" ? { ...p, notice: sentence(e) } : p));
-      }
-      timer = setTimeout(() => void ask(), pollMs);
-    };
-    timer = setTimeout(() => void ask(), pollMs);
-    return () => {
-      live = false;
-      clearTimeout(timer);
-    };
-  }, [kind, pollMs, toSignedOut]);
 
   // Typing waits a moment before it asks.
   useEffect(() => {
@@ -198,56 +161,21 @@ export function OpenRepo({ pollMs = POLL_MS, searchDelayMs = SEARCH_DELAY_MS }: 
   useEffect(() => {
     if (!follow.current) return;
     follow.current = false;
-    if (kind === "code") heading.current?.focus();
-    else if (kind === "list") search.current?.focus();
+    if (kind === "list") search.current?.focus();
     else if (kind === "cloning") moving.current?.focus();
-    else if (kind === "signed-out") start.current?.focus();
   }, [kind]);
-
-  const signIn = async () => {
-    setPhase({ kind: "signed-out", busy: true });
-    setCopied(null);
-    try {
-      const code = await request<DeviceCode>("POST", LOGIN);
-      follow.current = true;
-      setPhase({ kind: "code", userCode: code.userCode, verificationUri: code.verificationUri });
-    } catch (e) {
-      if (e instanceof RepoRequestError && e.code === "not-configured") setPhase({ kind: "unavailable", message: e.message });
-      else setPhase({ kind: "signed-out", note: sentence(e), failed: true });
-    }
-  };
-
-  const cancelSignIn = async () => {
-    follow.current = true;
-    setPhase({ kind: "signed-out", note: SIGN_IN_STOPPED });
-    try {
-      await request("DELETE", LOGIN);
-    } catch {
-      /* the launcher forgets a waiting sign-in when it closes; the page has already dropped the code */
-    }
-  };
 
   const signOut = async () => {
     try {
       await request("POST", LOGOUT);
-      follow.current = true;
       setListing(null);
       setTyped("");
       setQuery("");
       setNote(null);
       setListError(null);
-      setPhase({ kind: "signed-out", note: "Signed out of GitHub on this computer." });
+      setPhase({ kind: "signed-out", note: "Signed out of GitHub on this computer.", focus: true });
     } catch (e) {
       setListError(sentence(e));
-    }
-  };
-
-  const copy = async (code: string) => {
-    try {
-      await navigator.clipboard.writeText(code);
-      setCopied("yes");
-    } catch {
-      setCopied("no");
     }
   };
 
@@ -379,61 +307,18 @@ export function OpenRepo({ pollMs = POLL_MS, searchDelayMs = SEARCH_DELAY_MS }: 
       ) : null}
 
       {phase.kind === "signed-out" ? (
-        <>
-          <p className="ipl-open-repo-line">Sign in to GitHub and choose a project to download.</p>
-          {phase.note ? (
-            <p className={phase.failed ? "ipl-open-repo-failure" : "ipl-open-repo-note"} role={phase.failed ? "alert" : "status"} data-testid="open-repo-note">
-              {phase.note}
-            </p>
-          ) : null}
-          <div className="ipl-open-repo-actions">
-            <button type="button" className="st-btn" ref={start} disabled={phase.busy} onClick={() => void signIn()}>
-              Sign in to GitHub
-            </button>
-            {phase.busy ? (
-              <span className="ipl-open-repo-note" role="status">
-                Getting a code from GitHub
-              </span>
-            ) : null}
-          </div>
-        </>
-      ) : null}
-
-      {phase.kind === "code" ? (
-        <div className="ipl-open-repo-signin" data-testid="open-repo-signin">
-          <h3 className="ipl-open-repo-step" tabIndex={-1} ref={heading}>
-            Enter this code on GitHub
-          </h3>
-          <div className="ipl-open-repo-row">
-            <code className="ipl-open-repo-code" data-testid="open-repo-code" aria-label={`Code: ${phase.userCode.split("").join(" ")}`}>
-              {phase.userCode}
-            </code>
-            <button type="button" className="st-btn" onClick={() => void copy(phase.userCode)}>
-              Copy code
-            </button>
-            <span className="ipl-open-repo-note" role="status">
-              {copied === "yes" ? "Copied." : copied === "no" ? "Couldn't copy. Select the code and copy it yourself." : ""}
-            </span>
-          </div>
-          <p className="ipl-open-repo-line">
-            Sign in on GitHub and enter the code. The address is{" "}
-            <span className="ipl-open-repo-link" data-testid="open-repo-link">
-              {phase.verificationUri}
-            </span>
-          </p>
-          <p className="ipl-open-repo-waiting" role="status" data-testid="open-repo-waiting">
-            <span className="ip-live" data-state="busy" aria-hidden="true" />
-            <span>{phase.notice ?? WAITING}</span>
-          </p>
-          <div className="ipl-open-repo-actions">
-            <a className="st-btn st-btn--primary" href={phase.verificationUri} target="_blank" rel="noreferrer">
-              Open GitHub
-            </a>
-            <button type="button" className="st-btn st-btn--ghost" onClick={() => void cancelSignIn()}>
-              Cancel
-            </button>
-          </div>
-        </div>
+        <GithubSignIn
+          line="Sign in to GitHub and choose a project to download."
+          note={phase.note}
+          failed={phase.failed}
+          focus={phase.focus}
+          pollMs={pollMs}
+          onSignedIn={(login) => {
+            follow.current = true;
+            setPhase({ kind: "list", login });
+          }}
+          onUnavailable={(message) => setPhase({ kind: "unavailable", message })}
+        />
       ) : null}
 
       {phase.kind === "list" ? (
