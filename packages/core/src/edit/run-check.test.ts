@@ -292,6 +292,20 @@ describe("runEdit with the check pass", () => {
       expect(done.check).toMatchObject({ retried: false, result: { attempt: 1, passed: true, rendered: true, shots: [{ path: ".inspa/check/1.png" }] } });
     });
 
+    it("does not render again for the AGENTS.md a dev server writes while the step is looked at", async () => {
+      const { attempts, render } = counting();
+      const serving: CheckRenderer = {
+        render: async (input) => {
+          await writeFile(join(dir, "AGENTS.md"), "# Read this first\n", "utf8");
+          return render.render(input);
+        },
+      };
+      const { done } = await edit("tighter\n- padding: var(--space-2)", { checkPass: { render: serving } });
+      expect(attempts).toEqual([1]);
+      expect(done.files).toContain("AGENTS.md");
+      expect(done.check).toMatchObject({ result: { attempt: 1, rendered: true } });
+    });
+
     it("renders the retry when its diff passes: the page decides whether it lands marked", async () => {
       const { attempts, render } = counting();
       const { done } = await edit(`make the title red\n- color: ${hex("4f46e6")}`, { checkPass: { render } });
