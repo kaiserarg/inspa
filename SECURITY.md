@@ -19,7 +19,7 @@ an attacker who already runs code as the editor's OS user (they can read the fil
 
 ## 1. Local server surface
 
-`npx inspa` starts one HTTP server that serves the Inspa UI and its API (`packages/cli/src/server.ts`).
+`inspa` starts one HTTP server that serves the Inspa UI and its API (`packages/cli/src/server.ts`).
 
 - **Loopback only.**
   It binds to `127.0.0.1` by default, so other devices on the network can't connect.

@@ -9,6 +9,8 @@ Stamps every JSX element with its source location so the Inspa overlay can map a
 
 ## Setup (one line)
 
+The package isn't on npm yet: it comes with Inspa [built from its source](../../README.md#install), and `inspa init` from that copy prints the command that installs it.
+
 ```ts
 // vite.config.ts
 import react from "@vitejs/plugin-react";
