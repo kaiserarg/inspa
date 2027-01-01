@@ -1,7 +1,7 @@
 // The measuring half: start the built `inspa` in a working copy, drive its UI in one headless
-// browser, and return the three numbers. Everything is read at the seam the UI itself uses: the
-// `inspa:select` messages the app frame posts to the Inspa page. That holds for the build plugin
-// and for the proxy alike, so a fixture's two modes are measured the same way.
+// browser, and return the three numbers. A pick is made as a person makes it, with a press on the canvas, and read from
+// the stamp of the element under it once the editor shows its ring (`recordEditorPage` says why no message is read).
+// That holds for the build plugin and for the proxy alike, so a fixture's two modes are measured the same way.
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -515,6 +515,49 @@ export function whyNoField(answers, since) {
   return " (the server said editable, but the frame made nothing editable)";
 }
 
+/**
+ * The page script of `measure`, run in the Inspa page and in every app frame (it is serialized, so it uses nothing from
+ * this module). In the Inspa page (top frame) it makes the list of selections, which only `measure`'s own presses fill:
+ * an `inspa:select` that reaches the Inspa page is never the answer to a press on editor 2's canvas. Without the build
+ * plugin the editor asks the frame to prove each location it is about to send to the server (the element picked, then
+ * the usages around it), and each answer is an `inspa:select` too: read as the pick, the last one named a `<main>` or
+ * a `<section>` around the element the editor had selected. It also keeps what a direct edit went through (#1007), for
+ * its result: the text messages each side sends (`inspa:text-*` and `inspa:tree` reaching the Inspa page;
+ * `inspa:select-node`, `inspa:text-ask` and `inspa:text-begin` reaching an app frame) and, in an app frame, every
+ * element made editable or not (a field that comes and goes between two polls shows up here).
+ */
+export function recordEditorPage() {
+  const trace = (what) => window.__compatEditTrace.length < 300 && window.__compatEditTrace.push({ t: Date.now(), ...what });
+  window.__compatEditTrace = [];
+  if (window.top !== window) {
+    window.addEventListener("message", (event) => {
+      const d = event.data;
+      if (d && (d.type === "inspa:select-node" || d.type === "inspa:text-ask" || d.type === "inspa:text-begin")) trace({ got: d.type, src: d.src });
+    });
+    new MutationObserver((records) => {
+      for (const r of records)
+        trace({
+          attr: r.attributeName,
+          on: r.target.tagName?.toLowerCase(),
+          value: r.target.getAttribute?.(r.attributeName),
+          connected: r.target.isConnected,
+        });
+    }).observe(document, { attributes: true, subtree: true, attributeFilter: ["contenteditable", "data-inspa-editing"] });
+    return;
+  }
+  window.__compatSelects = [];
+  window.addEventListener("message", (event) => {
+    const d = event.data;
+    if (d && (d.type === "inspa:tree" || (typeof d.type === "string" && d.type.startsWith("inspa:text-"))))
+      // A commit says what it carries (#969): typed text that never reached the field commits the wrong words.
+      trace({
+        message: d.type,
+        src: d.src,
+        ...(d.type === "inspa:text-commit" ? { text: String(d.text ?? "").slice(0, 80), before: String(d.before ?? "").slice(0, 80) } : {}),
+      });
+  });
+}
+
 export async function measure({
   url,
   t0,
@@ -583,47 +626,9 @@ export async function measure({
     page.on("pageerror", (err) => noteHydration(String(err?.message ?? err)));
     // --stacks javascriptcore: every frame of the page gets the imitation before its own scripts run.
     if (stacks === "javascriptcore") await page.addInitScript({ path: JSC_STACKS });
-    // Record every selection the app frame reports to the Inspa page (top frame only). What a direct edit went through
-    // (#1007), for its result: the text messages each side sends (`inspa:text-*` and `inspa:tree` reaching the Inspa
-    // page; `inspa:select-node`, `inspa:text-ask` and `inspa:text-begin` reaching an app frame) and, in an app frame,
-    // every element made editable or not (a field that comes and goes between two polls shows up here).
-    await page.addInitScript(() => {
-      const trace = (what) => window.__compatEditTrace.length < 300 && window.__compatEditTrace.push({ t: Date.now(), ...what });
-      window.__compatEditTrace = [];
-      if (window.top !== window) {
-        window.addEventListener("message", (event) => {
-          const d = event.data;
-          if (d && (d.type === "inspa:select-node" || d.type === "inspa:text-ask" || d.type === "inspa:text-begin")) trace({ got: d.type, src: d.src });
-        });
-        new MutationObserver((records) => {
-          for (const r of records)
-            trace({
-              attr: r.attributeName,
-              on: r.target.tagName?.toLowerCase(),
-              value: r.target.getAttribute?.(r.attributeName),
-              connected: r.target.isConnected,
-            });
-        }).observe(document, { attributes: true, subtree: true, attributeFilter: ["contenteditable", "data-inspa-editing"] });
-        return;
-      }
-      window.__compatSelects = [];
-      window.addEventListener("message", (event) => {
-        const d = event.data;
-        // A ⌘-click on an icon picks the shape drawn inside its svg. `pressOn` notes the svg, and which of the two came last
-        // was chance.
-        const shape = /^(path|g|circle|rect|line|polyline|polygon|ellipse|use)$/.test(d?.tag);
-        if (d && d.type === "inspa:select" && !shape) window.__compatSelects.push({ src: typeof d.src === "string" ? d.src : "", tag: d.tag, t: Date.now() });
-        if (d && (d.type === "inspa:tree" || (typeof d.type === "string" && d.type.startsWith("inspa:text-"))))
-          // A commit says what it carries (#969): typed text that never reached the field commits the wrong words.
-          trace({
-            message: d.type,
-            src: d.src,
-            ...(d.type === "inspa:text-commit" ? { text: String(d.text ?? "").slice(0, 80), before: String(d.before ?? "").slice(0, 80) } : {}),
-          });
-      });
-    });
+    await page.addInitScript(recordEditorPage);
     // Editor 2 (#1007) shields its frames: the pointer reaches the canvas and the editor hit-tests the frame's boxes, so
-    // no `inspa:select` comes up any more. A click is a press at the element's place on the page, ⌘/Ctrl held so the
+    // no `inspa:select` answers a click (`recordEditorPage`). A click is a press at the element's place on the page, ⌘/Ctrl held so the
     // editor selects the deepest stamped element (not the component around it), as a click in editor 1 did. The
     // selection is the editor's ring (editor-sel); its source is the clicked element's nearest `data-inspa-src`, the
     // stamp the editor's box tree is built from.
