@@ -422,7 +422,8 @@ fn open_window(app: &AppHandle) -> tauri::Result<()> {
         (f64::from(size.width) / scale, f64::from(size.height) / scale)
     });
     let (width, height) = system::initial_size(work_area);
-    let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(start_url))
+    #[cfg_attr(not(windows), allow(unused_mut))]
+    let mut builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(start_url))
         .title("Inspa")
         .inner_size(width, height)
         .min_inner_size(system::WINDOW_MIN.0, system::WINDOW_MIN.1)
@@ -456,8 +457,14 @@ fn open_window(app: &AppHandle) -> tauri::Result<()> {
         .on_new_window(move |url, _features| {
             open_outside(&popup, &url);
             NewWindowResponse::Deny
-        })
-        .build()?;
+        });
+    // Windows: Tauri's own drag handling takes the place of WebView2's, and then nothing dragged reaches the page,
+    // neither files from outside nor a row inside it (test/drag-drop/drag.ps1). The page handles every drop itself.
+    #[cfg(windows)]
+    {
+        builder = builder.disable_drag_drop_handler();
+    }
+    let window = builder.build()?;
     if matches!(window.theme(), Ok(Theme::Dark)) {
         let _ = window.set_background_color(Some(color(system::background(true))));
     }
