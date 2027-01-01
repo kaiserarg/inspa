@@ -285,6 +285,37 @@ describe("font sizes and radii (#752)", () => {
     ]);
   });
 
+  it("reads Tailwind v4's --text-* sizes whatever they are called", () => {
+    const t = { "--text-title": "32px", "--text-title--line-height": "19px", "--text-body": "1rem", "--color-ink": "#111111" };
+    expect(check("a.tsx", `<p style={{ fontSize: "19px" }} className="text-[23px]" />\n`, t)).toEqual([
+      { file: "a.tsx", line: 1, kind: "font-size", value: "19px", suggestion: "--text-body" },
+      { file: "a.tsx", line: 1, kind: "font-size", value: "23px", suggestion: "--text-body" },
+    ]);
+    expect(check("a.tsx", `<p style={{ fontSize: 16 }} className="text-[32px] text-[2rem]" />\n`, t)).toEqual([]);
+  });
+
+  it.each([
+    ["--text-title--line-height", "19px"],
+    ["--text-sm--line-height", "1.25rem"],
+    ["--text-title--letter-spacing", "1px"],
+    ["--text-max-width", "640px"],
+    ["--text-indent", "24px"],
+    ["--text-opacity", "0.6"],
+    ["--text-muted", "#667085"],
+    ["--input-text-inset", "8px"],
+  ])("does not take %s: %s for a font size", (name, value) => {
+    expect(check("a.css", ".a { font-size: 15px; }", { [name]: value })).toEqual([]);
+  });
+
+  it.each([
+    ["--wp--preset--font-size--small", "13px"],
+    ["--font-size--200", "14px"],
+  ])("takes %s: %s for a font size", (name, value) => {
+    expect(check("a.css", ".a { font-size: 15px; }", { [name]: value })).toEqual([
+      { file: "a.css", line: 1, kind: "font-size", value: "15px", suggestion: name },
+    ]);
+  });
+
   it("does not check a kind the project has no tokens for", () => {
     expect(check("a.css", ".a { font-size: 15px; border-radius: 6px; }", { "space-2": "8px" })).toEqual([]);
     expect(checkDiff({ before: {}, after: { "a.css": ".a { font-size: 15px; }" } })).toEqual([]);
