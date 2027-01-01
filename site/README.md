@@ -40,6 +40,8 @@ order: 40
 
 In a docs page, `[[⌘K]]` is a key, `![words](app-library)` is `media/app-library.webp` and `![words](film:hand)` is the film `media/hand.mp4`, with `hand-small.mp4` for phones and `hand.webp` as its still.
 
+`**Bold**` is a name on the screen: a button, a menu row, a setting, in the app's own words. `scripts/docs-names.test.mjs` fails when a bold name isn't in the app's source (`packages/*/src` and `apps/desktop`, tests and comment lines left out) and says which page and which name, also when only the app's words changed. Bold that isn't a fixed name there is written `__like this__`, which looks the same and isn't checked: a lead-in, a word being explained, a button of another site, or words the app puts together as it runs, such as a size's name.
+
 Screenshots are taken at double density and show at half their pixel size. The films are the real app; the AI's replies in them were prepared in advance, and the home page says so.
 
 Some messages in the app link to `inspa.app/docs/<page>.html`. Keep the file names here the same, so those links work once that address points at this site.

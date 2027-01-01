@@ -10,9 +10,9 @@ A designer changed your app in inspa, a design tool where the running app is the
 
 Changes go into your app's own source.
 
-- **Changes by hand** are written the way your code already styles things: Tailwind classes, CSS files, CSS Modules or inline styles.
-- **Changes the designer asks for in the chat** are made by their AI, which is told to use your existing components and design tokens.
-- **Dependencies:** the AI is told to use what the project has. When a request truly needs a new package, it adds it to `package.json` and inspa installs it. In **Visual only** mode it is told not to touch dependencies or logic.
+- __Changes by hand__ are written the way your code already styles things: Tailwind classes, CSS files, CSS Modules or inline styles.
+- __Changes the designer asks for in the chat__ are made by their AI, which is told to use your existing components and design tokens.
+- __Dependencies:__ the AI is told to use what the project has. When a request truly needs a new package, it adds it to `package.json` and inspa installs it. In **Visual only** mode it is told not to touch dependencies or logic.
 
 ## The branch and the pull request
 

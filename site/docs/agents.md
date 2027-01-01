@@ -38,7 +38,7 @@ The key is kept on your computer, outside your project. These run through Claude
 
 ![The model menu, with the AI, its models and how much the model thinks](app-agent)
 
-The message box names the model that runs and how much it thinks, like **Sonnet 5.6 High**. Click it to change either one.
+The message box names the model that runs and how much it thinks, like __Sonnet 5.6 High__. Click it to change either one.
 
 **Thinking** goes from Low to Max. More of it takes longer and uses more of your plan. Each model shows only the steps it has, and one without any shows none.
 

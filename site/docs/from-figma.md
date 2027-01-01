@@ -23,16 +23,16 @@ Most of what you know carries over. The difference under all of it: there is no 
 
 ## What has no match
 
-- **Drawing vector shapes into the app.** There is no pen tool for your app's icons or art. What you make with [Draw](draw-and-comment.html) is a note to you and your AI, never part of the code. Make the art elsewhere, then pick the picture and choose **Swap**: PNG, JPG, WebP or SVG.
-- **A design without an app.** Every page comes from code. With no app yet, **New project** starts one.
-- **Working in one file at the same time.** There are no shared cursors. Send others a [link](share.html) to look at and comment on.
-- **Any kind of app.** inspa opens [some, not all](supported-apps.html).
+- __Drawing vector shapes into the app.__ There is no pen tool for your app's icons or art. What you make with [Draw](draw-and-comment.html) is a note to you and your AI, never part of the code. Make the art elsewhere, then pick the picture and choose **Swap**: PNG, JPG, WebP or SVG.
+- __A design without an app.__ Every page comes from code. With no app yet, **New project** starts one.
+- __Working in one file at the same time.__ There are no shared cursors. Send others a [link](share.html) to look at and comment on.
+- __Any kind of app.__ inspa opens [some, not all](supported-apps.html).
 
 ## What is new
 
-- **The page is live.** Forms take typing, links go places, and it shows the data your app has, or [sample data](supported-apps.html#apps-that-need-a-backend).
-- **A change is code.** Change something [by hand](edit-by-hand.html) and it is written into your project. [History](designs.html#history) keeps every step.
-- **Designs are copies of the app,** not copies of a picture of it. Your original stays as it was while you try things. A project you started in inspa is the exception: it changes directly.
+- __The page is live.__ Forms take typing, links go places, and it shows the data your app has, or [sample data](supported-apps.html#apps-that-need-a-backend).
+- __A change is code.__ Change something [by hand](edit-by-hand.html) and it is written into your project. [History](designs.html#history) keeps every step.
+- __Designs are copies of the app,__ not copies of a picture of it. Your original stays as it was while you try things. A project you started in inspa is the exception: it changes directly.
 
 ## Bringing a design over
 
