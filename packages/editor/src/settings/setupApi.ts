@@ -78,7 +78,7 @@ export interface SetupApi {
   addAgent(agent: OwnAgent): Promise<AgentsSetup>;
   licenses(): Promise<{ packages: LicenseEntry[] }>;
   /** Inspa's version and the system it runs on. */
-  about(): Promise<{ version: string; system: string }>;
+  about(): Promise<{ version: string; system: string; pageStops?: number }>;
   accounts(): Promise<AgentAccount[]>;
   onAccount(action: AccountAction, agent: AgentAccount["id"], code?: string): Promise<AgentAccount[]>;
   github(): Promise<GithubAccount>;
