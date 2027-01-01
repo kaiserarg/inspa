@@ -89,5 +89,6 @@ describe("saving to context", () => {
   });
   it("is told as a step with what was saved", () => {
     expect(describeTool("mcp__inspa_app__save_to_context", { title: "Kickoff call", text: "…" }, dir)).toBe("save_to_context Kickoff call");
+    expect(describeTool("mcp__inspa_app__add_library_part", { name: "ticker" }, dir)).toBe("add_library_part ticker");
   });
 });

@@ -9,7 +9,7 @@
 import { resolve } from "node:path";
 import { GUEST_DISALLOWED_TOOLS, guestToolRefusal, type RunSandbox } from "./guest-sandbox.js";
 import { mayUseExtra, type ExtraServer } from "./extra-servers.js";
-import { isLookTool, SAVE_TOOL } from "./look-tools.js";
+import { ADD_PART_TOOL, isLookTool, SAVE_TOOL } from "./look-tools.js";
 import { WIDER_MARKER } from "./mode.js";
 import { isInside, resolveInside } from "./paths.js";
 import { buildEditPrompt, type EditPromptOptions } from "./prompt.js";
@@ -91,7 +91,7 @@ function readsServerFile(input: Record<string, unknown>, cwd: string): boolean {
 export function checkToolUse(toolName: string, input: Record<string, unknown>, cwd: string, scope?: ToolScope, sandbox?: RunSandbox): ToolDecision {
   // RN-6: the designer question is not a file tool; it never edits anything.
   if (toolName === "mcp__inspa__ask_designer" && sandbox !== "guest") return { behavior: "allow", updatedInput: input };
-  // Only Inspa's own server has these names (`strictMcpConfig`), and they only look.
+  // Only Inspa's own server has these names (`strictMcpConfig`): they look, or Inspa does the rest itself.
   if (isLookTool(toolName) && sandbox !== "guest") return { behavior: "allow", updatedInput: input };
   if (sandbox === "guest") {
     const refusal = guestToolRefusal(toolName, input, cwd);
@@ -314,6 +314,7 @@ export function claudeUserMessage(task: EditTask, prompt: EditPromptOptions = {}
 /** `Read src/App.tsx` for a progress line. */
 export function describeTool(name: string, input: Record<string, unknown> | undefined, cwd: string): string {
   if (name.endsWith(`__${SAVE_TOOL}`)) return `${SAVE_TOOL} ${input?.title ?? input?.link ?? ""}`.trim();
+  if (name.endsWith(`__${ADD_PART_TOOL}`)) return `${ADD_PART_TOOL} ${input?.name ?? ""}`.trim();
   const p = input?.file_path ?? input?.path ?? input?.pattern;
   if (typeof p !== "string") return name;
   try {

@@ -4,7 +4,7 @@
  */
 import type { ChatMessage } from "./chats.js";
 
-export type StepKind = "look" | "change" | "check" | "use" | "read" | "save";
+export type StepKind = "look" | "change" | "check" | "use" | "read" | "save" | "add";
 export interface StepLine {
   kind: StepKind;
   text: string;
@@ -54,9 +54,13 @@ const contextTitle = (name: string) => name.replace(/\.frames\.jpg$/, "").replac
 /** Something the person asked to keep: `save_to_context Kickoff call` in Claude Code, `inspa: save_to_context` in Codex. */
 const SAVED = /^(?:inspa: )?save_to_context(?: (.+))?$/;
 
+/** A part of the library new pages use, copied in: `add_library_part ticker`, `inspa: add_library_part`. */
+const ADDED = /^(?:inspa: )?add_library_part(?: (.+))?$/;
+
 function kindOf(activity: string): StepKind {
   if (SERVER.test(activity)) return "use";
   if (SAVED.test(activity)) return "save";
+  if (ADDED.test(activity)) return "add";
   if (CONTEXT.test(activity)) return "read";
   if (/^(?:Edit|Writ|Wrote|Creat|Delet|Add|Chang)/.test(activity)) return "change";
   return /^(?:Run|Bash|command)\b/i.test(activity) ? "check" : "look";
@@ -66,8 +70,8 @@ export const list = (parts: string[]) => {
   if (parts.length > 3) return `${parts.slice(0, 2).join(", ")} and ${parts.length - 2} more`;
   return parts.length < 2 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
 };
-const DONE = { look: "Looked at", change: "Changed", check: "Ran a quick check", use: "Used", read: "Read", save: "Saved" } as const;
-const DOING = { look: "Looking at", change: "Changing", check: "Running a quick check", use: "Using", read: "Reading", save: "Saving" } as const;
+const DONE = { look: "Looked at", change: "Changed", check: "Ran a quick check", use: "Used", read: "Read", save: "Saved", add: "Added" } as const;
+const DOING = { look: "Looking at", change: "Changing", check: "Running a quick check", use: "Using", read: "Reading", save: "Saving", add: "Adding" } as const;
 
 /** The steps as lines; with `going`, the last one is still happening. */
 export function stepLines(steps: ChatMessage["steps"], going = false): StepLine[] {
@@ -77,7 +81,7 @@ export function stepLines(steps: ChatMessage["steps"], going = false): StepLine[
     const path = s.file ?? /^\w+ ([^\s*]+\.\w+)$/.exec(s.activity)?.[1];
     const server = SERVER.exec(s.activity)?.[1];
     const context = kind === "read" && CONTEXT.exec(s.activity)?.[1];
-    const kept = SAVED.exec(s.activity)?.[1];
+    const kept = (SAVED.exec(s.activity) ?? ADDED.exec(s.activity))?.[1];
     const part = kept ? [kept] : context ? [contextTitle(context)] : server ? [upper(words(server))] : kind === "check" ? [] : path ? [partOf(path)] : [];
     const at = groups.at(-1);
     const raw = path && kind !== "check" ? path : s.activity;
@@ -90,6 +94,7 @@ export function stepLines(steps: ChatMessage["steps"], going = false): StepLine[
     const verb = (going && i === groups.length - 1 ? DOING : DONE)[kind];
     if (kind === "read") return { kind, raw, text: `${verb} ${list(parts)} from your context` };
     if (kind === "save") return { kind, raw, text: `${verb} ${list(parts) || "it"} to your context` };
+    if (kind === "add") return { kind, raw, text: `${verb} ${list(parts) || "a component"} from the library` };
     return { kind, raw, text: kind === "check" ? verb : `${verb} ${list(parts) || "your app"}` };
   });
 }

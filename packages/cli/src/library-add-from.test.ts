@@ -323,6 +323,8 @@ describe("putting a part of an added library on a page", () => {
     expect(read("src/App.tsx")).toMatch(/import \{ Ticker \} from "\.\/components\/ui\/ticker"/);
     expect(read("src/App.tsx")).toMatch(/<h1>Hi<\/h1>\n\s+<Ticker/);
     expect(changes()).toEqual([...ALL].sort());
+    // Later installs run no scripts because of these either.
+    expect(JSON.parse(read(".inspa/part-packages.json"))).toEqual(["@types/ticker", "cn", "motion"]);
     // No longer something to add, and it stands under its library's name.
     expect((await listed())[0]!.parts).toEqual([]);
     const library = (await get("")) as { parts: { name: string; library?: string }[]; groups: { id: string; name: string }[] };

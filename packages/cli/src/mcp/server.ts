@@ -30,6 +30,8 @@ export interface McpServerOptions {
    * (Settings would say "Running") and is told when to look instead of how to find source.
    */
   only?: readonly string[];
+  /** With `only`: where that agent writes, when that is a copy of the project. */
+  work?: string;
   /**
    * The run scheduler's scope coordination (#199). Given, the server also offers `claim_scope`, `release_scope`,
    * `report_progress`, `post_comment` and `list_runs`, its `ask_designer` (a question card answered through
@@ -104,13 +106,14 @@ export async function callTool(
   client?: string,
   coordination?: ScopeCoordinator,
   signal?: AbortSignal,
+  work?: string,
 ): Promise<McpToolResult> {
   // #199: any call is a sign of life from this client, so its leases stay held.
   coordination?.touch(client);
   const tool = tools.find((t) => t.name === name);
   if (!tool) return errorResult(`Unknown tool "${name}". Available: ${tools.map((t) => t.name).join(", ")}.`);
   try {
-    return await tool.run(args ?? {}, { root, ...(client ? { client } : {}), ...(signal ? { signal } : {}) });
+    return await tool.run(args ?? {}, { root, ...(work ? { work } : {}), ...(client ? { client } : {}), ...(signal ? { signal } : {}) });
   } catch (e) {
     return errorResult(`${name} failed: ${(e as Error)?.message ?? String(e)}`);
   }
@@ -125,7 +128,7 @@ export function createMcpServer(opts: McpServerOptions): Server {
   const extra = opts.coordination ? coordinationTools(opts.coordination) : bridge ? bridgedCoordinationTools() : [];
   const instructions = opts.only ? LOOK_INSTRUCTIONS : INSTRUCTIONS;
   const all = [...(opts.tools ?? ALL_TOOLS).filter((t) => !extra.some((e) => e.name === t.name)), ...extra];
-  const tools = opts.only ? all.filter((t) => opts.only!.includes(t.name)) : all;
+  const tools = opts.only ? all.filter((t) => opts.only!.includes(t.name)) : all.filter((t) => !t.chatOnly);
   // #1194: one order, whatever the registry or coordinator yields, so tools/list is the same twice and across restarts.
   tools.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   const capabilities = { tools: {} };
@@ -162,7 +165,7 @@ export function createMcpServer(opts: McpServerOptions): Server {
     const client = clientOf(req.params._meta);
     // #556: any call is a sign of life; the bridged coordination tools renew the leases on the daemon themselves.
     if (bridge && !isBridgedCoordinationTool(req.params.name)) void touchDaemonLeases(root, client);
-    const result = await callTool(tools, req.params.name, req.params.arguments, root, client, opts.coordination, extra.signal);
+    const result = await callTool(tools, req.params.name, req.params.arguments, root, client, opts.coordination, extra.signal, opts.work);
     return { ...result };
   });
   return server;

@@ -397,7 +397,7 @@ export function checkContents(cwd: string, { before, after }: DiffFiles, prefix 
   const broken = opts.strictRules ? checkRulesError(teamRules) : undefined;
   if (broken) throw new CheckError(broken);
   const out: ContentsCheck = { tokens: { files: tokenSet.files, count: tokenSet.tokens.length }, findings: [] };
-  const houseRules = readHouseRules(cwd);
+  const houseRules = readHouseRules(cwd, { parts: false });
   if (houseRules) {
     out.rules = { file: houseRules.file, allowed: 0 };
     out.rulesText = houseRules.text;
