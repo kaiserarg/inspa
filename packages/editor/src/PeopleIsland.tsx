@@ -4,7 +4,9 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
-import { loadShare, shareStore } from "./share/store.js";
+import { newsStore, newsText, watchNews, type LinkNews } from "./share/news.js";
+import { shareStore, show } from "./share/store.js";
+import { toast } from "./surfaces/toasts.js";
 import { tip } from "./surfaces/tips.js";
 import { makeItReal } from "./drafts/makeItReal.js";
 import { RollingCount } from "./ProjectIsland.js";
@@ -40,8 +42,6 @@ export function PeopleIsland() {
   );
 }
 
-/** How often the bar looks for new comments on the links. */
-const LOOK_MS = 60_000;
 /** How long the zoom figure must hold still before it is announced (it changes on every camera frame). */
 const ANNOUNCE_MS = 400;
 
@@ -147,21 +147,26 @@ function MakeReal() {
   );
 }
 
-/** Share: a link to the design, with a dot while someone's comment on one waits. */
+/** Share: a link to the design, with a dot and one message when someone has commented on one. */
 function ShareButton() {
   const { share } = useCommands();
   const view = useViewApi();
   const open = useView((s) => s.popover === "share");
-  const waiting = useStore(shareStore, (s) => s.state?.links.reduce((n, l) => n + l.openComments, 0) ?? 0);
+  const news = useStore(newsStore, (s) => Object.values(s.fresh).reduce((n, l) => n + l.comments.length, 0));
   useEffect(() => {
     if (!share) return;
-    const look = () => void (document.hidden || loadShare(share));
-    look();
-    const timer = setInterval(look, LOOK_MS);
-    return () => clearInterval(timer);
-  }, [share]);
+    /** Opens the comments the message is about: one link's, or the list, which marks the links with news. */
+    const open = (told: LinkNews[]) => {
+      const one = told.length === 1 ? told[0]!.link : null;
+      const { view: at } = shareStore.getState();
+      // Already on screen: reading it anew would empty it until the next read.
+      if (!(view.getState().popover === "share" && at.is === "link" && at.id === one)) show(one ? { is: "link", id: one } : { is: "links" });
+      view.getState().open("share");
+    };
+    return watchNews(share, (told) => toast(newsText(told), { action: { label: "Show", run: () => open(told) } }));
+  }, [share, view]);
   if (!share) return null;
-  const label = waiting ? `Share, ${waiting === 1 ? "1 comment" : `${waiting} comments`} to read` : "Share";
+  const label = news ? `Share, ${news === 1 ? "1 new comment" : `${news} new comments`}` : "Share";
   return (
     <button
       type="button"
@@ -174,7 +179,7 @@ function ShareButton() {
       onClick={() => view.getState().toggle("share")}
     >
       Share
-      {waiting ? <span className="ed-share-dot" aria-hidden="true" /> : null}
+      {news ? <span className="ed-share-dot" aria-hidden="true" /> : null}
     </button>
   );
 }

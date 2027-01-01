@@ -5,7 +5,7 @@
 import { APP_THEME_KEY } from "./projectState.js";
 
 /** What is kept for each project. */
-const PROJECT_KEYS = ["inspa.editor.frameBoxes", "inspa.editor.spread", "inspa.editor.spread.axes", APP_THEME_KEY, "inspa:last-selection"];
+const PROJECT_KEYS = ["inspa.editor.frameBoxes", "inspa.editor.spread", "inspa.editor.spread.axes", APP_THEME_KEY, "inspa:last-selection", "inspa.share.seen"];
 /** Per project too, with a design's or a project's name after them. */
 const PROJECT_PREFIXES = ["inspa.editor.camera:", "inspa.chat."];
 /** What is the person's, whatever the project. */

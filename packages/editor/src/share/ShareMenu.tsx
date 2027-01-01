@@ -14,6 +14,7 @@ import { goToPage } from "../runs/RunBlast.js";
 import { useCommands, useDoc, useSession, useViewApi, type LinkChange, type ShareCommands } from "../stores.js";
 import { toast } from "../surfaces/toasts.js";
 import { askAbout, askedStore, forget, workedOn } from "./askComments.js";
+import { newsStore, watchComments } from "./news.js";
 import { copyLink, keep, linkPicks, loadShare, makeLink, pageOf, sharePages, shareStore, show, whyNot } from "./store.js";
 import "./share.css";
 
@@ -113,6 +114,7 @@ function SignIn({ cmd, state }: { cmd: ShareCommands; state: ShareState }) {
 
 function Links({ cmd, state }: { cmd: ShareCommands; state: ShareState }) {
   const { account, links, problem } = state;
+  const fresh = useStore(newsStore, (s) => s.fresh);
   const signOut = () =>
     cmd.signIn("sign-out").then(
       (next) => shareStore.setState({ state: next }),
@@ -129,6 +131,7 @@ function Links({ cmd, state }: { cmd: ShareCommands; state: ShareState }) {
               <b>{l.title}</b>
               <span className="ex-why">{about(l)}</span>
             </span>
+            {fresh[l.id] ? <span className="sh-count">New</span> : null}
             {l.changes ? <span className="sh-count">Needs changes</span> : null}
             {l.openComments ? <span className="sh-count">{plural(l.openComments, "comment")}</span> : null}
           </button>
@@ -446,6 +449,7 @@ function Comments({ link, act, cmd }: { link: SharedLinkDetail; act: Act; cmd: S
   const done = threads.filter((c) => c.resolved);
   const view = useViewApi();
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => watchComments(link), [link]);
   // One marked done or deleted meanwhile is no longer picked.
   const chosen = open.filter((c) => picked.has(c.id));
   const pick = (id: string, on: boolean) => {
