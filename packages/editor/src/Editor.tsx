@@ -39,6 +39,7 @@ import { roleOf } from "./people/roles.js";
 import { useStore } from "zustand";
 import type { RunsHost } from "./runs/cards.js";
 import { RunsCanvas } from "./runs/RunsCanvas.js";
+import { watchAsked } from "./share/askComments.js";
 import { FrameDeleteKey } from "./frames/FrameDeleteKey.js";
 import { EDITOR_WRITES, OVERLAY_WRITES, readOnlyWhile } from "./history/readOnly.js";
 import { OutsideQuestionsFeed } from "./panels/OutsideQuestions.js";
@@ -148,6 +149,7 @@ export function Editor({
   useFileDepth(session, view, depth);
   useOpenAt(doc, view, openAt, commands.addPages);
   useEffect(() => watchOsThemeCrossfade(), []);
+  useEffect(() => (runs ? watchAsked(runs.store) : undefined), [runs?.store]);
   return (
     <EditorContext.Provider value={value}>
       <FramesProvider value={framesNow}>

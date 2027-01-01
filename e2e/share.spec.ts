@@ -109,3 +109,66 @@ test("a link from sign-in to turned off", async ({ page, context }) => {
   await page.getByTestId("share-update").click();
   await expect.poll(() => sentPages(n), { timeout: 90_000 }).toBe(1);
 });
+
+test("several comments go to Inspa as one message, and are marked done only when the person says", async ({ page, context }) => {
+  test.setTimeout(150_000);
+  const comment = (id: string, author: string, body: string, more: object = {}) => ({
+    id,
+    version: 1,
+    parent: null,
+    author,
+    body,
+    page: "/invoices",
+    place: { el: "h1", x: 0, y: 0, what: "Shop" },
+    resolved: false,
+    at: 1,
+    ...more,
+  });
+  cloud!.thread = [
+    comment("c1", "Ana", "Bigger", { device: { width: 390, height: 844, browser: null } }),
+    comment("c2", "Bo", "Warmer\nTry three versions of this page"),
+    comment("c3", "Cy", "Less space"),
+  ];
+  await page.goto(url);
+  await expect(page.getByTestId("editor-frame").first()).toBeVisible({ timeout: 60_000 });
+  // A link made before is enough: nothing here needs the app to be built.
+  if (!cloud!.published.length) cloud!.published.push({});
+  await page.getByTestId("editor-share").click();
+  const signIn = page.getByTestId("share-sign-in");
+  const row = page.getByTestId("share-link-row");
+  await expect(signIn.or(row).first()).toBeVisible();
+  if (await signIn.isVisible()) {
+    const allow = context.waitForEvent("page");
+    await signIn.click();
+    await (await allow).close();
+    cloud!.allowed = true;
+  }
+  await row.click();
+  await expect(page.getByTestId("share-comment")).toHaveCount(3);
+  await expect(page.getByTestId("share-ask-picked")).toHaveCount(0);
+  await page.getByTestId("share-pick").first().check();
+  await expect(page.getByTestId("share-ask-picked")).toHaveText("Ask Inspa about 1 comment");
+  await page.getByTestId("share-pick-all").check();
+  await expect(page.getByTestId("share-ask-picked")).toHaveText("Ask Inspa about 3 comments");
+  expect((await new AxeBuilder({ page }).include("[data-testid=editor-share-pop]").analyze()).violations.map((v) => v.id)).toEqual([]);
+
+  await page.getByTestId("share-ask-picked").click();
+  const box = page.getByRole("textbox", { name: "Composer" });
+  await expect(box).toHaveValue(/1\. Version 1 · Window: 390 × 844[\s\S]*> Bigger[\s\S]*3\. Version 1[\s\S]*> Less space/);
+  // Nothing is sent by itself, and the person can change the message.
+  await expect(page.getByTestId("chat-entry")).toHaveCount(0);
+  await box.fill(`${await box.inputValue()}Keep the logo.`);
+  await box.press("Enter");
+  await expect(box).toHaveValue("");
+
+  await page.getByTestId("editor-share").click();
+  const worked = page.getByTestId("share-worked");
+  await expect(worked).toContainText("Inspa finished working on 3 comments", { timeout: 60_000 });
+  await expect(page.getByTestId("share-comment")).toHaveCount(3);
+  expect(cloud!.thread.map((c) => c.resolved)).toEqual([false, false, false]);
+  expect((await new AxeBuilder({ page }).include("[data-testid=editor-share-pop]").analyze()).violations.map((v) => v.id)).toEqual([]);
+  await page.getByTestId("share-worked-done").click();
+  await expect.poll(() => cloud!.thread!.map((c) => c.resolved)).toEqual([true, true, true]);
+  await expect(worked).toHaveCount(0);
+  await expect(page.getByText("All comments are done.")).toBeVisible();
+});

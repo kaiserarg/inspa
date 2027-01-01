@@ -44,6 +44,10 @@ export const LinkCommentSchema = z.object({
   place: z.object({ what: z.string() }).nullable(),
   resolved: z.boolean(),
   at: z.number(),
+  /** The person who shared the link wrote it. */
+  byOwner: z.boolean().optional(),
+  /** What the writer had in front of them, told to the person who shared the link only. */
+  device: z.object({ width: z.number().nullable(), height: z.number().nullable() }).nullish(),
 });
 export type LinkComment = z.infer<typeof LinkCommentSchema>;
 

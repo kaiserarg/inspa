@@ -23,6 +23,7 @@ import { driftOf, OverlayContext, type ElementRef } from "../overlay/selection.j
 import { runView, type RunView } from "../runs/checkView.js";
 import { useCommands, useDoc, useView, useViewApi } from "../stores.js";
 import { viewingPlaceholder } from "../history/readOnly.js";
+import { askedSent, ownWords, stillAsked } from "../share/askComments.js";
 import { editsSent, type HandEditsSent, setForChat, takeOutEdits, useHandSet } from "../inspector/handSet.js";
 import { attachedIn, drawings, drawingPicture, drawingsSent, drawnContext, saysDrawing, useDrawings } from "../scene/message.js";
 import { canvasScene } from "../scene/canvasScene.js";
@@ -398,12 +399,12 @@ export function Composer({
   const inLibrary = !!topic && topic.mention?.kind !== "token";
   const targets = useMemo(
     () =>
-      inLibrary || drawing || (s.targetCleared && !elements.length)
+      inLibrary || drawing || s.comments || (s.targetCleared && !elements.length)
         ? []
         : elements.length || selection.length || !composeTarget
           ? targetsFor(selection, frames, elements, s.targetCleared)
           : [composeTarget],
-    [selection, frames, elements, s.targetCleared, drawing, composeTarget, inLibrary],
+    [selection, frames, elements, s.targetCleared, drawing, composeTarget, inLibrary, s.comments],
   );
   // CM-6 (#1515): the marks drawn over the target's screen (nothing selected: over the live screens) go with the prompt;
   // their chip counts them, and follows the drawing.
@@ -519,7 +520,10 @@ export function Composer({
     () =>
       onCompose((r) => {
         const st = store.getState();
-        if (r.text !== undefined) st.setText(r.text);
+        if (r.text !== undefined) {
+          st.setText(r.text);
+          st.setComments(r.comments ?? null);
+        }
         if (r.skill !== undefined) st.setSkill(r.skill);
         for (const m of r.mentions ?? []) if (!st.mentions.some((x) => x.kind === m.kind && x.id === m.id)) st.addMention(m);
         setComposeTarget(r.target ?? null);
@@ -655,7 +659,9 @@ export function Composer({
       const typed = st.text.trim() || (design && !reviewer ? BUILD_DESIGN : "");
       if (typed && reviewer) return void comment(typed);
       if (!typed || viewingAt) return;
-      const keep = commands.context && !st.skill && !design ? saveRequest(typed) : null;
+      // Quoted comments are a reviewer's words: nothing in them counts as the person asking for it.
+      const own = st.comments ? ownWords(typed) : typed;
+      const keep = commands.context && !st.skill && !design && !st.comments ? saveRequest(typed) : null;
       const attached = mentions.flatMap((m) => (m.kind === "context" ? [m.label] : []));
       if (keep && (attached.length || keep.links.length || keep.text || st.attachments.length)) {
         if (saving.current || st.attachments.some((a) => a.status === "uploading")) return;
@@ -669,7 +675,7 @@ export function Composer({
         if (all && store.getState().text.trim() === typed) store.getState().sent(typed);
         return;
       }
-      const linked = takeFigmaLink(typed);
+      const linked = st.comments ? null : takeFigmaLink(typed);
       if (linked) {
         st.setText(linked.rest);
         return readFigma(linked.link);
@@ -684,7 +690,7 @@ export function Composer({
       const text = said + drawnContext(scene, with_) + st.attachments.map((a) => (a.figma ? figmaNote(a.figma) : "")).join("");
       const picture = with_.length ? drawingPicture(scene, with_) : null;
       // Nothing picked, and what is drawn is on one page: the message is about that page, unless it is about the drawing.
-      const on = targets.length || saysDrawing(typed) ? [] : frames.filter((f) => marksFor([{ frameId: f.id }], frames, scene, with_).length);
+      const on = targets.length || st.comments || saysDrawing(own) ? [] : frames.filter((f) => marksFor([{ frameId: f.id }], frames, scene, with_).length);
       // Hand edits can be on many pages: their message goes once, and says where each one is.
       const byHand = handEdits.inChat ? setForChat(handEdits) : null;
       const to: PromptTarget[] = byHand
@@ -695,7 +701,7 @@ export function Composer({
             ? [{ frameId: on[0]!.id, name: on[0]!.name }]
             : [{ frameId: null, name: "" }];
       // Frozen now, one per target: a queued prompt keeps the selection, mode and agent it was sent with.
-      const several = asksForSeveral(typed) ? "asked" : three ? "three" : undefined;
+      const several = asksForSeveral(own) ? "asked" : three ? "three" : undefined;
       // One message for all that is picked: one each would make that many times the pages.
       const ps: ComposerPrompt[] = (several ? to.slice(0, 1) : to).map((target) => ({
         text,
@@ -720,6 +726,7 @@ export function Composer({
       const words = inputRef.current?.getBoundingClientRect() ?? null;
       setComposeTarget(null);
       st.sent(typed);
+      if (st.comments) askedSent(st.comments.link, stillAsked(st.comments, typed), text);
       if (byHand) editsSent();
       if (with_.length) {
         drawingsSent(with_);

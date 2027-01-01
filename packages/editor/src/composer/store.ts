@@ -5,6 +5,7 @@
  */
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { FigmaDesign } from "@inspa/protocol";
+import type { CommentsAsked } from "../share/askComments.js";
 import type { Mention } from "./mentions.js";
 import type { ComposerPrompt } from "./Composer.js";
 
@@ -78,6 +79,8 @@ const SEVERAL = [
 export const asksForSeveral = (text: string): boolean => SEVERAL.some((r) => r.test(text));
 
 export interface ComposerData {
+  /** The reviewers' comments the message quotes (Share's Ask Inspa about several): it goes as one, about no one page. */
+  comments: CommentsAsked | null;
   /** CM-6: images attached to the next prompt. */
   attachments: Attachment[];
   /** CM-3b: the skill picked at the start of the input, a chip; the rest of the line is its input. */
@@ -113,6 +116,7 @@ export interface ComposerData {
 
 export interface ComposerState extends ComposerData {
   setText: (text: string) => void;
+  setComments: (comments: CommentsAsked | null) => void;
   setOpen: (open: boolean) => void;
   setGoTo: (on: boolean) => void;
   setMode: (mode: PermissionMode) => void;
@@ -179,6 +183,7 @@ export function promptAgent(s: Pick<ComposerData, "agent" | "mentions">): string
 export function createComposerStore(init: Partial<ComposerData> = {}): ComposerStore {
   return createStore<ComposerState>((set) => ({
     text: "",
+    comments: null,
     open: false,
     goTo: false,
     mode: "auto",
@@ -220,6 +225,7 @@ export function createComposerStore(init: Partial<ComposerData> = {}): ComposerS
     sent: (prompt) =>
       set({
         text: "",
+        comments: null,
         lastPrompt: prompt,
         goTo: false,
         stash: "",
@@ -230,7 +236,8 @@ export function createComposerStore(init: Partial<ComposerData> = {}): ComposerS
         skill: null,
         menu: null,
       }),
-    clear: () => set((s) => (s.goTo ? { goTo: false, text: s.stash, stash: "", active: -1 } : { text: "", active: -1 })),
+    clear: () => set((s) => (s.goTo ? { goTo: false, text: s.stash, stash: "", active: -1 } : { text: "", comments: null, active: -1 })),
+    setComments: (comments) => set({ comments }),
     addAttachment: (a) => set((s) => ({ attachments: [...s.attachments, a] })),
     patchAttachment: (id, p) =>
       set((s) => ({

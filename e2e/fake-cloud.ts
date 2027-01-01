@@ -18,6 +18,8 @@ export interface FakeCloud {
   changed: Array<Record<string, unknown>>;
   /** What the link says its pages are; a server may say nothing. */
   pages?: unknown;
+  /** The link's comments, when a test needs other than the one; marking one done then changes it. */
+  thread?: Array<Record<string, unknown>>;
   /** What is kept of a project's context, by its name. */
   context: Map<string, Record<string, unknown> & { sha: string; size: number }>;
 }
@@ -51,12 +53,12 @@ export async function startFakeCloud(): Promise<FakeCloud> {
     createdAt: 1,
     updatedAt: 1,
     views: 0,
-    openComments: 1,
+    openComments: cloud.thread ? cloud.thread.filter((c) => !c.parent && !c.resolved).length : 1,
     good: 1,
     changes: 0,
     versions: cloud.published.map((p, i) => ({ number: i + 1, bytes: 1, note: p.note ?? null, at: 1, current: i === cloud.published.length - 1 })).reverse(),
     verdicts: [{ name: "Theo", good: true, version: 1, at: 1 }],
-    thread: [
+    thread: cloud.thread ?? [
       {
         id: "c1",
         version: 1,
@@ -102,6 +104,8 @@ export async function startFakeCloud(): Promise<FakeCloud> {
       cloud.changed.push(body);
       if (typeof body.off === "boolean") cloud.off = body.off;
     }
+    const marked = cloud.thread?.find((c) => at === `PATCH /api/shares/${LINK}/comments/${c.id}`);
+    if (marked) marked.resolved = body.resolved;
     const named = new URL(req.url!, "http://cloud").searchParams.get("name") ?? "";
     if (at === "GET /api/context/file") return res.writeHead(200).end(cloud.blobs.get(cloud.context.get(named)!.sha));
     if (at === "DELETE /api/context") {

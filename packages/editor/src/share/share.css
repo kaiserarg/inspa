@@ -40,6 +40,9 @@
 .sh-comment { padding: 8px 0; }
 .sh-comment + .sh-comment { border-top: 1px solid var(--line); }
 .sh-comment header { display: flex; align-items: baseline; gap: 8px; }
+.sh-comment header input { align-self: center; margin: 0; }
+.sh-picks { min-height: 32px; }
+.sh-note .sh-line { justify-content: flex-end; margin-top: 8px; }
 .sh-comment header b { font-weight: var(--fw-semibold); }
 .sh-comment p { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
 .sh-answer { margin: 6px 0 0; padding-left: 10px; border-left: 2px solid var(--line); }

@@ -13,6 +13,7 @@ import { openOutside } from "../openOutside.js";
 import { goToPage } from "../runs/RunBlast.js";
 import { useCommands, useDoc, useSession, useViewApi, type LinkChange, type ShareCommands } from "../stores.js";
 import { toast } from "../surfaces/toasts.js";
+import { askAbout, askedStore, forget, workedOn } from "./askComments.js";
 import { copyLink, keep, linkPicks, loadShare, makeLink, pageOf, sharePages, shareStore, show, whyNot } from "./store.js";
 import "./share.css";
 
@@ -437,9 +438,57 @@ function Comments({ link, act, cmd }: { link: SharedLinkDetail; act: Act; cmd: S
   const threads = link.thread.filter((c) => !c.parent);
   const open = threads.filter((c) => !c.resolved);
   const done = threads.filter((c) => c.resolved);
-  const row = (c: LinkComment) => <Comment key={c.id} comment={c} answers={link.thread.filter((a) => a.parent === c.id)} link={link} act={act} cmd={cmd} />;
+  const view = useViewApi();
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  // One marked done or deleted meanwhile is no longer picked.
+  const chosen = open.filter((c) => picked.has(c.id));
+  const pick = (id: string, on: boolean) => {
+    const next = new Set(picked);
+    if (on) next.add(id);
+    else next.delete(id);
+    setPicked(next);
+  };
+  const askPicked = () => {
+    view.getState().open(null);
+    setPicked(new Set());
+    compose({ ...askAbout(link.id, chosen, link.thread), where: "app" });
+  };
+  const row = (c: LinkComment) => (
+    <Comment
+      key={c.id}
+      comment={c}
+      answers={link.thread.filter((a) => a.parent === c.id)}
+      picked={picked.has(c.id)}
+      onPick={pick}
+      link={link}
+      act={act}
+      cmd={cmd}
+    />
+  );
   return (
     <section className="sh-talk" aria-label="Comments" data-testid="share-comments">
+      <Worked link={link} act={act} cmd={cmd} />
+      {open.length ? (
+        <div className="sh-line sh-picks">
+          <label className="sh-tick">
+            <input
+              type="checkbox"
+              checked={chosen.length === open.length}
+              ref={(box) => {
+                if (box) box.indeterminate = chosen.length > 0 && chosen.length < open.length;
+              }}
+              onChange={(e) => setPicked(new Set(e.target.checked ? open.map((c) => c.id) : []))}
+              data-testid="share-pick-all"
+            />
+            Pick all
+          </label>
+          {chosen.length ? (
+            <button type="button" className="ip-kit-btn ip-kit-btn--primary" onClick={askPicked} data-testid="share-ask-picked">
+              {`Ask Inspa about ${plural(chosen.length, "comment")}`}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       {open.map(row)}
       {open.length ? null : <p className="ds-quiet">{!link.comments ? "Comments are off." : done.length ? "All comments are done." : "No comments yet."}</p>}
       {done.length ? (
@@ -449,6 +498,44 @@ function Comments({ link, act, cmd }: { link: SharedLinkDetail; act: Act; cmd: S
         </details>
       ) : null}
     </section>
+  );
+}
+
+/** After a run took the comments: they stay open until the person marks them done. */
+function Worked({ link, act, cmd }: { link: SharedLinkDetail; act: Act; cmd: ShareCommands }) {
+  const sent = useStore(askedStore, (s) => s.sent);
+  const [marking, setMarking] = useState(false);
+  const ids = workedOn(sent, link.id);
+  const left = link.thread.filter((c) => !c.parent && !c.resolved && ids.has(c.id));
+  if (!left.length) return null;
+  const mark = async () => {
+    setMarking(true);
+    // One at a time, so that the link shown is the last answer; one that fails stays offered.
+    await act(
+      (async () => {
+        let now = link;
+        for (const c of left) {
+          now = await cmd.resolve(link.id, c.id, true);
+          keep(now);
+          forget(link.id, new Set([c.id]));
+        }
+        return now;
+      })(),
+    );
+    setMarking(false);
+  };
+  return (
+    <div className="sh-note" role="status" data-testid="share-worked">
+      <span>{`Inspa finished working on ${plural(left.length, "comment")}. Check the design first.`}</span>
+      <div className="sh-line">
+        <button type="button" className="ds-ghost" disabled={marking} onClick={() => forget(link.id, ids)} data-testid="share-worked-not-now">
+          Not now
+        </button>
+        <button type="button" className="ip-kit-btn ip-kit-btn--primary" disabled={marking} onClick={() => void mark()} data-testid="share-worked-done">
+          {`Mark ${left.length} as done`}
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -602,12 +689,16 @@ const placeOf = (c: LinkComment) => [c.place?.what, c.page].filter(Boolean).join
 function Comment({
   comment: c,
   answers,
+  picked,
+  onPick,
   link,
   act,
   cmd,
 }: {
   comment: LinkComment;
   answers: LinkComment[];
+  picked: boolean;
+  onPick: (id: string, on: boolean) => void;
   link: SharedLinkDetail;
   act: Act;
   cmd: ShareCommands;
@@ -631,7 +722,20 @@ function Comment({
   };
   return (
     <article className="sh-comment" data-testid="share-comment">
-      <Said c={c} />
+      <Said
+        c={c}
+        pick={
+          c.resolved ? null : (
+            <input
+              type="checkbox"
+              checked={picked}
+              onChange={(e) => onPick(c.id, e.target.checked)}
+              aria-label={`Pick ${c.author}'s comment`}
+              data-testid="share-pick"
+            />
+          )
+        }
+      />
       {answers.map((a) => (
         <div key={a.id} className="sh-answer">
           <Said c={a} />
@@ -675,9 +779,10 @@ function Comment({
   );
 }
 
-const Said = ({ c }: { c: LinkComment }) => (
+const Said = ({ c, pick }: { c: LinkComment; pick?: ReactNode }) => (
   <>
     <header>
+      {pick}
       <b>{c.author}</b>
       <span className="ds-quiet">{relativeTime(c.at)}</span>
     </header>
