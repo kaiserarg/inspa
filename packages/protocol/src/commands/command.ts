@@ -40,6 +40,7 @@ export const CommandGroupSchema = z.enum([
   "chats",
   "context",
   "export",
+  "view",
 ]);
 export type CommandGroup = z.infer<typeof CommandGroupSchema>;
 
