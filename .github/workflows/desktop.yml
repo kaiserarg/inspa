@@ -54,6 +54,26 @@ jobs:
         working-directory: apps/desktop/src-tauri
         run: cargo test --locked
 
+  # Dragging in the built shell on Windows, with the real mouse: a row inside the page, and files and a folder from
+  # outside it. WebView2's own drag handling is the shell's to keep or replace, and only Windows shows which it did.
+  # A debug build and a stand-in launcher, so no npm package is built.
+  drag-drop-windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+      - name: build the shell
+        working-directory: apps/desktop/src-tauri
+        run: cargo build --locked
+      - name: drag and drop
+        timeout-minutes: 5
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File apps/desktop/test/drag-drop/drag.ps1 apps/desktop/src-tauri/target/debug/inspa-desktop.exe
+
   # The inspa command (#1670, ON-7b): cli_shim.rs is std only, so a Linux runner tests it without Tauri's system
   # libraries: install, `inspa --version` in a new shell, remove, command gone; and every OS's path builder. The macOS
   # run of the same tests is the `cargo test` above.
