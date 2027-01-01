@@ -172,3 +172,55 @@ test("several comments go to Inspa as one message, and are marked done only when
   await expect(worked).toHaveCount(0);
   await expect(page.getByText("All comments are done.")).toBeVisible();
 });
+
+test("what people should look at is asked only of a server that keeps it", async ({ page, context }) => {
+  test.setTimeout(150_000);
+  const tab = (name: string) => page.getByTestId("share-tabs").getByRole("radio", { name });
+  const field = page.getByTestId("share-about");
+  // A link made before is enough to open one.
+  if (!cloud!.published.length) cloud!.published.push({});
+  const open = async () => {
+    await page.goto(url);
+    await expect(page.getByTestId("editor-frame").first()).toBeVisible({ timeout: 60_000 });
+    await page.getByTestId("editor-share").click();
+    const signIn = page.getByTestId("share-sign-in");
+    const row = page.getByTestId("share-link-row").first();
+    await expect(signIn.or(row).first()).toBeVisible();
+    if (await signIn.isVisible()) {
+      const allow = context.waitForEvent("page");
+      await signIn.click();
+      await (await allow).close();
+      cloud!.allowed = true;
+    }
+    await row.click();
+    await tab("Settings").click();
+  };
+
+  // The server of today says nothing of it, and nothing new shows.
+  cloud!.about = undefined;
+  await open();
+  await expect(page.getByTestId("share-off")).toBeVisible();
+  await expect(field).toHaveCount(0);
+  await page.getByTestId("share-back").click();
+  await page.getByTestId("share-new").click();
+  await expect(page.getByTestId("share-create")).toBeVisible();
+  await expect(field).toHaveCount(0);
+
+  cloud!.about = "";
+  await open();
+  await field.fill("The checkout");
+  await field.press("Enter");
+  await expect.poll(() => cloud!.about).toBe("The checkout");
+  expect((await new AxeBuilder({ page }).include("[data-testid=editor-share-pop]").analyze()).violations.map((v) => v.id)).toEqual([]);
+  await field.fill("");
+  await field.blur();
+  await expect.poll(() => cloud!.about).toBe("");
+
+  await page.getByTestId("share-back").click();
+  await page.getByTestId("share-new").click();
+  await field.fill("The prices");
+  const sent = cloud!.published.length;
+  await page.getByTestId("share-create").click();
+  await expect.poll(() => cloud!.published[sent], { timeout: 90_000 }).toMatchObject({ about: "The prices" });
+  cloud!.about = undefined;
+});

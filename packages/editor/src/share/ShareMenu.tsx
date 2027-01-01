@@ -3,7 +3,7 @@
  * answering what people wrote on it, which can go into the chat as the next thing to do.
  */
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { LINK_PASSWORD_MIN, type LinkComment, type SharedLink, type SharedLinkDetail, type ShareState } from "@inspa/protocol";
+import { ABOUT_MAX, LINK_PASSWORD_MIN, type LinkComment, type SharedLink, type SharedLinkDetail, type ShareState } from "@inspa/protocol";
 import { useStore } from "zustand";
 import { compose } from "../composer/compose.js";
 import { Seg } from "../designs/Seg.js";
@@ -15,7 +15,7 @@ import { useCommands, useDoc, useSession, useViewApi, type LinkChange, type Shar
 import { toast } from "../surfaces/toasts.js";
 import { askAbout, askedStore, forget, workedOn } from "./askComments.js";
 import { newsStore, watchComments } from "./news.js";
-import { copyLink, keep, linkPicks, loadShare, makeLink, pageOf, sharePages, shareStore, show, whyNot } from "./store.js";
+import { copyLink, holdsAbout, keep, linkPicks, loadShare, makeLink, pageOf, sharePages, shareStore, show, whyNot } from "./store.js";
 import "./share.css";
 
 const SIGN_IN_MS = 1500;
@@ -161,6 +161,16 @@ function NewLink({ cmd, state }: { cmd: ShareCommands; state: ShareState }) {
   const pages = sharePages(useDoc((s) => s.frames));
   const design = useSession((s) => s.designs?.designs.find((d) => d.slug === s.designs?.open)?.name);
   const error = useStore(shareStore, (s) => s.error);
+  const asksAbout = useStore(shareStore, (s) => s.asksAbout);
+  const [lookAt, setLookAt] = useState("");
+  // The list may not say what a link's own details do: one is read to learn whether to ask.
+  const first = state.links[0]?.id;
+  useEffect(() => {
+    if (first && !shareStore.getState().asksAbout)
+      cmd.read(first).then(keep, () => {
+        // Not asking is all that a failed look costs.
+      });
+  }, [cmd, first]);
   const [who, setWho] = useState<"anyone" | "password">("anyone");
   const [password, setPassword] = useState("");
   const [comments, setComments] = useState(true);
@@ -178,6 +188,7 @@ function NewLink({ cmd, state }: { cmd: ShareCommands; state: ShareState }) {
         title: (design ?? state.project).slice(0, 100),
         comments,
         ...(who === "password" ? { password: password.trim() } : {}),
+        ...(asksAbout && lookAt.trim() ? { about: lookAt.trim() } : {}),
       },
       () => view.getState().popover === "share",
     );
@@ -231,6 +242,19 @@ function NewLink({ cmd, state }: { cmd: ShareCommands; state: ShareState }) {
               />
             ) : null}
           </div>
+        ) : null}
+        {asksAbout ? (
+          <label className="ds-lab">
+            What should people look at? (optional)
+            <input
+              className="ds-in"
+              value={lookAt}
+              maxLength={ABOUT_MAX}
+              autoComplete="off"
+              onChange={(e) => setLookAt(e.target.value)}
+              data-testid="share-about"
+            />
+          </label>
         ) : null}
         <label className="sh-tick">
           <input type="checkbox" checked={comments} onChange={(e) => setComments(e.target.checked)} />
@@ -602,6 +626,9 @@ function Settings({ link, act, cmd, setFailed }: { link: SharedLinkDetail; act: 
   const rename = (title: string) => {
     if (title.trim() && title.trim() !== link.title) change({ title: title.trim() });
   };
+  const lookAt = (text: string) => {
+    if (text.trim() !== link.about) change({ about: text.trim() });
+  };
   return (
     <div className="sh-body sh-settings" data-testid="share-settings">
       <label className="ds-lab">
@@ -617,6 +644,22 @@ function Settings({ link, act, cmd, setFailed }: { link: SharedLinkDetail; act: 
           }}
         />
       </label>
+      {holdsAbout(link) ? (
+        <label className="ds-lab">
+          What should people look at? (optional)
+          <input
+            className="ds-in"
+            defaultValue={link.about}
+            maxLength={ABOUT_MAX}
+            autoComplete="off"
+            onBlur={(e) => lookAt(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") lookAt(e.currentTarget.value);
+            }}
+            data-testid="share-about"
+          />
+        </label>
+      ) : null}
       <label className="ds-lab">
         Expires (optional)
         <input

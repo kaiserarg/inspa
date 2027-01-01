@@ -18,6 +18,8 @@ export interface FakeCloud {
   changed: Array<Record<string, unknown>>;
   /** What the link says its pages are; a server may say nothing. */
   pages?: unknown;
+  /** What people are asked to look at. Undefined: a server that doesn't keep it, and says nothing. */
+  about?: string;
   /** The link's comments, when a test needs other than the one; marking one done then changes it. */
   thread?: Array<Record<string, unknown>>;
   /** What is kept of a project's context, by its name. */
@@ -43,6 +45,7 @@ export async function startFakeCloud(): Promise<FakeCloud> {
     url: `${cloud.url}/p/${LINK}`,
     project: (cloud.versions[0]?.project as string | undefined) ?? "shop",
     title: "Shop",
+    about: cloud.about,
     password: false,
     comments: true,
     expiresAt: null,
@@ -98,10 +101,13 @@ export async function startFakeCloud(): Promise<FakeCloud> {
     }
     if (at.endsWith("/publish")) {
       cloud.published.push(body);
+      // One that keeps it leaves it as it is when an update says nothing.
+      if (cloud.about !== undefined && typeof body.about === "string") cloud.about = body.about;
       return send(201, detail());
     }
     if (at === `PATCH /api/shares/${LINK}`) {
       cloud.changed.push(body);
+      if (cloud.about !== undefined && typeof body.about === "string") cloud.about = body.about;
       if (typeof body.off === "boolean") cloud.off = body.off;
     }
     const marked = cloud.thread?.find((c) => at === `PATCH /api/shares/${LINK}/comments/${c.id}`);

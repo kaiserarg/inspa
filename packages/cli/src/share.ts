@@ -96,6 +96,8 @@ export interface CreateLink {
   comments?: boolean;
   /** What changed, for the people who open it. */
   note?: string;
+  /** What people should look at. */
+  about?: string;
 }
 
 export async function createLink(deps: CloudDeps, root: string, opts: CreateLink): Promise<{ link: SharedLinkDetail; leftOut: string[] }> {
@@ -141,6 +143,7 @@ export async function createLink(deps: CloudDeps, root: string, opts: CreateLink
     password: opts.password,
     comments: opts.comments,
     note: opts.note,
+    about: opts.about,
   });
   keepPages(deps.env, link, opts.pages);
   return { link: marked(withPages(deps.env, link), project), leftOut: made.leftOut };

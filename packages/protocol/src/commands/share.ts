@@ -24,6 +24,8 @@ export const SharedLinkSchema = z.object({
   /** The version people see. */
   version: z.number().int(),
   updatedAt: z.number(),
+  /** What the people who open it are asked to look at; may be empty. Absent: Inspa Cloud doesn't keep one yet. */
+  about: z.string().optional(),
   views: z.number().int(),
   /** Comments not marked done. */
   openComments: z.number().int(),
@@ -92,6 +94,8 @@ export const SharePageSchema = z.object({
 });
 export type SharePage = z.infer<typeof SharePageSchema>;
 
+/** The longest "What should people look at?". */
+export const ABOUT_MAX = 300;
 /** Inspa Cloud takes no shorter one. */
 export const LINK_PASSWORD_MIN = 6;
 const Password = z.string().min(LINK_PASSWORD_MIN).max(200);
@@ -130,6 +134,8 @@ export const createLinkCommand = defineCommand({
     comments: z.boolean().optional(),
     /** What changed, for the people who open it. */
     note: z.string().max(300).optional(),
+    /** What the people who open it should look at. Left out, the link keeps what it has. */
+    about: z.string().max(ABOUT_MAX).optional(),
   }),
   response: z.object({
     link: SharedLinkDetailSchema,
@@ -153,10 +159,12 @@ export const changeLinkCommand = defineCommand({
   group: "share",
   method: "PATCH",
   path: "/api/share/links/:id",
-  summary: "Change a link: its name, on or off, password, comments, earlier versions, its last day, or which version people see.",
+  summary: "Change a link: its name, what people should look at, on or off, password, comments, earlier versions, its last day, or which version people see.",
   request: z
     .object({
       title: z.string().min(1).max(100),
+      /** What the people who open it should look at; empty takes it off. */
+      about: z.string().max(ABOUT_MAX),
       off: z.boolean(),
       password: Password.nullable(),
       comments: z.boolean(),

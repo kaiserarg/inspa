@@ -22,9 +22,11 @@ interface ShareData {
   error: string | null;
   /** Pages the last link couldn't hold. */
   leftOut: string[];
+  /** A link from Inspa Cloud held what people should look at, so this server keeps one: Share asks for it. */
+  asksAbout: boolean;
 }
 
-const START: ShareData = { state: null, view: { is: "links" }, link: null, busy: null, error: null, leftOut: [] };
+const START: ShareData = { state: null, view: { is: "links" }, link: null, busy: null, error: null, leftOut: [], asksAbout: false };
 export const shareStore = createStore<ShareData>(() => START);
 const set = shareStore.setState;
 
@@ -34,7 +36,10 @@ export const whyNot = (e: unknown) => (e instanceof Error && e.message ? e.messa
 export async function loadShare(cmd: ShareCommands): Promise<void> {
   const state = await cmd.state().catch(() => null);
   if (state) set({ state });
+  if (state?.links.some(holdsAbout)) set({ asksAbout: true });
 }
+
+export const holdsAbout = (link: { about?: string }) => typeof link.about === "string";
 
 export const show = (view: ShareView) => set({ view, link: null, error: null, leftOut: [] });
 
@@ -42,6 +47,7 @@ export const show = (view: ShareView) => set({ view, link: null, error: null, le
 export function keep(link: SharedLinkDetail): void {
   const { state, view } = shareStore.getState();
   const { thread: _thread, versions: _versions, verdicts: _verdicts, ...row } = link;
+  if (holdsAbout(link)) set({ asksAbout: true });
   if (state)
     set({ state: { ...state, links: state.links.some((l) => l.id === row.id) ? state.links.map((l) => (l.id === row.id ? row : l)) : [row, ...state.links] } });
   if (view.is === "link" && view.id === link.id) set({ link });
