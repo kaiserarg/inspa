@@ -15,8 +15,6 @@ const NEEDLE = ["npx", "inspa"].join(" ");
  * follow-up). A count may only go down: lower it here when one is fixed.
  */
 const ALLOWED: Record<string, number> = {
-  "editor/src/import/StartSheets.tsx": 2,
-  "ui/src/api/client.ts": 1,
   "ui/src/editor2/shareHost.ts": 1,
   "ui/src/protocol.ts": 3,
 };
