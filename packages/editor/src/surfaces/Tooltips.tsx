@@ -7,6 +7,7 @@
  * isn't coming from, takes no input, and goes away on a press, a key (Esc among them), a scroll or leaving the window.
  * It is not a surface in the stack: Esc still closes the top surface (the key only hides the tooltip on its way past).
  */
+import { shownKeys } from "../singleKeys.js";
 import { dur, prefersReducedMotion, springLinear, springs } from "@inspa/kit/motion";
 import { keyText } from "../keyText.js";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -181,7 +182,7 @@ export function Tooltips() {
       style={{ left: -9999, top: -9999 }}
     >
       <span key={shown.name}>{keyText(shown.name)}</span>
-      {shown.keys ? <kbd key={shown.keys}>{keyText(shown.keys)}</kbd> : null}
+      {shownKeys(shown.keys ?? undefined) ? <kbd key={shown.keys}>{keyText(shown.keys!)}</kbd> : null}
     </div>
   );
 }

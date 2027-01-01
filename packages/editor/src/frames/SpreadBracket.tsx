@@ -5,6 +5,7 @@
  * selected screen and "Collapse states" in its state menu). Drawn on the kit's `.v-spread` (@inspa/kit/frame.css) in
  * the world layer, so it moves with the frames; `--k-zoom` keeps its line, label and button their size on screen.
  */
+import { shownKeys } from "../singleKeys.js";
 import "@inspa/kit/frame.css";
 import { keyText } from "../keyText.js";
 import "./frame-spread.css";
@@ -43,7 +44,7 @@ export function SpreadBracket() {
             onClick={() => collapse?.(r.screen)}
           >
             {collapseLabel(simple)}
-            {!simple && <kbd>{keyText("⇧S")}</kbd>}
+            {!simple && shownKeys("⇧S") && <kbd>{keyText("⇧S")}</kbd>}
           </button>
         </div>
       ))}

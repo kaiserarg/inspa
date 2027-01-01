@@ -10,6 +10,7 @@
  * view store, and asks the host for every change through `commands`. Styles: the inspa tokens, the kit's islands
  * (@inspa/kit/islands.css) and its controls, then this package's own layout (editor.css).
  */
+import { useSingleKeyGate } from "./singleKeys.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import "@inspa/kit/tokens.css";
 import "@inspa/kit/islands.css";
@@ -149,6 +150,7 @@ export function Editor({
   useFileDepth(session, view, depth);
   useOpenAt(doc, view, openAt, commands.addPages);
   useEffect(() => watchOsThemeCrossfade(), []);
+  useSingleKeyGate();
   useEffect(() => (runs ? watchAsked(runs.store) : undefined), [runs?.store]);
   return (
     <EditorContext.Provider value={value}>

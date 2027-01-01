@@ -11,6 +11,7 @@
  * as ⇧↵); ⌥Tab moves into the bar; inside it Tab, ⇧Tab and the arrows walk the controls (one tab stop), Esc leaves it and a
  * second Esc is the canvas's own (it clears the selection).
  */
+import { shownKeys } from "../singleKeys.js";
 import { commentTargetOf, sameTarget } from "../people/target.js";
 import { keyText } from "../keyText.js";
 import { compose } from "../composer/compose.js";
@@ -1278,7 +1279,7 @@ function Pick({
             >
               {o.swatch && <i className="ed-sbar-sw ed-sbar-sw--opt" style={{ background: o.swatch }} aria-hidden="true" />}
               {o.label}
-              {id === "more" && o.value && <span className="k2">{keyText(o.value)}</span>}
+              {id === "more" && shownKeys(o.value) && <span className="k2">{keyText(o.value!)}</span>}
             </button>
           ))}
         </div>

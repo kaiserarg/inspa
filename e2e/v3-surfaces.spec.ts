@@ -211,3 +211,35 @@ test("SF-2 / V3-11 DOM contract: ContextMenu has menu-hover pill", async ({ page
   await expect(ctx.locator('[data-glide="menu-hover"]')).toHaveCount(1);
   await page.keyboard.press("Escape");
 });
+
+test("single-key shortcuts can be switched off in Settings: nothing acts or names them, every tool is still a button", async ({ page }) => {
+  await open(page);
+  const tools = page.getByTestId("editor-tools");
+  await page.keyboard.press("e");
+  await expect(tools).toHaveAttribute("data-tool", "edit");
+  await page.keyboard.press("v");
+  await page.keyboard.press("ControlOrMeta+,");
+  await page.getByRole("group", { name: "Single-key shortcuts" }).getByRole("button", { name: "Off" }).click();
+  await page.screenshot({ path: process.env.SHOT_SETTINGS ?? test.info().outputPath("settings.png") });
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("settings")).toHaveCount(0);
+
+  await page.keyboard.press("e");
+  await page.keyboard.press("?");
+  await expect(page.getByTestId("editor-shortcuts-sheet")).toHaveCount(0);
+  await expect(tools).toHaveAttribute("data-tool", "move");
+  await page.getByTestId("composer-tool-edit").hover();
+  await expect(page.locator('[data-surface="tooltip"]')).toHaveText("Edit");
+  await page.getByTestId("composer-tool-edit").click();
+  await expect(tools).toHaveAttribute("data-tool", "edit");
+
+  // The choice is kept over a reload, and the list of shortcuts says which are off.
+  await open(page);
+  await page.keyboard.press("v");
+  await page.keyboard.press("e");
+  await expect(tools).toHaveAttribute("data-tool", "move");
+  await page.getByTestId("rail-settings").click();
+  await page.getByTestId("editor-menu-shortcuts").click();
+  await expect(page.getByTestId("editor-shortcuts-sheet")).toContainText("Shortcuts of one key are off.");
+  await page.screenshot({ path: process.env.SHOT_LIST ?? test.info().outputPath("list.png") });
+});

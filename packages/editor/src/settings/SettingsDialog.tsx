@@ -1,4 +1,5 @@
 /** Settings: this project, the agents, and Inspa itself. Each change is saved as it is made. */
+import { setSingleKeys, useSingleKeys } from "../singleKeys.js";
 import "@inspa/kit/sheets.css";
 import { useEffect, useState, type ReactNode } from "react";
 import { CloseIcon, Dialog, Segments } from "./Dialog.js";
@@ -43,6 +44,7 @@ export function SettingsDialog({
 }) {
   const [project, setProject] = useState<ProjectSetup | null>(null);
   const [agents, setAgents] = useState<AgentsSetup | null>(null);
+  const singleKeys = useSingleKeys();
   const [theme, setTheme] = useState<Theme>(() => readTheme());
   const [licenses, setLicenses] = useState<LicenseEntry[] | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
@@ -182,6 +184,17 @@ export function SettingsDialog({
                 setTheme(t);
                 switchTheme(() => writeTheme(t));
               }}
+            />
+          </Row>
+          <Row title="Single-key shortcuts" line="Letters, numbers and signs on their own, like V or ?">
+            <Segments
+              label="Single-key shortcuts"
+              value={singleKeys ? "on" : "off"}
+              choices={[
+                { id: "on", label: "On" },
+                { id: "off", label: "Off" },
+              ]}
+              onChange={(v) => setSingleKeys(v === "on")}
             />
           </Row>
           {onUpdates ? (

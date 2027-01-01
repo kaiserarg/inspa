@@ -23,6 +23,10 @@ export interface TypeAhead {
  * Listens until `stop`, or until `wanted` says the text is no longer the one being opened. `from`: typed already.
  * `cancel`: Esc after typing drops it all, and the text is not to be opened any more.
  */
+let listening = 0;
+/** Whether letters are being kept for a text that is opening: those are typing, not shortcuts. */
+export const typingAhead = (): boolean => listening > 0;
+
 export function typeAhead(wanted: () => boolean, from: TypedAhead = {}, cancel: () => void = () => {}): TypeAhead {
   let { typed, back = 0, all, done } = from;
   const onKey = (e: KeyboardEvent) => {
@@ -50,10 +54,14 @@ export function typeAhead(wanted: () => boolean, from: TypedAhead = {}, cancel: 
     e.preventDefault();
     e.stopImmediatePropagation();
   };
+  let on = true;
   const stop = (): TypedAhead => {
+    if (on) listening--;
+    on = false;
     window.removeEventListener("keydown", onKey, true);
     return { ...(typed !== undefined ? { typed } : {}), ...(back ? { back } : {}), ...(all ? { all } : {}), ...(done ? { done } : {}) };
   };
+  listening++;
   window.addEventListener("keydown", onKey, true);
   return { stop };
 }

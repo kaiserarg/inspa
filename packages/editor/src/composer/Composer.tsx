@@ -7,6 +7,7 @@
  * prompt per target. Without `prompt` (no agent connected), commands and Go to still work and the prompt row says how
  * to connect, in place. Classes are the kit's (@inspa/kit/composer.css); composer.css only places it.
  */
+import { shownKeys } from "../singleKeys.js";
 import { onCompose } from "./compose.js";
 import { keyText } from "../keyText.js";
 import { Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent } from "react";
@@ -1581,11 +1582,11 @@ function SuggestionRow({ id, row, on, onPick }: { id: string; row: Suggestion; o
       <div
         {...props}
         data-testid={`composer-row-command-${row.command.name}`}
-        title={row.command.key ? `${row.command.description} (${keyText(row.command.key)})` : undefined}
+        title={shownKeys(row.command.key) ? `${row.command.description} (${keyText(row.command.key!)})` : undefined}
       >
         <span>/{row.command.name}</span>
         <span className="ed-sdesc">{row.command.description}</span>
-        {row.command.key && <span className="k2">{keyText(row.command.key)}</span>}
+        {shownKeys(row.command.key) && <span className="k2">{keyText(row.command.key!)}</span>}
       </div>
     );
   }

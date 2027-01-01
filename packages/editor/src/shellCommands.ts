@@ -4,6 +4,7 @@
  * (composer/commands.ts `registerCommand`); a command whose host command is missing is left out, so there is never a
  * row that does nothing.
  */
+import { shownKeys } from "./singleKeys.js";
 import { useEffect } from "react";
 import { SHOW_LINKS } from "./alpha.js";
 import { keyText } from "./keyText.js";
@@ -72,6 +73,7 @@ export function useFirstRun(): void {
     } catch {
       return;
     }
-    toast(keyText("Welcome to Inspa. Press ⌘K to describe a change, or ? to see all shortcuts"));
+    const more = shownKeys("?") ? ", or ? to see all shortcuts" : "";
+    toast(keyText(`Welcome to Inspa. Press ⌘K to describe a change${more}`));
   }, []);
 }

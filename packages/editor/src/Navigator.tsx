@@ -12,6 +12,7 @@
  *
  * Zooming from here is about the middle of the window. ⌘\ (hide all chrome, SY-1) hides the minimap with the islands.
  */
+import { shownKeys } from "./singleKeys.js";
 import { liquid } from "@inspa/kit/motion";
 import { keyText } from "./keyText.js";
 import { useCallback, useEffect, useLayoutEffect, useRef, type RefObject } from "react";
@@ -172,7 +173,7 @@ function Row({
       role={checked === undefined ? "menuitem" : "menuitemcheckbox"}
       aria-checked={checked}
       className="ed-li ed-press"
-      aria-keyshortcuts={aria}
+      aria-keyshortcuts={shownKeys(keys) ? aria : undefined}
       aria-disabled={disabled || undefined}
       title={disabled ? why : undefined}
       data-testid={testId}
@@ -198,7 +199,7 @@ function Row({
         <path d={ICON[icon]} />
       </svg>
       <span className="ed-li-t">{label}</span>
-      <kbd className="ed-kbd">{keyText(keys)}</kbd>
+      {shownKeys(keys) && <kbd className="ed-kbd">{keyText(keys)}</kbd>}
     </button>
   );
 }

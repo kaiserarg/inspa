@@ -16,6 +16,7 @@
  * (useLeaving), reduced motion included. The menu scales .97 → 1 and fades
  * from the pointer corner in 80 ms, with no animation when a second menu replaces the first.
  */
+import { shownKeys } from "../singleKeys.js";
 import "@inspa/kit/surfaces.css";
 import "@inspa/kit/menu.css";
 import "./surfaces.css";
@@ -669,7 +670,7 @@ function MenuBody({ open }: { open: OpenMenu; animate: boolean }) {
                 onClick={() => run(item)}
               >
                 {item.label}
-                {item.keys ? <span className="k2">{keyText(item.keys)}</span> : kids.length ? <span className="k2">›</span> : null}
+                {shownKeys(item.keys) ? <span className="k2">{keyText(item.keys!)}</span> : kids.length ? <span className="k2">›</span> : null}
               </button>
             </span>
           );
@@ -682,7 +683,7 @@ function MenuBody({ open }: { open: OpenMenu; animate: boolean }) {
           {sub.items.map((child) => (
             <button key={child.id} type="button" role="menuitem" className="v-li" data-testid={`editor-ctx-${child.id}`} onClick={() => run(child)}>
               {child.label}
-              {child.keys ? <span className="k2">{keyText(child.keys)}</span> : null}
+              {shownKeys(child.keys) ? <span className="k2">{keyText(child.keys!)}</span> : null}
             </button>
           ))}
         </div>
