@@ -6,7 +6,7 @@
 # Dispatch it on your branch through REST (cloud sessions can't use `gh workflow run`, which needs GraphQL):
 #   gh api -X POST repos/{owner}/{repo}/actions/workflows/e2e-stress.yml/dispatches -f ref=agent/1234-my-fix \
 #     -f 'inputs[specs]=e2e/v3-canvas.spec.ts e2e/editor-frames.spec.ts' -f 'inputs[repeat]=20' -f 'inputs[throttle]=4'
-# then find the run and link it on your ticket:
+# then find the run and link it:
 #   gh api 'repos/{owner}/{repo}/actions/workflows/e2e-stress.yml/runs?branch=agent/1234-my-fix&per_page=1' --jq '.workflow_runs[0].html_url'
 # Locally, the same run:
 #   INSPA_E2E_CPU_THROTTLE=4 INSPA_AGENT=fake npx playwright test <specs> --repeat-each 20 --retries 0 --reporter=list,./e2e/repeat-reporter.mjs
@@ -18,8 +18,7 @@
 # dispatch again when those finish. A pull request's self-test is not gated.
 #
 # A pull request that changes this tool (this file, the throttle hook or the reporter) runs it once as a self-test:
-# e2e/clock-helper.spec.ts, 2 repeats, 4x. It is not a required check and does not read or touch main-e2e.yml, whose
-# newest run is what tools/board.py takes for main's colour.
+# e2e/clock-helper.spec.ts, 2 repeats, 4x. It is not a required check and does not read or touch main-e2e.yml.
 name: e2e-stress
 
 on:

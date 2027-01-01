@@ -129,7 +129,7 @@ Not recommended now:
 
 ## 5. Ticket drafts (feature-sized)
 
-These are drafts only: none were filed. File them with `python3 tools/board.py`. Lanes follow `docs/ownership.md`: engine owns `packages/core`, `agents` and `cli`; editor owns `packages/ui/src`; platform owns `.github/`, `scripts/` and e2e helpers.
+These are drafts only: none were filed. Lanes then were: engine owns `packages/core`, `agents` and `cli`; editor owns `packages/ui/src`; platform owns `.github/`, `scripts/` and e2e helpers.
 
 ### H1: The check pass blocks a step that breaks the build or types (engine)
 After an agent step writes, inspa checks that the changed files still compile and type-check. A failure sends the agent back once with the compiler's messages, as any blocking finding does.

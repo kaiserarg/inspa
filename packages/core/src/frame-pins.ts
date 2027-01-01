@@ -3,7 +3,7 @@
  * `screens[].pinned`, each `{ id, name, kind, route, recipe }`. A pin is an open modal, drawer or wizard step the
  * designer pinned with ⌘⇧S; the overlay reopens it by replaying `recipe` (`StateRecipeSchema` in `@inspa/protocol`).
  *
- * The workspace format is the drafts lane's (docs/ownership.md); this file is the one field the engine adds to it, and
+ * The workspace format is the drafts lane's; this file is the one field the engine adds to it, and
  * `parseScreen` in `workspace.ts` calls {@link parsePins} with one line.
  *
  * Rules: at most {@link MAX_SCREEN_PINS} per screen; `id` is a `pin-…` state id, unique across the workspace (so a

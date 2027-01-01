@@ -10,8 +10,8 @@
 # first-change.spec.ts does), and the resources folder is the whole runtime the shell starts. Unsigned, no secrets.
 #
 # When it runs: by hand (workflow_dispatch, on any branch, once this file is on main), and on pull requests that
-# change the spec, its budget or this file. Not a required check (tools/board.py REQUIRED_CHECKS); like desktop.yml,
-# when it runs on a PR a red run holds that PR. #1586 (a prompt refused 409 no-token on a project without the build
+# change the spec, its budget or this file. Not a required check.
+# #1586 (a prompt refused 409 no-token on a project without the build
 # plugin) is fixed by #1657: both stacks now run through accepted, and a refused prompt fails the stack, printing the
 # phases it reached.
 name: first-accepted-bundle

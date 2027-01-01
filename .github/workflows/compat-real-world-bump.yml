@@ -1,15 +1,11 @@
 # The monthly bump of the real-world apps' pins (#229): once a month, and on demand, it asks every
 # app's upstream in scripts/compat/real-world.json where its default branch is now
 # (scripts/compat/bump-real-world.mjs: git ls-remote and a shallow fetch of trees, no API token), and
-# files the bump as a platform-lane board ticket with the table. An engineer claims it, runs the bump
-# with --write, runs the bumped apps through the harness and opens the bump as a PR of its own, so
-# upstream's changes show up as one diff.
+# opens a GitHub issue with the table and the steps to land the bump. An issue, not a pull request: one opened with
+# the workflow's token starts no `check` run.
 #
-# A ticket, not a PR: a PR opened with the workflow's token starts no `check` run, and only the board
-# (board.py pr-open / pr-merge, against a ticket) moves main.
-#
-# Nothing to bump and nothing held: no ticket. A ticket still open from an earlier month gets the new
-# table as a comment instead of a second ticket.
+# Nothing to bump and nothing held: no issue. An issue still open from an earlier month gets the new
+# table as a comment instead of a second issue.
 #
 # Triggers:
 #   - monthly, on the 1st at 05:47 UTC (after the real-world run at 04:37 and the fixture matrix at 05:23);
@@ -63,7 +59,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  # The board ticket. No checkout and no code from the repository here: it reads the table the
+  # The issue. No checkout and no code from the repository here: it reads the table the
   # check wrote and posts it.
   ticket:
     needs: check
@@ -83,7 +79,7 @@ jobs:
         with:
           name: compat-real-world-bump
           path: ${{ runner.temp }}/compat-real-world-bump
-      - name: open or update the bump ticket
+      - name: open or update the bump issue
         run: |
           RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           BODY="$RUNNER_TEMP/compat-real-world-bump-ticket.md"
@@ -93,19 +89,19 @@ jobs:
             cat "$FILES/bump.md"
             echo
             echo "**To land it** (upstream may have moved again since this table: the one your run prints is the one that counts):"
-            echo "1. \`git fetch origin && git checkout -B agent/<this ticket>-real-world-bump origin/main\`"
+            echo "1. \`git fetch origin && git checkout -B real-world-bump origin/main\`"
             echo "2. \`node scripts/compat/bump-real-world.mjs --write\`: each app that may move gets upstream's head as its \`sha\`, and \`verified: false\`."
             echo "3. \`node scripts/compat/matrix.mjs --real-world <the bumped apps>\`. Put back the old \`sha\` and \`verified\` lines of an app that goes red, and say why here."
             echo "4. A held app stays at its pin. Read its reason; if its licence is still one real-world.json allows, pin it by hand in the same PR, or swap the app (#229)."
-            echo "5. \`python3 tools/board.py pr-open <this ticket>\` with the table your run printed in the body. Only real-world.json changes."
+            echo "5. Open a pull request with the table your run printed in its body. Only real-world.json changes."
           } > "$BODY"
           NUM=$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&per_page=100" \
             --jq "[.[] | select(.pull_request == null and .title == env.TICKET_TITLE)][0].number // empty")
           if [ -n "$NUM" ]; then
             gh api "repos/$GITHUB_REPOSITORY/issues/$NUM/comments" -F "body=@$BODY" --jq .html_url
-            echo "real-world pins: commented on the open ticket #$NUM" >> "$GITHUB_STEP_SUMMARY"
+            echo "real-world pins: commented on the open issue #$NUM" >> "$GITHUB_STEP_SUMMARY"
           else
             URL=$(gh api "repos/$GITHUB_REPOSITORY/issues" -f "title=$TICKET_TITLE" -F "body=@$BODY" \
-              -f "labels[]=todo" -f "labels[]=P3" -f "labels[]=lane:platform" --jq .html_url)
+              --jq .html_url)
             echo "real-world pins: opened $URL" >> "$GITHUB_STEP_SUMMARY"
           fi
