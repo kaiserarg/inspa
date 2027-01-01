@@ -110,7 +110,19 @@
 .ed-ctx-sub {
   position: absolute;
   left: calc(100% + 4px);
+  width: max-content;
   min-width: 180px;
+  max-width: 248px;
+  max-height: min(340px, calc(100vh - 16px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* The gliding highlight is the menu's own: a submenu's row fills itself. A scrolled row keeps its height. */
+.ed-ctx-sub .v-li {
+  flex: none;
+}
+.ed-ctx .ed-ctx-sub.v-menu .v-li[data-highlighted] {
+  background: var(--fill);
 }
 
 /* SF-8: the drop overlay

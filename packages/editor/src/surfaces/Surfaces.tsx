@@ -510,6 +510,13 @@ function MenuBody({ open }: { open: OpenMenu; animate: boolean }) {
   const [query, setQuery] = useState("");
   const [at, setAt] = useState(-1);
   const [sub, setSub] = useState<{ index: number; items: MenuItem[] } | null>(null);
+  /** The row of the submenu that is highlighted; -1 while the keys are still in the menu itself. */
+  const [subAt, setSubAt] = useState(-1);
+  const subRef = useRef<HTMLDivElement>(null);
+  const openSub = (next: { index: number; items: MenuItem[] } | null, first = -1) => {
+    setSub(next);
+    setSubAt(first);
+  };
   const all = menuItems(open.target, open.context);
   const shown = filterItems(all, query);
   const rows = withSeparators(shown, all);
@@ -518,7 +525,7 @@ function MenuBody({ open }: { open: OpenMenu; animate: boolean }) {
     spring: "glide",
     origin: `${open.x + MENU_W > window.innerWidth - 8 ? "right" : "left"} ${open.y + all.length * MENU_ROW + 48 > window.innerHeight - 8 ? "bottom" : "top"}`,
   });
-  useGlidePill(ref, pill, '[role="menuitem"]');
+  useGlidePill(ref, pill, ".ed-ctx-row");
 
   // Inside the window: flip left or up from the pointer when it would run off.
   const h = all.length * MENU_ROW + 48;
@@ -549,11 +556,32 @@ function MenuBody({ open }: { open: OpenMenu; animate: boolean }) {
     };
   }, []);
 
-  const run = (item: MenuItem | undefined) => {
+  // The submenu beside its row, flipped and lifted so all of it stays in the window (a long one scrolls).
+  useLayoutEffect(() => {
+    const menu = ref.current;
+    const el = subRef.current;
+    const row = sub && menu?.querySelectorAll<HTMLElement>(".ed-ctx-row")[sub.index];
+    if (!menu || !el || !row) return;
+    const over = menu.offsetLeft + menu.offsetWidth + 4 + el.offsetWidth > window.innerWidth - 8;
+    el.style.left = over ? `${-el.offsetWidth - 4}px` : "";
+    const top = Math.min(row.offsetTop - 4, window.innerHeight - 8 - menu.offsetTop - el.offsetHeight);
+    el.style.top = `${Math.max(8 - menu.offsetTop, top)}px`;
+  }, [sub]);
+
+  const pointed = sub?.items[subAt];
+  const pointedId = pointed?.id;
+  useEffect(() => {
+    if (!pointed) return;
+    subRef.current?.querySelector("[data-highlighted]")?.scrollIntoView?.({ block: "nearest" });
+    return pointed.point?.();
+    // By id: the items are built anew on every render.
+  }, [pointedId]);
+
+  const run = (item: MenuItem | undefined, first = -1) => {
     if (!item) return;
     const kids = submenuItems(item);
     if (kids.length > 0 && !item.run) {
-      setSub({ index: shown.indexOf(item), items: kids });
+      openSub({ index: shown.indexOf(item), items: kids }, first);
       return;
     }
     surfaces.close("menu", true);
@@ -569,7 +597,7 @@ function MenuBody({ open }: { open: OpenMenu; animate: boolean }) {
       e.preventDefault();
       e.stopPropagation();
       if (sub) {
-        setSub(null);
+        openSub(null);
         return;
       }
       if (query) {
@@ -581,7 +609,7 @@ function MenuBody({ open }: { open: OpenMenu; animate: boolean }) {
     if (e.key === "ArrowLeft" && sub) {
       e.preventDefault();
       e.stopPropagation();
-      setSub(null);
+      openSub(null);
       return;
     }
     if (e.key === "ArrowRight" && at >= 0) {
@@ -590,26 +618,29 @@ function MenuBody({ open }: { open: OpenMenu; animate: boolean }) {
       if (kids.length) {
         e.preventDefault();
         e.stopPropagation();
-        setSub({ index: at, items: kids });
+        openSub({ index: at, items: kids }, 0);
       }
       return;
     }
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       e.stopPropagation();
-      setSub(null);
-      setAt((i) => stepIndex(i, shown.length, e.key === "ArrowDown" ? 1 : -1));
+      const dir = e.key === "ArrowDown" ? 1 : -1;
+      if (sub && subAt >= 0) return setSubAt(stepIndex(subAt, sub.items.length, dir));
+      openSub(null);
+      setAt((i) => stepIndex(i, shown.length, dir));
       return;
     }
     if (e.key === "Enter") {
       e.preventDefault();
       e.stopPropagation();
-      run(shown[at < 0 ? 0 : at]);
+      run(sub && subAt >= 0 ? sub.items[subAt] : shown[at < 0 ? 0 : at], 0);
       return;
     }
     if (e.key === "Backspace") {
       e.preventDefault();
       e.stopPropagation();
+      openSub(null);
       setQuery((q) => q.slice(0, -1));
       setAt(-1);
       return;
@@ -618,6 +649,7 @@ function MenuBody({ open }: { open: OpenMenu; animate: boolean }) {
       // Type to filter; the canvas's own keys never see these.
       e.preventDefault();
       e.stopPropagation();
+      openSub(null);
       setQuery((q) => q + e.key);
       setAt(0);
     }
@@ -654,7 +686,7 @@ function MenuBody({ open }: { open: OpenMenu; animate: boolean }) {
                 role="menuitem"
                 aria-haspopup={kids.length ? "menu" : undefined}
                 aria-expanded={kids.length ? sub?.index === n : undefined}
-                className="v-li"
+                className="v-li ed-ctx-row"
                 tabIndex={-1}
                 data-testid={`editor-ctx-${item.id}`}
                 {...(n === at ? { "data-highlighted": "" } : {})}
@@ -662,9 +694,9 @@ function MenuBody({ open }: { open: OpenMenu; animate: boolean }) {
                   setAt(n);
                   window.clearTimeout(hoverTimer.current);
                   if (kids.length) {
-                    hoverTimer.current = window.setTimeout(() => setSub({ index: n, items: kids }), 120);
+                    if (sub?.index !== n) hoverTimer.current = window.setTimeout(() => openSub({ index: n, items: kids }), 120);
                   } else if (sub) {
-                    setSub(null);
+                    openSub(null);
                   }
                 }}
                 onClick={() => run(item)}
@@ -679,9 +711,29 @@ function MenuBody({ open }: { open: OpenMenu; animate: boolean }) {
         <span className="v-none">Nothing matches</span>
       )}
       {sub && (
-        <div className="v-menu ed-ctx-sub" role="menu" data-surface="menu" data-state="open" data-motion="snap" style={{ top: sub.index * MENU_ROW }}>
-          {sub.items.map((child) => (
-            <button key={child.id} type="button" role="menuitem" className="v-li" data-testid={`editor-ctx-${child.id}`} onClick={() => run(child)}>
+        <div
+          ref={subRef}
+          className="v-menu ed-ctx-sub"
+          role="menu"
+          data-testid="editor-context-submenu"
+          data-surface="menu"
+          data-state="open"
+          data-motion="snap"
+          onPointerLeave={() => setSubAt(-1)}
+        >
+          {sub.items.map((child, n) => (
+            <button
+              key={child.id}
+              type="button"
+              role="menuitem"
+              className="v-li"
+              tabIndex={-1}
+              data-testid={`editor-ctx-${child.id}`}
+              {...(n === subAt ? { "data-highlighted": "" } : {})}
+              // A move, not an enter: a list scrolled by the keys slides under a still pointer.
+              onPointerMove={() => setSubAt(n)}
+              onClick={() => run(child)}
+            >
               {child.label}
               {shownKeys(child.keys) ? <span className="k2">{keyText(child.keys!)}</span> : null}
             </button>
