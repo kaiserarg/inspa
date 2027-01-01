@@ -21,6 +21,7 @@
  *   POST /api/library/remove-key { id }       → { ok }
  *   POST /api/library/add-link { link }       → { message }: keeps that library, and copies the part it named
  *   POST /api/library/remove-link { name }    → { message }: forgets it; copied parts stay
+ *   POST /api/library/part-for-run { name, in? } → { files, packages }: a part of the library new pages use, for the agent at work (library-run-part.ts)
  *   POST /api/library/new-screens { id|null } → { ok }
  *
  * Every write is one step in History, undone like any other. Writes answer 409 while another edit runs.
@@ -55,6 +56,7 @@ import { readJsonBody, sendJson } from "./http.js";
 import { addLibrary, addParts, addPlan, LibraryAddError } from "./library-add.js";
 import { addFrom, type AddFromOptions, SeenPlans } from "./library-add-from.js";
 import { type FoundRegistry, linkPlan, lookUpLink, type NeededKey, neededKey } from "./library-link.js";
+import { addPartForRun, keptAddress, partsToTell } from "./library-run-part.js";
 import { linkedParts, placeFrom } from "./library-place.js";
 import { findPackage, PackageLookupError } from "./library-package.js";
 import { createLibraryPreview } from "./library-preview.js";
@@ -125,9 +127,15 @@ export function createLibraryApi(opts: EditApiOptions, from: AddFromOptions = {}
     }
     if (what === "new-screens") {
       const added = typeof b.id === "string" && settings.added?.includes(b.id) ? { id: b.id, name: b.id } : undefined;
-      const lib = typeof b.id === "string" ? (libraryById(b.id) ?? added) : undefined;
+      const linked = typeof b.id === "string" ? settings.registries?.[b.id] : undefined;
+      const lib = typeof b.id === "string" ? (libraryById(b.id) ?? added ?? (linked && { id: b.id, name: linked.title })) : undefined;
       if (b.id !== null && !lib) throw new Refused("Inspa doesn't know that library.");
       const { newScreens: _, ...rest } = settings;
+      // What agents are told of its parts is kept now: a run asks nobody.
+      if (lib && linked) {
+        const told = await partsToTell(keptAddress(root, lib.id), get0);
+        rest.registries = { ...rest.registries, [lib.id]: { ...linked, ...told } };
+      }
       return step(res, route, () => {
         writeLibrarySettings(root, lib ? { ...rest, newScreens: lib.id } : rest);
         return { kind: "manual", message: `New pages now use ${lib?.name ?? "your own library"}`, files: [LIBRARY_FILE] };
@@ -162,6 +170,10 @@ export function createLibraryApi(opts: EditApiOptions, from: AddFromOptions = {}
         plans.forget(id);
         return { kind: "manual", message: `Added ${seen.plan.title} from ${seen.site}`, files };
       });
+    }
+    if (what === "part-for-run") {
+      const added = await addPartForRun(typeof b.in === "string" ? b.in : root, text("name"), { ...from, get: get0 });
+      return sendJson(res, 200, added);
     }
     if (what === "place") {
       const id = text("plan");

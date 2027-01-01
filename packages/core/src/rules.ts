@@ -80,11 +80,12 @@ export function parseHouseRules(source: string, file: string = HOUSE_RULES_FILE)
 /**
  * Read the house rules under `root`: `inspa/rules.md`, or `.inspa/rules.md` when the workspace file
  * does not exist ({@link houseRulesFile}). Undefined when there are none (or the file is empty or unreadable).
+ * `parts`: as `libraryRules` has it.
  */
-export function readHouseRules(root: string): HouseRules | undefined {
+export function readHouseRules(root: string, opts: { parts?: boolean } = {}): HouseRules | undefined {
   const rules = readProjectHouseRules(root);
   // What the designer said in the Library (when to use a part, what new screens are built with) is followed the same way.
-  const library = libraryRules(root);
+  const library = libraryRules(root, opts);
   if (!library) return rules;
   return rules ? { ...rules, text: `${rules.text}\n\n${library}` } : { file: LIBRARY_FILE, text: library, truncated: false, allow: [] };
 }

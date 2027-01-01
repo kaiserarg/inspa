@@ -37,6 +37,7 @@ const MORE: Record<Work["kind"], readonly string[]> = {
   read: ["Thinking", "Still thinking"],
   use: ["Waiting for an answer", "Still working"],
   save: ["Still working"],
+  add: ["Still working"],
   land: ["Saving the changes", "Almost done"],
   still: [],
 };

@@ -126,7 +126,7 @@ export const HELP = `Usage: inspa [options]
        inspa canvas [options]
        inspa init [--dry-run] [--yes] [--agent [claude|cursor|codex]] [--write-agents-md] [--remove]
        inspa doctor [--app <name|path>] [--json] [--deep] [--fail-on error|warn|never] | doctor --timings
-       inspa mcp [--root <dir>] [--tools <a,b>]
+       inspa mcp [--root <dir>] [--tools <a,b> [--work <dir>]]
        inspa where [--json]
        inspa check [--base <ref>] [--format text|json|markdown] [--fail-on error|warn|never]
        inspa login [--cloud <url>] | logout | whoami
@@ -823,7 +823,7 @@ export async function run(argv: readonly string[], io: CliIO, cwd: string = proc
       root,
       version: getVersion(),
       log: io.err,
-      ...(opts.tools ? { only: opts.tools } : { coordinationBridge: true }),
+      ...(opts.tools ? { only: opts.tools, ...(opts.work ? { work: resolvePath(cwd, opts.work) } : {}) } : { coordinationBridge: true }),
     });
   }
 
