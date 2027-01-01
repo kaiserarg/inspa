@@ -27,6 +27,7 @@
  * exits. Any failure before the edit wrote a file is a `WarmFailure`, which `ClaudeAgent`
  * answers by running the same edit cold.
  */
+import { type SeenLimit, seenLimit, withSeenLimit } from "./limits.js";
 import { resolve } from "node:path";
 import { formatSourceLabel, type Effort } from "@inspa/protocol";
 import { StartMarks } from "./claude-marks.js";
@@ -350,6 +351,7 @@ export class WarmClaudeSession {
     const onAbort = () => this.close();
     opts.signal?.addEventListener("abort", onAbort, { once: true });
     let keep = false;
+    let limit: SeenLimit | undefined;
     try {
       if (!this.stream) {
         this.stream = this.warm!.query(this.input);
@@ -388,6 +390,7 @@ export class WarmClaudeSession {
         if (next.done) throw new Error("The warm agent ended before it answered");
         heard = true;
         const msg = next.value;
+        limit = seenLimit(msg, limit);
         marks.see(msg);
         guard.see(msg); // #1780: where each write tool call begins and ends
         if (msg.type === "assistant") {
@@ -404,6 +407,7 @@ export class WarmClaudeSession {
           if (usedTool && ++turns > limits.maxTurns) throw new TurnLimit(limits.maxTurns, usage);
         } else if (msg.type === "result") {
           usage = this.usageOf(msg);
+          if (msg.subtype === "success" && msg.is_error) throw new Error(`Claude run failed: ${msg.result ?? ""}`);
           if (msg.subtype === "success") {
             summary = msg.result ?? "";
             break;
@@ -433,7 +437,7 @@ export class WarmClaudeSession {
         if (scope) throw new ScopedRunIncomplete(`it hit the limit of ${err.limit} turns`, [...guard.changed].sort(), err.usage);
         throw new Error(`Claude run failed (error_max_turns): stopped after ${err.limit} turns`, { cause: err });
       }
-      throw new WarmFailure(err, guard.changed.size > 0);
+      throw new WarmFailure(withSeenLimit(err, limit), guard.changed.size > 0);
     } finally {
       over = true;
       this.guard = undefined;

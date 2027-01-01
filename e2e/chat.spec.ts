@@ -216,6 +216,16 @@ test("a failure says what to do, in plain words; Try again takes its place, also
     const signIn = await failing("auth", "Calmer table");
     await expect(signIn).toContainText("You're signed out of Claude. Nothing changed. Sign in, then try again.");
     await expect(signIn.locator(".v-act--primary")).toHaveText("Sign in");
+    const limit = await failing("plan-limit", "Wider table");
+    await expect(limit).toContainText(/plan's limit\. Nothing changed\. It ends (at|on) .*3:45/);
+    await expect(limit).toContainText("You can still edit the page by hand.");
+    await expect(limit.locator(".v-act--primary")).toHaveText("Try again");
+    await page.screenshot({ path: process.env.SHOT_PLAN ?? test.info().outputPath("plan-limit.png") });
+    const model = await failing("model-limit", "Denser table");
+    await expect(model).toContainText("limit for this model.");
+    await expect(model.locator(".v-act--primary")).toHaveText("Choose another model");
+    await expect(model.getByTestId("run-retry")).toBeVisible();
+    await page.screenshot({ path: process.env.SHOT_MODEL ?? test.info().outputPath("model-limit.png") });
     const crash = await failing("crash", "Break the table");
     await expect(crash).toContainText("Claude stopped before it finished. Nothing changed.");
     await expect(crash.locator(".v-act--primary")).toHaveText("Try again");

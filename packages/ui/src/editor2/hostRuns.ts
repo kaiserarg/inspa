@@ -448,6 +448,7 @@ export function createRunsController(
       triedFix: undefined,
       held: undefined,
       failKind: undefined,
+      limitEnds: undefined,
       failReason: undefined,
       stopping: undefined,
       // V3-09 RN-3: the run's four steps (plan, edit, check, land); it starts planning.
@@ -549,8 +550,12 @@ export function createRunsController(
             if (step !== cur) patch(run.id, { step });
             // RN-10: the failure the step was held back with; `triedFix` says the agent already tried its one fix.
             if (e.type === "error") {
-              const { agentErrorKind, reason } = e as { agentErrorKind?: string; reason?: string };
-              patch(run.id, { ...(agentErrorKind ? { failKind: agentErrorKind } : {}), ...(reason ? { failReason: reason } : {}) });
+              const { agentErrorKind, reason, limitEnds } = e as { agentErrorKind?: string; reason?: string; limitEnds?: string };
+              patch(run.id, {
+                ...(agentErrorKind ? { failKind: agentErrorKind } : {}),
+                ...(limitEnds ? { limitEnds } : {}),
+                ...(reason ? { failReason: reason } : {}),
+              });
               const f = (e as { failure?: { triedFix?: unknown; choices?: unknown } }).failure;
               if (f && typeof f === "object" && f.triedFix === true) triedFix = true;
               // The step was held back (its files are back as they were); Fix it can start from it.
