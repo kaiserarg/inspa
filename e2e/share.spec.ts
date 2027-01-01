@@ -1,7 +1,7 @@
 // Playwright project `share` (derived from this file, see e2e/projects.mjs): the Share menu, against the stand-in Inspa
 // Cloud of fake-cloud.ts. Sign in, make a link of the running app, answer a comment, hand it to the chat, turn it off.
 import type { ChildProcess } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
@@ -76,4 +76,36 @@ test("a link from sign-in to turned off", async ({ page, context }) => {
   await page.getByTestId("share-off").click();
   await expect.poll(() => cloud!.off).toBe(true);
   await expect(page.locator(".sh-url[data-off]")).toBeVisible();
+
+  // A page left out of a link stays out when the link is updated.
+  await page.getByTestId("share-back").click();
+  await page.getByTestId("share-new").click();
+  await page.getByRole("radio", { name: "Choose pages" }).click();
+  const boxes = page.locator(".ds-pages input");
+  const count = await boxes.count();
+  expect(count).toBeGreaterThan(1);
+  for (let i = 1; i < count; i++) await boxes.nth(i).uncheck();
+  const sentPages = (n: number) => (cloud!.versions[n] as { pages: unknown[] } | undefined)?.pages.length;
+  let n = cloud!.versions.length;
+  await page.getByTestId("share-create").click();
+  await expect.poll(() => sentPages(n), { timeout: 90_000 }).toBe(1);
+  await expect(page.getByTestId("share-update-count")).toHaveText(`1 of ${count} pages`, { timeout: 90_000 });
+  n = cloud!.versions.length;
+  await page.getByTestId("share-update").click();
+  await expect.poll(() => sentPages(n), { timeout: 90_000 }).toBe(1);
+
+  // A link whose pages nothing says (made elsewhere) asks before it sends.
+  await expect(page.getByTestId("share-update-count")).toBeVisible({ timeout: 90_000 });
+  rmSync(join(config, "share-pages.json"));
+  await page.getByTestId("share-back").click();
+  await page.getByTestId("share-link-row").click();
+  n = cloud!.versions.length;
+  await page.getByTestId("share-update").click();
+  await expect(page.getByTestId("share-update-count")).toHaveText(`0 of ${count} pages`);
+  await expect(page.getByTestId("share-update")).toBeDisabled();
+  expect(cloud!.versions.length).toBe(n);
+  expect((await new AxeBuilder({ page }).include("[data-testid=editor-share-pop]").analyze()).violations.map((v) => v.id)).toEqual([]);
+  await boxes.first().check();
+  await page.getByTestId("share-update").click();
+  await expect.poll(() => sentPages(n), { timeout: 90_000 }).toBe(1);
 });

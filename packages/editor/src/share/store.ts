@@ -2,7 +2,7 @@
  * What Share knows: who is signed in, the project's links, and the one that is being made. It outlives the menu: closing
  * that stops nothing, and a link that is ready while it is closed says so in a toast.
  */
-import type { SharedLinkDetail, SharePage, ShareState } from "@inspa/protocol";
+import type { SharedLinkDetail, SharedPages, SharePage, ShareState } from "@inspa/protocol";
 import { createStore } from "zustand/vanilla";
 import { appPages } from "../drafts/PrototypeCard.js";
 import type { Frame } from "../doc.js";
@@ -54,6 +54,35 @@ export const sharePages = (frames: readonly Frame[]): (SharePage & { id: string 
     const { pathname, search } = new URL(f.src, "http://app");
     return [{ id: f.id, name: f.name, route: `${pathname}${search}`, width: f.w, height: f.h }];
   });
+
+/** A route as both sides write it: a link may name `/about` as `/about.html`, and may drop the query. */
+function routeParts(route: string): { path: string; query: string } {
+  const { pathname, search } = new URL(route, "http://app");
+  let path = pathname;
+  try {
+    path = decodeURIComponent(pathname);
+  } catch {
+    // Not encoded text: it stays as it is.
+  }
+  return { path: path.replace(/(index)?\.html?$/, "").replace(/\/+$/, "") || "/", query: search };
+}
+
+/** Which of the canvas's pages a link has, and how many of the link's pages the canvas no longer has. */
+export function linkPicks(pages: readonly (SharePage & { id: string })[], inLink: SharedPages): { chosen: Set<string>; lost: number } {
+  const here = pages.map((p) => ({ id: p.id, name: p.name, ...routeParts(p.route) }));
+  let rest = inLink.map((p) => ({ name: p.name, ...routeParts(p.route) }));
+  const chosen = new Set<string>();
+  type Page = (typeof rest)[number];
+  const same = (a: Page, b: Page) => a.path === b.path && a.query === b.query;
+  // The surest match first, over all pages, so that a weaker one never takes another's page.
+  for (const fits of [(a: Page, b: Page) => same(a, b) && a.name === b.name, (a: Page, b: Page) => !a.query && a.path === b.path && a.name === b.name, same])
+    rest = rest.filter((want) => {
+      const found = here.find((p) => !chosen.has(p.id) && fits(want, p));
+      if (found) chosen.add(found.id);
+      return !found;
+    });
+  return { chosen, lost: rest.length };
+}
 
 /** The page on the canvas a comment is about. */
 export function pageOf(frames: readonly Frame[], route: string): Frame | undefined {

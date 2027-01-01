@@ -8,6 +8,7 @@ import { buildSnapshot, SCRATCH_DIR, SnapshotBuildError, SnapshotRefusedError } 
 import type { SharedLink, SharedLinkDetail, SharePage } from "@inspa/protocol";
 import { api, CloudError, credentialsPath, readCredentials, type ApiReply, type CloudDeps } from "./cloud-auth.js";
 import { shareData } from "./share-data.js";
+import { forgetPages, keepPages, withPages } from "./share-pages.js";
 
 /** Its message is a sentence for the person. */
 export class ShareError extends Error {
@@ -76,8 +77,11 @@ export async function readLinks(deps: CloudDeps, root: string): Promise<SharedLi
 }
 
 /** One link, or its comments (`/comments`, `/comments/<id>`). */
-export const onLink = (deps: CloudDeps, method: string, link: string, body?: unknown): Promise<SharedLinkDetail> =>
-  asPerson(deps, method, `/api/shares/${link}`, body);
+export async function onLink(deps: CloudDeps, method: string, link: string, body?: unknown): Promise<SharedLinkDetail> {
+  const got = await asPerson<SharedLinkDetail>(deps, method, `/api/shares/${link}`, body);
+  if (method === "DELETE" && !link.includes("/")) forgetPages(deps.env, link);
+  return got?.id ? withPages(deps.env, got) : got;
+}
 
 export interface CreateLink {
   pages: SharePage[];
@@ -133,5 +137,6 @@ export async function createLink(deps: CloudDeps, root: string, opts: CreateLink
     comments: opts.comments,
     note: opts.note,
   });
-  return { link, leftOut: made.leftOut };
+  keepPages(deps.env, link, opts.pages);
+  return { link: withPages(deps.env, link), leftOut: made.leftOut };
 }

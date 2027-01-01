@@ -17,6 +17,9 @@
 .sh-url a { flex: 1; min-width: 0; overflow: hidden; border-radius: var(--r-1); color: var(--ink); text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
 .sh-url a:is(:hover, :focus-visible) { text-decoration: underline; }
 .sh-url[data-off] a { color: var(--muted); text-decoration: line-through; }
+/* The list keeps its height: the menu scrolls instead. */
+.sh-update { display: flex; flex-direction: column; flex: none; gap: 8px; }
+.sh-update .ds-pages { flex: none; }
 .sh-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .sh-line .ds-in { flex: 1; min-width: 0; }
 .sh-line .ip-kit-btn { flex: none; }

@@ -16,6 +16,8 @@ export interface FakeCloud {
   published: Array<Record<string, unknown>>;
   comments: Array<Record<string, unknown>>;
   changed: Array<Record<string, unknown>>;
+  /** What the link says its pages are; a server may say nothing. */
+  pages?: unknown;
   /** What is kept of a project's context, by its name. */
   context: Map<string, Record<string, unknown> & { sha: string; size: number }>;
 }
@@ -43,6 +45,7 @@ export async function startFakeCloud(): Promise<FakeCloud> {
     comments: true,
     expiresAt: null,
     off: cloud.off,
+    pages: cloud.pages,
     history: true,
     version: cloud.published.length,
     createdAt: 1,

@@ -103,6 +103,30 @@ describe("share links", () => {
     expect((await state()).links).toHaveLength(1);
   });
 
+  it("remembers which pages each version was made of, and takes Cloud's word for one made elsewhere", async () => {
+    await signIn();
+    const pagesNow = async () => readLinkCommand.response.parse((await call("GET", `/links/${LINK}`)).json).pages;
+    expect(await pagesNow()).toBeUndefined();
+    const made = createLinkCommand.response.parse((await call("POST", "/links", { pages: [page("/about?state=x", "About"), page("/gone", "Gone")] })).json);
+    // The choice is kept, also the page the link couldn't hold.
+    const chosen = [
+      { name: "About", route: "/about?state=x" },
+      { name: "Gone", route: "/gone" },
+    ];
+    expect([made.link.pages, await pagesNow()]).toEqual([chosen, chosen]);
+    // A version this computer didn't make.
+    cloud.published.push({});
+    expect(await pagesNow()).toBeUndefined();
+    cloud.pages = [{ name: "Home", route: "/", width: 1280 }];
+    expect(await pagesNow()).toEqual([{ name: "Home", route: "/" }]);
+    cloud.pages = "nonsense";
+    expect(await pagesNow()).toBeUndefined();
+    cloud.published.pop();
+    expect(await pagesNow()).toEqual(chosen);
+    await call("DELETE", `/links/${LINK}`);
+    expect(await pagesNow()).toBeUndefined();
+  });
+
   it("says why a design can't be shared, and sends nothing", async () => {
     await signIn();
     const key = ["sk", "live", "x".repeat(4), "9f8e7d6c5b4a39281706f5e4"].join("_");

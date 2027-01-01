@@ -13,7 +13,7 @@ import { openOutside } from "../openOutside.js";
 import { goToPage } from "../runs/RunBlast.js";
 import { useCommands, useDoc, useSession, useViewApi, type LinkChange, type ShareCommands } from "../stores.js";
 import { toast } from "../surfaces/toasts.js";
-import { copyLink, keep, loadShare, makeLink, pageOf, sharePages, shareStore, show, whyNot } from "./store.js";
+import { copyLink, keep, linkPicks, loadShare, makeLink, pageOf, sharePages, shareStore, show, whyNot } from "./store.js";
 import "./share.css";
 
 const SIGN_IN_MS = 1500;
@@ -220,19 +220,11 @@ function NewLink({ cmd, state }: { cmd: ShareCommands; state: ShareState }) {
               ]}
             />
             {which === "some" ? (
-              <div className="ds-pages">
-                {pages.map((p) => (
-                  <label key={p.id}>
-                    <input
-                      type="checkbox"
-                      checked={!left.includes(p.id)}
-                      onChange={(e) => setLeft((l) => (e.target.checked ? l.filter((x) => x !== p.id) : [...l, p.id]))}
-                    />
-                    {p.name}
-                    <span className="ed-mono">{p.route}</span>
-                  </label>
-                ))}
-              </div>
+              <PageList
+                pages={pages}
+                checked={(id) => !left.includes(id)}
+                onCheck={(id, on) => setLeft((l) => (on ? l.filter((x) => x !== id) : [...l, id]))}
+              />
             ) : null}
           </div>
         ) : null}
@@ -252,6 +244,28 @@ function NewLink({ cmd, state }: { cmd: ShareCommands; state: ShareState }) {
         {pages.length ? null : <p className="ds-quiet">No pages to share yet.</p>}
       </div>
     </form>
+  );
+}
+
+function PageList({
+  pages,
+  checked,
+  onCheck,
+}: {
+  pages: ReturnType<typeof sharePages>;
+  checked: (id: string) => boolean;
+  onCheck: (id: string, on: boolean) => void;
+}) {
+  return (
+    <div className="ds-pages">
+      {pages.map((p) => (
+        <label key={p.id}>
+          <input type="checkbox" checked={checked(p.id)} onChange={(e) => onCheck(p.id, e.target.checked)} />
+          {p.name}
+          <span className="ed-mono">{p.route}</span>
+        </label>
+      ))}
+    </div>
   );
 }
 
@@ -309,7 +323,7 @@ function OneLink({ cmd, id }: { cmd: ShareCommands; id: string }) {
         </div>
         <p className="ds-quiet">{about(link)}</p>
         <Verdicts link={link} />
-        <Update cmd={cmd} link={link} />
+        <Update key={link.version} cmd={cmd} link={link} />
         <Seg
           label="About this link"
           value={tab}
@@ -352,20 +366,69 @@ function Verdicts({ link }: { link: SharedLinkDetail }) {
   );
 }
 
+/** Sends the pages the link has. New ones are left unticked, and when Inspa can't tell which it has, it asks first. */
 function Update({ cmd, link }: { cmd: ShareCommands; link: SharedLinkDetail }) {
   const view = useViewApi();
   const pages = sharePages(useDoc((s) => s.frames));
+  const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
+  const [open, setOpen] = useState(false);
+  const match = link.pages ? linkPicks(pages, link.pages) : null;
+  // With one page there is nothing to choose.
+  const several = pages.length > 1;
+  const known = !!match && !match.lost;
+  const ticked = picked ?? match?.chosen ?? new Set<string>();
+  const chosen = several ? pages.filter((p) => ticked.has(p.id)) : pages;
+  const ask = several && !known && !open;
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (ask) return setOpen(true);
+    if (!chosen.length) return;
     const note = String(new FormData(e.currentTarget).get("note")).trim();
-    void makeLink(cmd, { link: link.id, pages: pages.map(({ id: _, ...p }) => p), ...(note ? { note } : {}) }, () => view.getState().popover === "share");
+    void makeLink(cmd, { link: link.id, pages: chosen.map(({ id: _, ...p }) => p), ...(note ? { note } : {}) }, () => view.getState().popover === "share");
   };
   return (
-    <form className="sh-line" onSubmit={submit}>
-      <input className="ds-in" name="note" aria-label="What changed" placeholder="What changed? (optional)" autoComplete="off" maxLength={300} />
-      <button type="submit" className="ip-kit-btn" disabled={!pages.length} title="Update the link to match the design now" data-testid="share-update">
-        Update link
-      </button>
+    <form className="sh-update" onSubmit={submit}>
+      {several && (known || open) ? (
+        <div className="sh-line">
+          <span className="ds-quiet" data-testid="share-update-count">{`${chosen.length} of ${pages.length} pages`}</span>
+          <button type="button" className="ds-ghost" aria-expanded={open} onClick={() => setOpen(!open)} data-testid="share-update-pages">
+            {open ? "Hide pages" : "Choose pages"}
+          </button>
+        </div>
+      ) : null}
+      {several && open ? (
+        <>
+          {known ? null : (
+            <p className="ds-quiet" role="status">
+              {match?.lost
+                ? "The link has a page that isn't on the canvas now. Check the pages, then update."
+                : "Inspa doesn't know which pages this link has. Tick the ones to send, then update."}
+            </p>
+          )}
+          <PageList
+            pages={pages}
+            checked={(id) => ticked.has(id)}
+            onCheck={(id, on) => {
+              const next = new Set(ticked);
+              if (on) next.add(id);
+              else next.delete(id);
+              setPicked(next);
+            }}
+          />
+        </>
+      ) : null}
+      <div className="sh-line">
+        <input className="ds-in" name="note" aria-label="What changed" placeholder="What changed? (optional)" autoComplete="off" maxLength={300} />
+        <button
+          type="submit"
+          className="ip-kit-btn"
+          disabled={!ask && !chosen.length}
+          title="Update the link to match the design now"
+          data-testid="share-update"
+        >
+          Update link
+        </button>
+      </div>
     </form>
   );
 }

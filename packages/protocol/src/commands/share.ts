@@ -47,8 +47,14 @@ export const LinkCommentSchema = z.object({
 });
 export type LinkComment = z.infer<typeof LinkCommentSchema>;
 
+/** The pages a link holds, as far as an update needs to tell them apart. */
+export const SharedPagesSchema = z.array(z.object({ name: z.string(), route: z.string() })).min(1);
+export type SharedPages = z.infer<typeof SharedPagesSchema>;
+
 export const SharedLinkDetailSchema = SharedLinkSchema.extend({
   thread: z.array(LinkCommentSchema),
+  /** Those of the version people see. Absent when neither this computer nor Inspa Cloud knows them. */
+  pages: SharedPagesSchema.optional(),
   /** The newest first. */
   versions: z.array(z.object({ number: z.number().int(), note: z.string().nullable(), at: z.number() })),
   verdicts: z.array(z.object({ name: z.string(), good: z.boolean(), version: z.number().int(), at: z.number() })),
