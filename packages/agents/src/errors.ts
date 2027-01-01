@@ -6,8 +6,15 @@
  * The adapters keep their own messages; `toAgentError` only adds a `kind` and a `hint`.
  * Classification is pure text matching, so it is table-tested without running any agent.
  */
+import { instantFromSeconds, limitEndsFrom, limitOf } from "./limits.js";
 
-export type AgentErrorKind = "not-installed" | "auth" | "no-credit" | "rate-limited" | "model-unavailable" | "offline" | "other";
+/** `plan-limit` lasts until the plan resets, `model-limit` holds one model only, `rate-limited` is a busy service. */
+export type AgentErrorKind = "not-installed" | "auth" | "no-credit" | "plan-limit" | "model-limit" | "rate-limited" | "model-unavailable" | "offline" | "other";
+
+const LIMIT_KINDS: ReadonlySet<AgentErrorKind> = new Set(["plan-limit", "model-limit"]);
+const MODEL_LIMIT_TYPES: ReadonlySet<string> = new Set(["seven_day_opus", "seven_day_sonnet"]);
+/** A throttle that says it is not the plan's limit. */
+const NOT_PLAN = /not your (?:usage|plan) limit/i;
 
 /** The providers with a real adapter (the fake agent never needs a hint). */
 export type AgentProvider = "claude" | "openai" | "cursor";
@@ -32,7 +39,9 @@ const HINTS: Record<AgentProvider, Record<Exclude<AgentErrorKind, "other">, stri
     auth: "Sign in to Claude Code: run `claude` and type /login (or set ANTHROPIC_API_KEY), then try again.",
     "no-credit": "Your Claude account is out of credit. Add credit, or use another agent, then try again.",
     offline: OFFLINE_HINT,
-    "rate-limited": "Claude's rate or usage limit is reached; wait a few minutes (or check your plan), then try again.",
+    "plan-limit": "Your Claude plan's limit is reached. Try again when it resets, or use another agent.",
+    "model-limit": "Your Claude limit for this model is reached; pick another model in Settings, then try again.",
+    "rate-limited": "Claude is busy right now. Try again in a moment.",
     "model-unavailable": "That Claude model isn't available to you; pick another model (or the default) in Settings.",
   },
   openai: {
@@ -40,7 +49,9 @@ const HINTS: Record<AgentProvider, Record<Exclude<AgentErrorKind, "other">, stri
     auth: "Sign in to Codex: run `npx codex login` (or set OPENAI_API_KEY), then try again.",
     "no-credit": "Your OpenAI account is out of credit. Add credit, or use another agent, then try again.",
     offline: OFFLINE_HINT,
-    "rate-limited": "OpenAI's rate or usage limit is reached; wait a few minutes (or check your plan), then try again.",
+    "plan-limit": "Your OpenAI plan's limit is reached. Try again when it resets, or use another agent.",
+    "model-limit": "Your OpenAI limit for this model is reached; pick another model in Settings, then try again.",
+    "rate-limited": "OpenAI is busy right now. Try again in a moment.",
     "model-unavailable": "That OpenAI model isn't available to you; pick another model (or `default`) in Settings.",
   },
   cursor: {
@@ -48,7 +59,9 @@ const HINTS: Record<AgentProvider, Record<Exclude<AgentErrorKind, "other">, stri
     auth: "Sign in with `cursor-agent login` (or set CURSOR_API_KEY), then try again.",
     "no-credit": "Your Cursor account is out of credit. Add credit, or use another agent, then try again.",
     offline: OFFLINE_HINT,
-    "rate-limited": "Cursor's rate or usage limit is reached; wait a few minutes (or check your plan), then try again.",
+    "plan-limit": "Your Cursor plan's limit is reached. Try again when it resets, or use another agent.",
+    "model-limit": "Your Cursor limit for this model is reached; pick another model in Settings, then try again.",
+    "rate-limited": "Cursor is busy right now. Try again in a moment.",
     "model-unavailable": "That Cursor model isn't available to you; pick another model (or `default`) in Settings.",
   },
 };
@@ -95,7 +108,7 @@ const PATTERNS: Array<{ kind: Exclude<AgentErrorKind, "other">; any: RegExp[]; o
     any: [
       /credit balance/i,
       /insufficient[_ ](?:quota|credits?|funds)/i,
-      /out of credits?/i,
+      /out of (?:usage )?credits?/i,
       /\bbilling_(?:error|not_active|hard_limit)/i,
       /payment required/i,
       /insufficient balance/i,
@@ -103,9 +116,27 @@ const PATTERNS: Array<{ kind: Exclude<AgentErrorKind, "other">; any: RegExp[]; o
       /requires more credits/i,
     ],
   },
+  { kind: "rate-limited", any: [NOT_PLAN] },
+  {
+    kind: "model-limit",
+    // "You've hit your Opus limit"; Codex's limit for one model; Cursor's offer of Auto instead of a named model.
+    any: [/hit your (?:opus|sonnet|haiku|fable)(?: [\d.]+)? limit/i, /hit your usage limit for [^.\n]+(?:\.\d[^.\n]*)*\. switch to another model/i],
+    only: { cursor: [/switch to auto\b[^\n]*\bto continue with\b/i] },
+  },
+  {
+    kind: "plan-limit",
+    any: [
+      /hit your (?:[\w'’-]+ ){0,3}limit/i,
+      /hit your spend cap/i,
+      /\b(?:usage|session|weekly|\d+-hour) limit (?:reached|exceeded)/i,
+      /\busage_limit_(?:reached|exceeded)\b/i,
+      /\busage limit\b/i,
+      /\bquota\b/i,
+    ],
+  },
   {
     kind: "rate-limited",
-    any: [/rate[ _-]?limit/i, /\b429\b/, /too many requests/i, /\bquota\b/i, /usage limit/i, /\boverloaded\b/i],
+    any: [/rate[ _-]?limit/i, /\b429\b/, /too many requests/i, /\boverloaded\b/i, /experiencing high load/i, /\bat capacity\b/i],
   },
   {
     kind: "offline",
@@ -152,13 +183,16 @@ export function signInHint(provider: AgentProvider): string {
   return HINTS[provider].auth;
 }
 
-export function classifyAgentError(provider: AgentProvider, err: unknown): { kind: AgentErrorKind; hint?: string } {
+export function classifyAgentError(provider: AgentProvider, err: unknown, now = Date.now()): { kind: AgentErrorKind; hint?: string; limitEnds?: string } {
   const text = textOf(err);
-  for (const p of PATTERNS) {
-    const res = [...p.any, ...(p.only?.[provider] ?? [])];
-    if (res.some((re) => re.test(text))) return { kind: p.kind, hint: p.kind === "auth" ? signedOutHint(provider) : HINTS[provider][p.kind] };
-  }
-  return { kind: "other" };
+  let kind = PATTERNS.find((p) => [...p.any, ...(p.only?.[provider] ?? [])].some((re) => re.test(text)))?.kind;
+  if (!kind) return { kind: "other" };
+  // What Claude Code reported about the refusal itself beats what can be read from its words.
+  const seen = limitOf(err);
+  const reported = seen && (LIMIT_KINDS.has(kind) || (kind === "rate-limited" && !NOT_PLAN.test(text))) ? seen : undefined;
+  if (reported && kind !== "model-limit") kind = MODEL_LIMIT_TYPES.has(reported.rateLimitType ?? "") ? "model-limit" : "plan-limit";
+  const limitEnds = LIMIT_KINDS.has(kind) ? ((reported?.resetsAt ? instantFromSeconds(reported.resetsAt) : undefined) ?? limitEndsFrom(text, now)) : undefined;
+  return { kind, hint: kind === "auth" ? signedOutHint(provider) : HINTS[provider][kind], ...(limitEnds ? { limitEnds } : {}) };
 }
 
 /** A classified agent failure. `message` is the adapter's own message, unchanged. */
@@ -170,6 +204,8 @@ export class AgentError extends Error {
     readonly provider: AgentProvider,
     readonly hint?: string,
     options?: { cause?: unknown },
+    /** With a limit: when the agent said it ends (see limits.ts). */
+    readonly limitEnds?: string,
   ) {
     super(message, options);
   }
@@ -182,9 +218,9 @@ export class AgentError extends Error {
 export function toAgentError(provider: AgentProvider, err: unknown): unknown {
   if (err instanceof AgentError) return err;
   if (err instanceof Error && err.name === "AbortError") return err;
-  const { kind, hint } = classifyAgentError(provider, err);
+  const { kind, hint, limitEnds } = classifyAgentError(provider, err);
   const message = err instanceof Error ? err.message : String(err);
-  return new AgentError(message, kind, provider, hint, { cause: err });
+  return new AgentError(message, kind, provider, hint, { cause: err }, limitEnds);
 }
 
 /**
@@ -198,12 +234,14 @@ export function toServiceError(name: string, say: (text: string) => string, err:
     // The editor opens signing in on these first words.
     auth: `You are signed out of ${name}. Add your key again, then try again.`,
     "no-credit": `Your ${name} account is out of credit. Add credit there, or use another agent, then try again.`,
-    "rate-limited": `${name}'s limit is reached; wait a few minutes (or check your plan), then try again.`,
+    "plan-limit": `${name}'s limit is reached. Try again when it resets, or use another agent.`,
+    "model-limit": `${name}'s limit for this model is reached; pick another model, then try again.`,
+    "rate-limited": `${name} is busy right now. Try again in a moment.`,
     "model-unavailable": `${name} doesn't offer that model to you now; pick another one.`,
   };
   const hint = hints[e.kind] ?? e.hint;
   // No `cause`: it may hold the reply as it came.
-  return new AgentError(say(e.message), e.kind, "claude", hint);
+  return new AgentError(say(e.message), e.kind, "claude", hint, undefined, e.limitEnds);
 }
 
 /** Run `fn`, rethrowing any failure through `toAgentError`. */

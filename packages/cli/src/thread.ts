@@ -87,6 +87,7 @@ export interface ThreadEntry {
   reason?: string;
   /** What kind of failure, when the agent could tell. */
   errorKind?: string;
+  limitEnds?: string;
   files: string[];
   pages?: ChatPage[];
   added?: ChatMessage["added"];
@@ -514,7 +515,7 @@ export class Thread {
           needsApproval?: Approval;
           needsApp?: ChatMessage["needsApp"];
         }
-      | { type: "error"; message: string; reason: string; files?: string[]; agentErrorKind?: string },
+      | { type: "error"; message: string; reason: string; files?: string[]; agentErrorKind?: string; limitEnds?: string },
     pages: ChatPage[] = [],
   ): void {
     const entry = this.get(id);
@@ -537,6 +538,7 @@ export class Thread {
         e.error = end.message;
         e.reason = end.reason;
         if (end.agentErrorKind) e.errorKind = end.agentErrorKind;
+        if (end.limitEnds) e.limitEnds = end.limitEnds;
         e.files = end.files ?? [];
       }
     });

@@ -460,7 +460,19 @@ describe("ClaudeAgent (no real AI: checks and a stubbed SDK)", () => {
     expect((auth as AgentError).hint).toMatch(/signed out of Claude Code/);
     await expect(
       new ClaudeAgent({ query: failing(["Claude AI usage limit reached|1762790400"]) }).plan({ prompt: "x", n: 2, context: task(6).context }, { cwd: dir }),
-    ).rejects.toMatchObject({ kind: "rate-limited" });
+    ).rejects.toMatchObject({ kind: "plan-limit", limitEnds: "2025-11-10T16:00:00.000Z" });
+  });
+
+  it("fails a refused request that ends as a success, with when the limit ends", async () => {
+    const resetsAt = Math.floor(Date.now() / 1000) + 3600;
+    const refused = () =>
+      (async function* (): AsyncGenerator<SdkMessage> {
+        yield { type: "rate_limit_event", rate_limit_info: { status: "rejected", rateLimitType: "five_hour", resetsAt } };
+        yield { type: "result", subtype: "success", is_error: true, result: "You've hit your session limit · resets 3pm" };
+      })();
+    const expected = { kind: "plan-limit", limitEnds: new Date(resetsAt * 1000).toISOString() };
+    await expect(new ClaudeAgent({ query: refused }).run(task(6), { cwd: dir })).rejects.toMatchObject(expected);
+    await expect(new ClaudeAgent({ query: refused }).plan({ prompt: "x", n: 2, context: task(6).context }, { cwd: dir })).rejects.toMatchObject(expected);
   });
 
   it("sends reference images as image content blocks before the text (#269)", async () => {
