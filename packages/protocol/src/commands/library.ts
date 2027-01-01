@@ -70,6 +70,8 @@ export const librariesCommand = defineCommand({
   request: NoRequestSchema,
   response: z.object({
     libraries: z.array(z.looseObject({ id: z.string(), name: z.string(), inUse: z.boolean(), blocked: z.string().optional(), plan: z.array(z.string()) })),
+    /** Libraries added by their link, by their short name. */
+    linked: z.array(z.object({ name: z.string(), title: z.string(), link: z.string().optional(), parts: z.number().optional() })),
     newScreens,
   }),
 });
@@ -92,6 +94,54 @@ export const libraryPackageCommand = defineCommand({
     blocked: z.string().optional(),
     plan: z.array(z.string()),
   }),
+});
+
+export const libraryLinkCommand = defineCommand({
+  name: "components.library-link",
+  group: "components",
+  method: "GET",
+  path: "/api/library/link",
+  summary:
+    "What a library's address, a site's address, a name from components.json or a `shadcn add` command leads to. A command is read, never run. Null for a package name.",
+  request: z.object({ q: Id }),
+  response: z.object({
+    found: z
+      .object({
+        /** For `components.library-add-link`. */
+        id: z.string(),
+        title: z.string(),
+        link: z.string(),
+        name: z.string().optional(),
+        parts: z.number().optional(),
+        more: z.boolean().optional(),
+        part: z.string().optional(),
+        blocked: z.string().optional(),
+        kept: z.boolean(),
+        canAdd: z.boolean(),
+        plan: z.array(z.string()),
+      })
+      .nullable(),
+  }),
+});
+
+export const addLinkCommand = defineCommand({
+  name: "components.library-add-link",
+  group: "components",
+  method: "POST",
+  path: "/api/library/add-link",
+  summary: "Add exactly what `components.library-link` showed: keep the library and copy the component it named, if any.",
+  request: z.object({ link: Id, route }),
+  response: Written,
+});
+
+export const removeLinkCommand = defineCommand({
+  name: "components.library-remove-link",
+  group: "components",
+  method: "POST",
+  path: "/api/library/remove-link",
+  summary: "Take a library added by its link out of the project's settings. Copied components stay.",
+  request: z.object({ name: Id, route }),
+  response: Written,
 });
 
 export const makeRepeatCommand = defineCommand({
@@ -202,5 +252,8 @@ export const libraryCommands = [
   addPartsCommand,
   planFromCommand,
   addFromCommand,
+  libraryLinkCommand,
+  addLinkCommand,
+  removeLinkCommand,
   newScreensCommand,
 ];
