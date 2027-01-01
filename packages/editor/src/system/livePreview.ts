@@ -1,5 +1,5 @@
 /**
- * Instant token preview on every live frame (TK-2, #1534; research tokens-round-trip.md T5): before a token write,
+ * Instant token preview on every live frame (TK-2, #1534): before a token write,
  * the editor sets the custom property on each live frame's `:root` (the overlay's `inspa:token-preview`), so every
  * screen shows the new value at once; the write then lands in source and Hot reload takes over. `null` puts the
  * frame's own value back (after the write, on Revert, or when the write is refused).
