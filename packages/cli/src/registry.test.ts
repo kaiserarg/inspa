@@ -445,6 +445,15 @@ describe("planPart", () => {
     expect((await problem(planPart(dir, LINK, "part", { get }))).problem).toBe("too-big");
   });
 
+  it("refuses a list of too many files before it looks at any of them", async () => {
+    const listed = (count: number, more: object = {}) =>
+      part({ files: Array.from({ length: count }, (_, i) => ({ path: `f${i}.tsx`, type: "registry:ui", content: `export const F${i} = 1;\n`, ...more })) });
+    expect((await plan(listed(REGISTRY_LIMITS.files))).files).toHaveLength(REGISTRY_LIMITS.files);
+    // None of these files has code. Looking at the first one would end in another refusal.
+    const e = await problem(plan(listed(REGISTRY_LIMITS.files + 1, { content: undefined })));
+    expect([e.problem, e.message]).toEqual(["too-big", "Part brings more files than Inspa adds at once."]);
+  });
+
   it("needs Tailwind's stylesheet only when there are styles for it", async () => {
     rmSync(at("src/index.css"));
     expect((await plan(part())).styles).toBeNull();

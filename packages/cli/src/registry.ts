@@ -628,7 +628,11 @@ class Planner {
       if (!Array.isArray(value)) throw new RegistryError("format", `${title} isn't in a form Inspa can read.`);
       return value;
     };
-    const files = list("files").map((f) => this.file(f, name, title));
+    const tooMany = () => new RegistryError("too-big", `${title} brings more files than Inspa adds at once.`);
+    const listed = list("files");
+    // Before any is looked at: placing and comparing tens of thousands takes many seconds.
+    if (listed.length > REGISTRY_LIMITS.files) throw tooMany();
+    const files = listed.map((f) => this.file(f, name, title));
     const there = files.map((f) => project.existing(f.file.path));
     if (files.length && there.every(Boolean)) return void this.reused.add(name);
     for (const at of there) if (at) this.reused.add(at);
@@ -653,7 +657,7 @@ class Planner {
       if (clash && clash.file.content !== source.file.content) throw refuse(title, `Two of its parts bring a different ${source.file.path}.`);
       if (!clash) this.sources.push({ ...source, address });
     }
-    if (this.sources.length > REGISTRY_LIMITS.files) throw new RegistryError("too-big", `${title} brings more files than Inspa adds at once.`);
+    if (this.sources.length > REGISTRY_LIMITS.files) throw tooMany();
     this.parts.push(name);
   }
 
