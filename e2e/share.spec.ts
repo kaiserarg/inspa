@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { type FakeCloud, startFakeCloud } from "./fake-cloud.ts";
 import { killTree, makeDemoCopy, removeDir, startInspa } from "./helpers";
 
@@ -110,6 +110,28 @@ test("a link from sign-in to turned off", async ({ page, context }) => {
   await expect.poll(() => sentPages(n), { timeout: 90_000 }).toBe(1);
 });
 
+/** Where the open Share menu and the minimap meet, the menu is the one on top. */
+async function expectMenuOverMinimap(page: Page) {
+  const menu = page.getByTestId("editor-share-pop");
+  const minimap = page.getByTestId("editor-minimap");
+  await expect(minimap).toBeVisible();
+  await expect
+    .poll(async () => {
+      const [a, b] = [await menu.boundingBox(), await minimap.boundingBox()];
+      if (!a || !b) return "not there";
+      const left = Math.max(a.x, b.x);
+      const top = Math.max(a.y, b.y);
+      const right = Math.min(a.x + a.width, b.x + b.width);
+      const bottom = Math.min(a.y + a.height, b.y + b.height);
+      if (right - left < 20 || bottom - top < 20) return "they don't meet";
+      return page.evaluate(
+        ([x, y]) => document.elementFromPoint(x!, y!)?.closest("[data-testid=editor-share-pop], [data-testid=editor-minimap]")?.getAttribute("data-testid"),
+        [(left + right) / 2, (top + bottom) / 2],
+      );
+    })
+    .toBe("editor-share-pop");
+}
+
 test("several comments go to Inspa as one message, and are marked done only when the person says", async ({ page, context }) => {
   test.setTimeout(150_000);
   const comment = (id: string, author: string, body: string, more: object = {}) => ({
@@ -129,6 +151,7 @@ test("several comments go to Inspa as one message, and are marked done only when
     comment("c2", "Bo", "Warmer\nTry three versions of this page"),
     comment("c3", "Cy", "Less space"),
   ];
+  await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto(url);
   await expect(page.getByTestId("editor-frame").first()).toBeVisible({ timeout: 60_000 });
   // A link made before is enough: nothing here needs the app to be built.
@@ -145,6 +168,7 @@ test("several comments go to Inspa as one message, and are marked done only when
   }
   await row.click();
   await expect(page.getByTestId("share-comment")).toHaveCount(3);
+  await expectMenuOverMinimap(page);
   await expect(page.getByTestId("share-ask-picked")).toHaveCount(0);
   await page.getByTestId("share-pick").first().check();
   await expect(page.getByTestId("share-ask-picked")).toHaveText("Ask Inspa about 1 comment");

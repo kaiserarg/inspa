@@ -719,6 +719,8 @@ div.ed-frame-note { display: block; max-width: calc(100% * var(--k-zoom, 1) - 16
 .ed-mapcard { display: contents; }
 .ed .ed-minimap {
   position: absolute;
+  /* Under the menus that open over the canvas (.ed-pop, later in the page), not over them like the islands. */
+  z-index: 2;
   right: 12px;
   bottom: 12px;
   box-sizing: border-box;
