@@ -4,6 +4,7 @@
  * `clampOffset` keeps the dragged window inside its host;
  */
 import { useCallback, useRef, type PointerEvent as ReactPointerEvent } from "react";
+import { toChrome } from "../settings/interfaceSize.js";
 
 export interface Pt {
   x: number;
@@ -30,7 +31,7 @@ export function useDragHandle(shared?: { current: Pt }) {
       },
       onPointerMove: (e: ReactPointerEvent<HTMLElement>) => {
         const f = from.current;
-        if (f) off.current = { x: f.ox + e.clientX - f.px, y: f.oy + e.clientY - f.py };
+        if (f) off.current = { x: f.ox + toChrome(e.clientX - f.px), y: f.oy + toChrome(e.clientY - f.py) };
       },
       onPointerUp: (e: ReactPointerEvent<HTMLElement>) => {
         from.current = null;

@@ -35,7 +35,7 @@
 /* On the grey ground (Home, a dialog, a whole page) the controls are white or ghost; see --ground in tokens.css. */
 .st-ground, .st-dlg { --fill: var(--ctl); --fill-hover: var(--ctl-hover); --fill-on: var(--ctl-on); --st-track: var(--ctl-track); --st-sh: var(--ctl-sh); }
 .st-dlg {
-  box-sizing: border-box; position: fixed; inset: 0; margin: 0 auto; max-width: calc(100vw - 32px); max-height: calc(100vh - 48px);
+  box-sizing: border-box; position: fixed; inset: 0; margin: 0 auto; max-width: calc(calc(100vw / var(--ui-zoom, 1)) - 32px); max-height: calc(calc(100vh / var(--ui-zoom, 1)) - 48px);
   overflow: auto; padding: 24px; border: 0; border-radius: var(--r-5); background: var(--raised); color: var(--ink); box-shadow: var(--sh-3);
   font: var(--fw-regular) var(--fs-ui) / 19px var(--sans);
 }
@@ -128,7 +128,7 @@ select.st-in {
 @media (max-width: 760px) { .st-two { grid-template-columns: minmax(0, 1fr); gap: 32px; } .st-row { grid-template-columns: minmax(0, 1fr); gap: 8px; } }
 .st-groups { display: flex; flex-direction: column; gap: 14px; }
 .st-groups .st-h3 { padding-bottom: 8px; }
-.st-licenses { max-height: 50vh; margin: 0; padding: 0; overflow: auto; list-style: none; }
+.st-licenses { max-height: calc(50vh / var(--ui-zoom, 1)); margin: 0; padding: 0; overflow: auto; list-style: none; }
 .st-licenses li { padding: 6px 0; border-top: 1px solid var(--line); }
 .st-two .st-h3 { padding-bottom: 12px; }
 .st-two .st-next { padding-top: 26px; }

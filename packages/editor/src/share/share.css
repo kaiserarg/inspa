@@ -1,5 +1,5 @@
 /* The Share menu (prefix sh-), on the Export menu's surface. */
-.ed-pop.sh-menu { width: 380px; max-height: min(720px, calc(100vh - 88px)); overflow-y: auto; }
+.ed-pop.sh-menu { width: 380px; max-height: min(720px, calc(calc(100vh / var(--ui-zoom, 1)) - 88px)); overflow-y: auto; }
 .sh-head { justify-content: flex-start; }
 .sh-head b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sh-back { display: flex; align-items: center; margin-left: -6px; padding: 0 6px; }
