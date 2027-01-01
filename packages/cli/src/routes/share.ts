@@ -8,7 +8,8 @@ import { answerCommentCommand, changeLinkCommand, createLinkCommand, resolveComm
 import type { CloudDeps } from "../cloud-auth.js";
 import { changeSignIn, signInState } from "../cloud-sign-in.js";
 import { BadJsonError, BodyTooLargeError, bodyErrorStatus, readJsonBody, sendJson } from "../http.js";
-import { createLink, onLink, projectName, readLinks, ShareError } from "../share.js";
+import { projectName } from "../project-key.js";
+import { createLink, onLink, readLinks, ShareError } from "../share.js";
 import { reply, type RouteFactory } from "./types.js";
 
 async function stateOf(deps: CloudDeps, root: string): Promise<ShareState> {
@@ -44,7 +45,7 @@ export function shareRoutes(deps: CloudDeps = {}): RouteFactory {
       const m = /^([a-z2-7]{8,40})(\/comments(?:\/(\w{1,40}))?)?$/.exec(path.slice("/api/share/links/".length));
       if (!m) return undefined;
       const [, id, comments, comment] = m;
-      const on = (body?: unknown) => onLink(deps, req.method!, `${id}${comments ?? ""}`, body);
+      const on = (body?: unknown) => onLink(deps, root!, req.method!, `${id}${comments ?? ""}`, body);
       if (comment) return req.method === "PATCH" ? on(resolveCommentCommand.request.parse(await read())) : undefined;
       if (comments) return req.method === "POST" ? on(answerCommentCommand.request.parse(await read())) : undefined;
       if (req.method === "GET") return on();

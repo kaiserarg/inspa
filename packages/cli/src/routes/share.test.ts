@@ -59,6 +59,29 @@ async function signIn(): Promise<void> {
 const page = (route: string, name = "Home") => ({ name, route, width: 1280, height: 800 });
 
 describe("share links", () => {
+  it("keeps two folders of one name to their own links, and shows both the ones made by name alone", async () => {
+    await signIn();
+    await call("POST", "/links", { pages: [page("/")] });
+    const other = join(dir, "elsewhere", "shop");
+    mkdirSync(other, { recursive: true });
+    const route = shareRoutes({ env: { INSPA_CONFIG_DIR: join(dir, "config"), INSPA_CLOUD_URL: cloud.url } })({ projectRoot: other } as RouteContext);
+    const second = createServer((req, res) => void (route(req, res, req.url!.split("?")[0]!) || res.writeHead(404).end()));
+    await new Promise<void>((r) => second.listen(0, "127.0.0.1", r));
+    const theirs = async () =>
+      shareStateCommand.response.parse(await (await fetch(`http://127.0.0.1:${(second.address() as AddressInfo).port}/api/share`)).json());
+    try {
+      expect((await state()).links).toMatchObject([{ id: LINK }]);
+      expect((await state()).links[0]!.byNameOnly).toBeUndefined();
+      expect(await theirs()).toMatchObject({ project: "shop", links: [] });
+      // As one made before: kept under the folder's name.
+      cloud.versions[0]!.project = "shop";
+      for (const links of [(await state()).links, (await theirs()).links]) expect(links).toMatchObject([{ id: LINK, byNameOnly: true }]);
+      expect((await call("GET", `/links/${LINK}`)).json.byNameOnly).toBe(true);
+    } finally {
+      second.close();
+    }
+  }, 120_000);
+
   it("signs in on Cloud's own page, and the token never leaves the daemon", async () => {
     expect(await state()).toEqual({ project: "shop", buildsWithData: false, account: null, waiting: null, problem: null, links: [] });
     const started = await call("POST", "/sign-in", { action: "start" });
@@ -84,7 +107,8 @@ describe("share links", () => {
     expect(leftOut).toEqual(["Gone"]);
     const [version] = cloud.versions;
     expect(version).toMatchObject({
-      project: "shop",
+      // The folder's name, and a tag that is its own.
+      project: expect.stringMatching(/^shop #[0-9a-f]{10}$/),
       kind: "pages",
       pages: [
         { name: "Home", src: "app/index.html" },
