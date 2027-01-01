@@ -24,6 +24,8 @@ export function shareCommands(): Pick<EditorCommands, "share"> {
     remove: async (id) => void (await call("DELETE", `/links/${id}`)),
     answer: (id, parent, body) => call("POST", `/links/${id}/comments`, { parent, body }),
     resolve: (id, comment, resolved) => call("PATCH", `/links/${id}/comments/${comment}`, { resolved }),
+    designLink: () => call("GET", "/design-link"),
+    chooseDesignLink: async (add) => void (await call("POST", "/design-link", { add })),
   };
   return { share };
 }
