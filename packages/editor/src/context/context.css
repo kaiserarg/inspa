@@ -37,8 +37,8 @@ textarea.st-in.cx-text { display: block; height: 180px; padding: 8px 10px; line-
 .cx-foot meter::-webkit-meter-bar { height: 5px; border: 0; border-radius: var(--r-pill); background: var(--fill-on); }
 .cx-foot meter::-webkit-meter-optimum-value { border-radius: var(--r-pill); background: var(--ink); }
 .cx-piece { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-.cx-piece textarea.st-in.cx-text { height: min(420px, calc(100vh - 380px)); }
-.cx-big { display: block; max-width: 100%; max-height: calc(100vh - 300px); margin: 0 auto; border-radius: var(--r-3); }
+.cx-piece textarea.st-in.cx-text { height: min(420px, calc(calc(100vh / var(--ui-zoom, 1)) - 380px)); }
+.cx-big { display: block; max-width: 100%; max-height: calc(calc(100vh / var(--ui-zoom, 1)) - 300px); margin: 0 auto; border-radius: var(--r-3); }
 .cx-piece audio { width: 100%; }
-.cx-read { max-height: calc(100vh - 300px); margin: 0; overflow-y: auto; font: var(--fw-regular) var(--fs-ui) / 19px var(--sans); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.cx-read { max-height: calc(calc(100vh / var(--ui-zoom, 1)) - 300px); margin: 0; overflow-y: auto; font: var(--fw-regular) var(--fs-ui) / 19px var(--sans); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 .cx-read:focus-visible { outline: none; box-shadow: var(--focus-ring); }

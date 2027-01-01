@@ -11,6 +11,7 @@ import { dur, prefersReducedMotion, springLinear, springs } from "@inspa/kit/mot
 import { keyText } from "../keyText.js";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { parseSide, placeTip, TIP_WARM, tipDelay } from "./tips.js";
+import { chromeRect, chromeWindow } from "../settings/interfaceSize.js";
 
 const isOpen = (el: HTMLElement) => el.getAttribute("aria-expanded") === "true";
 const SNAP = springLinear(springs.snap);
@@ -135,9 +136,9 @@ export function Tooltips() {
     }
     if (shown.leaving) return;
     const at = placeTip(
-      shown.anchor.getBoundingClientRect(),
+      chromeRect(shown.anchor),
       { width: el.offsetWidth, height: el.offsetHeight },
-      { width: window.innerWidth, height: window.innerHeight },
+      chromeWindow(),
       parseSide(shown.anchor.getAttribute("data-tip-side")),
     );
     const left = Math.round(at.left);

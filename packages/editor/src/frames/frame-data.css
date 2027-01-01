@@ -52,8 +52,8 @@
   flex-direction: column;
   gap: 10px;
   box-sizing: border-box;
-  width: min(880px, calc(100vw - 48px));
-  max-height: min(620px, calc(100vh - 96px));
+  width: min(880px, calc(calc(100vw / var(--ui-zoom, 1)) - 48px));
+  max-height: min(620px, calc(calc(100vh / var(--ui-zoom, 1)) - 96px));
   padding: 24px;
   border-radius: var(--r-5);
   background: var(--float);

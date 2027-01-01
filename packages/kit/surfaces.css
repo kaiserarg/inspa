@@ -436,7 +436,7 @@
   flex-direction: column;
   gap: 12px;
   width: 420px;
-  max-width: calc(100vw - 32px);
+  max-width: calc(calc(100vw / var(--ui-zoom, 1)) - 32px);
   padding: 20px;
   border-radius: var(--r-4);
   background: var(--float);

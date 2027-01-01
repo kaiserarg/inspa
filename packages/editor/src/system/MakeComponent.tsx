@@ -10,6 +10,7 @@ import type { Repeat } from "./commands.js";
 import { useLibrary, useLibraryApi } from "./libraryView.js";
 import { words } from "./model.js";
 import { componentName } from "./RepeatScreen.js";
+import { chromeWindow, toChrome } from "../settings/interfaceSize.js";
 
 const WIDTH = 344;
 
@@ -83,10 +84,12 @@ function Form({ el, src, repeat, onDone }: { el: ElementRef; src: string; repeat
   const tag = componentName(name);
   const others = repeat.sites.filter((s) => s.src !== src);
   // Beside what is picked: under it, its right edges together, and always whole on the screen.
-  const x = (frame ? camera.x + (frame.x + el.box.x + el.box.width) * camera.zoom : innerWidth) - WIDTH - 40;
+  const x = frame ? camera.x + (frame.x + el.box.x + el.box.width) * camera.zoom : innerWidth;
+  const view = chromeWindow();
+  const left = toChrome(x) - WIDTH - 40;
   const y = frame ? camera.y + (frame.y + el.box.y + el.box.height) * camera.zoom + 10 : 80;
-  const top = Math.max(72, Math.min(y, innerHeight - 480));
-  const place = { left: Math.max(410, Math.min(x, innerWidth - WIDTH - 24)), top, maxHeight: innerHeight - top - 16 };
+  const top = Math.max(72, Math.min(toChrome(y), view.height - 480));
+  const place = { left: Math.max(410, Math.min(left, view.width - WIDTH - 24)), top, maxHeight: view.height - top - 16 };
   // What only this one use says can stay as it is; what the page gives it, or what differs, has to be given.
   const needed = (at: string) => {
     const f = repeat.fields.find((q) => q.at === at)!;
