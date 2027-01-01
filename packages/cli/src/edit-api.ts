@@ -178,6 +178,8 @@ import {
   type EditImage,
   DRAFTS_PATH,
   discoverRoutes,
+  onlyAddsPages,
+  type FileDiff,
   routeMatches,
   saysEverywhere,
   labelFromPath,
@@ -374,19 +376,31 @@ export const OPEN_PLAN_SHOT_WAIT_MS = 3000;
 export const MAX_COPIES = 3;
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms).unref?.());
 
-/** The pages a change is on: the one the designer was on (or the plan named), and every page whose own file it changed. */
-export function changedPages(root: string, files: readonly string[], route: string | undefined, reached: readonly string[] = []): ChatPage[] {
+/**
+ * The pages a change is on: the one the designer was on (or the plan named), and every page whose own file it changed.
+ * With its `diffs`, the first is left out when all the change did was add other pages: three versions of Home leave Home as it was.
+ */
+export function changedPages(
+  root: string,
+  files: readonly string[],
+  route: string | undefined,
+  reached: readonly string[] = [],
+  diffs: readonly FileDiff[] = [],
+): ChatPage[] {
   if (!files.length) return [];
   const at = route?.replace(/[?#].*$/, "");
   // Named by route, not by the route's label: that is whatever text a link to it has ("email settings" for `/`).
-  const all: ChatPage[] = isStaticProject(root)
-    ? staticPageRoutes(root)
-        .routes.filter((r) => r.path === at || files.includes(r.file))
-        .map((r) => ({ route: r.path, name: r.label }))
-    : discoverRoutes(root)
-        .routes.filter((r) => r.path === at || (r.page && files.includes(r.page.file)) || (reached.includes(r.path) && !(at && routeMatches(r.path, at))))
-        .map((r) => ({ route: r.path, name: labelFromPath(r.path) }));
-  return at && !all.some((r) => r.route === at) ? [{ route: at }, ...all] : all;
+  const isStatic = isStaticProject(root);
+  const routes = isStatic ? staticPageRoutes(root).routes.map((r) => ({ ...r, page: { file: r.file } })) : discoverRoutes(root).routes;
+  const told = files.every((f) => diffs.some((d) => d.file === f));
+  const asItWas = !!at && told && !reached.some((p) => routeMatches(p, at)) && onlyAddsPages(root, diffs, routes, at);
+  const all: ChatPage[] = routes
+    .filter(
+      (r) =>
+        (r.path === at && !asItWas) || (r.page && files.includes(r.page.file)) || (!isStatic && reached.includes(r.path) && !(at && routeMatches(r.path, at))),
+    )
+    .map((r) => ({ route: r.path, name: isStatic ? r.label : labelFromPath(r.path) }));
+  return at && !asItWas && !all.some((r) => r.route === at) ? [{ route: at }, ...all] : all;
 }
 
 /** Creates the request handler for `/api/edit`, its cancel, `/api/prototypes` and the thread. Returns true when it handled the request. */
@@ -1190,7 +1204,7 @@ export function createEditApi(opts: EditApiOptions) {
         thread.finish(
           threadId,
           last.type === "done" && needsApp ? { ...last, needsApp } : last,
-          last.type === "done" ? changedPages(opts.root, last.files, stepRoute, last.pages) : undefined,
+          last.type === "done" ? changedPages(opts.root, last.files, stepRoute, last.pages, last.diffs) : undefined,
         );
         // #1371: the designer is likely to send another edit: keep (or get) an agent warm for it.
         prepareEditAgent(opts);
