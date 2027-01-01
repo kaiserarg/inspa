@@ -4,6 +4,7 @@
  * (nothing picked, one page open, pages picked, the library, or drawing). What messages are about, while that is one page
  * or one part of the library, is a note over the message box, in a new chat or a long one.
  */
+import { ChatHint } from "../hints/HintCards.js";
 import { ORIGINAL_APP } from "@inspa/protocol";
 import { startsDesign } from "../designs/model.js";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -127,6 +128,7 @@ export function ChatPanel({ runs = NO_RUNS, snapshots }: { runs?: RunsHost; snap
   const said = useStore(runs.store, (s) => s.said);
   const [composer] = useState(() => createComposerStore());
   const where = useStore(composer, (s) => s.where);
+  const lastPrompt = useStore(composer, (s) => s.lastPrompt);
   useChatDraft(composer, chats, data);
   // A chat that made a prototype keeps changing it.
   const proto = usePrototypes((s) => prototypeOfChat(s.list, data.openId));
@@ -227,6 +229,7 @@ export function ChatPanel({ runs = NO_RUNS, snapshots }: { runs?: RunsHost; snap
         )}
       </div>
       <AboutNote composer={composer} />
+      <ChatHint messages={items.length + (lastPrompt ? 1 : 0)} />
       {(can(role, "prompt") || can(role, "comment")) && (
         <Composer
           store={composer}

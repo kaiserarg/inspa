@@ -9,7 +9,7 @@ const PROJECT_KEYS = ["inspa.editor.frameBoxes", "inspa.editor.spread", "inspa.e
 /** Per project too, with a design's or a project's name after them. */
 const PROJECT_PREFIXES = ["inspa.editor.camera:", "inspa.chat."];
 /** What is the person's, whatever the project. */
-const PERSON_KEYS = ["inspa.editor.welcomed", "inspa.editor.leftWidth", "inspa:show-comments"];
+const PERSON_KEYS = ["inspa.editor.welcomed", "inspa.editor.hints", "inspa.editor.leftWidth", "inspa:show-comments"];
 
 const ID_KEY = "inspa.editor.projectId";
 const OWNER_KEY = "inspa.editor.owner";

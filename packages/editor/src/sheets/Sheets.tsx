@@ -12,6 +12,7 @@ import { ImageSheet } from "../export/ImageSheet.js";
 import { PreviewUrlSheet, RouteSheet } from "../import/StartSheets.js";
 import { ShortcutsSheet } from "./ShortcutsSheet.js";
 import { HelpDialog } from "../help/HelpDialog.js";
+import { showHintsAgain } from "../hints/hints.js";
 import { ExtrasDialog } from "../extras/ExtrasDialog.js";
 import { AgentsDialog } from "../settings/AgentsDialog.js";
 import { SettingsDialog } from "../settings/SettingsDialog.js";
@@ -89,6 +90,10 @@ export function Sheets() {
         report={section === "report"}
         stack={[facts.framework, facts.styling].filter(Boolean).join(", ")}
         onShortcuts={() => view.getState().openSheet("shortcuts")}
+        onShowHints={() => {
+          showHintsAgain();
+          close();
+        }}
       />
     );
   if (shown === "shortcuts") return <ShortcutsSheet onClose={close} closing={closing} />;

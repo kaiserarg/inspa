@@ -1,0 +1,54 @@
+/* The first-run hints: a small card in the flow of what it is about, never over the page's own controls. */
+.ed-hint {
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 6px 6px 6px 12px;
+  border-radius: var(--r-4);
+  background: var(--float);
+  box-shadow: var(--sh-isl);
+  color: var(--ink);
+  font: var(--fw-regular) var(--fs-small) / 16px var(--sans);
+  white-space: normal;
+  animation: k-fade var(--dur-fade) linear;
+}
+.ed-hint > p { flex: 1 1 auto; margin: 0; padding: 3px 0; }
+.ed-hint > button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-2);
+  background: transparent;
+  color: var(--muted);
+  cursor: default;
+}
+.ed-hint > button:hover { background: var(--fill); color: var(--ink); }
+.ed-hint > button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.ed-hint > button > svg { width: 12px; height: 12px; }
+/* Beside the tools, in their own band, just left of Edit's end of the bar. */
+.ed-tools-line { position: relative; }
+.ed-tools-line > .ed-hint {
+  position: absolute;
+  right: calc(100% + 8px);
+  bottom: 0;
+  /* What is left of the tools between the side panels. */
+  width: clamp(140px, calc((100vw - var(--ed-side, 56px) - var(--ed-insp-cur, 0px)) / 2 - 130px), 200px);
+  min-height: 44px;
+  align-items: center;
+}
+/* Above the message box, which it moves nothing of but the messages. */
+.ed-hint--chat { flex: none; margin: 0 12px 8px; box-shadow: none; background: var(--fill); }
+@media (max-width: 1100px) {
+  .ed-tools-line > .ed-hint { right: auto; bottom: calc(100% + 8px); left: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ed-hint { animation: none; }
+}
