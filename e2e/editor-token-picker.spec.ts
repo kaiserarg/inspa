@@ -1,9 +1,10 @@
 // Playwright project `editor-token-picker` (derived from this file, see e2e/projects.mjs): the new editor's IN-14 token
 // picker (#312, master doc › E09 Inspector) on examples/ledgerly. Picking the token a field already uses ("the current
 // one checked", highlighted when the picker opens) only closes the picker: nothing is written to the source and no
-// agent run starts (#312 known bug: it used to spawn a run).
+// agent run starts (#312 known bug: it used to spawn a run). With a palette as long as Tailwind v4's, the swatches scroll
+// inside the picker, and the rows under them stay in reach.
 import type { ChildProcess } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { designDir, killTree, makeDemoCopy, removeDir, seedWorkspace, startInspa } from "./helpers";
@@ -22,6 +23,18 @@ let baseUrl = "";
 test.beforeAll(async () => {
   test.setTimeout(120_000);
   app = makeDemoCopy(".e2e-editor-token-picker-");
+  // A palette of Tailwind v4's size (22 hues, 11 steps), and one pill with a raw fill.
+  const tokens = join(app, "src/tokens.css");
+  const palette = Array.from(
+    { length: 242 },
+    (_, i) => `  --color-hue${Math.floor(i / 11)}-${(i % 11) + 1}: hsl(${Math.floor(i / 11) * 16} 70% ${95 - (i % 11) * 8}%);`,
+  );
+  writeFileSync(tokens, `${readFileSync(tokens, "utf8")}\n:root {\n${palette.join("\n")}\n}\n`);
+  const pill = join(app, "src/components/StatusPill.css");
+  const css = readFileSync(pill, "utf8");
+  const raw = css.replace("background: var(--color-danger-bg);", "background: #ff3366;");
+  expect(raw).not.toBe(css);
+  writeFileSync(pill, raw);
   seedWorkspace(app, WORKSPACE);
   const started = await startInspa(app);
   inspa = started.child;
@@ -113,4 +126,50 @@ test("IN-14: picking the current token closes the picker, writes nothing and sta
   // No message was sent.
   await expect(page.getByTestId("chat-entry")).toHaveCount(0);
   expect(readFileSync(css(), "utf8")).toBe(before);
+});
+
+test("IN-14: a long palette scrolls inside the picker, and the rows under it stay in reach", async ({ page }) => {
+  await open(page);
+  await select(page, "s1", ".invoice-table .pill--overdue", "StatusPill");
+  const fill = page.getByTestId("editor-field-fill");
+  await expect(fill).toBeVisible({ timeout: 15_000 });
+  await expect(fill).not.toHaveAttribute("data-state", "token");
+  await fill.locator("input").click({ modifiers: ["Alt"] });
+  const picker = page.getByTestId("editor-tokpick");
+  await expect(picker).toBeVisible();
+  expect(await picker.getByTestId("editor-tokpick-token").count()).toBeGreaterThan(242);
+
+  // Everything under the swatches is inside the picker, which is inside the window.
+  const inside = async () => {
+    const box = (await picker.boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(900);
+    for (const part of ["[data-testid=editor-tokpick-raw]", "[data-testid=editor-tokpick-propose]", ".ed-tokpick-foot"]) {
+      const b = (await picker.locator(part).boundingBox())!;
+      expect(b.y + b.height, part).toBeLessThanOrEqual(box.y + box.height);
+    }
+  };
+  await expect(inside).toPass({ timeout: 5_000 });
+
+  // ↓ to the last row and → to the last swatch: the grid scrolls it into view, with the focus ring on it and not cut off.
+  const rows = Math.ceil((await picker.getByTestId("editor-tokpick-token").count()) / 8);
+  for (let i = 0; i < rows; i++) await page.keyboard.press("ArrowDown");
+  for (let i = 0; i < 7; i++) await page.keyboard.press("ArrowRight");
+  const last = picker.getByTestId("editor-tokpick-token").last();
+  await expect(last).toHaveAttribute("data-highlighted", "");
+  await expect(async () => {
+    const [grid, ring, swatch] = await Promise.all(
+      [picker.locator(".ed-swatches"), picker.locator(".ed-swatch-ring"), last].map(async (l) => (await l.boundingBox())!),
+    );
+    expect(Math.abs(ring!.x - swatch!.x)).toBeLessThan(1);
+    expect(Math.abs(ring!.y - swatch!.y)).toBeLessThan(1);
+    // The ring is drawn 4 px outside the swatch.
+    expect(swatch!.y + swatch!.height + 4).toBeLessThanOrEqual(grid!.y + grid!.height);
+  }).toPass({ timeout: 5_000 });
+  await inside();
+  if (process.env.INSPA_POLISH_DIR) await page.screenshot({ path: join(process.env.INSPA_POLISH_DIR, "token-picker-long-palette.png") });
+
+  await picker.getByTestId("editor-tokpick-propose").click();
+  await expect(picker.getByTestId("editor-tokpick-make")).toBeVisible();
+  await page.keyboard.press("Escape");
 });
