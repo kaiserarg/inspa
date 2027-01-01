@@ -86,13 +86,6 @@ jobs:
         env:
           INSPA_AGENT: fake
       - run: npm run typecheck:built
-      # Affected-only unit tests (#674): vitest for the workspaces the PR touches (HEAD^1..HEAD), the ones whose tests
-      # import or read them (unitGraph in e2e/affected.mjs), and e2e/ and scripts/ (their tests scan the whole tree).
-      # A .github/ change, a root config, vitest.config.ts, the lockfile, scripts/, a test-setup file or a path in no
-      # workspace (docs/) runs the whole suite; a PR with no product file (.claude/, a root *.md) runs none.
-      # Any planning error runs it all. The plan is in the job summary. main runs the whole suite every 2 hours
-      # (main-e2e.yml's `unit` job).
-      - run: node e2e/affected.mjs --vitest
       # A red check ends its run (#1606): the head can't go green, and a new push cancels the run anyway, so the e2e
       # shards and perf would hold up to 7 runners for ~10 min for results nobody merges on. Cancelling the run stops
       # them. GitHub then reports the whole run, this job included, `cancelled` (seen on #1612), but the failed step stays
@@ -106,6 +99,65 @@ jobs:
           {
             echo "### check failed: shards stopped to free runners"
             echo "This head can't go green, so the e2e shards and perf of this run were cancelled to give their runners back (#1606). Fix check and push; the new run tests everything."
+          } >> "$GITHUB_STEP_SUMMARY"
+          gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/cancel" \
+            || echo "::warning::could not cancel run $GITHUB_RUN_ID (a fork's read-only token?); the shards run on"
+
+  # check's unit tests, on 2 runners (`--shard` splits the test files between them): together with the steps above they
+  # took 9 minutes of a landing. Everything else is as in `check`, whose Turborepo cache this only reads.
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    # `actions: write` only for the last step, which cancels this run when its tests fail on a PR (#1606). A job's
+    # permissions replace the workflow's, so contents: read is repeated. A same-repo PR's run uses the PR's own copy of
+    # this file, so the grant gives its code nothing it could not take; a fork's PR gets a read-only token whatever this
+    # says, and that step then only warns.
+    permissions:
+      contents: read
+      actions: write
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The merge commit and its first parent, the base it was built on, for the unit plan below.
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      # Tests make real commits and branches (sessions, options, hand-off) and need a git identity.
+      - run: git config --global user.name ci && git config --global user.email ci@localhost
+      - run: npm ci --no-audit --no-fund
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            node_modules/.cache
+            node_modules/.vite/vitest
+            examples/*/node_modules/.cache
+          key: check-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('packages/*/src/**', 'packages/*/test/**', 'apps/*/src/**', 'examples/*/src/**', 'e2e/**', 'scripts/**', '**/tsconfig*.json', 'eslint.config.js', 'turbo.json') }}
+          restore-keys: |
+            check-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+            check-${{ runner.os }}-
+      - run: npm run build
+      # Affected-only unit tests (#674): vitest for the workspaces the PR touches (HEAD^1..HEAD), the ones whose tests
+      # import or read them (unitGraph in e2e/affected.mjs), and e2e/ and scripts/ (their tests scan the whole tree).
+      # A .github/ change, a root config, vitest.config.ts, the lockfile, scripts/, a test-setup file or a path in no
+      # workspace (docs/) runs the whole suite; a PR with no product file (.claude/, a root *.md) runs none.
+      # Any planning error runs it all. The plan is in the job summary. main runs the whole suite every 2 hours
+      # (main-e2e.yml's `unit` job).
+      - run: node e2e/affected.mjs --vitest --shard=${{ matrix.shard }}/2
+      - name: stop the run (unit tests failed)
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "::notice title=Run stopped::unit tests failed: shards stopped to free runners (#1606)"
+          {
+            echo "### unit tests failed: shards stopped to free runners"
+            echo "This head can't go green, so the e2e shards and perf of this run were cancelled to give their runners back (#1606). Fix the tests and push; the new run tests everything."
           } >> "$GITHUB_STEP_SUMMARY"
           gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/cancel" \
             || echo "::warning::could not cancel run $GITHUB_RUN_ID (a fork's read-only token?); the shards run on"
@@ -211,7 +263,7 @@ jobs:
         shard: ${{ fromJSON(needs.plan.result == 'success' && needs.plan.outputs.shards != '0' && needs.plan.outputs.matrix || '[1,2,3,4,5,6]') }}
     env:
       INSPA_AGENT: fake
-      # perf.spec.ts runs in the `perf` job below, alone on its runner.
+      # perf.spec.ts runs in the `perf-part` jobs below, each alone on its runner.
       INSPA_E2E_SKIP_PERF: "1"
     steps:
       - uses: actions/checkout@v4
@@ -315,8 +367,8 @@ jobs:
           path: test-results/
           retention-days: 7
 
-  # Speed budgets (#4, docs/architecture.md "Budgets"): e2e/perf.spec.ts on the demo with the fake agent, alone on
-  # its runner so no other spec shares the CPU. It measures hover → outline (16 ms) and direct edit → visible
+  # Speed budgets (#4, docs/architecture.md "Budgets"): e2e/perf.spec.ts on the demo with the fake agent, in two parts,
+  # each alone on its runner so no other test shares the CPU. It measures hover → outline (16 ms) and direct edit → visible
   # (Inspector change → preview, 100 ms) among the others in e2e/perf-budgets.json, writes the table to the job
   # summary, and fails when an enforced metric's median p95 is over its budget by more than `tolerance` (20%).
   # A required check since #4: on main's first 29 runs whose build
@@ -335,13 +387,24 @@ jobs:
   # timeout-minutes (#1135): the slowest green perf job in 60 PR and 33 merge-group runs (1-10 Dec) took 7 min.
   # #1414 added `written`, `agentSign` and `editVisible` (#1429's perf job took 8.5 min) and enforces two more rows
   # (up to 3 rounds each instead of 1), so the limit is 16.
-  perf:
+  perf-part:
+    name: perf (${{ matrix.part }})
     needs: plan
     if: ${{ !cancelled() && (needs.plan.result != 'success' || needs.plan.outputs.perf == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 16
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: editor
+            grep: --grep-invert
+          - part: canvas-motion
+            grep: --grep
     env:
       INSPA_AGENT: fake
+      # The tests of the `canvas-motion` part, by title: `editor` runs every other one, so a new test is never left out.
+      PERF_SECOND: "canvas of 40 frames|T-MO-08"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -387,10 +450,23 @@ jobs:
         timeout-minutes: 8
         run: bash .github/scripts/playwright-install.sh chromium
       - if: steps.plan.outputs.run == 'true'
-        run: npx playwright test --project perf --reporter=list,./e2e/flaky-reporter.mjs
+        run: npx playwright test --project perf ${{ matrix.grep }} "$PERF_SECOND" --reporter=list,./e2e/flaky-reporter.mjs
       - uses: actions/upload-artifact@v4
         if: always() && steps.plan.outputs.run == 'true'
         with:
-          name: perf-results
+          name: perf-results-${{ matrix.part }}
           path: test-results/
           retention-days: 7
+
+  # The one name for speed: red when any part of `perf-part` is. A part that was only cancelled (a newer push, or a
+  # runner GitHub lost) skips this, so scripts/fleet-check.mjs still reads the run as lost and runs it once more.
+  perf:
+    needs: [plan, perf-part]
+    if: ${{ !cancelled() && needs.perf-part.result != 'cancelled' && (needs.plan.result != 'success' || needs.plan.outputs.perf == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: every part passed
+        env:
+          PARTS: ${{ needs.perf-part.result }}
+        run: test "$PARTS" = success
