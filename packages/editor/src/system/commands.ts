@@ -83,6 +83,20 @@ export interface KnownLibrary {
   plan: string[];
 }
 
+/** What a package name, install command or npm link found. */
+export interface FoundPackage {
+  name: string;
+  /** Its id, when it is one of the libraries Inspa knows. */
+  known?: string;
+  version: string;
+  description: string;
+  license: string;
+  needs: string[];
+  inUse: boolean;
+  blocked?: string;
+  plan: string[];
+}
+
 export interface LibraryApi {
   load: () => Promise<LibraryData>;
   /** All of them, or with `at` the piece written there and the others like it. */
@@ -90,6 +104,7 @@ export interface LibraryApi {
   /** The file a part is written in. */
   code: (id: string) => Promise<string>;
   libraries: () => Promise<{ libraries: KnownLibrary[]; newScreens: string | null }>;
+  findPackage: (input: string) => Promise<FoundPackage>;
 }
 
 export interface LibraryEdits {

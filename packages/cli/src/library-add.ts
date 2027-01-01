@@ -7,8 +7,9 @@
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { type DesignLibrary, libraryById, readLibrarySettings, resolveDraftImport, shadcnFolder, writeLibrarySettings } from "@inspa/core";
+import { type DesignLibrary, libraryById, parsePackageInput, readLibrarySettings, resolveDraftImport, shadcnFolder, writeLibrarySettings } from "@inspa/core";
 import { runInstall } from "./launcher/install.js";
+import { findPackage, hasComponents, missingPeers } from "./library-package.js";
 import { type DetectedPackageManager, detectPackageManager, ensurePackageManager, MANAGER_NAMES, spawnLines } from "./launcher/package-manager.js";
 
 /** What shadcn/ui's documentation installs before its parts are copied in, and what the `base-nova` style they come in is built on. */
@@ -210,10 +211,20 @@ function sheetsOf(root: string): string[] {
   return css ? [path.join(root, css)] : [];
 }
 
+/** A library by its package name, as a {@link DesignLibrary} that only installs. */
+async function named(root: string, input: string): Promise<DesignLibrary> {
+  const asked = parsePackageInput(input);
+  if (!asked) throw new LibraryAddError("Inspa can't add that library.");
+  const found = await findPackage(root, input).catch((e: Error) => {
+    throw new LibraryAddError(e.message);
+  });
+  if (found.blocked) throw new LibraryAddError(found.blocked);
+  return { id: found.name, name: found.name, packages: [asked.spec], marker: found.name, docs: "" };
+}
+
 /** Adds the library and makes it what new screens use. Throws {@link LibraryAddError} with nothing changed. */
 export async function addLibrary(root: string, id: string, runner: Runner = runTool): Promise<{ name: string }> {
-  const lib = libraryById(id);
-  if (!lib) throw new LibraryAddError("Inspa can't add that library.");
+  const lib = libraryById(id) ?? (await named(root, id));
   const pm = detectPackageManager(root);
   const manifest = path.join(root, "package.json");
   // Every file this may write, as it is now (null: not there), to put back when a step fails.
@@ -273,7 +284,14 @@ export async function addLibrary(root: string, id: string, runner: Runner = runT
       }
       ok(await runner({ pm, packages: [...lib.packages], cwd: root }));
     }
-    writeLibrarySettings(root, { ...readLibrarySettings(root), newScreens: lib.id });
+    const settings = readLibrarySettings(root);
+    const byName = !libraryById(lib.id);
+    if (byName) {
+      const peers = missingPeers(root, lib.id);
+      if (peers.length) ok(await runner({ pm, packages: peers, cwd: root }));
+      if (!hasComponents(root, lib.id)) throw new LibraryAddError(`${lib.name} isn't a React library: it has no components. Nothing was changed.`);
+    }
+    writeLibrarySettings(root, { ...settings, ...(byName ? { added: [...new Set([...(settings.added ?? []), lib.id])] } : {}), newScreens: lib.id });
     restartBundler(root);
     return { name: lib.name };
   } catch (e) {

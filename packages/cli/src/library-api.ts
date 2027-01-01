@@ -8,7 +8,8 @@
  *   POST /api/library/note { id, text }       → { ok }
  *   GET  /api/library/code?id=file#Name       → { code }: the file it is written in
  *   GET  /api/library/libraries               → { libraries, newScreens }: each with what adding it does here
- *   POST /api/library/add { id }              → { message }
+ *   GET  /api/library/package?q=…            → what a package name, install command or npm link finds, and its plan
+ *   POST /api/library/add { id }              → { message }: a well-known library's id, or a package name
  *   POST /api/library/add-parts { names }     → { message }: more of shadcn/ui's parts
  *   POST /api/library/new-screens { id|null } → { ok }
  *
@@ -37,6 +38,7 @@ import { stepRecorder } from "./edit-routes/record-step.js";
 import { parseRoute } from "./edit-routes/request.js";
 import { readJsonBody, sendJson } from "./http.js";
 import { addLibrary, addParts, addPlan, LibraryAddError } from "./library-add.js";
+import { findPackage, PackageLookupError } from "./library-package.js";
 import { createLibraryPreview } from "./library-preview.js";
 import { readTokens } from "./routes/tokens.js";
 import { failure } from "./scope-refusal.js";
@@ -44,6 +46,10 @@ import { failure } from "./scope-refusal.js";
 const PREFIX = "/api/library";
 
 class Refused extends Error {}
+
+/** A package added by name, for {@link addPlan}. */
+const byName = (name: string) => ({ id: name, name, packages: [name], marker: name, docs: "" });
+const websiteOfPackage = (name: string) => `https://www.npmjs.com/package/${name}`;
 
 export function createLibraryApi(opts: EditApiOptions) {
   const { root } = opts;
@@ -85,7 +91,8 @@ export function createLibraryApi(opts: EditApiOptions) {
       });
     }
     if (what === "new-screens") {
-      const lib = typeof b.id === "string" ? libraryById(b.id) : undefined;
+      const added = typeof b.id === "string" && settings.added?.includes(b.id) ? { id: b.id, name: b.id } : undefined;
+      const lib = typeof b.id === "string" ? (libraryById(b.id) ?? added) : undefined;
       if (b.id !== null && !lib) throw new Refused("Inspa doesn't know that library.");
       const { newScreens: _, ...rest } = settings;
       return step(res, route, () => {
@@ -96,9 +103,9 @@ export function createLibraryApi(opts: EditApiOptions) {
     if (what === "add") {
       const id = text("id");
       const status = libraryStatuses(root).find((l) => l.id === id);
-      if (!status) throw new Refused("Inspa can't add that library.");
-      if (status.blocked) throw new Refused(status.blocked);
-      if (status.inUse) throw new Refused(`${status.name} is already in this project.`);
+      if (status?.blocked) throw new Refused(status.blocked);
+      if (status?.inUse) throw new Refused(`${status.name} is already in this project.`);
+      if (settings.added?.includes(id)) throw new Refused(`${id} is already in this project.`);
       return step(res, route, async () => {
         const { name } = await addLibrary(root, id);
         return { kind: "manual", message: `Added ${name}`, files: ["package.json", LIBRARY_FILE] };
@@ -147,8 +154,16 @@ export function createLibraryApi(opts: EditApiOptions) {
       if (part.from) return sendJson(res, 200, { code: part.snippet!.jsx });
       return sendJson(res, 200, { code: readFileSync(resolveInsideRoot(root, part.file), "utf8") });
     }
+    if (what === "package") {
+      const found = await findPackage(root, new URL(req.url ?? "/", "http://x").searchParams.get("q") ?? "");
+      const lib = found.known ? libraryById(found.known) : undefined;
+      return sendJson(res, 200, { ...found, plan: found.inUse || found.blocked ? [] : addPlan(root, lib ?? byName(found.name)) });
+    }
     if (what === "libraries") {
-      const libraries = libraryStatuses(root).map((l) => ({ ...l, plan: l.inUse || l.blocked ? [] : addPlan(root, libraryById(l.id)!) }));
+      const libraries = [
+        ...libraryStatuses(root).map((l) => ({ ...l, plan: l.inUse || l.blocked ? [] : addPlan(root, libraryById(l.id)!) })),
+        ...(readLibrarySettings(root).added ?? []).map((name) => ({ id: name, name, packages: [name], docs: websiteOfPackage(name), inUse: true, plan: [] })),
+      ];
       return sendJson(res, 200, { libraries, newScreens: readLibrarySettings(root).newScreens ?? null });
     }
     sendJson(res, 404, { error: "not found" });
@@ -165,7 +180,8 @@ export function createLibraryApi(opts: EditApiOptions) {
     }
     work.catch((e: unknown) => {
       if (res.headersSent) return;
-      if (e instanceof Refused || e instanceof LibraryAddError || e instanceof ExtractComponentError) return sendJson(res, 422, { error: e.message });
+      if (e instanceof Refused || e instanceof PackageLookupError || e instanceof LibraryAddError || e instanceof ExtractComponentError)
+        return sendJson(res, 422, { error: e.message });
       sendJson(res, ...failure(e, { error: (e as Error).message }));
     });
     return true;

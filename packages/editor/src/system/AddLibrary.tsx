@@ -5,7 +5,7 @@
 import { useEffect, useState } from "react";
 import { PanelSearch } from "../panels/PanelParts.js";
 import { useCommands, useSession } from "../stores.js";
-import type { KnownLibrary } from "./commands.js";
+import type { FoundPackage, KnownLibrary } from "./commands.js";
 import { KNOWN } from "./libraries.js";
 import { LibraryLogo } from "./LibraryLogo.js";
 import { useLibrary, useLibraryApi } from "./libraryView.js";
@@ -23,6 +23,8 @@ export function AddLibrary() {
   const [picked, setPicked] = useState<string>("shadcn");
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<{ text: string; err?: boolean } | null>(null);
+  const [found, setFound] = useState<FoundPackage | null>(null);
+  const [looking, setLooking] = useState(false);
   const close = () => api.setState({ adding: false });
   const read = () => library!.libraries().then(setKnown, (e: unknown) => setSaid({ text: e instanceof Error ? e.message : String(e), err: true }));
   useEffect(() => void read(), []);
@@ -33,6 +35,8 @@ export function AddLibrary() {
   const list = (known?.libraries ?? []).filter((l) => !q || l.name.toLowerCase().includes(q) || l.packages.some((p) => p.includes(q)));
   const lib = known?.libraries.find((l) => l.id === picked);
   const current = (known?.newScreens ?? OWN) === picked;
+  /** The package that was looked up, while it is the one picked. */
+  const other = found && picked === found.name && !lib ? found : null;
   const work = (what: Promise<unknown>, done: string) => {
     setBusy(true);
     setSaid(null);
@@ -44,13 +48,31 @@ export function AddLibrary() {
       .then(read)
       .finally(() => setBusy(false));
   };
+  const find = () => {
+    if (busy || looking || !q) return;
+    setLooking(true);
+    setSaid(null);
+    setFound(null);
+    library!
+      .findPackage(query.trim())
+      .then(
+        (f) => {
+          setFound(f);
+          setPicked(f.known ?? f.name);
+        },
+        (e: unknown) => setSaid({ text: e instanceof Error ? e.message : String(e), err: true }),
+      )
+      .finally(() => setLooking(false));
+  };
   const pick = (id: string) => {
     if (busy) return;
     setPicked(id);
     setSaid(null);
   };
-  const name = lib?.name ?? own;
-  const lines = lib ? (lib.inUse ? ["Already in this project"] : lib.blocked ? [] : lib.plan) : [inUse];
+  const name = lib?.name ?? other?.name ?? own;
+  const blocked = lib?.blocked ?? other?.blocked;
+  const add = lib ?? other;
+  const lines = add ? (add.inUse ? ["Already in this project"] : blocked ? [] : add.plan) : [inUse];
   return (
     <PickDialog
       title="Add a library"
@@ -60,7 +82,14 @@ export function AddLibrary() {
       testId="library-add-dialog"
       list={
         <>
-          <PanelSearch value={query} onChange={setQuery} label="Search libraries" testid="library-add-search" />
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              find();
+            }}
+          >
+            <PanelSearch value={query} onChange={setQuery} label="Search, or paste a package name" testid="library-add-search" />
+          </form>
           <div className="ed-add-rows">
             {!q && (
               <button type="button" aria-pressed={picked === OWN} onClick={() => pick(OWN)}>
@@ -78,23 +107,36 @@ export function AddLibrary() {
                 {l.inUse && <em>In use</em>}
               </button>
             ))}
-            {known && q && !list.length && <p>No library matches "{query.trim()}".</p>}
+            {q && (
+              <button type="button" onClick={find} disabled={looking} data-testid="library-add-find">
+                <LibraryLogo id="package" size={22} />
+                <b>{looking ? "Looking…" : "Find this package"}</b>
+                <small>{query.trim()}</small>
+              </button>
+            )}
           </div>
         </>
       }
     >
       <h3>{name}</h3>
-      <p>{lib ? KNOWN[lib.id]?.line : "The components your pages use now"}</p>
+      <p>{other ? other.description : lib ? (KNOWN[lib.id]?.line ?? "Added by its package name") : "The components your pages use now"}</p>
+      {other && (
+        <p data-testid="library-add-facts">
+          {[other.version && `Version ${other.version}`, other.license && `${other.license} license`, other.needs.length && `Needs ${other.needs.join(", ")}`]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+      )}
       {known && (
         <>
-          {lib?.blocked && (
+          {blocked && (
             <p className="ed-add-no" role="status">
-              {lib.blocked}
+              {blocked}
             </p>
           )}
           {!!lines.length && (
             <>
-              <h4>{lib && !lib.inUse ? "What this does" : "In this project"}</h4>
+              <h4>{add && !add.inUse ? "What this does" : "In this project"}</h4>
               <ul>
                 {lines.map((l) => (
                   <li key={l}>{l}</li>
@@ -102,12 +144,12 @@ export function AddLibrary() {
               </ul>
             </>
           )}
-          {!lib?.blocked && (
+          {!blocked && (
             <>
               <h4>Used for</h4>
               <div className="ed-add-for">
                 <b>New pages and prototypes</b>
-                <span>{current ? `Claude builds them with ${lib ? name : "your own components"}. ` : ""}Your existing pages don't change.</span>
+                <span>{current ? `Claude builds them with ${add ? name : "your own components"}. ` : ""}Your existing pages don't change.</span>
               </div>
             </>
           )}
@@ -127,17 +169,17 @@ export function AddLibrary() {
         <button type="button" className="ed-lib-btn" onClick={close} disabled={busy}>
           {said && !said.err ? "Done" : "Cancel"}
         </button>
-        {known && lib && !lib.inUse && !lib.blocked && (
+        {known && add && !add.inUse && !blocked && (
           <button
             type="button"
             className="ed-lib-btn ed-lib-btn--ink"
             disabled={busy}
-            onClick={() => work(libraryEdits!.add(lib.id), `${lib.name} is in your project. You can undo this in History.`)}
+            onClick={() => work(libraryEdits!.add(lib?.id ?? name), `${name} is in your project. You can undo this in History.`)}
           >
-            Add {lib.name}
+            Add {name}
           </button>
         )}
-        {known && (!lib || lib.inUse) && !current && (
+        {known && !other && (!lib || lib.inUse) && !current && (
           <button
             type="button"
             className="ed-lib-btn ed-lib-btn--ink"

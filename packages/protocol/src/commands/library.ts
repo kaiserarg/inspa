@@ -74,6 +74,26 @@ export const librariesCommand = defineCommand({
   }),
 });
 
+export const libraryPackageCommand = defineCommand({
+  name: "components.library-package",
+  group: "components",
+  method: "GET",
+  path: "/api/library/package",
+  summary: "What a package name, install command or npm link finds in the registry, and whether it can be added here.",
+  request: z.object({ q: Id }),
+  response: z.object({
+    name: z.string(),
+    known: z.string().optional(),
+    version: z.string(),
+    description: z.string(),
+    license: z.string(),
+    needs: z.array(z.string()),
+    inUse: z.boolean(),
+    blocked: z.string().optional(),
+    plan: z.array(z.string()),
+  }),
+});
+
 export const makeRepeatCommand = defineCommand({
   name: "components.library-make",
   group: "components",
@@ -109,7 +129,7 @@ export const addLibraryCommand = defineCommand({
   group: "components",
   method: "POST",
   path: "/api/library/add",
-  summary: "Install a well-known library and use it for new screens.",
+  summary: "Install a library, a well-known one by its id or any React library by its package name, and use it for new screens.",
   request: z.object({ id: Id, route }),
   response: Written,
 });
@@ -140,6 +160,7 @@ export const libraryCommands = [
   libraryRepeatsCommand,
   libraryCodeCommand,
   librariesCommand,
+  libraryPackageCommand,
   makeRepeatCommand,
   notComponentCommand,
   libraryNoteCommand,
