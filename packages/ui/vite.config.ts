@@ -3,7 +3,7 @@ import { build, defineConfig, type Plugin } from "vite";
 import { protocolAlias } from "./protocolAlias.js";
 
 /**
- * The launcher page (#1465) and the draft host page (DR-7): `launcher.html` and `draft-host.html` are built into the
+ * The launcher page (#1465), the draft host page (DR-7) and the reviewer page: `launcher.html`, `draft-host.html` and `reviewer.html` are built into the
  * same dist/ right after the editor, each as a build of its own. A second `input` in one build would move React and the kit into a chunk both pages share, and
  * the editor's bundle (its entry, its size) must not change because the launcher exists.
  */
@@ -20,7 +20,7 @@ function launcherPage(): Plugin {
     },
     async closeBundle() {
       // `draft-host.html` (E16 › DR-7) is the page a draft's sandboxed iframe loads once.
-      for (const page of ["launcher", "draft-host"])
+      for (const page of ["launcher", "draft-host", "reviewer"])
         await build({
           root,
           configFile: false,
