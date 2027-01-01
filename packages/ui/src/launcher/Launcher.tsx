@@ -26,6 +26,7 @@ import { Home, HomeEnd, Toasts } from "./Home.js";
 import { NewProject } from "./NewProject.js";
 import { openProject, type OpenProgress, type StepReport } from "./open-project.js";
 import { OpenRepo } from "./open-repo/index.js";
+import { OpenPull, pullOf, type PullLink } from "./screens/open-pull/index.js";
 import { Opening, type OpenFailure } from "./Opening.js";
 import { OpenPage } from "./OpenPage.js";
 import { ProjectContext } from "./ProjectContext.js";
@@ -51,7 +52,18 @@ interface Shown {
 }
 
 /** A dialog or page over Home. Opening a project replaces it. */
-type Over = "clone" | "new" | "folder" | "settings" | "help" | "agents" | "sign-in" | { page: HomeProject } | { context: HomeProject } | null;
+type Over =
+  | "clone"
+  | "new"
+  | "folder"
+  | "settings"
+  | "help"
+  | "agents"
+  | "sign-in"
+  | { page: HomeProject }
+  | { context: HomeProject }
+  | { pull: PullLink }
+  | null;
 
 export interface LauncherProps {
   /** Default: every step in steps/. */
@@ -274,16 +286,19 @@ export function Launcher({ steps = foundSteps, api: givenApi, navigate, pickFold
     dispatch({ do: "open", tab: { id: to.tab, root: from.root, url, project: from.project, slug: to.slug, name: to.name || null } });
   };
 
-  // An address with ?open=<folder> opens that project. Only once: coming back to Home shows Home.
+  // An address with ?open=<folder> opens that project, and one with ?pull=1 asks about that pull request. Only once: coming back to Home shows Home.
   const arrived = useRef(false);
   useEffect(() => {
     if (arrived.current) return;
     arrived.current = true;
     void load();
     const folder = new URLSearchParams(window.location.search).get("open")?.trim();
-    if (!folder) return;
+    const pull = pullOf(window.location.search);
+    if (!folder && !pull) return;
     window.history.replaceState(null, "", window.location.pathname);
-    start(folder);
+    // A link can come from anywhere, so a pull request is only asked about here.
+    if (pull) setOver({ pull });
+    else if (folder) start(folder);
   }, [load, start]);
 
   // Tabs kept over a reload of the window: a project that stopped meanwhile has nothing to show.
@@ -517,6 +532,8 @@ export function Launcher({ steps = foundSteps, api: givenApi, navigate, pickFold
           </Dialog>
         ) : over === "agents" ? (
           <AgentsDialog api={setup} project={current?.name ?? null} onClose={home} />
+        ) : over && "pull" in over ? (
+          <OpenPull link={over.pull} onOpen={start} onClose={home} />
         ) : over && "context" in over ? (
           <ProjectContext project={over.context} onClose={home} />
         ) : over ? (
