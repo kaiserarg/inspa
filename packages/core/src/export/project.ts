@@ -302,7 +302,7 @@ export async function exportFolder(root: string, into: string): Promise<string> 
   return dest;
 }
 
-/** `write` fills a folder; `use` gets it as a zip with one folder called `name` in it. Both are gone afterwards. */
+/** `write` fills a folder; `use` gets it as a zip with one folder called `name` in it, or none when that is empty. Both are gone afterwards. */
 export async function zipOf<T>(name: string, write: (dir: string) => Promise<unknown>, use: (file: string) => Promise<T>): Promise<T> {
   return inTemp(async (dir) => {
     const inside = path.join(dir, "inside");
