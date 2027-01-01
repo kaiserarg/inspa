@@ -21,7 +21,7 @@ export const EVENTS_PATH = "/__inspa_static/events";
 /** How a partial (an `.html` file with no `<html>`) is sent. */
 export const PARTIAL_TYPE = "text/plain; charset=utf-8";
 
-const TYPES: Record<string, string> = {
+export const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
   ".htm": "text/html; charset=utf-8",
   ".css": "text/css; charset=utf-8",
