@@ -1,6 +1,6 @@
 // Playwright project `first-hints` (derived from this file, see e2e/projects.mjs): the two hints a new person gets, over
 // two starts of examples/ledgerly. The first goes with the first change by hand, the second is closed by keyboard, and
-// neither comes back until Help is asked for them.
+// neither comes back until Help is asked for them. Both wait while the note about the open page is above the chat box.
 import type { ChildProcess } from "node:child_process";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -124,5 +124,55 @@ test("each hint goes when its thing is done or it is closed, stays gone on the n
   await edit.getByRole("button", { name: "Close this hint" }).focus();
   await page.keyboard.press("Escape");
   await expect(edit).toHaveCount(0);
+  await expect(chat).toBeVisible();
+});
+
+test("the note about the open page goes first: the hints wait until it is closed or the page is left", async ({ page }) => {
+  test.setTimeout(180_000);
+  // A new person again.
+  if (inspa) await killTree(inspa);
+  await removeDir(config);
+  config = mkdtempSync(join(tmpdir(), "inspa-e2e-hints-"));
+  await start(page);
+  const edit = page.getByTestId("editor-hint-edit");
+  const chat = page.getByTestId("editor-hint-chat");
+  const note = page.getByTestId("chat-about");
+  const box = page.getByTestId("composer").locator("textarea");
+  const expand = () => page.locator('[data-frame="s1"]').getByTestId("editor-frame-expand").click();
+  const leave = () => page.getByTestId("open-page-back").click();
+  const closeNote = async () => {
+    const was = await box.boundingBox();
+    await page.getByTestId("chat-about-close").focus();
+    await page.keyboard.press("Enter");
+    await expect(note).toHaveCount(0);
+    await expect(box).toBeFocused();
+    // The message box stays where it was.
+    expect((await box.boundingBox())!.y).toBe(was!.y);
+  };
+
+  await expect(edit).toBeVisible();
+  await expand();
+  await expect(note).toBeVisible();
+  await expect(edit).toHaveCount(0);
+  await expect(chat).toHaveCount(0);
+  await leave();
+  await expect(edit).toBeVisible();
+  await expand();
+  await expect(edit).toHaveCount(0);
+  await closeNote();
+  await expect(edit).toBeVisible();
+
+  // The message box's hint, in the note's place.
+  await edit.getByRole("button", { name: "Close this hint" }).click();
+  await expect(chat).toBeVisible();
+  await leave();
+  await expand();
+  await expect(note).toBeVisible();
+  await expect(chat).toHaveCount(0);
+  await leave();
+  await expect(chat).toBeVisible();
+  await expand();
+  await expect(chat).toHaveCount(0);
+  await closeNote();
   await expect(chat).toBeVisible();
 });

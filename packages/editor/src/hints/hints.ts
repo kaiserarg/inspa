@@ -1,7 +1,8 @@
 /**
  * The two first-run hints, one at a time: how to change words by hand (beside Edit) until the first change by hand, then
  * where to ask (above the message box) until the first message. Each goes when that is done or when it is closed, and
- * stays gone across starts (keptView carries the key); Help's "Show the hints again" brings both back.
+ * stays gone across starts (keptView carries the key); Help's "Show the hints again" brings both back. Both wait while
+ * the note about the open page is above the message box, so only one box asks to be read there.
  */
 import { useSyncExternalStore } from "react";
 import { can } from "../people/roles.js";
@@ -55,6 +56,15 @@ export function hintDone(hint: Hint): void {
 
 export const showHintsAgain = (): void => keep([]);
 
+let noted = false;
+const noteUp = (): boolean => noted;
+
+/** The note about the open page is up, or gone: the hints wait for it. */
+export function setPageNote(up: boolean): void {
+  noted = up;
+  for (const on of listeners) on();
+}
+
 /** The one to show now, given what this person can do here. */
 export const currentHint = (done: readonly Hint[], able: Record<Hint, boolean>): Hint | null => ALL.find((h) => able[h] && !done.includes(h)) ?? null;
 
@@ -62,5 +72,6 @@ export function useHint(): Hint | null {
   const role = useRole();
   const { editText } = useOverlayCommands();
   const done = useSyncExternalStore(subscribe, () => doneNow().join());
-  return currentHint(done.split(",") as Hint[], { edit: can(role, "edit") && !!editText, chat: can(role, "prompt") });
+  const waiting = useSyncExternalStore(subscribe, noteUp);
+  return waiting ? null : currentHint(done.split(",") as Hint[], { edit: can(role, "edit") && !!editText, chat: can(role, "prompt") });
 }

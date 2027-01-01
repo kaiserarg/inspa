@@ -5,9 +5,10 @@
  * or one part of the library, is a note over the message box, in a new chat or a long one.
  */
 import { ChatHint } from "../hints/HintCards.js";
+import { setPageNote } from "../hints/hints.js";
 import { ORIGINAL_APP } from "@inspa/protocol";
 import { startsDesign } from "../designs/model.js";
-import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import { flushSync } from "react-dom";
 import { ThumbsContext } from "../inspector/thumbs.js";
 import { useStore } from "zustand";
@@ -347,7 +348,19 @@ function AboutNote({ composer }: { composer: ComposerStore }) {
   // A prototype is made beside the page, and with the page's chip taken off a message is about the whole app.
   const prototype = useStore(composer, (c) => c.where === "prototype");
   const wholeApp = useStore(composer, (c) => c.targetCleared) && !library;
-  if (!name || closed === key || wholeApp) return null;
+  const up = !!name && closed !== key && !wholeApp;
+  // Before paint, so a hint never shows for a moment beside the note.
+  useLayoutEffect(() => {
+    if (!up) return;
+    setPageNote(true);
+    return () => setPageNote(false);
+  }, [up]);
+  if (!up) return null;
+  // Closing by keyboard leaves the keyboard on the message box, which the note was about.
+  const close = (e: MouseEvent) => {
+    setClosed(key);
+    if (e.detail === 0) document.querySelector<HTMLElement>('[data-testid="composer"] textarea')?.focus();
+  };
   return (
     <div className="ed-chat-about" role="status" data-testid="chat-about">
       <span>
@@ -365,7 +378,7 @@ function AboutNote({ composer }: { composer: ComposerStore }) {
           </>
         )}
       </span>
-      <button type="button" className="v-ib" aria-label="Close this note" data-testid="chat-about-close" onClick={() => setClosed(key)}>
+      <button type="button" className="v-ib" aria-label="Close this note" data-testid="chat-about-close" onClick={close}>
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
           <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" />
         </svg>
