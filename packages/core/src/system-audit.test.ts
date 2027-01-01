@@ -102,6 +102,73 @@ describe("auditSystem", () => {
   });
 });
 
+describe("auditSystem counts Tailwind classes", () => {
+  const n = (a: ReturnType<typeof auditSystem>, name: string) => a.uses[name]?.n;
+  const V4 = `@import "tailwindcss";
+@theme {
+  --text-title: 32px;
+  --text-title--line-height: 1.1;
+  --text-unused: 11px;
+  --color-accent: #2b59ff;
+  --color-link: var(--color-accent);
+  --spacing: 0.25rem;
+  --spacing-gutter: 1.5rem;
+  --leading-poster: 0.9;
+}
+.card {
+  @apply bg-accent
+    p-gutter;
+}
+`;
+
+  it("v4: a token used through its class, in markup and in @apply", () => {
+    const root = project({
+      "src/app.css": V4,
+      "src/App.tsx": [
+        `export const App = () => (`,
+        `  <main className="p-4 hover:bg-accent/50">`,
+        `    <h1 className="text-title leading-poster">Hi</h1>`,
+        `    <a className="text-link" style={{ color: "var(--color-link)" }}>Go</a>`,
+        `    <i className="w-1/2 text-title-extra" />`,
+        `  </main>`,
+        `);`,
+      ].join("\n"),
+    });
+    const names = ["--text-title", "--text-unused", "--color-accent", "--color-link", "--spacing", "--spacing-gutter", "--leading-poster"];
+    const a = auditSystem(root, [...names, "--spacing-1", "--spacing-4", "--text-sm"]);
+    expect(a.uses["--text-title"]).toEqual({ n: 1, files: ["src/App.tsx"] });
+    expect(n(a, "--text-unused")).toBe(0);
+    // The alias's line, the @apply and the class with a variant and an opacity.
+    expect(a.uses["--color-accent"]).toEqual({ n: 3, files: ["src/App.tsx", "src/app.css"] });
+    // Its class and its var() are on one line: one use.
+    expect(n(a, "--color-link")).toBe(1);
+    expect(n(a, "--spacing-gutter")).toBe(1);
+    expect(n(a, "--leading-poster")).toBe(1);
+    // Tailwind's own steps are in the picker too. `w-1/2` is half the width, not step 1.
+    expect(n(a, "--spacing-4")).toBe(1);
+    expect(n(a, "--spacing")).toBe(1);
+    expect(n(a, "--spacing-1")).toBe(0);
+    expect(n(a, "--text-sm")).toBe(0);
+  });
+
+  it("v3: the steps and colours of the config", () => {
+    const root = project({
+      "tailwind.config.js": `module.exports = { theme: { extend: { colors: { brand: "#2b59ff" } } } };`,
+      "src/App.jsx": `export const App = () => <p className="text-sm bg-brand gap-1.5">Hi</p>;`,
+    });
+    const a = auditSystem(root, ["--text-sm", "--color-brand", "--spacing-1_5", "--spacing-1"]);
+    expect([n(a, "--text-sm"), n(a, "--color-brand"), n(a, "--spacing-1_5"), n(a, "--spacing-1")]).toEqual([1, 1, 1, 0]);
+  });
+
+  it("without Tailwind, a class with a token's name is not a use", () => {
+    const root = project({
+      "tokens.css": `:root { --color-accent: #2b59ff; }`,
+      "src/App.jsx": `export const App = () => <p className="bg-accent">Hi</p>;`,
+    });
+    expect(n(auditSystem(root, ["--color-accent"]), "--color-accent")).toBe(0);
+  });
+});
+
 describe("system fixes", () => {
   it("snaps a value on its line, never inside var()", () => {
     expect(snapLine("  padding: 13px 13px;", "13px", "--space-3")).toBe("  padding: var(--space-3) var(--space-3);");
@@ -160,7 +227,16 @@ describe("system fixes", () => {
 
   it("makes a token from a repeated value and uses it", async () => {
     const root = project({ "tokens.css": TOKENS, "a.css": `.x { padding: 20px; }\n.y { margin: 20px; }\n` });
-    const fix = parseSystemFix({ kind: "make-token", name: "--space-5", value: "20px", tokenKind: "spacing", items: [{ file: "a.css", line: 1, value: "20px" }, { file: "a.css", line: 2, value: "20px" }] });
+    const fix = parseSystemFix({
+      kind: "make-token",
+      name: "--space-5",
+      value: "20px",
+      tokenKind: "spacing",
+      items: [
+        { file: "a.css", line: 1, value: "20px" },
+        { file: "a.css", line: 2, value: "20px" },
+      ],
+    });
     const plan = planSystemFix(root, fix);
     expect(plan.changes[plan.changes.length - 1]).toEqual({ file: "tokens.css", line: 0, before: "", after: "--space-5: 20px;" });
     await applySystemFix(root, fix);

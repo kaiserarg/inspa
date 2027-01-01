@@ -129,28 +129,36 @@ const IMPORT_RE =
 const JSON_IMPORT_RE =
   /import\s+(?:([A-Za-z_$][\w$]*)|\*\s+as\s+([A-Za-z_$][\w$]*))\s+from\s+["']([^"']+\.json)["']|(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*require\(\s*["']([^"']+\.json)["']\s*\)/g;
 
+/** The class-like words of a file and their lines; in a stylesheet, only those of `@apply`. `text` has no CSS comments. */
+function classWords(text: string, style: boolean, starts: number[]): RawFile["words"] {
+  const words: RawFile["words"] = [];
+  if (style) {
+    for (const m of text.matchAll(/@apply\s+([^;]+);?/g)) {
+      const line = lineAt(starts, m.index!);
+      for (const w of m[1]!.matchAll(WORD_RE)) if (w[0].includes("-")) words.push({ word: w[0], line });
+    }
+    return words;
+  }
+  for (const m of text.matchAll(WORD_RE)) {
+    const w = m[0];
+    if (w.includes("-") && /[a-z]/.test(w) && !w.startsWith("--") && w.length <= 120) words.push({ word: w, line: lineAt(starts, m.index!) });
+  }
+  return words;
+}
+
+const withoutCssComments = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " "));
+
 function extract(root: string, rel: string, text: string, kind: RawFile["kind"]): RawFile {
   const starts = lineStarts(text);
   const raw: RawFile = { rel, kind, vars: [], words: [], jsonReads: [], imports: [] };
-  const noComments = kind === "style" ? text.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " ")) : text;
+  const noComments = kind === "style" ? withoutCssComments(text) : text;
   for (const m of noComments.matchAll(VAR_RE)) raw.vars.push({ name: m[1]!, line: lineAt(starts, m.index!) });
   if (kind === "json") return raw;
   for (const m of noComments.matchAll(IMPORT_RE)) {
     const r = resolveImport(root, rel, m[1]!);
     if (r && !raw.imports.includes(r)) raw.imports.push(r);
   }
-  if (kind === "style") {
-    // Only `@apply` lines hold utility classes in a stylesheet.
-    for (const m of noComments.matchAll(/@apply\s+([^;]+);?/g)) {
-      const line = lineAt(starts, m.index!);
-      for (const w of m[1]!.matchAll(WORD_RE)) if (w[0].includes("-")) raw.words.push({ word: w[0], line });
-    }
-    return raw;
-  }
-  for (const m of text.matchAll(WORD_RE)) {
-    const w = m[0];
-    if (w.includes("-") && /[a-z]/.test(w) && !w.startsWith("--") && w.length <= 120) raw.words.push({ word: w, line: lineAt(starts, m.index!) });
-  }
+  raw.words = classWords(noComments, kind === "style", starts);
   if (kind === "script") {
     for (const m of text.matchAll(JSON_IMPORT_RE)) {
       const binding = m[1] ?? m[2] ?? m[4];
@@ -296,6 +304,8 @@ const NAMESPACE_PREFIXES: Array<[string, string[]]> = [
   ["font-weight", ["font"]],
   ["font", ["font"]],
   ["shadow", ["shadow"]],
+  ["leading", ["leading"]],
+  ["tracking", ["tracking"]],
 ];
 
 /** The class → token table for the project's Tailwind theme tokens. */
@@ -309,7 +319,7 @@ function utilityTable(themeTokens: readonly string[]): { exact: Map<string, stri
     }
     for (const [ns, prefixes] of NAMESPACE_PREFIXES) {
       if (!t.startsWith(`--${ns}-`)) continue;
-      const key = t.slice(ns.length + 3);
+      const key = t.slice(ns.length + 3).replace(/^(\d+)_(\d+)$/, "$1.$2"); // the step `--spacing-0_5` is `p-0.5`
       if (!key || key.includes("--")) break; // `--text-lg--line-height` is not a utility of its own
       for (const p of prefixes) if (!exact.has(`${p}-${key}`)) exact.set(`${p}-${key}`, t);
       break;
@@ -327,6 +337,9 @@ function tokensOfWord(word: string, table: ReturnType<typeof utilityTable>, know
   for (const m of word.matchAll(/-[[(](?:var\()?(--[A-Za-z0-9_-]+)/g)) if (known.has(m[1]!)) out.push(m[1]!);
   let base = word.replace(/^(?:[A-Za-z0-9_@*&=.-]+(?:-\[[^\]]*\])?:)+/, "");
   base = base.replace(/^!|!$/g, "").replace(/^-/, "");
+  // `w-1/2` is a fraction, not step 1 with an opacity.
+  const fraction = /^(.+)-\d+\/\d+$/.exec(base);
+  if (fraction && SPACING_SET.has(fraction[1]!)) return out;
   base = base.replace(/\/(?:\d+|\[[^\]]*\])$/, "");
   const hit = table.exact.get(base);
   if (hit) out.push(hit);
@@ -335,6 +348,33 @@ function tokensOfWord(word: string, table: ReturnType<typeof utilityTable>, know
     if (m && SPACING_SET.has(m[1]!)) out.push("--spacing");
   }
   return out;
+}
+
+/**
+ * Reads the tokens a file uses through Tailwind classes, by line: the project's `@theme` tokens (`declared`) and the steps
+ * of Tailwind's own scale (`scale`, `tailwindTokens`), which the token picker lists too. Each has its own table, so that
+ * `p-4` is a use of both the project's `--spacing` and the step `--spacing-4`.
+ */
+export function classTokenReader(declared: readonly string[], scale: readonly string[]): (text: string, file: string) => Map<number, Set<string>> {
+  const own = new Set(declared);
+  const tables = [utilityTable(declared), utilityTable(scale.filter((t) => !own.has(t)))];
+  const read = new Map<string, string[]>(); // the same classes come back in every file
+  const none = new Set<string>(); // names written out (`bg-[--x]`) are the caller's to count
+  return (text, file) => {
+    const out = new Map<number, Set<string>>();
+    const kind = kindOf(file);
+    if (!kind || kind === "json") return out;
+    const style = kind === "style";
+    for (const { word, line } of classWords(style ? withoutCssComments(text) : text, style, lineStarts(text))) {
+      let tokens = read.get(word);
+      if (!tokens) read.set(word, (tokens = tables.flatMap((table) => tokensOfWord(word, table, none))));
+      if (!tokens.length) continue;
+      const at = out.get(line) ?? new Set();
+      out.set(line, at);
+      for (const token of tokens) at.add(token);
+    }
+    return out;
+  };
 }
 
 // ---- Components and routes ---------------------------------------------------------------------------------------
