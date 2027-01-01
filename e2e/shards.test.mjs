@@ -109,7 +109,7 @@ describe("staleness", () => {
     expect(stalenessNote(few)).toContain("e2e/s0.spec.ts");
     const many = [...few, "e2e/new.spec.ts"];
     expect(stalenessNote(many)).toMatch(/^::warning::5 planned spec\(s\) have no duration/);
-    expect(stalenessNote(many)).toContain("--spec-durations");
+    expect(stalenessNote(many)).toContain("from a green full-suite run");
   });
 
   it("keeps the note off stdout, so ci.yml's spec list stays file filters only", () => {
