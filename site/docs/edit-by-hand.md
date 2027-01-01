@@ -63,6 +63,10 @@ Where they differ, a field says **Mixed**. Choose or type a value to give it to 
 
 The pasted copy is picked next, so copy a badge and press [[⌘V]] three times for a row of four. A copy taken out of a list keeps the words it showed.
 
+## One screen size, or all
+
+A change goes to every screen size unless you say otherwise. [Screen sizes and themes](sizes-and-themes.html) shows how to change only phones, or only dark.
+
 ## One of them, or all of them
 
 When what you picked is part of a component that shows in several places, a switch at the top of the right panel says what a change is for:
