@@ -81,8 +81,13 @@ test("a new comment shows on Share, opens from the message and stays seen", asyn
   await page.keyboard.press("Escape");
 
   // Another start, on another port: what was seen is still seen.
-  const saved = () => page.evaluate(async () => JSON.stringify(await (await fetch("/api/view-state")).json()));
-  await expect.poll(saved).toContain("c2");
+  // Only the kept value counts: the rest of the answer is random ids, which can hold "c2" by chance.
+  const saved = () =>
+    page.evaluate(async () => {
+      const kept = (await (await fetch("/api/view-state")).json()) as { project: { values: Record<string, string> } | null };
+      return kept.project?.values["inspa.share.seen"] ?? "";
+    });
+  await expect.poll(saved).toContain('"c2"');
   await killTree(inspa!);
   const again = await startInspa(app, env());
   inspa = again.child;
