@@ -47,7 +47,7 @@ export const TOPICS: ReadonlyArray<{ title: string; topics: readonly Topic[] }> 
       },
       {
         q: "I can't create a pull request",
-        a: "Check that GitHub is connected under Settings, then LLM connectors and GitHub. The project has to be on GitHub too. If it isn't, open Export and choose Put this project on GitHub.",
+        a: "Check that GitHub is connected under Settings, then LLM connectors and GitHub. The project has to be on GitHub too. If it isn't, open Export and choose GitHub repository.",
       },
     ],
   },
