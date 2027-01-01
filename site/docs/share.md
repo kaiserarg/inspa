@@ -12,6 +12,8 @@ The first time, press **Sign in to Inspa Cloud**, allow it on the page that open
 
 ## Make a link
 
+![The Share menu: who can open the link, which pages are in it, comments allowed, and the button Create link](app-share)
+
 1. Under **Who can open it**, choose **Anyone with the link** or **With a password** (6 characters or more).
 2. With more than one page, keep all of them or press **Choose pages**.
 3. Leave **Allow comments** ticked if you want to hear back.

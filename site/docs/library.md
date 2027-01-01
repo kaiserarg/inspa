@@ -4,7 +4,7 @@ description: The components, colors and text styles your app already has.
 section: Your design system
 order: 10
 ---
-![The library, with the app's own Flower, Nav and Seed card components and how often each is used](app-library)
+![The library, with the app's own Flower component and how often it is used, its colors, and its spacing and corners](app-library)
 
 A project has one library, next to its designs. It is the first card of the project on **Home** and opens in a tab of its own. It is read from your code. There is nothing to import and nothing that can drift: when the code changes, so does this.
 

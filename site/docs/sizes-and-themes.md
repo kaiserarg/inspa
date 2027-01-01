@@ -14,6 +14,8 @@ On the canvas, each page has the same menu above it. It also lists your app's br
 
 ## Say which sizes a change is for
 
+![A phone sized home page with its heading picked, and the switch All sizes or Phone only in the panel on the right](app-sizes)
+
 Pick something on a phone or tablet sized page. Under its name, at the top of the right panel, is a switch: **All sizes**, or for this size only, such as **Phone only**.
 
 The switch names what you would really change. If your app's only breakpoint is at 900, it reads **Under 900 wide**, because tablets get that change too.

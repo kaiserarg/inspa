@@ -8,6 +8,8 @@ Say how many you want: "try three versions of the home page", or "make me four l
 
 Each one is a new page of your app, at its own address, next to your other pages on the canvas. The page you started from stays as it is.
 
+![The chat after asking for three versions of the home page, with the new pages Pink, Sky and Sunny on the canvas](app-versions)
+
 Click around in them, look at them at phone size, and open one to see it alone.
 
 ## Afterwards

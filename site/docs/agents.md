@@ -4,7 +4,7 @@ description: Use the plan you already have, or a key of your own. Editing by han
 section: Your AI
 order: 10
 ---
-![The setup screen: the chat in inspa on the left, your own agent on the right](app-agents)
+![LLM connectors: the chat in inspa, Figma and GitHub on the left, your own agent on the right](app-agents)
 
 Press the gear at the bottom left, then **LLM connectors**.
 
