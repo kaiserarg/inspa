@@ -699,12 +699,13 @@ export function createVariantsApi(options: VariantsApiOptions): VariantsApi {
       return { ...made, chat: message.chat };
     } catch (e) {
       const stopped = making?.signal.aborted;
+      const failed = core.classifyAgentError("claude", e);
       if (message)
         chats?.finish(message.id, {
           type: "error",
           message: (e as Error).message,
           reason: stopped ? "cancelled" : "agent-failed",
-          ...(stopped ? {} : { agentErrorKind: core.classifyAgentError("claude", e).kind }),
+          ...(stopped ? {} : { agentErrorKind: failed.kind, ...(failed.limitEnds ? { limitEnds: failed.limitEnds } : {}) }),
         });
       // However far it had got, a set the designer stopped was stopped, it didn't fail.
       throw stopped ? new HttpError(499, "Stopped") : e;

@@ -11,7 +11,7 @@ import { useDocApi, useViewApi } from "../stores.js";
 import { approvalSummary, approvalTitle, sharedWords } from "./approval.js";
 import type { ChatMessage, ChatsHost } from "./chats.js";
 import { clashLabels } from "./clash.js";
-import { failedOf, failureKind, failureWhere, failureWords, triedFixLine } from "./failure.js";
+import { failedOf, failureKind, failureWhere, failureWords, limitEnd, triedFixLine } from "./failure.js";
 import { RunBlast } from "./RunBlast.js";
 import { canResend, type Run, type RunsCommands, type RunsStore } from "./store.js";
 
@@ -104,7 +104,7 @@ export function FailureCard({ run, message, commands }: { run?: Run | undefined;
   const view = useViewApi();
   const f = failedOf(run, message);
   // A chat read back after a reload doesn't say which agent ran, so it isn't named.
-  const w = failureWords(failureKind(f), run ? agentShort(run.agent) : "AI");
+  const w = failureWords(failureKind(f), run ? agentShort(run.agent) : "AI", limitEnd(f.limitEnds));
   const whole = (f.error ?? "").trim();
   const again = !!run && canResend(commands, run.id);
   const retry = again && commands.retry && (
@@ -117,6 +117,7 @@ export function FailureCard({ run, message, commands }: { run?: Run | undefined;
       <p>
         <b>{w.title}</b> <span data-testid="run-failure-where">{failureWhere(run ?? { left: message?.files })}</span> {w.todo}
       </p>
+      {w.meanwhile && <p data-testid="run-failure-meanwhile">{w.meanwhile}</p>}
       {run && triedFixLine(run) && <p data-testid="run-failure-tried">{triedFixLine(run)}</p>}
       {w.details && whole && (
         <details className="ed-ask-more">

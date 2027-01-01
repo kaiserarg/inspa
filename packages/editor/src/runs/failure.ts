@@ -15,16 +15,38 @@ export function errorLine(error: string | undefined): string {
   return line.length > ERROR_LINE_MAX ? `${line.slice(0, ERROR_LINE_MAX - 1)}…` : line;
 }
 
-export type FailureKind = "not-installed" | "auth" | "no-credit" | "rate-limited" | "model-unavailable" | "offline" | "timeout" | "lost" | "undone" | "crashed";
+export type FailureKind =
+  | "not-installed"
+  | "auth"
+  | "no-credit"
+  | "plan-limit"
+  | "model-limit"
+  | "rate-limited"
+  | "model-unavailable"
+  | "offline"
+  | "timeout"
+  | "lost"
+  | "undone"
+  | "crashed";
 /** What the card's main button does. */
 export type FailureNext = "agents" | "fix" | "retry";
 
-const KNOWN: ReadonlySet<string> = new Set(["not-installed", "auth", "no-credit", "rate-limited", "model-unavailable", "offline"] satisfies FailureKind[]);
+const KNOWN: ReadonlySet<string> = new Set([
+  "not-installed",
+  "auth",
+  "no-credit",
+  "plan-limit",
+  "model-limit",
+  "rate-limited",
+  "model-unavailable",
+  "offline",
+] satisfies FailureKind[]);
 
 export interface Failed {
   kind?: string;
   reason?: string;
   error?: string;
+  limitEnds?: string;
   /** Its change was taken back. */
   held?: boolean;
 }
@@ -42,7 +64,14 @@ export const failedOf = (run: Run | undefined, m: ChatMessage | undefined): Fail
   const kind = run?.failKind ?? m?.errorKind;
   const reason = run?.failReason ?? m?.reason;
   const error = run?.error ?? m?.error;
-  return { ...(kind ? { kind } : {}), ...(reason ? { reason } : {}), ...(error ? { error } : {}), ...(run?.held ? { held: true } : {}) };
+  const limitEnds = run?.limitEnds ?? m?.limitEnds;
+  return {
+    ...(limitEnds ? { limitEnds } : {}),
+    ...(kind ? { kind } : {}),
+    ...(reason ? { reason } : {}),
+    ...(error ? { error } : {}),
+    ...(run?.held ? { held: true } : {}),
+  };
 };
 
 export interface FailureWords {
@@ -53,9 +82,32 @@ export interface FailureWords {
   label: string;
   /** The raw error is worth keeping behind "Details". */
   details?: boolean;
+  /** One line more: what still works meanwhile. */
+  meanwhile?: string;
 }
 
-export function failureWords(kind: FailureKind, agent = "Claude"): FailureWords {
+const BY_HAND = "You can still edit the page by hand.";
+
+/** When a limit ends, in this person's own time, and whether that has passed. */
+export interface LimitEnd {
+  when: string;
+  over: boolean;
+}
+
+/** `limitEnds` is an ISO instant, or a bare date when the agent named only the day. */
+export function limitEnd(limitEnds: string | undefined, now = new Date(), locale?: string): LimitEnd | undefined {
+  if (!limitEnds) return undefined;
+  const dayOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(limitEnds);
+  const at = dayOnly ? new Date(Number(dayOnly[1]), Number(dayOnly[2]) - 1, Number(dayOnly[3])) : new Date(limitEnds);
+  if (Number.isNaN(at.getTime())) return undefined;
+  const day = at.toLocaleDateString(locale, { weekday: "long", month: "long", day: "numeric" });
+  if (dayOnly) return { when: `on ${day}`, over: now.getTime() >= at.getTime() + 86_400_000 };
+  const time = at.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" });
+  const when = at.toDateString() === now.toDateString() ? `at ${time}` : `on ${day} at ${time}`;
+  return { when, over: now >= at };
+}
+
+export function failureWords(kind: FailureKind, agent = "Claude", end?: LimitEnd): FailureWords {
   const retry = { next: "retry", label: "Try again" } as const;
   switch (kind) {
     case "not-installed":
@@ -69,8 +121,31 @@ export function failureWords(kind: FailureKind, agent = "Claude"): FailureWords 
         next: "agents",
         label: "Choose another agent",
       };
+    case "plan-limit":
+      return {
+        title: `You've reached your ${agent} plan's limit.`,
+        todo: !end
+          ? "Try again once it resets, or use another agent."
+          : end.over
+            ? `It ended ${end.when}. Try again.`
+            : `It ends ${end.when}. Your message is kept to send again then.`,
+        meanwhile: BY_HAND,
+        ...retry,
+      };
+    case "model-limit":
+      return {
+        title: `You've reached your ${agent} limit for this model.`,
+        todo: !end
+          ? "Pick another model, then try again."
+          : end.over
+            ? `It ended ${end.when}. Try again.`
+            : `Pick another model, or wait: it ends ${end.when}.`,
+        meanwhile: BY_HAND,
+        next: "agents",
+        label: "Choose another model",
+      };
     case "rate-limited":
-      return { title: `You've reached your ${agent} limit for now.`, todo: "Wait a few minutes, then try again.", ...retry };
+      return { title: `${agent} is busy right now.`, todo: "Try again in a moment.", meanwhile: BY_HAND, ...retry };
     case "model-unavailable":
       return { title: `Your ${agent} account can't use this model.`, todo: "Pick another one, then try again.", next: "agents", label: "Choose another model" };
     case "offline":

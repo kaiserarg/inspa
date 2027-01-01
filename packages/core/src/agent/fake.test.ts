@@ -557,7 +557,9 @@ describe("failFile (INSPA_FAKE_FAIL_FILE, #1509): the test decides how a run fai
   it.each([
     ["auth", /signed out of Claude Code/],
     ["not-installed", /Get Claude Code/],
-    ["rate-limited", /limit/i],
+    ["plan-limit", /plan.s limit/],
+    ["model-limit", /this model/],
+    ["rate-limited", /busy/],
     ["model-unavailable", /model/i],
   ] as const)("%s throws a classified AgentError with its fix, and writes nothing", async (mode, fix) => {
     const err = await run(task(), await failing(mode)).then(
