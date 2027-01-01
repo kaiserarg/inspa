@@ -330,7 +330,6 @@ test("a prompt on a selected screen sends one edit and Chat shows it within 1 s"
 // files (what it draws that the other screen doesn't) give it: the prompt goes to DashboardPage, not the sidebar link.
 test("a screen the project only links to is sent to the page it draws (the runtime fallback)", async ({ page }) => {
   await open(page);
-  await expect.poll(() => page.evaluate(() => document.querySelectorAll('[data-testid="editor-frame"] iframe').length), { timeout: 30_000 }).toBe(2);
   // Hold the edit: this test is about where the prompt goes, not the run.
   let sent: { selection: { src: string }; screen?: { route: string; page?: string; own?: string[] } } | null = null;
   await page.route("**/api/edit", (r) => {
@@ -338,6 +337,9 @@ test("a screen the project only links to is sent to the page it draws (the runti
     return r.fulfill({ status: 400, json: { ok: false, error: "held by the test", reason: "test" } });
   });
   await selectByName(page, "Dashboard");
+  // The shell is told apart once both screens have said what they draw. At this zoom a screen runs only while it is
+  // picked, or linked from the picked one, so they do from here on, not from when the canvas opened.
+  await expect(page.getByTestId("editor-overlay")).toHaveAttribute("data-shell", /[1-9]/, { timeout: 30_000 });
   await page.keyboard.press("ControlOrMeta+k");
   await page.keyboard.type("Calmer header");
   await page.keyboard.press("Enter");
