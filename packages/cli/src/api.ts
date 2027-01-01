@@ -969,6 +969,7 @@ export function createVariantsApi(options: VariantsApiOptions): VariantsApi {
           variants,
           prompt: lastPrompt,
           ...(lastSource ? { src: `${lastSource.file}:${lastSource.line}` } : {}),
+          unpicked: !!lastOpenRun,
           ...(lastSource?.component ? { component: lastSource.component } : {}),
           rules: controls.approval,
           ...asked,
@@ -1002,6 +1003,7 @@ export function createVariantsApi(options: VariantsApiOptions): VariantsApi {
             }
           : {}),
         ...(lastSource ? { src: `${lastSource.file}:${lastSource.line}` } : {}),
+        unpicked: !!lastOpenRun,
         ...(lastSource?.component ? { component: lastSource.component } : {}),
         // Before / after (#1369): the main app before and after the pick, like a prompt step.
         ...(opts.optionShots && opts.beforeUrl
