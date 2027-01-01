@@ -74,10 +74,10 @@ The Claude adapter (`packages/core/src/agent/claude.ts`) runs the Claude Agent S
 | A Figma frame's address | You import a Figma design | Your Figma token |
 | What the agent sends to an [MCP server](site/docs/mcp-servers.md), which can include parts of your project | You added that server, and the agent uses it | The key you gave that server, if any |
 | **Sign-in to Inspa Cloud** (`packages/cli/src/cloud-auth.ts`): this computer's name, so the token can be told apart | You sign in | Returns a token, kept in `credentials.json` (0600) in your settings folder |
-| **Share** (`packages/cli/src/share.ts`): a build of the app with sample data (section 4), the names, addresses and sizes of the pages you pick, the project folder's name, and the link's name, password, comments setting and note | You press **Create link** or **Update link** | The Inspa Cloud token |
-| What you do with your links: the project folder's name to list them, your answers to comments, and changes to a link's settings | While you are signed in and use the Share menu | The Inspa Cloud token |
-| **Keep in Inspa Cloud** (`packages/cli/src/context-cloud.ts`): a copy of one piece of context, with its file name, title, kind, size and SHA-256, and the project folder's name. A video goes with the picture of its moments | You choose it on that piece | The Inspa Cloud token |
-| The project folder's name, to list what you keep there | While you are signed in and look at your context | The Inspa Cloud token |
+| **Share** (`packages/cli/src/share.ts`): a build of the app with sample data (section 4), the names, addresses and sizes of the pages you pick, the project's name (see below), and the link's name, password, comments setting and note | You press **Create link** or **Update link** | The Inspa Cloud token |
+| What you do with your links: the project's name to list them, your answers to comments, and changes to a link's settings | While you are signed in and use the Share menu | The Inspa Cloud token |
+| **Keep in Inspa Cloud** (`packages/cli/src/context-cloud.ts`): a copy of one piece of context, with its file name, title, kind, size and SHA-256, and the project's name. A video goes with the picture of its moments | You choose it on that piece | The Inspa Cloud token |
+| The project's name, to list what you keep there | While you are signed in and look at your context | The Inspa Cloud token |
 | `git push` of the handoff branch to **your** remote, and `gh pr create --draft` with before/after screenshots and the designer's notes | Only when the editor picks a variant and hands it off | The editor's own git and `gh` credentials |
 | The desktop app asks GitHub for the newest release's `latest.json`, and downloads that version if it is newer. GitHub sees the computer's address, as with any download; nothing about you or your projects is sent | 8 s after it opens and every 4 hours after that, in a build that carries an update key | None |
 
@@ -86,6 +86,8 @@ Your app does what it always does, so if it calls your servers, it still does on
 Inspa has **no telemetry**, no analytics and no crash reporting.
 An update is installed only when the person presses **Restart and update**, and only if its signature matches the public key built into the app (`apps/desktop/src-tauri/src/updater.rs`).
 It never merges a PR; engineers review and merge in GitHub as usual.
+
+The project's name in Inspa Cloud is the folder's name and a short tag, so that two folders of one name stay apart. The tag is a hash of the repository's address, or random where there is none; the address itself is not sent. It is kept in `.inspa/cloud-project.json`.
 
 ## 4. Share links and Inspa Cloud
 

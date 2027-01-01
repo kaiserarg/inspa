@@ -11,6 +11,8 @@ export const SharedLinkSchema = z.object({
   id: Id,
   url: z.string().url(),
   title: z.string(),
+  /** Made when links were told apart by the folder's name alone: every folder of that name lists it. */
+  byNameOnly: z.boolean().optional(),
   /** Whether it asks for a password. The password itself is never sent back. */
   password: z.boolean(),
   /** Whether people who open it can leave comments. */

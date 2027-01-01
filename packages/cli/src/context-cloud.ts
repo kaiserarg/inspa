@@ -9,7 +9,8 @@ import type { ContextCloud } from "@inspa/protocol";
 import { credentialsPath, readCredentials, type CloudDeps } from "./cloud-auth.js";
 import { changeSignIn, signInState } from "./cloud-sign-in.js";
 import type { createContextStore } from "./context-store.js";
-import { asPerson, NOT_ANSWERING, projectName, sendFile, ShareError, SIGNED_OUT } from "./share.js";
+import { projectKey } from "./project-key.js";
+import { asPerson, NOT_ANSWERING, sendFile, ShareError, SIGNED_OUT } from "./share.js";
 
 type Store = ReturnType<typeof createContextStore>;
 interface Kept {
@@ -41,18 +42,33 @@ function shaAt(file: string): string {
 }
 
 export function createContextCloud(root: string, store: Store, deps: CloudDeps = {}) {
-  const project = projectName(root);
-  const at = (part: string, query: Record<string, string>) => `/api/context${part}?${new URLSearchParams({ project, ...query })}`;
+  const at = (part: string, query: Record<string, string>) => `/api/context${part}?${new URLSearchParams(query)}`;
 
-  const read = () =>
-    asPerson<Answer>(deps, "GET", at("", {})).catch((e: unknown) => {
+  const readOf = (project: string) =>
+    asPerson<Answer>(deps, "GET", at("", { project })).catch((e: unknown) => {
       throw e instanceof ShareError && e.status === 404 ? new ShareError(TOO_OLD) : e;
     });
 
-  async function download(name: string): Promise<Buffer> {
+  /**
+   * This project's pieces, and those under its bare name, which may be another folder's. Each says which of the two it is
+   * in (`project`); where both have a name, this project's own is the one.
+   */
+  async function read() {
+    const { key, earlier, name } = await projectKey(root);
+    // The one that counts most comes last.
+    const projects = [...new Set([name, ...earlier, key])];
+    const answers = await Promise.all(projects.map(readOf));
+    const items = new Map<string, Kept & { project: string }>();
+    answers.forEach((a, n) => {
+      for (const i of a.items) items.set(i.name, { ...i, project: projects[n]! });
+    });
+    return { items: [...items.values()], used: answers.reduce((sum, a) => sum + a.used, 0), limits: answers.at(-1)!.limits };
+  }
+
+  async function download({ project, name }: { project: string; name: string }): Promise<Buffer> {
     const who = readCredentials(credentialsPath(deps.env));
     if (!who) throw new ShareError(SIGNED_OUT, 401);
-    const res = await (deps.fetch ?? fetch)(who.cloud + at("/file", { name }), {
+    const res = await (deps.fetch ?? fetch)(who.cloud + at("/file", { project, name }), {
       headers: { authorization: `Bearer ${who.token}` },
       signal: AbortSignal.timeout(120_000),
     }).catch(() => undefined);
@@ -62,6 +78,7 @@ export function createContextCloud(root: string, store: Store, deps: CloudDeps =
   }
 
   async function send(name: string, title: string, kind: string, data: Buffer): Promise<void> {
+    const { key: project } = await projectKey(root);
     const sha = shaOf(data);
     const { missing } = await asPerson<{ missing: boolean }>(deps, "POST", "/api/context", { project, name, title, kind, sha, size: data.length });
     if (missing) await sendFile(deps, sha, data);
@@ -108,12 +125,16 @@ export function createContextCloud(root: string, store: Store, deps: CloudDeps =
       const { items } = await read();
       const kept = items.find((i) => i.name === name);
       if (!kept) throw new ShareError("That was deleted from Inspa Cloud.", 404);
-      const stills = items.some((i) => i.name === name + STILLS) ? await download(name + STILLS) : undefined;
-      const bytes = await download(name);
+      const picture = items.find((i) => i.name === name + STILLS);
+      const stills = picture ? await download(picture) : undefined;
+      const bytes = await download(kept);
       const here = await store.fileOf("project", name).catch(() => undefined);
       await store.bring(name, bytes, { at: kept.at, over: !!here && statSync(here).mtimeMs < kept.at, ...(stills ? { stills } : {}) });
     },
 
-    takeOut: (name: string) => asPerson<unknown>(deps, "DELETE", at("", { name })),
+    async takeOut(name: string): Promise<void> {
+      const kept = (await read()).items.find((i) => i.name === name);
+      if (kept) await asPerson<unknown>(deps, "DELETE", at("", { project: kept.project, name }));
+    },
   };
 }

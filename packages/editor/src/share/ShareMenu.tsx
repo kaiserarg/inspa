@@ -273,7 +273,7 @@ function PageList({
 type Act = (work: Promise<SharedLinkDetail>) => Promise<void>;
 
 function OneLink({ cmd, id }: { cmd: ShareCommands; id: string }) {
-  const { link, error, leftOut } = useStore(shareStore);
+  const { link, error, leftOut, state } = useStore(shareStore);
   const [failed, setFailed] = useState<string | null>(null);
   const [tab, setTab] = useState<"comments" | "versions" | "settings">("comments");
   useEffect(() => {
@@ -323,6 +323,12 @@ function OneLink({ cmd, id }: { cmd: ShareCommands; id: string }) {
           </button>
         </div>
         <p className="ds-quiet">{about(link)}</p>
+        {link.byNameOnly ? (
+          <p
+            className="ds-quiet"
+            data-testid="share-by-name"
+          >{`An earlier link: every folder called ${state?.project} lists it, so check it is this project's before you update it.`}</p>
+        ) : null}
         <Verdicts link={link} />
         <Update key={link.version} cmd={cmd} link={link} />
         <Seg
