@@ -1,12 +1,14 @@
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createLinkCommand, readLinkCommand, shareStateCommand, type ShareState } from "@inspa/protocol";
+import { createLinkCommand, designLinkCommand, readLinkCommand, shareStateCommand, type ShareState } from "@inspa/protocol";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { type FakeCloud, LINK, startFakeCloud } from "../../../../e2e/fake-cloud.js";
+import { designLink } from "../design-link.js";
 import { shareRoutes } from "./share.js";
 import type { RouteContext } from "./types.js";
 
@@ -199,4 +201,64 @@ describe("share links", () => {
     expect(made.json.link).not.toHaveProperty("about");
     expect(cloud.published[0]).not.toHaveProperty("about");
   });
+});
+
+describe("the design's link, for its pull request", () => {
+  const git = (...args: string[]) =>
+    execFileSync("git", args, {
+      cwd: root,
+      env: { ...process.env, GIT_AUTHOR_NAME: "a", GIT_AUTHOR_EMAIL: "a@b", GIT_COMMITTER_NAME: "a", GIT_COMMITTER_EMAIL: "a@b" },
+    });
+  const ask = async () => designLinkCommand.response.parse((await call("GET", "/design-link")).json);
+  beforeEach(() => {
+    git("init", "-q");
+    git("add", "-A");
+    git("commit", "-qm", "start");
+  });
+
+  it("offers nothing without a sign-in or a link", async () => {
+    expect(await ask()).toEqual({ link: null, add: false });
+    await signIn();
+    expect(await ask()).toEqual({ link: null, add: false });
+  });
+
+  it("offers the link made from this design, says when the design is newer, and forgets it when it is off", async () => {
+    await signIn();
+    await call("POST", "/links", { pages: [page("/")], note: "First" });
+    expect((await ask()).link).toMatchObject({ id: LINK, url: `${cloud.url}/p/${LINK}`, version: 1, note: "First", password: false, stale: false });
+    // Inspa's own files go into no link.
+    mkdirSync(join(root, "inspa"), { recursive: true });
+    writeFileSync(join(root, "inspa", "canvas.json"), "{}");
+    expect((await ask()).link!.stale).toBe(false);
+    writeFileSync(join(root, "new.html"), "<!doctype html><title>New</title>");
+    expect((await ask()).link!.stale).toBe(true);
+    await call("POST", "/links", { pages: [page("/")], link: LINK });
+    expect((await ask()).link).toMatchObject({ version: 2, note: null, stale: false });
+    await call("PATCH", `/links/${LINK}`, { off: true });
+    expect((await ask()).link).toBeNull();
+    await call("PATCH", `/links/${LINK}`, { off: false });
+    await call("POST", "/sign-in", { action: "sign-out" });
+    expect((await ask()).link).toBeNull();
+  }, 60_000);
+
+  it("keeps another design's link to itself, and remembers the choice for the project", async () => {
+    await signIn();
+    await call("POST", "/links", { pages: [page("/")] });
+    expect((await call("POST", "/design-link", { add: true })).json).toEqual({ ok: true });
+    const other = join(dir, "shop", ".inspa", "worktrees", "green");
+    mkdirSync(other, { recursive: true });
+    const deps = { env: { INSPA_CONFIG_DIR: join(dir, "config"), INSPA_CLOUD_URL: cloud.url } };
+    expect(await designLink(deps, other)).toBeNull();
+    expect(await designLink(deps, root)).toMatchObject({ id: LINK });
+    expect((await ask()).add).toBe(true);
+    await call("POST", "/design-link", { add: false });
+    expect((await ask()).add).toBe(false);
+  }, 60_000);
+
+  it("offers nothing when Cloud doesn't answer", async () => {
+    await signIn();
+    await call("POST", "/links", { pages: [page("/")] });
+    cloud.close();
+    expect((await ask()).link).toBeNull();
+  }, 60_000);
 });

@@ -101,6 +101,8 @@ export interface SessionHandoffOptions {
   branch?: string;
   /** PR title. Default: the session name. */
   title?: string;
+  /** The design's share link, for the PR's text. */
+  shareLink?: ShareLinkLine;
   /** The designer's notes for the reviewing engineer. */
   notes?: string;
   /** Notes pinned to elements (#290), already filtered to the ones the designer ticked. */
@@ -407,6 +409,23 @@ export interface SessionPrBodyInput extends PrBodyParts {
   intentSection?: string[];
   /** The explore picks the hand-off makes real (DX-15, from `pickSummaryForHandoff`): the "## Explored" section's lines. */
   explored?: string[];
+  /** The design's share link (`share.designLink`): one line above the pictures. */
+  shareLink?: ShareLinkLine;
+}
+
+/** A link to click through the changes. Only whether it asks for a password is known here, never the password. */
+export interface ShareLinkLine {
+  url: string;
+  version: number;
+  note: string | null;
+  password: boolean;
+}
+
+export function shareLinkLine({ url, version, note, password }: ShareLinkLine): string {
+  // A link is an address and nothing else: what could close the angle brackets or start a new line is encoded.
+  const address = url.replace(/[\s<>]/g, (c) => encodeURIComponent(c));
+  const said = note?.trim() ? `: ${safeText(clipText(oneLine(note.trim()), 300))}` : "";
+  return `**Try it:** <${address}> (version ${version}${said})${password ? " · it asks for a password" : ""}`;
 }
 
 const percent = (share: number) => `${Math.round(share * 100)}%`;
@@ -541,6 +560,7 @@ export function sessionPrBody(input: SessionPrBodyInput): string {
   if (input.explored?.length) lines.push(...input.explored);
   lines.push(...designCheckSection(input.designCheck), "");
   lines.push(...flowReportSection(input.flowReports));
+  if (input.shareLink) lines.push(shareLinkLine(input.shareLink), "");
   lines.push("## Before / after", "");
   parts.push(lines);
   if (input.screenshotsSkipped !== undefined) {
@@ -868,6 +888,7 @@ export async function handoffSession(session: Session, opts: SessionHandoffOptio
         excluded,
         notes: opts.notes,
         pinnedNotes: opts.pinnedNotes,
+        ...(opts.shareLink ? { shareLink: opts.shareLink } : {}),
         shots,
         branch,
         promoted,

@@ -104,6 +104,8 @@ import type { GithubAccount } from "./github-account.js";
 import { githubPrReader, githubReviewReader, githubRunner } from "./github-runner.js";
 import { createReviews } from "./reviews-api.js";
 import { createHandoffStatus } from "./handoff-status.js";
+import type { CloudDeps } from "./cloud-auth.js";
+import { designLink } from "./design-link.js";
 import { readSessionHandoffBody, SessionHandoffBodyError, type SessionHandoffBody } from "./session-handoff-body.js";
 import { parseChatId, parseOpenTarget, parsePlanFiles, parseRoute, parseShotView, shotConditions, shotUrl, type OpenTarget } from "./edit-routes/request.js";
 import { pickReasons } from "./proposals-api.js";
@@ -173,6 +175,8 @@ export interface VariantsApiOptions {
   events?: EventBus;
   /** The design session (#208): continued options become its steps, and new options start from it. */
   session?: SessionState;
+  /** How Inspa Cloud is reached, for the share link a pull request can hold. */
+  cloud?: CloudDeps;
   /** Session handoff implementation (#221). Default: `handoffSession` from @inspa/core. */
   sessionHandoff?: SessionHandoffFn;
   /** Preview of the session's base for "before" screenshots (#221). Default: a dev server on a detached worktree. */
@@ -1218,6 +1222,14 @@ export function createVariantsApi(options: VariantsApiOptions): VariantsApi {
     if (handoffStatus.running(session)) throw new HttpError(409, "This design is already being sent.");
     const status = handoffStatus.begin(session, read);
     try {
+      // Read here, never taken from the request: only the design's own live link goes in.
+      let noLink = false;
+      const shareLink = read.shareLink
+        ? await designLink(opts.cloud ?? {}, opts.root).catch(() => {
+            noLink = true;
+            return null;
+          })
+        : null;
       const result = await handoff(session, {
         baseRef,
         run: githubRunner,
@@ -1225,6 +1237,7 @@ export function createVariantsApi(options: VariantsApiOptions): VariantsApi {
         ...(read.title ? { title: read.title } : {}),
         ...(read.draft ? {} : { draft: false }),
         ...(read.pictures ? {} : { pictures: false }),
+        ...(shareLink ? { shareLink } : {}),
         ...(notes ? { notes } : {}),
         ...(pinnedNotes.length ? { pinnedNotes } : {}),
         ...(flowReports.length ? { flowReports } : {}),
@@ -1235,6 +1248,7 @@ export function createVariantsApi(options: VariantsApiOptions): VariantsApi {
         ...(afterUrl ? { beforeUrl, afterUrl } : {}),
         ...(fromPr?.existingPr ? { existingPr: fromPr.existingPr } : {}),
       });
+      if (noLink && !result.warning) result.warning = "Inspa Cloud didn't answer, so the share link isn't in the pull request.";
       if (fromPr && !fromPr.existingPr && !result.warning) {
         result.warning = "This pull request comes from a fork Inspa can't push to, so your changes went on a new branch of the repository instead.";
       }

@@ -4,9 +4,10 @@
  * and opening it again shows where it is. An HTML/CSS project has no pull request of its own: it gets {@link ToEngineers}.
  */
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ORIGINAL_APP, type HandoffStatus } from "@inspa/protocol";
+import { ORIGINAL_APP, type DesignLinkState, type HandoffStatus } from "@inspa/protocol";
 import { usePrototypes } from "../drafts/prototypes.js";
 import { Swirl } from "../icons.js";
+import { keep, linkPicks, sharePages } from "../share/store.js";
 import { useCommands, useDoc, useSession, useViewApi, type HandoffInfo, type HandoffRequest, type StaticHandoffSent } from "../stores.js";
 import { browserNotify, inBackground, prNote, type NotifyCommand } from "../surfaces/notify.js";
 import { toast } from "../surfaces/toasts.js";
@@ -37,6 +38,7 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
   const [notes, setNotes] = useState("");
   const [pictures, setPictures] = useState(true);
   const [draft, setDraft] = useState(true);
+  const link = useDesignLink();
   const inDesign = useSession((s) => !!s.designs?.open && s.designs.open !== ORIGINAL_APP);
   /** The project's page, once it was put on GitHub from the project itself. */
   const [published, setPublished] = useState<string | null>(null);
@@ -99,7 +101,14 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
     setError(null);
     let failed: string | null = null;
     try {
-      const ask = { title: (title ?? suggested).trim() || suggested, notes: notes.trim(), pictures, draft, ...over };
+      const ask = {
+        title: (title ?? suggested).trim() || suggested,
+        notes: notes.trim(),
+        pictures,
+        draft,
+        ...(link.link && link.add ? { shareLink: true } : {}),
+        ...over,
+      };
       // An edit still being saved goes in too: it is waited for.
       for (let left = EDIT_WAIT_S; ; left--) {
         try {
@@ -396,6 +405,7 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
             <input type="checkbox" checked={draft} onChange={(e) => setDraft(e.target.checked)} data-testid="handoff-draft" />
             Open as a draft
           </label>
+          <ShareLinkBox share={link} />
         </>
       )}
       {overlap && (
@@ -403,11 +413,82 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
           {overlap.design} also changes {page(overlap.route)}. The second one to merge may need a small fix.
         </p>
       )}
-      <button type="submit" className="ip-kit-btn ip-kit-btn--primary v-pr-go" data-testid="handoff-send">
+      <button type="submit" className="ip-kit-btn ip-kit-btn--primary v-pr-go" disabled={!update && link.updating} data-testid="handoff-send">
         {update ? "Send the new changes" : "Create PR"}
       </button>
       {update && <LinkButton href={update.url}>Open on GitHub</LinkButton>}
     </form>,
+  );
+}
+
+type DesignLinkBox = ReturnType<typeof useDesignLink>;
+
+/** The open design's live share link, as the box for it needs it; no link without a sign-in or one made from it. */
+function useDesignLink() {
+  const c = useCommands();
+  const view = useViewApi();
+  const frames = useDoc((s) => s.frames);
+  const cur = useSession((s) => s.cur);
+  const [state, setState] = useState<DesignLinkState | null>(null);
+  const [updating, setUpdating] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const share = c.share;
+  const read = useCallback(() => share?.designLink?.().then(setState, () => setState(null)), [share]);
+  useEffect(() => void read(), [read, cur]);
+
+  const choose = (add: boolean) => {
+    setState((s) => s && { ...s, add });
+    void share?.chooseDesignLink?.(add).catch(() => undefined);
+  };
+  /** Sends the same pages again; when it can't tell which, the Share menu asks. */
+  const update = async () => {
+    const now = state?.link;
+    if (!now || !share || updating) return;
+    const pages = sharePages(frames);
+    const match = now.pages && linkPicks(pages, now.pages);
+    // One page needs no choosing.
+    const chosen = pages.length === 1 ? pages : match && !match.lost ? pages.filter((p) => match.chosen.has(p.id)) : [];
+    if (!chosen.length) return view.getState().open("share");
+    setUpdating(true);
+    setFailed(null);
+    try {
+      keep((await share.create({ link: now.id, pages: chosen.map(({ id: _, ...p }) => p) })).link);
+      await read();
+    } catch (e) {
+      setFailed(words(e, "Couldn't update the link"));
+    }
+    setUpdating(false);
+  };
+  return { link: state?.link ?? null, add: state?.add ?? false, updating, failed, choose, update };
+}
+
+/** Off until the person ticks it: the repository may be public, and then so is the link. */
+function ShareLinkBox({ share }: { share: DesignLinkBox }) {
+  const { link, add, updating, failed, choose, update } = share;
+  if (!link) return null;
+  return (
+    <>
+      <label className="v-pr-ck">
+        <input type="checkbox" checked={add} onChange={(e) => choose(e.target.checked)} data-testid="handoff-share-link" />
+        Add the share link
+      </label>
+      <p className="v-pr-note">
+        Anyone who can see the pull request can see the link{link.password ? ". It asks for a password, which isn't added." : " and open it."}
+      </p>
+      {link.stale && (
+        <p className="v-pr-note" data-testid="handoff-share-stale">
+          The link is older than your changes.{" "}
+          <button type="button" className="ip-kit-btn v-pr-sm" disabled={updating} onClick={() => void update()} data-testid="handoff-share-update">
+            {updating ? "Updating the link…" : "Update link"}
+          </button>
+        </p>
+      )}
+      {failed && (
+        <p className="v-pr-error" role="alert">
+          {failed}
+        </p>
+      )}
+    </>
   );
 }
 

@@ -25,6 +25,7 @@ The pull request is a draft, unless the designer unticks **Open as a draft** or 
 - the designer's notes
 - a design check, such as colors or sizes written out where your app has a token
 - pictures of before and after, when they could be taken
+- the design's share link, if the designer ticked **Add the share link**
 
 It can also list new pages, and what only looks as if it works. Sending again adds a commit: Inspa doesn't rewrite the branch.
 

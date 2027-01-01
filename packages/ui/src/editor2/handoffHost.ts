@@ -57,8 +57,8 @@ export function handoffCommands(api: InspaApi): Pick<EditorCommands, Keys> {
       const { designs, open } = await call<{ designs: Design[]; open: string | null }>("/api/designs");
       return overlapOf(designs, open, routes);
     },
-    sendHandoff: async ({ title, notes, pictures, draft, push }) => {
-      await api.sessionHandoff!({ title, ...(notes ? { notes } : {}), pictures, draft, ...(push ? { push } : {}) });
+    sendHandoff: async ({ title, notes, pictures, draft, shareLink, push }) => {
+      await api.sessionHandoff!({ title, ...(notes ? { notes } : {}), pictures, draft, ...(shareLink ? { shareLink } : {}), ...(push ? { push } : {}) });
     },
     connectGithub: async () => {
       await call("/api/session/handoff/connect", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
