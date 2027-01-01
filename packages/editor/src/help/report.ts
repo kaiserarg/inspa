@@ -13,6 +13,22 @@ export interface Report {
   printed: string | null;
 }
 
+/** The lines about Inspa and the computer. */
+export function aboutLines(
+  { version, system, pageStops }: { version: string; system: string; pageStops?: number },
+  app: string,
+  stack?: string | null,
+): string {
+  return [
+    `Inspa ${version}, ${app}`.replace(" ,", ","),
+    system,
+    stack ? `Project: ${stack}` : "",
+    pageStops ? `The app window's page stopped ${pageStops === 1 ? "once" : `${pageStops} times`} since Inspa opened` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
 /** Someone's home folder has their name in it. */
 export const withoutHome = (text: string): string => text.replace(/(?:[A-Za-z]:)?[\\/](?:Users|home)[\\/][^\\/\s:'")]+/g, "~");
 
