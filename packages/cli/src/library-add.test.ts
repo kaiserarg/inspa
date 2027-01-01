@@ -70,7 +70,7 @@ describe("adding a library", () => {
   it("refuses shadcn/ui without Tailwind, and one it doesn't know", async () => {
     rmSync(at("src/index.css"));
     await expect(addLibrary(dir, "shadcn", fake().run)).rejects.toThrow("needs the stylesheet that loads Tailwind");
-    await expect(addLibrary(dir, "left-pad", fake().run)).rejects.toThrow("Inspa can't add that library");
+    await expect(addLibrary(dir, "a library", fake().run)).rejects.toThrow("Inspa can't add that library");
   });
 });
 

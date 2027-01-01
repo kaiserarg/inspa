@@ -38,4 +38,12 @@ They show up in every color and text menu. Add one here and it goes into your ap
 
 **New**, then **Add a library**, brings a set of ready-made components into your project. Settings has a choice for whether inspa asks before it installs packages.
 
+### Any React library, by its package name
+
+The window lists well-known libraries. For any other, type or paste its package name into the search box, and press **Find this package**. An install command such as `npm install @acme/ui` or a link to its npm page works too.
+
+You see its version, its license and what it needs, and why it can't be added if it doesn't fit your project. Press **Add** to install it. Its components then show in the library and in **Assets**, also before a page uses one, and new pages use it. You can undo this in History.
+
+A company's private package works when your project's `.npmrc` file names its registry.
+
 **Skills and MCP servers**, the plug in the left panel, lists the ones your project uses and says which one new screens are made with.

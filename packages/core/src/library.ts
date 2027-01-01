@@ -19,13 +19,16 @@ import { FileCache } from "./file-cache.js";
 import { discoverRoutes } from "./routes.js";
 import { scriptKind } from "./edit/move.js";
 import { findJsxElement } from "./edit/text.js";
+import { installedAt, isPackageName, packageComponents } from "./library-packages.js";
 
 export const LIBRARY_FILE = "inspa/library.json";
 const MAX_NOTE = 2000;
 
 export interface LibrarySettings {
-  /** The library new screens use ({@link DESIGN_LIBRARIES} id); unset: the project's own parts. */
+  /** The library new screens use ({@link DESIGN_LIBRARIES} id, or a package in `added`); unset: the project's own parts. */
   newScreens?: string;
+  /** Libraries added by their package name. */
+  added?: string[];
   /** Started without a library or ready-made parts: agents make what they need, and add no library by themselves. */
   custom?: true;
   /** When to use a part, by its id (`file#Name`). */
@@ -46,8 +49,10 @@ export function readLibrarySettings(root: string): LibrarySettings {
   if (raw.notes && typeof raw.notes === "object") {
     for (const [id, text] of Object.entries(raw.notes)) if (typeof text === "string" && text.trim()) notes[id] = text.slice(0, MAX_NOTE);
   }
+  const added = Array.isArray(raw.added) ? raw.added.filter((x): x is string => typeof x === "string" && isPackageName(x) && !libraryById(x)) : [];
   return {
-    ...(typeof raw.newScreens === "string" && libraryById(raw.newScreens) ? { newScreens: raw.newScreens } : {}),
+    ...(typeof raw.newScreens === "string" && (libraryById(raw.newScreens) || added.includes(raw.newScreens)) ? { newScreens: raw.newScreens } : {}),
+    ...(added.length ? { added } : {}),
     ...(raw.custom === true ? { custom: true as const } : {}),
     notes,
     notComponents: Array.isArray(raw.notComponents) ? raw.notComponents.filter((x): x is string => typeof x === "string") : [],
@@ -73,6 +78,11 @@ export function libraryRules(root: string): string {
   const s = readLibrarySettings(root);
   const lib = libraryById(s.newScreens);
   const lines: string[] = [];
+  const named = !lib && s.newScreens;
+  if (named)
+    lines.push(
+      `New screens and prototypes are built with the components of ${named}, imported from "${named}". Leave existing screens on the parts they already use.`,
+    );
   if (lib) {
     lines.push(
       lib.packages.length
@@ -80,7 +90,7 @@ export function libraryRules(root: string): string {
         : `New screens and prototypes are built with the ${lib.name} parts copied into this project. Leave existing screens on the parts they already use.`,
     );
   }
-  if (s.custom && !lib)
+  if (s.custom && !lib && !named)
     lines.push(
       "This project uses no component library, on purpose. Don't add one. Make the components you need in src/components, and keep colors, spacing and text styles as CSS variables in src/styles.css.",
     );
@@ -625,7 +635,8 @@ export function libraryGroups(root: string, parts: readonly LibraryPart[]): Libr
               .map(([name, { line }]) => ({ name, line }))
           : [],
     }));
-  const others = [...new Set(parts.flatMap((p) => p.library ?? []))].filter((id) => !libraryById(id));
+  const added = readLibrarySettings(root).added ?? [];
+  const others = [...new Set([...added, ...parts.flatMap((p) => p.library ?? [])])].filter((id) => !libraryById(id));
   const deps = packagesOf(root) ?? {};
   const group = (id: string): LibraryGroup => ({ id, name: id, docs: websiteOf(root, id), missing: [] });
   const [company, rest] = [
@@ -641,17 +652,8 @@ export const libraryNames = (root: string): string[] =>
     .filter((l) => l.inUse)
     .map((l) => l.name);
 
-/** Where a package is installed, here or further up (a workspace keeps them at its top, and a design has none of its own). */
-function packageDir(root: string, name: string): string | null {
-  for (let dir = path.resolve(root); ; dir = path.dirname(dir)) {
-    const at = path.join(dir, "node_modules", name);
-    if (existsSync(path.join(at, "package.json"))) return at;
-    if (path.dirname(dir) === dir) return null;
-  }
-}
-
 function websiteOf(root: string, name: string): string {
-  const dir = packageDir(root, name);
+  const dir = installedAt(root, name);
   try {
     const { homepage } = JSON.parse(readFileSync(path.join(dir!, "package.json"), "utf8")) as { homepage?: unknown };
     return typeof homepage === "string" && /^https?:\/\//.test(homepage) ? homepage : "";
@@ -663,7 +665,7 @@ function websiteOf(root: string, name: string): string {
 /** A package of the same workspace (`packages/ui` beside `apps/web`): the company's own library. */
 function isWorkspacePackage(root: string, name: string, range: string): boolean {
   if (/^(workspace|link|file|portal):/.test(range)) return true;
-  const dir = packageDir(root, name);
+  const dir = installedAt(root, name);
   return !!dir && !realpathSync(dir).split(path.sep).includes("node_modules");
 }
 
@@ -752,6 +754,42 @@ function packageParts(
     }
     // One lone component is a tool the app uses (a date picker, a chart), not a library to look through.
     if (known || list.length > 1 || (list.length && isWorkspacePackage(root, pkg, deps[pkg]!))) out.push(...list);
+  }
+  return out;
+}
+
+/** Every component of the libraries added by name that no page has yet, so they can be used before one does. */
+function addedParts(root: string, added: readonly string[], have: readonly LibraryPart[], notes: Readonly<Record<string, string>>): LibraryPart[] {
+  const out: LibraryPart[] = [];
+  for (const pkg of added) {
+    const listed = new Set(have.filter((p) => p.library === pkg).map((p) => p.name));
+    for (const { name, takesChildren, needsProps } of packageComponents(root, pkg)) {
+      if (listed.has(name)) continue;
+      const id = `${pkg}#${name}`;
+      const jsx = takesChildren ? `<${name}>${name}</${name}>` : `<${name} />`;
+      const snippet: PartSnippet = { jsx, tag: name, imports: [{ names: [name], from: pkg }] };
+      out.push({
+        id,
+        name,
+        file: "",
+        line: 0,
+        uses: 0,
+        places: [],
+        pages: [],
+        props: [],
+        with: [],
+        kinds: [],
+        exportName: name,
+        takesChildren,
+        example: needsProps ? null : drawnFrom(snippet, ""),
+        props0: null,
+        ...(notes[id] ? { note: notes[id] } : {}),
+        library: pkg,
+        from: pkg,
+        snippet,
+        flags: [],
+      });
+    }
   }
   return out;
 }
@@ -969,6 +1007,7 @@ export function libraryParts(root: string, config: InspaConfig = loadConfig(root
   const pagesOf = (name: string, sites: CallSite[]) =>
     usedOnRoutes([...components, { name, file: "" }], new Map([...callSites, [name, sites]]), routes).get(name) ?? [];
   parts.push(...packageParts(root, callSites, deps, pagesOf, source));
+  parts.push(...addedParts(root, readLibrarySettings(root).added ?? [], parts, notes));
   return parts.sort((a, b) => b.uses - a.uses || a.name.localeCompare(b.name));
 }
 

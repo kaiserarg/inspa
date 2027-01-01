@@ -16,6 +16,7 @@ export function libraryApi({ call, postJson }: Http): Required<LibraryApi> {
         (await call<{ repeats: Awaited<ReturnType<EditorLibrary["repeats"]>> }>(src ? at("repeats", "at", src) : "/api/library/repeats")).repeats,
       code: async (id) => (await call<{ code: string }>(at("code", "id", id))).code,
       libraries: () => call("/api/library/libraries"),
+      findPackage: (input) => call(at("package", "q", input)),
     },
     libraryEdits: {
       makeComponent: (req) => postJson("/api/library/component", req),
