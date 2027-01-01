@@ -174,7 +174,7 @@ rmSync(OUT, { recursive: true, force: true });
 mkdirSync(join(OUT, "docs"), { recursive: true });
 mkdirSync(join(OUT, "fonts"));
 cpSync(at("media"), join(OUT, "media"), { recursive: true });
-for (const file of ["site.css", "site.js", "home.css", "home.js", "docs.js", "search.js"]) cpSync(at("src", file), join(OUT, file));
+for (const file of ["site.css", "site.js", "home.css", "home.js", "docs.js", "search.js", "open.js", "open-link.js"]) cpSync(at("src", file), join(OUT, file));
 for (const file of ["inspa-logo.svg", "inspa-logo-on-dark.svg", "favicon.svg"]) cpSync(join(BRAND, file), join(OUT, file));
 for (const font of [
   "instrument-sans-latin-400-normal",
@@ -224,6 +224,20 @@ writeFileSync(
     body: read("src/404.html"),
     bodyClass: "lost",
     root: base,
+  }),
+);
+
+// A pull request's link: open.html#owner/repo/pull/12. The script reads it, so it never reaches a server.
+writeFileSync(
+  join(OUT, "open.html"),
+  page({
+    path: "open.html",
+    title: "Open in Inspa",
+    description: "Open a pull request in Inspa.",
+    body: read("src/open.html"),
+    bodyClass: "lost",
+    head: '\n<meta name="robots" content="noindex">\n<meta name="referrer" content="no-referrer">\n<script type="module" src="open.js"></script>',
+    root: "",
   }),
 );
 
@@ -291,7 +305,7 @@ writeFileSync(
 );
 
 // The check: every relative link, picture and film exists, and so does the part of the page it points at.
-const pages = ["index.html", "404.html", ...[...docs.keys()].map((f) => `docs/${f}.html`)];
+const pages = ["index.html", "404.html", "open.html", ...[...docs.keys()].map((f) => `docs/${f}.html`)];
 const ids = new Map(pages.map((p) => [p, new Set([...readFileSync(join(OUT, p), "utf8").matchAll(/ id="([^"]+)"/g)].map((m) => m[1]))]));
 const broken = [];
 for (const p of pages) {
