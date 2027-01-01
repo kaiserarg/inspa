@@ -1521,7 +1521,7 @@ export function DesignSections({
           <MotionSection el={one} frame={frame} target={target} onlyHere={!!onlyHere} what={what} />
         </Off>
       )}
-      <details className="ed-more" open={more} onToggle={(e) => inspector.getState().setMore(e.currentTarget.open)} data-testid="editor-design-more">
+      <details className="ed-insp-more" open={more} onToggle={(e) => inspector.getState().setMore(e.currentTarget.open)} data-testid="editor-design-more">
         <summary>More</summary>
         {more && (
           <>

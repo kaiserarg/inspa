@@ -426,13 +426,13 @@
 .ed-insp .ed-fills > button[aria-pressed="true"] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 15%, transparent), 0 0 0 2px var(--float), 0 0 0 4px var(--sel); }
 .ed-insp .ed-fills > button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 
-/* More: everything a designer reaches for less often. */
-.ed-more > summary { display: flex; align-items: center; gap: 6px; padding: 12px var(--pad-panel); color: var(--ink); font: var(--fw-semibold) var(--fs-small) / 16px var(--sans); list-style: none; cursor: default; }
-.ed-more > summary::-webkit-details-marker { display: none; }
-.ed-more > summary::after { content: ""; width: 5px; height: 5px; margin-left: auto; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
-.ed-more[open] > summary::after { transform: rotate(-135deg); }
-.ed-more > summary:hover { background: var(--fill); }
-.ed-more > summary:focus-visible { outline: none; box-shadow: var(--focus-ring-inset); }
+/* More: everything a designer reaches for less often. Not .ed-more, which is the ⋯ of a row (row-menu.css). */
+.ed-insp-more > summary { display: flex; align-items: center; gap: 6px; padding: 12px var(--pad-panel); color: var(--ink); font: var(--fw-semibold) var(--fs-small) / 16px var(--sans); list-style: none; cursor: default; }
+.ed-insp-more > summary::-webkit-details-marker { display: none; }
+.ed-insp-more > summary::after { content: ""; width: 5px; height: 5px; margin-left: auto; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
+.ed-insp-more[open] > summary::after { transform: rotate(-135deg); }
+.ed-insp-more > summary:hover { background: var(--fill); }
+.ed-insp-more > summary:focus-visible { outline: none; box-shadow: var(--focus-ring-inset); }
 .ed-scope .v-scope { align-self: flex-start; }
 
 /* Code: the file on a dark ground in both themes. */
