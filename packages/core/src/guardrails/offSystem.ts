@@ -69,10 +69,31 @@ const RADIUS_PROP = /^border(-?(top|bottom|start|end)-?(left|right|start|end))?-
  * Token names of each scale, the same rules as the UI's Inspector and Page audit
  * (`tokensFor` in ui/src/inspectorModel.ts), so the diff check and the live audit agree.
  */
-const SCALE_TOKEN_NAME: Record<"font-size" | "radius", RegExp> = {
-  "font-size": /font-?size|(^|[-_.])text-(xs|sm|md|base|lg|xl|\dxl)/i,
-  radius: /radius|rounded|corner/i,
+const SCALE_TOKEN: Record<"font-size" | "radius", (t: DesignToken) => boolean> = {
+  "font-size": isFontSizeToken,
+  radius: (t) => /radius|rounded|corner/i.test(t.name),
 };
+
+const FONT_SIZE_NAME = /font-?size|(^|[-_.])text-(xs|sm|md|base|lg|xl|\dxl)/i;
+/** `--text-title`: Tailwind v4's font-size namespace, where a project picks its own names. */
+const TEXT_NAME = /^(?:--)?text-(.+)$/i;
+/** What Tailwind v4 stores next to a text size: `--text-title--line-height`. */
+const TEXT_COMPANION = /--(line-height|letter-spacing|font-weight)$/i;
+/** Lengths that `text-…` names outside Tailwind, and that are not a font size (`--text-max-width`, `--text-indent`). */
+const TEXT_LENGTH =
+  /(^|[-_.])(width|height|leading|tracking|indent|inset|gap|space|spacing|padding|margin|offset|shadow|blur|stroke|outline|border|radius|decoration|underline|thickness)([-_.]|$)/i;
+
+/**
+ * Whether a token is a step of the font-size scale: a size name (`font-size-sm`, `text-lg`), or any other `text-…`
+ * name (`--text-title`) whose value is a px or rem length. `--text-title--line-height` belongs to a step and is none.
+ */
+export function isFontSizeToken({ name, value }: { name: string; value: string }): boolean {
+  if (TEXT_COMPANION.test(name)) return false;
+  if (FONT_SIZE_NAME.test(name)) return true;
+  const rest = TEXT_NAME.exec(name)?.[1];
+  // A unit is asked for, so `--text-opacity: 0.6` or `--text-weight: 600` is no size.
+  return rest !== undefined && !TEXT_LENGTH.test(rest) && /(px|rem)\s*$/i.test(value);
+}
 
 /** Root font size used to compare `rem` values with px tokens. */
 const REM_PX = 16;
@@ -486,7 +507,7 @@ function exactSpacing(px: number, tokens: DesignToken[]): string | undefined {
 /** The tokens of a font-size or radius scale, with their px values (rem × 16). */
 function scaleTokens(tokens: DesignToken[], kind: "font-size" | "radius"): ScaleToken[] {
   return tokens
-    .filter((t) => SCALE_TOKEN_NAME[kind].test(t.name))
+    .filter((t) => SCALE_TOKEN[kind](t))
     .map((t) => ({ name: t.name, px: lengthPx(t.value) }))
     .filter((t) => Number.isFinite(t.px));
 }

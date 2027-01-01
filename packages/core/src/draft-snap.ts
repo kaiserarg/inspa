@@ -12,7 +12,7 @@
  * snaps onto the token's dark value, and an alias (`--button-bg: var(--color-accent)`) is matched by what it resolves
  * to and chosen over its target. A plain `{ name, value }` list still works (a `var(--x)` value resolves in the list).
  */
-import { checkDiff, parseColor, type Finding, type TokenInput } from "./guardrails/offSystem.js";
+import { checkDiff, isFontSizeToken, parseColor, type Finding, type TokenInput } from "./guardrails/offSystem.js";
 import { selectorTheme } from "./token-themes.js";
 
 /** A colour is snapped onto a token when its CIE76 ΔE (CIELAB distance) is at most this. */
@@ -47,11 +47,11 @@ export interface DraftSnap {
 
 const VALUE_KINDS = new Set<Finding["kind"]>(["color", "spacing", "font-size", "radius"]);
 
-/** Token names of each length scale, as the matcher reads them. */
-const LENGTH_FAMILY: Record<"spacing" | "font-size" | "radius", RegExp> = {
-  spacing: /(^|[^a-z])spac(e|ing)([^a-z]|$)/i,
-  "font-size": /font-?size|(^|[-_.])text-(xs|sm|md|base|lg|xl|\dxl)/i,
-  radius: /radius|rounded|corner/i,
+/** The tokens of each length scale, as the matcher reads them. */
+const LENGTH_FAMILY: Record<"spacing" | "font-size" | "radius", (t: ModeToken) => boolean> = {
+  spacing: (t) => /(^|[^a-z])spac(e|ing)([^a-z]|$)/i.test(t.name),
+  "font-size": isFontSizeToken,
+  radius: (t) => /radius|rounded|corner/i.test(t.name),
 };
 
 /**
@@ -207,7 +207,7 @@ function nearestLength(kind: "spacing" | "font-size" | "radius", value: string, 
   if (!Number.isFinite(n)) return undefined;
   let best: (Near & { t: ModeToken }) | undefined;
   for (const t of tokens) {
-    if (!LENGTH_FAMILY[kind].test(t.name.replace(/^--/, ""))) continue;
+    if (!LENGTH_FAMILY[kind](t)) continue;
     const tp = toPx(t.value);
     if (!Number.isFinite(tp)) continue;
     const d = Math.abs(n - tp);
