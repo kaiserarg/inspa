@@ -22,6 +22,7 @@ import { discoverTokens, loadConfig } from "./context.js";
 import { assertInDesignerScope } from "./designer-scope.js";
 import { formatNewColourLike } from "./edit/colour-notation.js";
 import { addJsonToken, JsonTokenError } from "./edit/token-json.js";
+import { BASE_MODE, scanCssTokenDeclarations } from "./token-themes.js";
 
 export type TokenWriteReason = "invalid" | "exists" | "no-tokens-file";
 
@@ -106,26 +107,45 @@ function namePrefixes(name: string): string[] {
   return out;
 }
 
-/** Index of the `}` closing the block whose `{` is at `open`, or -1. */
-function closingBrace(css: string, open: number): number {
-  let depth = 0;
-  for (let i = open; i < css.length; i++) {
-    if (css[i] === "/" && css[i + 1] === "*") {
-      const end = css.indexOf("*/", i + 2);
-      if (end < 0) return -1;
-      i = end + 1;
-    } else if (css[i] === "{") depth++;
-    else if (css[i] === "}" && --depth === 0) return i;
+/** `css` with every comment and string blanked (same length), so what is left is code. */
+function codeOnly(css: string): string {
+  return css.replace(/\/\*[\s\S]*?(?:\*\/|$)|"(?:\\[\s\S]|[^"\\\n])*"|'(?:\\[\s\S]|[^'\\\n])*'/g, (m) => m.replace(/[^\n]/g, " "));
+}
+
+/** Offsets of the `{` of every block around `at`, outermost first. */
+function blocksAround(code: string, at: number): number[] {
+  const open: number[] = [];
+  for (let i = 0; i < at; i++) {
+    if (code[i] === "{") open.push(i);
+    else if (code[i] === "}") open.pop();
   }
-  return -1;
+  return open;
+}
+
+/** What is written before the `{` at `open`: a selector list or an `@rule …`. */
+const preludeOf = (code: string, open: number) => /[^;{}]*$/.exec(code.slice(0, open))![0].trim();
+
+const ROOT_BLOCK = /(^|,)\s*:root\s*(,|$)/;
+
+/**
+ * The block a new token goes in: the first `:root { … }` whose values hold in every mode, else the first Tailwind v4
+ * `@theme { … }` (#1505). A `:root` for one theme (`@media (prefers-color-scheme: dark)`, `.dark:root`), some screens
+ * or some browsers (`@supports`) is not one: the token would be undefined everywhere else.
+ */
+function newTokenBlock(css: string, code: string): { open: number; close: number } | undefined {
+  const base = scanCssTokenDeclarations(css).blocks.filter(
+    (b) => b.modes.includes(BASE_MODE) && !blocksAround(code, b.open).some((o) => /^@supports\b/i.test(preludeOf(code, o))),
+  );
+  base.sort((a, b) => a.open - b.open);
+  return base.find((b) => ROOT_BLOCK.test(preludeOf(code, b.open))) ?? base.find((b) => /^@theme\b/i.test(preludeOf(code, b.open)));
 }
 
 /**
- * The tokens CSS with `token` added to the first `:root { … }` block (else the first Tailwind v4
- * `@theme { … }` block): right after the
- * last declaration of the same kind (a token sharing the new name's prefix, e.g.
- * `--color-`, or the kind's usual prefixes), else at the end of the block. No `:root`
- * block: a new one at the end. Throws TokenWriteError("exists") when the name is
+ * The tokens CSS with `token` added to the first `:root { … }` block that holds in every mode (else the first
+ * Tailwind v4 `@theme { … }` block, see {@link newTokenBlock}): right after the last
+ * declaration of the same kind (a token sharing the new name's prefix, e.g.
+ * `--color-`, or the kind's usual prefixes), else at the end of the block. No such
+ * block: a new `:root` at the end. Throws TokenWriteError("exists") when the name is
  * already declared anywhere in the file. A colour placed next to a colour token is written
  * in that token's notation and precision (TK-5, {@link formatNewColourLike}).
  */
@@ -140,16 +160,15 @@ function placeTokenInCss(css: string, token: NewToken): { css: string; value: st
   if (new RegExp(`(?<![A-Za-z0-9_-])${esc}\\s*:`).test(stripped)) {
     throw new TokenWriteError(`The design system already has ${token.name}`, "exists");
   }
-  // A Tailwind v4 stylesheet with no `:root` keeps its tokens in `@theme { … }` (#1505).
-  const root = /:root\s*\{/.exec(css) ?? /@theme\b[^{;]*\{/.exec(stripped === css ? css : css.replace(/\/\*[\s\S]*?\*\//g, (c) => " ".repeat(c.length)));
-  if (!root)
+  const code = codeOnly(css);
+  if (blocksAround(code, code.length).length) throw new TokenWriteError("Couldn't find the end of a block in the tokens file", "invalid");
+  const block = newTokenBlock(css, code);
+  if (!block)
     return {
       css: `${css.replace(/\s*$/, "\n")}\n:root {\n  ${token.name}: ${token.value};\n}\n`,
       value: token.value,
     };
-  const open = root.index + root[0].length - 1;
-  const close = closingBrace(css, open);
-  if (close < 0) throw new TokenWriteError("Couldn't find the end of the :root block in the tokens file", "invalid");
+  const { open, close } = block;
 
   // Declarations directly in the block (nested blocks skipped), with where each ends.
   const decls: Array<{
@@ -160,18 +179,21 @@ function placeTokenInCss(css: string, token: NewToken): { css: string; value: st
   }> = [];
   const re = /(^|\n)([ \t]*)(--[A-Za-z0-9_-]+)\s*:/g;
   re.lastIndex = open + 1;
-  for (let m = re.exec(css); m && m.index < close; m = re.exec(css)) {
+  let seen = open + 1;
+  let nested = 0;
+  for (let m = re.exec(code); m && m.index < close; m = re.exec(code)) {
     const start = m.index + m[1]!.length;
+    for (; seen < start; seen++) {
+      if (code[seen] === "{") nested++;
+      else if (code[seen] === "}") nested--;
+    }
+    if (nested > 0) continue;
     // The declaration ends at the `;` outside strings and parentheses.
     let depth = 0;
     let end = -1;
     for (let i = start; i < close; i++) {
-      const ch = css[i];
-      if (ch === '"' || ch === "'") {
-        const q = css.indexOf(ch, i + 1);
-        if (q < 0) break;
-        i = q;
-      } else if (ch === "(") depth++;
+      const ch = code[i];
+      if (ch === "(") depth++;
       else if (ch === ")") depth--;
       else if (ch === ";" && depth <= 0) {
         end = i + 1;
