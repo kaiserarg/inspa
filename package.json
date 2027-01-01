@@ -9,7 +9,8 @@
   "workspaces": [
     "packages/*",
     "apps/*",
-    "examples/*"
+    "examples/*",
+    "!examples/.*"
   ],
   "scripts": {
     "build": "node scripts/clear-bundle-dist.mjs && turbo run build --output-logs=new-only",

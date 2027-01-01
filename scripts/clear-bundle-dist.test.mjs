@@ -38,7 +38,7 @@ describe("clearBundleDists (#1046)", () => {
       const parent = pattern.replace(/\/\*$/, "");
       if (!existsSync(join(root, parent))) return [];
       return readdirSync(join(root, parent), { withFileTypes: true })
-        .filter((d) => d.isDirectory() && existsSync(join(root, parent, d.name, "package.json")))
+        .filter((d) => d.isDirectory() && !d.name.startsWith(".") && existsSync(join(root, parent, d.name, "package.json")))
         .map((d) => `${parent}/${d.name}`);
     });
     expect(dirs).toContain("packages/ui");
