@@ -1,6 +1,7 @@
 /** What only the desktop app can do for editor 2: Quit in the mark's menu, and the system's own notifications. */
-import type { EditorCommands } from "@inspa/editor";
+import type { EditorCommands, MenuAsk, MenuCan } from "@inspa/editor";
 import type { TabLink } from "../shell/tabLink.js";
+import { isMacApp } from "../shell/macApp.js";
 
 type Invoke = (cmd: string, args: object) => Promise<unknown>;
 
@@ -28,7 +29,7 @@ function notifyThrough(
   };
 }
 
-export function leftoverCommands(win: object = window, link: TabLink | null = null): Pick<EditorCommands, "quit" | "notify" | "updates"> {
+export function leftoverCommands(win: object = window, link: TabLink | null = null): Pick<EditorCommands, "quit" | "notify" | "updates" | "windowMenu"> {
   const desktop = win as DesktopWindow;
   const closeWindow = desktop.__TAURI__?.window?.getCurrentWindow;
   const invoke = desktop.__TAURI__?.core?.invoke;
@@ -36,6 +37,14 @@ export function leftoverCommands(win: object = window, link: TabLink | null = nu
   if (link)
     return {
       ...(link.desktop ? { updates: () => link.send({ type: "inspa:tab-updates" }) } : {}),
+      ...(isMacApp(link.desktop)
+        ? {
+            windowMenu: {
+              say: (can: MenuCan) => link.send({ type: "inspa:tab-menu", can }),
+              on: (hear: (ask: MenuAsk) => void) => link.on((m) => m.type === "inspa:window-menu" && hear(m.ask)),
+            },
+          }
+        : {}),
       notify: notifyThrough(
         (n) => link.send({ type: "inspa:tab-notify", ...n }),
         (clicked) => void link.on((m) => m.type === "inspa:window-notified" && clicked(m.tag)),
