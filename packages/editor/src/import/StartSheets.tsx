@@ -2,6 +2,7 @@
  * The empty canvas's other ways in (SH-6, PF "Open anything"): Point at a route puts one page of the running app on the
  * canvas, Add a preview URL says how to open a deployed preview or staging build with the repo clone on disk (#851).
  */
+import { runInspaCommand } from "@inspa/protocol";
 import { useState } from "react";
 import "@inspa/kit/sheets.css";
 import { Sheet } from "../sheets/Sheet.js";
@@ -36,7 +37,12 @@ export function PreviewUrlSheet({ onClose, closing }: { onClose: () => void; clo
   const [url, setUrl] = useState("");
   const [repo, setRepo] = useState("");
   const ok = /^https?:\/\/[^\s/]+/i.test(url.trim()) && repo.trim() !== "";
-  const command = ok ? `npx inspa --url ${url.trim()}` : "npx inspa --url <preview url>";
+  const args = `--url ${ok ? url.trim() : "<preview url>"}`;
+  // The Mac app carries its own CLI and puts it on PATH when asked (apps/desktop, cli_shim.rs).
+  const how =
+    "__TAURI__" in window && navigator.platform.startsWith("Mac")
+      ? `Choose Install the inspa command in the inspa menu, then open it from a terminal in this repo: inspa ${args}`
+      : `Open it from a terminal in this repo: ${runInspaCommand(args)}`;
   return (
     <Sheet
       size="md"
@@ -72,7 +78,7 @@ export function PreviewUrlSheet({ onClose, closing }: { onClose: () => void; clo
         </button>
       </form>
       <p className="v-imp-never" data-testid="preview-note">
-        {`Open it from a terminal in this repo: ${command}`}
+        {how}
       </p>
       <p className="v-imp-never">
         Inspa opens the preview and matches it to the code in your clone. Edits are saved to the clone and show up here after you redeploy the preview.
