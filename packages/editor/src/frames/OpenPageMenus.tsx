@@ -8,9 +8,10 @@ import type { Frame } from "../doc.js";
 import { useAskInApp } from "../drafts/adding.js";
 import { TagRows, tagName, useFrameTag } from "../drafts/FrameTag.js";
 import { stepOfFrame, usePrototypes } from "../drafts/prototypes.js";
+import { agentName } from "../history/turns.js";
 import { can } from "../people/roles.js";
 import { useRole } from "../people/useRole.js";
-import { useDoc } from "../stores.js";
+import { useDoc, useSession } from "../stores.js";
 import { tip } from "../surfaces/tips.js";
 import { toast } from "../surfaces/toasts.js";
 import { useAppViewports, useFrameCommands, useFrameFacts, type FrameFacts } from "./facts.js";
@@ -275,6 +276,7 @@ function NewStateRow({ page, onOpen }: { page: Frame; onOpen: () => void }) {
 
 function NewState({ page, close }: { page: Frame; close: () => void }) {
   const { make, save, missing } = useStateMakers(page);
+  const agent = useSession((s) => s.facts.agent);
   const [name, setName] = useState("");
   const said = name.trim();
   const then = (run: (name: string) => void) => () => {
@@ -306,7 +308,7 @@ function NewState({ page, close }: { page: Frame; close: () => void }) {
       </label>
       {make && (
         <button type="submit" className="ip-kit-btn ip-kit-btn--primary" disabled={!said} data-testid="new-state-make">
-          Make it with Claude
+          {agent ? `Make it with ${agentName(agent)}` : "Make it"}
         </button>
       )}
       {save && (
