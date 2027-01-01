@@ -1,9 +1,9 @@
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { readViewStateCommand, saveViewStateCommand } from "@inspa/protocol";
+import { readDraftsCommand, readViewStateCommand, saveViewStateCommand } from "@inspa/protocol";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { RouteContext } from "./types.js";
 import { viewStateRoutes } from "./view-state.js";
@@ -33,7 +33,7 @@ async function start(folder: string, env: Record<string, string> = {}) {
     const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     return { status: res.status, json: (await res.json()) as unknown };
   };
-  return { read, save };
+  return { read, save, url };
 }
 
 describe("the view, kept by the server", () => {
@@ -62,5 +62,37 @@ describe("the view, kept by the server", () => {
     const off = await start("a", { INSPA_KEEP_VIEW: "0" });
     expect(await off.read()).toEqual({ id: "", name: "", project: null, person: null });
     expect((await off.save({ id: "", project: { k: "1" } })).status).toBe(409);
+  });
+});
+
+describe("unsent messages, kept by the server", () => {
+  it("keeps each chat's, with its pictures once, until it is taken out", async () => {
+    const first = await start("shop");
+    const url = (s: { url: string }) => `${s.url}/drafts`;
+    const post = async (key: string, draft: unknown) =>
+      (await fetch(url(first), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ key, draft }) })).status;
+    const drafts = async (s: { url: string }) => readDraftsCommand.response.parse(await (await fetch(url(s))).json()).drafts;
+    const attachment = { id: "p/../x", name: "a.png", status: "attached" };
+    expect(await post("chat", { text: "hi", attachments: [{ ...attachment, data: "AAAA" }] })).toBe(200);
+    expect(await post("chat", { text: "hi there", attachments: [attachment] })).toBe(200);
+    expect(await post("new:original", { text: "two", attachments: [] })).toBe(200);
+    const again = await start("shop");
+    expect(await drafts(again)).toEqual({
+      chat: { text: "hi there", attachments: [{ ...attachment, data: "AAAA" }] },
+      "new:original": { text: "two", attachments: [] },
+    });
+    expect(await drafts(await start("other"))).toEqual({});
+    await post("chat", null);
+    expect(Object.keys(await drafts(again))).toEqual(["new:original"]);
+    const id = (await first.read()).id;
+    expect(readdirSync(join(dir, "config", "view", `${id}.drafts`))).toHaveLength(1);
+  });
+
+  it("refuses a body that isn't one, and keeps nothing when told not to", async () => {
+    const s = await start("shop", { INSPA_KEEP_VIEW: "0" });
+    const post = (body: unknown) => fetch(`${s.url}/drafts`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    expect((await post({ key: "a" })).status).toBe(400);
+    expect((await post({ key: "a", draft: { attachments: [] } })).status).toBe(409);
+    expect(await (await fetch(`${s.url}/drafts`)).json()).toEqual({ drafts: {} });
   });
 });

@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { getAppearance, setAppearance } from "../kit/appearance.js";
 import { IN_LIBRARY, tabKeyOf, type TabAbout, type TabLink } from "../shell/tabLink.js";
 import { saved } from "./hostInspector.js";
+import { draftsSaved } from "./keptDrafts.js";
 
 export function aboutOf(store: SessionStore, runs: Pick<RunsStore, "getState">, library = IN_LIBRARY): TabAbout {
   const { project, designs, agent } = store.getState();
@@ -32,7 +33,7 @@ export function useTab(link: TabLink | null, store: SessionStore, runs: Pick<Run
       store.subscribe(say),
       runs.subscribe(say),
       link.on((m) => {
-        if (m.type === "inspa:window-close") void saved().finally(() => link.send({ type: "inspa:tab-ready-to-close" }));
+        if (m.type === "inspa:window-close") void Promise.all([saved(), draftsSaved()]).finally(() => link.send({ type: "inspa:tab-ready-to-close" }));
         if (m.type === "inspa:window-theme" && m.theme !== getAppearance()) setAppearance(m.theme);
         if (m.type === "inspa:window-library") showInLibrary(m.component);
       }),

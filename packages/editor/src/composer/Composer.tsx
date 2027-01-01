@@ -387,7 +387,8 @@ export function Composer({
   // ⌫ on an element chip sends the prompt to its screen; on a screen chip, to no target.
   // In draw mode the composer shows only the drawn layers' chips: no screen or element targets.
   const drawing = useView((v) => v.draw !== null);
-  const [composeTarget, setComposeTarget] = useState<PromptTarget | null>(null);
+  const composeTarget = s.target;
+  const setComposeTarget = useCallback((t: PromptTarget | null) => store.getState().setTarget(t), [store]);
   // The library in place of the pages: messages are about the part of it that is open, not a page picked before.
   const topic = useLibraryTopic();
   const [offTopic, setOffTopic] = useState<Mention | null>(null);

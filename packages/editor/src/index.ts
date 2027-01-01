@@ -178,6 +178,7 @@ export {
   type PromptTarget,
 } from "./composer/Composer.js";
 export { compose } from "./composer/compose.js";
+export { createDraftKeeper, type DraftKeeper, type DraftsHost, type KeptDraft } from "./composer/drafts.js";
 export { answer as answerReach, ask as askReach, isShared, partName, reach, type PartUse, type Reach } from "./inspector/reach.js";
 export { handSet, leaveForChat } from "./inspector/handSet.js";
 export { Field, type FieldProps } from "./inspector/Field.js";

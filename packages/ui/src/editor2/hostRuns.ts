@@ -44,6 +44,7 @@ import { DATA_RUN_EVENT, type DataRunDetail, generateAsRun } from "./dataCommand
 import { STALE_SOURCE } from "../api/http.js";
 import type { PrototypeInfo } from "../api/prototypes.js";
 import { createHostChats, type HostChats } from "./hostChats.js";
+import { pageDrafts } from "./keptDrafts.js";
 import { addedRoutes, type ListedRoute } from "../modes/screenPages.js";
 
 /** The window event a prompt arrives on until the composer sends it (#609). */
@@ -1277,7 +1278,7 @@ export function screenOf(v: unknown): { screen: NonNullable<PromptDetail["screen
 
 export function useHostRuns(api: InspaApi, session: SessionStore, draftFile?: () => boolean): RunsHost {
   const [controller] = useState(() => {
-    const chats = createHostChats(session);
+    const chats = Object.assign(createHostChats(session), { drafts: pageDrafts() });
     return { ...createRunsController(api, session, undefined, undefined, draftFile, chats), chats };
   });
   useEffect(() => {

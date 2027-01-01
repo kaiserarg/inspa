@@ -32,4 +32,28 @@ export const saveViewStateCommand = defineCommand({
   response: z.object({ project: Saved, person: Saved }),
 });
 
-export const viewStateCommands = [readViewStateCommand, saveViewStateCommand] as const;
+const KeptDraftSchema = z
+  .object({ attachments: z.array(z.object({ id: z.string().min(1).max(100), data: z.string().optional() }).passthrough()).max(20) })
+  .passthrough();
+
+export const readDraftsCommand = defineCommand({
+  name: "view.drafts",
+  group: "view",
+  method: "GET",
+  path: "/api/view-state/drafts",
+  summary: "What isn't sent yet in this project's chats.",
+  request: NoRequestSchema,
+  response: z.object({ drafts: z.record(z.string(), KeptDraftSchema) }),
+});
+
+export const saveDraftCommand = defineCommand({
+  name: "view.saveDraft",
+  group: "view",
+  method: "POST",
+  path: "/api/view-state/drafts",
+  summary: "Keep one chat's unsent message, or take it out (null). An attachment without data keeps what it had.",
+  request: z.object({ key: z.string().min(1).max(200), draft: KeptDraftSchema.nullable() }),
+  response: z.object({ ok: z.literal(true) }),
+});
+
+export const viewStateCommands = [readViewStateCommand, saveViewStateCommand, readDraftsCommand, saveDraftCommand] as const;

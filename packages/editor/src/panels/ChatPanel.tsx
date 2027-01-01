@@ -6,13 +6,14 @@
  */
 import { ORIGINAL_APP } from "@inspa/protocol";
 import { startsDesign } from "../designs/model.js";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { ThumbsContext } from "../inspector/thumbs.js";
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 import { Composer } from "../composer/Composer.js";
 import { beforeCompose, compose } from "../composer/compose.js";
+import { keepBox, type BoxDrafts } from "../composer/drafts.js";
 import { createComposerStore, type ComposerStore } from "../composer/store.js";
 import { NewPrototype } from "../drafts/PrototypeCard.js";
 import { prototypeOfChat, usePrototypes } from "../drafts/prototypes.js";
@@ -126,6 +127,7 @@ export function ChatPanel({ runs = NO_RUNS, snapshots }: { runs?: RunsHost; snap
   const said = useStore(runs.store, (s) => s.said);
   const [composer] = useState(() => createComposerStore());
   const where = useStore(composer, (s) => s.where);
+  useChatDraft(composer, chats, data);
   // A chat that made a prototype keeps changing it.
   const proto = usePrototypes((s) => prototypeOfChat(s.list, data.openId));
   const about = proto?.doc.title;
@@ -236,6 +238,34 @@ export function ChatPanel({ runs = NO_RUNS, snapshots }: { runs?: RunsHost; snap
       )}
     </>
   );
+}
+
+/** The message box holds the open chat's draft. */
+function useChatDraft(composer: ComposerStore, chats: RunsHost["chats"], data: ChatsData): void {
+  const design = useSession((s) => s.designs?.open);
+  const keeper = chats?.drafts;
+  const box = useRef<BoxDrafts | null>(null);
+  const was = useRef<{ key: string; list: ChatsData["list"] } | null>(null);
+  useLayoutEffect(() => {
+    if (!keeper) return;
+    box.current = keepBox(composer, keeper);
+    return () => {
+      box.current?.stop();
+      box.current = null;
+      was.current = null;
+    };
+  }, [composer, keeper]);
+  // Before paint, and inside the flush that opens a new chat for words from elsewhere.
+  useLayoutEffect(() => {
+    // Until the design is known, a new chat has no name to keep its draft under.
+    if (!box.current || data.loading || (data.openId === null && design === undefined)) return;
+    const key = data.openId ?? `new:${design ?? ""}`;
+    const before = was.current;
+    // A new chat gets its id with its first message, and the first change makes its design: the same chat still.
+    const carry = !!before?.key.startsWith("new:") && (data.openId === null || !before.list.some((c) => c.id === data.openId));
+    was.current = { key, list: data.list };
+    box.current.show(key, carry);
+  }, [composer, keeper, data.openId, data.loading, data.list, design]);
 }
 
 function NewChat({ onNew }: { onNew: () => void }) {
