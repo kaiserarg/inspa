@@ -14,6 +14,10 @@ import type { CommandRunner, SessionHandoffOptions } from "@inspa/core";
 import { HandoffStatusSchema } from "@inspa/protocol";
 import { createGithubAccount } from "./github-account.js";
 import { createHandoffStatus } from "./handoff-status.js";
+import { type SharedLinkDetail } from "@inspa/protocol";
+import { LINK, startFakeCloud } from "../../../e2e/fake-cloud.js";
+import { credentialsPath, writeCredentials, type CloudDeps } from "./cloud-auth.js";
+import { keepMade, treeOf } from "./design-link.js";
 import { createVariantsApi, type BasePreviewFn, type VariantsApi } from "./api.js";
 import { createSessionState, type SessionState } from "./session-state.js";
 
@@ -42,13 +46,14 @@ const run: CommandRunner = async (cmd, args, o) => {
   return core.defaultRunner(cmd, args, o);
 };
 
-async function start(basePreview?: BasePreviewFn) {
+async function start(basePreview?: BasePreviewFn, cloud?: CloudDeps) {
   state = createSessionState(repo, { resume: false });
   api = createVariantsApi({
     root: repo,
     beforeUrl: "http://localhost:5173/",
     session: state,
     prReader: null,
+    ...(cloud ? { cloud } : {}),
     basePreview:
       basePreview ??
       (async () => {
@@ -460,4 +465,40 @@ describe("GET /api/session/handoff", () => {
     finish({ code: 0 });
     await expect.poll(async () => (await status()).connect).toEqual({ state: "connected" });
   });
+});
+
+describe("POST /api/session/handoff with the share link", () => {
+  it("adds the design's live link only when asked, and says so when Cloud doesn't answer", async () => {
+    const cloud = await startFakeCloud();
+    const env = { INSPA_CONFIG_DIR: path.join(dir, "config"), INSPA_CLOUD_URL: cloud.url };
+    writeCredentials(credentialsPath(env), {
+      cloud: cloud.url,
+      token: cloud.token,
+      tokenId: "1",
+      tokenName: "x",
+      user: { id: "1", name: "Bo", email: null },
+      createdAt: "2026-01-01T00:00:00Z",
+    });
+    try {
+      await start(undefined, { env });
+      await step("src/App.tsx", "export const App = () => <h1>One</h1>;\n", "first");
+      cloud.published.push({ note: "Calmer" });
+      keepMade(env, { id: LINK, version: 1 } as SharedLinkDetail, repo, await treeOf(repo));
+
+      expect((await post("/api/session/handoff", {})).status).toBe(200);
+      expect(calls.at(-1)!.shareLink).toBeUndefined();
+      await step("src/App.tsx", "export const App = () => <h1>Two</h1>;\n", "second");
+      expect((await post("/api/session/handoff", { shareLink: true })).status).toBe(200);
+      expect(calls.at(-1)!.shareLink).toMatchObject({ url: `${cloud.url}/p/${LINK}`, version: 1, note: "Calmer", password: false });
+
+      cloud.close();
+      await step("src/App.tsx", "export const App = () => <h1>Three</h1>;\n", "third");
+      const res = await post("/api/session/handoff", { shareLink: true });
+      const { handoff } = (await res.json()) as { handoff: { warning?: string } };
+      expect(calls.at(-1)!.shareLink).toBeUndefined();
+      expect(handoff.warning).toContain("share link isn't in the pull request");
+    } finally {
+      cloud.close();
+    }
+  }, 120_000);
 });

@@ -77,6 +77,8 @@ export const handOffSessionCommand = defineCommand({
     draft: z.boolean().optional(),
     /** Take before and after pictures; default true. */
     pictures: z.boolean().optional(),
+    /** Put the design's live share link into the pull request's text; default false. */
+    shareLink: z.boolean().optional(),
     flowReports: z.array(HandoffFlowReportSchema).nullish(),
     /** Prototype screens to promote to real pages. */
     prototypes: z.array(z.object({ slug: z.string(), file: z.string(), route: z.string() })).optional(),

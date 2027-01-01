@@ -30,6 +30,8 @@ export interface SessionHandoffRequest {
   pictures?: boolean;
   /** Open it as a draft (default). */
   draft?: boolean;
+  /** Put the design's share link into its text. */
+  shareLink?: boolean;
   /** Push the branch and open no pull request; one that is open gets the changes. */
   push?: boolean;
 }

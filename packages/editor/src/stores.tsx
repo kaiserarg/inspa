@@ -12,6 +12,7 @@ import type {
   PublishReply,
   PutInPicks,
   PutInPlan,
+  DesignLinkState,
   SharedLinkDetail,
   SharePage,
   ShareState,
@@ -248,6 +249,10 @@ export interface ShareCommands {
   remove: (id: string) => Promise<void>;
   answer: (id: string, comment: string, body: string) => Promise<SharedLinkDetail>;
   resolve: (id: string, comment: string, resolved: boolean) => Promise<SharedLinkDetail>;
+  /** The open design's live link, for its pull request. */
+  designLink?: () => Promise<DesignLinkState>;
+  /** Remembers, for the project, whether pull requests get that link. */
+  chooseDesignLink?: (add: boolean) => Promise<void>;
 }
 
 export interface HandoffInfo {
@@ -267,6 +272,8 @@ export interface HandoffRequest {
   /** Before and after pictures. */
   pictures: boolean;
   draft: boolean;
+  /** Put the design's share link into the pull request's text. */
+  shareLink?: boolean;
   /** Only push the branch; a pull request open on it gets the changes. */
   push?: boolean;
 }
