@@ -4,7 +4,9 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { run } from "./index.js";
-import { INSTALL_COMMAND, installCommand, runInit, type InitOptions } from "./init.js";
+import { installCommand, runInit, type InitOptions } from "./init.js";
+
+const INSTALL_COMMAND = "npm install -D @inspa/vite-plugin";
 
 let dir: string;
 let published: string;
@@ -21,7 +23,7 @@ afterEach(() => rmSync(dir, { recursive: true, force: true }));
 async function init(opts: InitOptions = { yes: true }) {
   let out = "";
   let err = "";
-  const code = await runInit({ out: (t) => (out += t), err: (t) => (err += t) }, dir, published, opts);
+  const code = await runInit({ out: (t) => (out += t), err: (t) => (err += t) }, dir, published, { published: true, ...opts });
   return { code, out, err };
 }
 
@@ -134,15 +136,15 @@ describe("installCommand", () => {
   });
 
   it("uses the registry name when installed under node_modules", () => {
-    expect(installCommand(join(dir, "app", "node_modules", "inspa"))).toBe(INSTALL_COMMAND);
-    expect(INSTALL_COMMAND).toBe("npm install -D @inspa/vite-plugin");
+    expect(installCommand(join(dir, "app", "node_modules", "inspa"), "npm", true)).toBe(INSTALL_COMMAND);
+    expect(installCommand(join(dir, "app", "node_modules", "inspa"), "npm", false)).toBeUndefined();
   });
 
   it("uses the registry name when there is no sibling vite-plugin package", () => {
     mkdirSync(join(dir, "cli"));
-    expect(installCommand(join(dir, "cli"))).toBe(INSTALL_COMMAND);
+    expect(installCommand(join(dir, "cli"), "npm", true)).toBe(INSTALL_COMMAND);
     const packages = fakeCheckout("something-else");
-    expect(installCommand(join(packages, "cli"))).toBe(INSTALL_COMMAND);
+    expect(installCommand(join(packages, "cli"), "npm", true)).toBe(INSTALL_COMMAND);
   });
 
   it("quotes paths with spaces", () => {

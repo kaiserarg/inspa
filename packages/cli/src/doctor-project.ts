@@ -22,6 +22,8 @@
  *
  * Everything outside the process goes through {@link ProjectDoctorDeps}; tests pass fakes.
  */
+import { defaultCliRoot, packageInstallCommand } from "./init-plan.js";
+import { PACKAGES_PUBLISHED, PLUGIN_NOT_PUBLISHED } from "@inspa/protocol";
 import { basename, dirname, join, relative } from "node:path";
 import { statSync } from "node:fs";
 import { checkGit, checkVitePlugin, type DoctorDeps, type ExecResult } from "@inspa/core";
@@ -60,6 +62,8 @@ export interface ProjectDoctorDeps {
   gitPreflight(dir: string): Promise<GitPreflight>;
   /** The running CLI's version ("0.0.0" in a checkout: not compared). */
   cliVersion: string;
+  /** Whether the packages are on npm (tests inject it; default `PACKAGES_PUBLISHED`). */
+  published?: boolean;
   /** The monorepo "last chosen app" file (default: the per-user one). */
   rememberedFile?: string;
 }
@@ -190,6 +194,13 @@ export function installedVersion(fs: WorkspaceFs, dir: string, pkg: string): str
 const installCmd = (pm: PackageManager) => `${pm} install`;
 const addCmd = (pm: PackageManager, spec: string) => (pm === "npm" ? `npm install -D ${spec}` : `${pm} add -D ${spec}`);
 
+/** How to get the missing `pkgs`: from the checkout this CLI runs from, else by name once they are published. */
+function installFix(pm: PackageManager, published: boolean = PACKAGES_PUBLISHED, ...pkgs: string[]): string {
+  if (published) return `Run \`${addCmd(pm, pkgs.join(" "))}\`.`;
+  const commands = pkgs.map((pkg) => packageInstallCommand(pkg, pkg.replace("@inspa/", ""), defaultCliRoot(), pm, false));
+  return commands.every((c) => c !== undefined) ? `Run \`${commands.join("` and `")}\`.` : PLUGIN_NOT_PUBLISHED;
+}
+
 // --- monorepo ---------------------------------------------------------------------------------------
 
 function checkMonorepo(
@@ -293,7 +304,7 @@ function checkSource(
       problem(
         "source",
         `Source: ${viaPlugin.message}, but ${imported} is not installed, so the dev server can't load the config.`,
-        `Run \`${addCmd(pm, imported)}\`.`,
+        installFix(pm, deps.published, imported),
       ),
     );
   }
@@ -335,7 +346,7 @@ function checkInspaPackages(dir: string, root: string, pm: PackageManager, impor
     const inConfig = missing.filter((n) => n === imported);
     const text = `Inspa packages: ${missing.join(", ")} ${missing.length === 1 ? "is" : "are"} ${inConfig.length ? "used by the build config" : "in package.json"} but not installed.`;
     return inConfig.length
-      ? problem("inspa-packages", text, `Run \`${addCmd(pm, missing.join(" "))}\`.`)
+      ? problem("inspa-packages", text, installFix(pm, deps.published, ...missing))
       : warn("inspa-packages", text, `Run \`${installCmd(pm)}\`.`);
   }
   const versions = [...declared].map((n) => [n, installedVersion(fs, dir, n)!] as const);
@@ -348,7 +359,7 @@ function checkInspaPackages(dir: string, root: string, pm: PackageManager, impor
   return warn(
     "inspa-packages",
     `Inspa packages at different versions: ${list}${running ? `, and this inspa is ${running}` : ""}.`,
-    `Install one version of each: \`${addCmd(pm, behind.join(" "))}\`.`,
+    (deps.published ?? PACKAGES_PUBLISHED) ? `Install one version of each: \`${addCmd(pm, behind.join(" "))}\`.` : PLUGIN_NOT_PUBLISHED,
   );
 }
 
