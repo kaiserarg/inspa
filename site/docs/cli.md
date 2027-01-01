@@ -13,7 +13,7 @@ order: 20
 | `inspa doctor` | Checks your computer and this project, and says how to fix what's missing |
 | `inspa init` | Adds the [build plugin](supported-apps.html#the-build-plugin). With `--agent`, connects [your own agent](mcp.html) |
 | `inspa mcp` | The server your own agent talks to |
-| `inspa check` | Finds new colors and sizes in your changes that bypass your own |
+| `inspa check` | Finds new colors and sizes in your changes that [bypass your own](design-system.html#check-the-work) |
 | `inspa open <pull request>` | Gets a GitHub pull request's branch and opens it, once you confirm |
 | `inspa where` | How the command is reached on this computer |
 

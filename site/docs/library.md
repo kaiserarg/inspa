@@ -34,6 +34,8 @@ inspa also looks for things that were built by hand more than once and suggests 
 
 They show up in every color and text menu. Add one here and it goes into your app's own styles.
 
+Which tokens and components are read, why one may be missing, and how to keep your AI to them: see [Work with your design system](design-system.html).
+
 ## Add a library
 
 **New**, then **Add a library**, brings a set of ready-made components into your project. Settings has a choice for whether inspa asks before it installs packages.
