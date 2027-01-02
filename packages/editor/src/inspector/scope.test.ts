@@ -1,4 +1,4 @@
-// The scope chip (#545, master doc › E09 Inspector IN-3; Designer panel P1-5): the frame's breakpoint and theme, the
+// The scope chip (#545): the frame's breakpoint and theme, the
 // menu's rows and the prefixes they write.
 import { describe, expect, it } from "vitest";
 import { createScrub, fieldText, type Token } from "./fieldModel.js";
@@ -109,7 +109,7 @@ describe("the menu (IN-3)", () => {
   });
 });
 
-// T-INS-04 (master doc › V3-07 Inspector › Scrub): drag a number field horizontally, 1 token step per 12 px; ⌥ drags
+// T-INS-04: drag a number field horizontally, 1 token step per 12 px; ⌥ drags
 // raw px, 1 px a step; Esc puts back the value the drag started from.
 describe("T-INS-04 scrub", () => {
   const SPACE: Token[] = [

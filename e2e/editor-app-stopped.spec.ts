@@ -1,5 +1,5 @@
 // Playwright project `editor-app-stopped` (derived from this file, see e2e/projects.mjs): the app stopped banner and the
-// disconnected state (#1432, master doc › V3-11 Surfaces › SF-8) on a demo copy of examples/ledgerly, behind
+// disconnected state (#1432) on a demo copy of examples/ledgerly, behind
 // ?editor=2, INSPA_AGENT=fake:
 //   1. kill the Vite dev server under a running `inspa`: within a few seconds the editor shows the SF-8 error banner
 //      ("The app stopped responding on /invoices", role="alert", a "!" mark and Restart app) and the island says App

@@ -1,5 +1,5 @@
 /**
- * Agent providers (#241, master doc › PANEL-Actions › P0-6 "No CLI needed"): which cloud an agent's model
+ * Agent providers (#241): which cloud an agent's model
  * calls go through. A designer whose company buys Claude through Amazon Bedrock or Google Vertex AI, or
  * OpenAI through Azure, runs agents on that account instead of a personal Claude or ChatGPT login.
  *
@@ -110,7 +110,7 @@ function fieldError(kind: AgentProviderKind, field: string, problem: "missing" |
  */
 export function parseAgentProvider(v: unknown): AgentProviderConfig {
   if (!v || typeof v !== "object" || Array.isArray(v)) {
-    throw new ProviderConfigError("The agent provider must be a JSON object with a \"kind\".", `Choose a provider: ${SETTINGS_FIX}.`, "kind");
+    throw new ProviderConfigError('The agent provider must be a JSON object with a "kind".', `Choose a provider: ${SETTINGS_FIX}.`, "kind");
   }
   const o = v as Record<string, unknown>;
   const kind = o.kind;

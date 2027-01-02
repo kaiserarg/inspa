@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// The agent working (#63, the master doc's DS-Canvas "Agent working"): the spark comet on the element a run holds,
+// The agent working (#63): the spark comet on the element a run holds,
 // and the agent chip naming the agent and the file, from `inspa:glint`.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { OVERLAY_ATTRIBUTE, installOverlay, type OverlayHandle } from "../src/client.js";
@@ -69,7 +69,7 @@ describe("the agent comet and chip (#63)", () => {
     expect(one("agentchip").style.transform).toBe(`translate(10px, ${vh - 40 - AGENTCHIP_GAP - AGENTCHIP_HEIGHT}px)`);
   });
 
-  // #570 (DS-Canvas, 29 Nov): the comet became an aura; this case changed by design with the kit's canvas.css.
+  // #570 (DS-Canvas): the comet became an aura; this case changed by design with the kit's canvas.css.
   it("the kit animates the aura only without reduced motion, and keeps a still aura with it", () => {
     const noPref = /@media \(prefers-reduced-motion: no-preference\) \{([\s\S]*?)\n\}/.exec(KIT_CSS)![1];
     expect(noPref).toContain(".k-agent::before { animation: k-aura 3.2s var(--ease-in-out) infinite alternate; }");

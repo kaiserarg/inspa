@@ -1,6 +1,6 @@
 /*
  * inspa frames (#313): a screen's header with its chips, the other states stacked behind it, and the flow arrows that
- * join frames. v2 (#418) is the master doc's project/editor2.css (Canvas screens › E04 Frames, FR-2 to FR-6, FR-8 to
+ * join frames. v2 (#418) is the design's stylesheet (Canvas screens › E04 Frames, FR-2 to FR-6, FR-8 to
  * FR-11), on top of E00's project/editor.css (C03 Canvas draws those). "Each frame is one route, live. Its header
  * carries the three things you vary: the state, the size and the theme. Other states stack behind it."
  *
@@ -55,7 +55,7 @@
  *       <svg>...</svg></button>
  *     <button type="button" class="v-chip">md · 1280</button>
  *     <button type="button" class="v-chip" aria-label="More"><svg>...</svg></button></div>
- * A static drawing can use <span>s with .v-chip--on, as the master doc does.
+ * A static drawing can use <span>s with .v-chip--on, as the design does.
  *
  * States: hover and press change the fill in the same frame (never animated); keyboard focus is the kit focus ring
  * (--focus-ring, #359: a 1 px paper band, then 2 px of --sel), raised over its neighbours so none covers it. Disabled

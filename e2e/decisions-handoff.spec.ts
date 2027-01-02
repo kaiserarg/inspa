@@ -1,4 +1,4 @@
-// Playwright project `decisions-handoff` (derived from this file, see e2e/projects.mjs): decision memory's engine half (#686; master doc › E15 › RN-13 Option criteria, PN-10 Decisions, P1-12): on Ledgerly with the fake agent, ×3 with criteria from the composer, a pick with a vote reason, then Create PR: the summary lists the decision with no git words, and `GET /api/decisions` shows the criteria, the vote and the step; starts `inspa` itself
+// Playwright project `decisions-handoff` (derived from this file, see e2e/projects.mjs): decision memory's engine half (#686): on Ledgerly with the fake agent, ×3 with criteria from the composer, a pick with a vote reason, then Create PR: the summary lists the decision with no git words, and `GET /api/decisions` shows the criteria, the vote and the step; starts `inspa` itself
 //
 // The composer's criteria field and the vote come from the editor and Cloud (#141); this spec sends the requests
 // itself. The demo copy has no remote, so Create PR stops at the manual steps, which
@@ -26,7 +26,7 @@ test.afterAll(async () => {
   expect(tmp && existsSync(tmp), `temp dir ${tmp} should be removed`).toBeFalsy();
 });
 
-/** Words the app never shows a designer unless "I ship code" is on (master doc › Terms). */
+/** Words the app never shows a designer unless "I ship code" is on. */
 const GIT_WORDS = /\b(?:git|commits?|branch(?:es)?|push(?:ed)?|pull(?:ed)?|merges?|rebase|diffs?|refs?|HEAD|PRs?|pull requests?)\b/i;
 
 interface Reply {

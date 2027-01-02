@@ -1,5 +1,5 @@
 /**
- * The connectors on the canvas (master doc › E05 Flow, FR-12 and FR-13): one SVG in the world layer, under the frames,
+ * The connectors on the canvas: one SVG in the world layer, under the frames,
  * with an orthogonal route per arrow (connectors.ts), a white source dot and an arrowhead. The kind sets the stroke
  * (editor.css: solid, dashed, dotted, half strength); the selected or hovered frame's connectors are at full strength
  * and the rest at 35%, all at full with ⇧C. Labels show for the selected frame's connectors, on a hovered connector

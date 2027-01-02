@@ -1,6 +1,5 @@
 /*
- * The light set as a class (#463, #596; master doc › Canvas screens › E14 System › SY-4 "Two themes", Decisions ›
- * Themes, 29 Nov). Since #596 Neutral light IS the light theme: tokens.css's :root holds these same greys, and the
+ * The light set as a class (#463, #596). Since #596 Neutral light IS the light theme: tokens.css's :root holds these same greys, and the
  * editor has two themes only, Light (neutral) and Dark. Warm light is gone from the editor; the warm palette is the
  * brand's (website, docs, brand/ files), never an editor choice.
  *

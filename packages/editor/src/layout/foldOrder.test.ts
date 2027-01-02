@@ -1,4 +1,4 @@
-// T-TH-03 (master doc › Canvas screens › V3-12 › Window sizes): from 1024 to 1279 one side panel at a time. Opening the
+// T-TH-03: from 1024 to 1279 one side panel at a time. Opening the
 // inspector folds the rail panel back into the rail and remembers it; closing the inspector restores it; opening a rail
 // panel folds the inspector. Wider windows never fold.
 import { describe, expect, it } from "vitest";

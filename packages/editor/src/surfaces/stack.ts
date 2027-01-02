@@ -1,5 +1,5 @@
 /**
- * The surfaces rule (master doc › E12 Surfaces): one of each kind at a time, Esc closes only the top one, and focus
+ * The surfaces rule: one of each kind at a time, Esc closes only the top one, and focus
  * goes back to where it came from. This is the order the open surfaces were opened in; opening a kind that is already
  * open replaces it and puts it on top, keeping the replaced one's opener when no new one is given.
  */

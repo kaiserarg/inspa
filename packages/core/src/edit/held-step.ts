@@ -1,5 +1,5 @@
 /**
- * RN-10 (#443, master doc › Canvas screens › E11 Runs › RN-10): a failed edit's step is held back. What the agent wrote
+ * RN-10 (#443): a failed edit's step is held back. What the agent wrote
  * is kept as a commit on `refs/inspa/held-steps/<jobId>` (on top of HEAD, the last good step) and the files are put
  * back, so the session never moves onto broken code. The run scheduler keeps its held steps on the same refs
  * (`heldStepRef` in agent/scheduler.ts; this module does not import the scheduler, so the edit path stays free of it).

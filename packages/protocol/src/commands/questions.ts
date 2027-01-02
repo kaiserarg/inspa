@@ -1,5 +1,5 @@
 /**
- * Questions and comments from agents (#199, master doc › AG-Runtime "MCP tools agents get for working together"):
+ * Questions and comments from agents (#199):
  * an agent's `ask_designer` puts a question card on the canvas and waits for the answer; its `post_comment` pins a
  * comment to an element ("how critics talk"). Both come to the editor as events; the answer goes back as a command.
  *

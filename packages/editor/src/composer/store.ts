@@ -1,5 +1,5 @@
 /**
- * The composer's own store (master doc › E10 Composer, CM-1, CM-3, CM-3e, CM-7): per window, never synced. It holds
+ * The composer's own store: per window, never synced. It holds
  * the draft text (kept on blur), whether the input is open, the go-to mode, the permission mode, whether the
  * target chip was removed, the highlighted suggestion and the last prompt sent (↑ in an empty input recalls it).
  */
@@ -150,7 +150,7 @@ export interface ComposerState extends ComposerData {
 export type ComposerStore = StoreApi<ComposerState>;
 
 /**
- * The composer's shape (master doc › V3-08 Composer, DOM contract; T-CM-01): the capsule at rest, the card while you
+ * The composer's shape: the capsule at rest, the card while you
  * write, and sending while the drop is in the air. It is its own
  * state, not the input's focus: after a send the composer is back at rest with focus still in the input, ready for the
  * next prompt.

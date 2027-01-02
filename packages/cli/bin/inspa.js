@@ -5,7 +5,7 @@ import { realpathSync } from "node:fs";
 import module from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-// Daemon start < 1 s (#531, master doc › E14-System › SY-6): most of a start is Node compiling the modules it
+// Daemon start < 1 s (#531): most of a start is Node compiling the modules it
 // loads (TypeScript's compiler alone is about 9 MB of JavaScript). The compile cache keeps V8's compiled code on
 // disk (Node's own folder in the OS temp dir), so every start after the first skips that work. Node 22.1 and up;
 // older Nodes start as before. NODE_DISABLE_COMPILE_CACHE=1 turns it off. A default import, not a named one: a

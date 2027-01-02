@@ -1,5 +1,4 @@
-// Playwright project `tokens-round-trip` (derived from this file, see e2e/projects.mjs): Tokens round trip (#1505,
-// master doc › PF-Features › Tokens) on examples/ledgerly, two live frames in dark mode, with the fake agent:
+// Playwright project `tokens-round-trip` (derived from this file, see e2e/projects.mjs): Tokens round trip (#1505) on examples/ledgerly, two live frames in dark mode, with the fake agent:
 // - changing one dark-mode colour (`POST /api/tokens/value { mode: "dark" }`) is a one-line diff in src/tokens.css,
 //   and every frame that uses the token shows the new colour without a reload;
 // - renaming a token rewrites its definition and every usage, and one Undo takes the whole rename back;

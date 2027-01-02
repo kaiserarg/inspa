@@ -1,5 +1,5 @@
 /**
- * States from fixtures (#243, master doc › PANEL-Actions › P0-2 "States are frames", engine half): from one fixtures
+ * States from fixtures (#243): from one fixtures
  * file (`inspa/fixtures/<name>.json`, #242), the four standard states a frame can show with no code change:
  *
  * - `as-recorded`: the fixtures as they are.

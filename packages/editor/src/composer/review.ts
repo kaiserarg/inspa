@@ -1,5 +1,5 @@
 /**
- * The composer for a reviewer in a shared session (master doc › E10 Composer, "No agent yet / reviewer"; E13 PP-7):
+ * The composer for a reviewer in a shared session:
  * a reviewer can't prompt, so the composer reads "Comment on anything, or write @agent to propose a change". What
  * they write pins a comment to each selected element, and `@agent` in it also files a proposal an editor runs or
  * declines (Comments › Proposed runs). The proposal's own screen is PP-7's (slice 8); this only files it.

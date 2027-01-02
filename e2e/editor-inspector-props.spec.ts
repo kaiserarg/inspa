@@ -1,5 +1,5 @@
 // Playwright project `editor-inspector-props` (derived from this file, see e2e/projects.mjs): the new editor's IN-5
-// Props (#547, master doc › E09 Inspector) on examples/ledgerly:
+// Props (#547) on examples/ledgerly:
 // and the Variants section at the top of Design, which holds every prop that picks a look:
 //   1. StatusPill: its one call site writes `status={inv.status}`, so the row reads "set in code" and can't be picked.
 //   2. Button ("Export"): `variant` is a menu of the type's options; picking one writes the call site's attribute in

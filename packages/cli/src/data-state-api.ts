@@ -1,5 +1,5 @@
 /**
- * Saved states and the Signed out state (DA-7, master doc › Architecture 3 · Data without a backend).
+ * Saved states and the Signed out state (DA-7).
  *
  * - `POST /api/data/save-state { name, files: [{ key, body, status? }] }`: "Save as state" on an Edited data chip. Writes
  *   the frame's current in-memory collections as `inspa/fixtures/<name>/<key>.json` (`from: "hand"` in the manifest for a

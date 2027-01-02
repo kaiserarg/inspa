@@ -1,5 +1,5 @@
 /**
- * The take chip (#838; master doc › MODE-Drafts, the three takes): a screen draft asked for ×3 shows its takes as
+ * The take chip (#838): a screen draft asked for ×3 shows its takes as
  * sibling frames, each with a chip "Take B" and, until one is picked, a Pick button. The picked take is marked
  * Picked and the others stay at rest and are kept: a pick never removes a take. A draft with one take has no chip.
  * Joins every header through `registerFrameChip` (order 6, right after the Explore/Draft chips).

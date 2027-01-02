@@ -1,5 +1,5 @@
 /**
- * Flows (master doc › E05 Flow, FR-14) and canvas notes (FR-16), testable without a DOM. A flow is a named path
+ * Flows and canvas notes (FR-16), testable without a DOM. A flow is a named path
  * through screens, stored in `inspa/canvas.json` and shared with the team; a note is a sticky in the shared doc, never
  * in the code, anchored to the frame it was dropped on so it moves with it.
  */
