@@ -3,7 +3,7 @@
  * agent outside Inspa: the MCP tool `get_selection` answers from it. The server also gets its own agent ready on it.
  */
 import type { DocStore, OverlayCommands } from "@inspa/editor";
-import { notePicked, withSelection } from "../api/source-rev.js";
+import { notePicked, onPlaceLost, withSelection } from "../api/source-rev.js";
 
 type ElementRef = Parameters<NonNullable<OverlayCommands["selected"]>>[0][number];
 
@@ -26,10 +26,11 @@ export function selectionBody(elements: readonly ElementRef[], page?: string) {
 export function createHostSelection(
   doc: DocStore,
   fetchImpl: typeof fetch = withSelection((...a) => fetch(...a)),
-): Required<Pick<OverlayCommands, "selected">> {
+): Required<Pick<OverlayCommands, "selected" | "onLost">> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let sent = "null";
   return {
+    onLost: onPlaceLost,
     selected(elements) {
       notePicked(elements[0]?.src ?? null);
       clearTimeout(timer);
