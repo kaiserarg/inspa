@@ -23,6 +23,7 @@ import {
   isEditRunning,
   motionEditSummary,
   MotionError,
+  parseOnPage,
   parseMotionPatch,
   readMotion,
   type MotionPatch,
@@ -50,9 +51,18 @@ function parseSel(v: unknown): string {
   return v.trim();
 }
 
+const json = (text: string | null): unknown => {
+  try {
+    return text ? JSON.parse(text) : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
 /** The element, and how far the change reaches. */
-function parseTarget(sel: unknown, definition: unknown, all: boolean): MotionTarget {
-  return { src: parseSel(sel), ...(definition ? { definition: parseSel(definition) } : {}), ...(all ? { all } : {}) };
+function parseTarget(sel: unknown, definition: unknown, all: boolean, on: unknown): MotionTarget {
+  const page = parseOnPage(on);
+  return { src: parseSel(sel), ...(definition ? { definition: parseSel(definition) } : {}), ...(all ? { all } : {}), ...(page ? { on: page } : {}) };
 }
 
 export function createMotionApi(opts: EditApiOptions) {
@@ -63,7 +73,7 @@ export function createMotionApi(opts: EditApiOptions) {
     let target: MotionTarget;
     try {
       const q = new URL(req.url ?? "/", "http://x").searchParams;
-      target = parseTarget(q.get("sel"), q.get("definition"), q.get("all") === "1");
+      target = parseTarget(q.get("sel"), q.get("definition"), q.get("all") === "1", json(q.get("on")));
     } catch (e) {
       return refusal(res, e as MotionError);
     }
@@ -83,7 +93,7 @@ export function createMotionApi(opts: EditApiOptions) {
     let direct: string | undefined;
     try {
       const raw = (await readJsonBody(req, { maxBytes: MAX_BODY })) as Record<string, unknown>;
-      target = parseTarget(raw.sel ?? raw.src, raw.definition, raw.all === true);
+      target = parseTarget(raw.sel ?? raw.src, raw.definition, raw.all === true, raw.on);
       patch = parseMotionPatch(raw.patch);
       route = parseRoute(raw.route);
       direct = parseDirect(raw.direct);

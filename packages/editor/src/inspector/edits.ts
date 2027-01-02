@@ -43,6 +43,8 @@ const byHand = (s: Step) => BY_HAND.has(s.kind ?? "");
 export function unsaved(e?: unknown): string {
   if ((e as { reason?: string } | undefined)?.reason === "busy") return "Another change is still being saved. Try again in a moment.";
   if ((e as { reason?: string } | undefined)?.reason === "value") return "That value doesn't work here, so it was undone.";
+  // The daemon's own words: nothing was written, because the page would not have shown it.
+  if ((e as { reason?: string } | undefined)?.reason === "hidden") return (e as Error).message;
   if (e instanceof TypeError) return "Inspa isn't responding, so the change wasn't saved.";
   return "Couldn't save the change, so it was undone.";
 }

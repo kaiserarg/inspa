@@ -72,7 +72,21 @@ export function readPanelStyles(el: Element, win: Window = window): Record<strin
   const cs = win.getComputedStyle(el);
   const out: Record<string, string> = { "text-decoration": cs.getPropertyValue("text-decoration-line").trim() || "none" };
   for (const prop of PANEL_PROPERTIES) out[prop] = cs.getPropertyValue(prop).trim();
+  Object.assign(out, readRuleContext(el));
   return out;
+}
+
+/**
+ * What decides which rules style the element, for a hover, pressed or focus edit: its tag and classes, and each
+ * ancestor's as `tag.class.class` (`[data-theme=dark]` when it has that).
+ */
+export function readRuleContext(el: Element): Record<string, string> {
+  const above: string[] = [];
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    const dark = p.getAttribute("data-theme") === "dark" ? "[data-theme=dark]" : "";
+    above.push([p.tagName.toLowerCase(), ...Array.from(p.classList)].join(".") + dark);
+  }
+  return { "tag-name": el.tagName.toLowerCase(), "class-list": Array.from(el.classList).join(" "), "above-list": above.join(" ") };
 }
 
 /** At most this many child boxes go into `child-boxes` (enough to see the first row). */

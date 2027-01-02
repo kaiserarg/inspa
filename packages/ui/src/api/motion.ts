@@ -52,6 +52,15 @@ export interface MotionTargetWire {
   src: string;
   definition?: string;
   all?: boolean;
+  /** The element on the page, for the rules a hover, pressed or focus look comes from. */
+  on?: MotionOnPageWire;
+}
+
+export interface MotionOnPageWire {
+  classes: string[];
+  tag?: string;
+  above?: string[];
+  width?: number;
 }
 
 export interface MotionReadResponse {
@@ -74,6 +83,7 @@ export interface MotionWriteRequest {
   sel: string;
   definition?: string;
   all?: boolean;
+  on?: MotionOnPageWire;
   /** How Your edits lists it. */
   title?: string;
   patch: {
@@ -131,8 +141,13 @@ export function motionFrom(body: Record<string, unknown>): MotionReadResponse {
 
 export function motionApi({ base, fetchImpl }: Http): MotionApi {
   return {
-    async motionRead({ src, definition, all }) {
-      const q = new URLSearchParams({ sel: src, ...(definition ? { definition } : {}), ...(all ? { all: "1" } : {}) });
+    async motionRead({ src, definition, all, on }) {
+      const q = new URLSearchParams({
+        sel: src,
+        ...(definition ? { definition } : {}),
+        ...(all ? { all: "1" } : {}),
+        ...(on ? { on: JSON.stringify(on) } : {}),
+      });
       return motionFrom(await failOr(await fetchImpl(`${base}/api/motion?${q.toString()}`)));
     },
     async motionWrite(req) {

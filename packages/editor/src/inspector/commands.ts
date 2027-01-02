@@ -160,6 +160,8 @@ export interface MotionTarget {
   src: string;
   definition?: string;
   all?: boolean;
+  /** The element on the page, for the rules a hover, pressed or focus look comes from. */
+  on?: { classes: string[]; tag?: string; above?: string[]; width?: number };
 }
 
 /** An element's motion as its source says it (`GET /api/motion`). */
