@@ -219,7 +219,7 @@ export function withFileRoute(code: string, route: string): string {
       out = out.slice(0, named.index) + out.slice(named.index + named[0].length);
     }
   }
-  if (!component) throw new PrototypePromotionError(`This screen has no default export to serve at ${route}, so it can't be a TanStack route`);
+  if (!component) throw new PrototypePromotionError(`This page has no default export to serve at ${route}, so it can't be a TanStack route`);
   const tanstackImport = /^import\s*\{([^}]*)\}\s*from\s*["']@tanstack\/react-router["'];?/m.exec(out);
   if (tanstackImport) {
     if (!/\bcreateFileRoute\b/.test(tanstackImport[1]!)) out = out.replace(tanstackImport[0], tanstackImport[0].replace("{", "{ createFileRoute,"));
@@ -707,7 +707,7 @@ export const takesNewPages = (root: string): boolean => reactRouterFileRoutes(ro
 export function makeDraftPage(root: string, input: DraftPageInput): DraftPage {
   const name = String(input.name ?? "").trim();
   const route = input.route?.trim() || proposedRoute(name);
-  if (!route) throw new DraftPageError("Name the screen first: its route comes from its name", "invalid");
+  if (!route) throw new DraftPageError("Name the page first: its route comes from its name", "invalid");
   if (input.existing && !input.route?.trim()) throw new DraftPageError("Say which route gets the page, e.g. /settings", "invalid");
   try {
     checkRoutePath(route);
@@ -1047,7 +1047,7 @@ export function makeHtmlPage(root: string, input: HtmlPageInput): DraftPage {
   if (input.existing) throw new DraftPageError("This project has no router to point at a new page: each page here is its own file", "no-router");
   const name = String(input.name ?? "").trim();
   const asked = input.route?.trim() || proposedRoute(name);
-  if (!asked) throw new DraftPageError("Name the screen first: its page comes from its name", "invalid");
+  if (!asked) throw new DraftPageError("Name the page first: its page comes from its name", "invalid");
   const last = (asked.split("/").filter(Boolean).pop() ?? "").replace(/\.html?$/i, "");
   const slug = proposedRoute(last).slice(1) || proposedRoute(name).slice(1);
   if (!slug || slug === "index") throw new DraftPageError(`Not a page name for a new page: ${JSON.stringify(asked)}`, "invalid");

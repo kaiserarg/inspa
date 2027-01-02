@@ -327,7 +327,7 @@ export function Canvas({ snapshots, runs }: { snapshots?: SnapshotSource; runs?:
       ref={root}
       className="ed-canvas"
       role="region"
-      aria-label={`Canvas, ${frames.length} ${frames.length === 1 ? "screen" : "screens"}`}
+      aria-label={`Canvas, ${frames.length} ${frames.length === 1 ? "page" : "pages"}`}
       // V3-04: the canvas region takes focus itself (F6, Esc out of the composer: regions.tsx focusCanvas, which makes
       // it focusable then); its focus is the selection ring.
       data-region="canvas"
@@ -338,7 +338,7 @@ export function Canvas({ snapshots, runs }: { snapshots?: SnapshotSource; runs?:
       <div ref={marquee} className="ed-marquee" aria-hidden="true" data-testid="editor-marquee" hidden />
       <div ref={world} className="ed-world" data-testid="editor-world" data-world="" data-motion="camera" data-state="still">
         {/* The frames are a list for screen readers (V3-02 › Keys and accessibility); the world also holds connectors and notes. */}
-        <div className="ed-frames" role="list" aria-label="Screens">
+        <div className="ed-frames" role="list" aria-label="Pages">
           <LodProvider value={lod}>
             {frames.map((f) => (
               <FrameView key={f.id} frame={f} step={nums.get(f.id)} dim={nums.size > 0 && !nums.has(f.id)} />
@@ -745,7 +745,7 @@ function FrameAura({ frame: f }: { frame: Frame }) {
             // "Claude Code editing this page". A teammate's run names them; your own says nothing more.
             const parts: string[] = t.who && t.who !== "You" ? [t.who] : [];
             if (t.simple) {
-              const label = t.target && !/\.\w+$/.test(t.target) ? t.target : "this screen";
+              const label = t.target && !/\.\w+$/.test(t.target) ? t.target : "this page";
               parts.push(`Working on ${label}`);
             } else parts.push(t.state === "waiting" ? "waiting for you" : "editing this page");
             const rest = parts.join(" · ");

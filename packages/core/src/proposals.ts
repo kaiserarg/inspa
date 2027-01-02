@@ -357,7 +357,7 @@ function checkFreeName(root: string, name: string, except?: string): void {
     throw new ProposalError("exists", `${name} would share the draft folder ${folder} with the proposal ${sharer}. Pick another name.`);
   }
   if (!sharer && existsSync(path.join(root, DRAFTS_PATH, folder))) {
-    throw new ProposalError("exists", `The draft ${folder} (a new screen or another draft) already uses the folder ${folder}. Pick another name.`);
+    throw new ProposalError("exists", `The draft ${folder} (a new page or another draft) already uses the folder ${folder}. Pick another name.`);
   }
   if (takenNames(root).includes(name)) throw new ProposalError("exists", `A component named ${name} already exists. Pick another name.`);
 }

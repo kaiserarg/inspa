@@ -4,6 +4,7 @@
  */
 import { useEffect, useState, type FormEvent } from "react";
 import { ORIGINAL_APP, type Design, type DesignUpdates } from "@inspa/protocol";
+import { namedAgent } from "../history/turns.js";
 import { useCommands, useDoc, useSession, useSessionApi, useViewApi } from "../stores.js";
 import { confirm } from "../surfaces/Overlays.js";
 import { RowMenu } from "../surfaces/RowMenu.js";
@@ -16,6 +17,7 @@ const crumb = () => document.querySelector<HTMLElement>('[data-testid="editor-se
 export function DesignsMenu() {
   const project = useSession((s) => s.project);
   const list = useSession((s) => s.designs);
+  const agent = useSession((s) => s.facts.agent);
   const frames = useDoc((s) => s.frames);
   const { designs: cmd } = useCommands();
   const view = useViewApi();
@@ -54,7 +56,7 @@ export function DesignsMenu() {
     const done = () => toast(`Deleted ${d.name}`);
     await cmd.remove(d.slug).then(done, async (e: unknown) => {
       if ((e as { reason?: string }).reason !== "busy") return failed(e);
-      const body = "Claude is still working in this design and will stop.";
+      const body = `${namedAgent(agent, "start")} is still working in this design and will stop.`;
       if (await confirm({ ...ask, title: `Stop and delete ${d.name}?`, body, action: "Stop and delete" })) await cmd.remove(d.slug, true).then(done, failed);
     });
   };
