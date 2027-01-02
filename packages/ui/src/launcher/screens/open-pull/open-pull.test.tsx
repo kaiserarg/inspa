@@ -24,21 +24,27 @@ const PULL: PullDescription = {
   moved: false,
   canPush: true,
   checked: true,
+  design: false,
 };
 
-function draw(describe: object | (() => object), status = 200) {
+function draw(describe: object | (() => object), status = 200, answerReview?: () => Promise<Response>) {
   const calls: Array<{ to: string; body: unknown }> = [];
   let stream!: ReadableStreamDefaultController<Uint8Array>;
   vi.stubGlobal(
     "fetch",
     vi.fn(async (path: string, init?: RequestInit) => {
       calls.push({ to: `${init?.method} ${path}`, body: JSON.parse(String(init?.body ?? "null")) });
+      if (path.endsWith("/review")) {
+        const signal = init!.signal!;
+        return Promise.race([answerReview!(), new Promise<never>((_, no) => signal.addEventListener("abort", () => no(new Error("left"))))]);
+      }
       if (path.endsWith("/prepare")) return new Response(new ReadableStream<Uint8Array>({ start: (c) => void (stream = c) }));
       return new Response(JSON.stringify(typeof describe === "function" ? describe() : describe), { status });
     }),
   );
-  const onOpen = vi.fn();
-  const drawn = render(<OpenPull link={LINK} onOpen={onOpen} onClose={vi.fn()} />);
+  const onEdit = vi.fn();
+  const onReview = vi.fn((_pull: string, _repo: string, design?: object) => !!design);
+  const drawn = render(<OpenPull link={LINK} onReview={onReview} onEdit={onEdit} onClose={vi.fn()} />);
   const line = (step: object, last = false) =>
     act(async () => {
       stream.enqueue(new TextEncoder().encode(`${JSON.stringify(step)}\n`));
@@ -46,9 +52,10 @@ function draw(describe: object | (() => object), status = 200) {
     });
   const asked = (to: string) => calls.filter((c) => c.to === to);
   const press = async (name: string) => fireEvent.click(await page.findByRole("button", { name }));
-  return { asked, onOpen, line, press, unmount: drawn.unmount };
+  return { asked, onReview, onEdit, line, press, unmount: drawn.unmount };
 }
 const PREPARE = "POST /api/launcher/pull/prepare";
+const REVIEW = "POST /api/launcher/pull/review";
 const STOP = "DELETE /api/launcher/clone";
 
 describe("pullOf", () => {
@@ -60,55 +67,94 @@ describe("pullOf", () => {
 });
 
 describe("the pull request screen", () => {
-  it("downloads only after Open, pinned to the commit it showed, and opens the folder", async () => {
-    const { asked, onOpen, line, press } = draw(PULL);
+  it("downloads only after Edit, pinned to the commit it showed, and opens the folder", async () => {
+    const { asked, onEdit, line, press } = draw(PULL);
     await page.findByText("Bolder header");
     await waitFor(() => expect(page.getByRole("button", { name: "Cancel" })).toBe(document.activeElement));
     expect(asked(PREPARE)).toEqual([]);
-    await press("Open");
+    await press("Edit");
     expect(asked(PREPARE)[0]!.body).toEqual({ ...LINK, confirmedSha: SHA });
     await line({ phase: "clone", text: "Downloading 42%", percent: 42 });
     expect(page.getByRole("status").textContent).toBe("Downloading 42%");
     expect(page.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("42");
-    // What Open said already is not asked about again.
+    // What Edit said already is not asked about again.
     await line({ phase: "done", text: "Ready", path: "/data/pr-12", sha: SHA, notes: ["It comes from a fork."] }, true);
-    await waitFor(() => expect(onOpen).toHaveBeenCalledWith("/data/pr-12"));
+    await waitFor(() => expect(onEdit).toHaveBeenCalledWith("/data/pr-12"));
+  });
+
+  it("reviews only the built pages when they are there, and offers that first", async () => {
+    const design = { url: "http://127.0.0.1:5000/", title: "Calmer checkout" };
+    const { asked, onReview, press } = draw({ ...PULL, design: true }, 200, async () => Response.json(design));
+    await page.findByText("Bolder header");
+    expect(page.getAllByRole("button").map((b) => b.textContent)).toEqual(["Cancel", "Review", "Edit"]);
+    await waitFor(() => expect(page.getByRole("button", { name: "Cancel" })).toBe(document.activeElement));
+    expect(asked(REVIEW)).toEqual([]);
+    await press("Review");
+    await waitFor(() => expect(onReview).toHaveBeenLastCalledWith("acme/site/pull/12", "acme/site", design));
+    expect(asked(REVIEW).map((c) => c.body)).toEqual([LINK]);
+    expect(asked(PREPARE)).toEqual([]);
+  });
+
+  it("shows the tab that has the design already, and gets nothing", async () => {
+    const { asked, onReview, press } = draw({ ...PULL, design: true });
+    onReview.mockReturnValue(true);
+    await press("Review");
+    expect(onReview).toHaveBeenCalledWith("acme/site/pull/12", "acme/site");
+    expect(asked(REVIEW)).toEqual([]);
+  });
+
+  it("says why a design can't be reviewed, and nothing opens once the screen is left", async () => {
+    const why = "GitHub didn't let Inspa get this design.";
+    const failed = draw({ ...PULL, design: true }, 200, async () => Response.json({ error: why }, { status: 403 }));
+    await failed.press("Review");
+    expect((await page.findByRole("alert")).textContent).toBe(why);
+    await failed.press("Try again");
+    await page.findByText("Bolder header");
+    cleanup();
+
+    let answer!: (r: Response) => void;
+    const { onReview, press, unmount } = draw({ ...PULL, design: true }, 200, () => new Promise((ok) => (answer = ok)));
+    await press("Review");
+    expect(page.getByRole("status").textContent).toBe("Getting the design");
+    unmount();
+    await act(async () => answer(Response.json({ url: "http://127.0.0.1:5000/", title: "x" })));
+    expect(onReview).toHaveBeenCalledTimes(1);
   });
 
   it("stops before it runs a commit that was not the one confirmed", async () => {
-    const { onOpen, line, press } = draw(PULL);
-    await press("Open");
+    const { onEdit, line, press } = draw(PULL);
+    await press("Edit");
     await line({ phase: "done", text: "Ready", path: "/data/pr-12", sha: "b".repeat(40), notes: ["It changed after you confirmed it."] }, true);
     expect((await page.findByRole("alert")).textContent).toContain("It changed");
     await waitFor(() => expect(page.getByRole("button", { name: "Cancel" })).toBe(document.activeElement));
-    expect(onOpen).not.toHaveBeenCalled();
-    await press("Open");
-    expect(onOpen).toHaveBeenCalledWith("/data/pr-12");
+    expect(onEdit).not.toHaveBeenCalled();
+    await press("Edit");
+    expect(onEdit).toHaveBeenCalledWith("/data/pr-12");
   });
 
   it("asks about another commit also when the launcher says nothing about it", async () => {
-    const { onOpen, line, press } = draw(PULL);
-    await press("Open");
+    const { onEdit, line, press } = draw(PULL);
+    await press("Edit");
     await line({ phase: "done", text: "Ready", path: "/data/pr-12", sha: "b".repeat(40) }, true);
     expect((await page.findByRole("alert")).textContent).toContain("at commit bbbbbbb, not aaaaaaa");
-    expect(onOpen).not.toHaveBeenCalled();
-    await press("Open");
-    expect(onOpen).toHaveBeenCalledWith("/data/pr-12");
+    expect(onEdit).not.toHaveBeenCalled();
+    await press("Edit");
+    expect(onEdit).toHaveBeenCalledWith("/data/pr-12");
   });
 
   it("stops the download when it is left, and opens nothing later", async () => {
-    const { asked, onOpen, line, press, unmount } = draw(PULL);
-    await press("Open");
+    const { asked, onEdit, line, press, unmount } = draw(PULL);
+    await press("Edit");
     await line({ phase: "clone", text: "Downloading the project" });
     unmount();
     expect(asked(STOP)[0]!.body).toEqual({ fullName: "acme/site" });
     await line({ phase: "done", text: "Ready", path: "/data/pr-12", sha: SHA }, true);
-    expect(onOpen).not.toHaveBeenCalled();
+    expect(onEdit).not.toHaveBeenCalled();
   });
 
   it("says why a download failed, and Try again asks GitHub anew", async () => {
     const { asked, line, press } = draw(PULL);
-    await press("Open");
+    await press("Edit");
     await line({ phase: "failed", text: "x", message: "GitHub no longer has this branch." }, true);
     expect((await page.findByRole("alert")).textContent).toBe("GitHub no longer has this branch.");
     await press("Try again");
@@ -130,6 +176,6 @@ describe("the pull request screen", () => {
   it("says what is wrong with an address the launcher refuses", async () => {
     draw({ error: "That link does not name a GitHub repository Inspa can open." }, 400);
     expect((await page.findByRole("alert")).textContent).toBe("That link does not name a GitHub repository Inspa can open.");
-    expect(page.queryByRole("button", { name: "Open" })).toBeNull();
+    expect(page.queryByRole("button", { name: "Edit" })).toBeNull();
   });
 });
