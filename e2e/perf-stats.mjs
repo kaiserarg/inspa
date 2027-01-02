@@ -64,10 +64,28 @@ export function fitness(reading, limits) {
     if (reading.othersShare > limits.maxOthersShare)
       why.push(`other programs took ${Math.round(reading.othersShare * 100)}% of the CPU (limit ${Math.round(limits.maxOthersShare * 100)}%)`);
   } else if (reading.loadPerCore > limits.maxLoadPerCore) why.push(`load ${reading.loadPerCore.toFixed(2)} per core (limit ${limits.maxLoadPerCore})`);
-  const ratio = reading.benchMs / limits.reference.benchMs;
-  if (ratio > limits.maxBenchRatio) why.push(`CPU benchmark ×${ratio.toFixed(2)} of the quiet reference (limit ×${limits.maxBenchRatio})`);
+  if (benchSlow(reading.benchMs, limits))
+    why.push(`CPU benchmark ×${(reading.benchMs / limits.reference.benchMs).toFixed(2)} of the quiet reference (limit ×${limits.maxBenchRatio})`);
   return { fit: why.length === 0, why };
 }
+
+/**
+ * The benchmark's time on this machine, from `run` (one benchmark, ms). When it reads `slow`, it runs again after
+ * `pause`, up to `tries` in all, until one doesn't, and the fastest counts. The page under test often still works for
+ * a moment after a round, and that slows the benchmark on a machine that runs nothing else: read once, the product's
+ * own work excused a slowdown as a busy machine. A machine that is slow or shared stays slow through all of them.
+ */
+export async function settledBench(run, slow, tries, pause) {
+  let best = await run();
+  for (let i = 1; i < tries && slow(best); i++) {
+    await pause();
+    best = Math.min(best, await run());
+  }
+  return best;
+}
+
+/** Whether the benchmark says the machine is slower than the quiet reference allows. */
+export const benchSlow = (benchMs, limits) => benchMs / limits.reference.benchMs > limits.maxBenchRatio;
 
 /**
  * What a metric's rounds and the machine readings around them add up to (#1601):
