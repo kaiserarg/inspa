@@ -5,7 +5,7 @@
 //
 // <fixture> is a folder with a package.json: a path (from the cwd or from product/) or the name of a
 // folder under scripts/compat/test/fixtures/. Its `compat.json` says which elements to click and
-// where each one is in the source (https://inspa.app/docs/testing.html, "Compat harness"); an app without one, like
+// where each one is in the source (lib/manifest.mjs); an app without one, like
 // examples/ledgerly, gets a generated one (lib/generate.mjs).
 //
 // What a run does:
@@ -20,7 +20,7 @@
 // Options:
 //   --mode <m>      plugin (default; today's build plugin) or zero-config (no plugin, via the proxy)
 //   --browser <b>   chromium (default), firefox or webkit: the browser the Inspa page and the app run in. The desktop
-//                   app's window is WebKit. Firefox and WebKit are set up once per machine (https://inspa.app/docs/testing.html).
+//                   app's window is WebKit. Firefox and WebKit are set up once per machine (npx playwright install).
 //   --stacks javascriptcore   Chromium only: print React's element stacks the way JavaScriptCore does (no name for
 //                   React's frame, no frame for a JSX call in tail position; lib/jsc-stacks.js). An imitation for
 //                   machines without WebKit; `--browser webkit` is the measurement.

@@ -1,6 +1,7 @@
 /** Help: how things work, what to do when they don't, and reporting a problem. In the editor and on Home alike. */
 import "@inspa/kit/sheets.css";
 import "./help.css";
+import { docsUrl } from "@inspa/protocol";
 import { useEffect, useId, useState } from "react";
 import { keyText } from "../keyText.js";
 import { openOutside } from "../openOutside.js";
@@ -43,6 +44,26 @@ function Head({ title, onClose }: { title: string; onClose: () => void }) {
   );
 }
 
+/** A page of the docs, opened in the person's browser. The desktop window has no tabs, so it hands the address on. */
+function DocsLink({ href, className, children, label }: { href: string; className?: string; children: string; label?: string }) {
+  return (
+    <a
+      className={className}
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      aria-label={label}
+      onClick={(e) => {
+        if (!("__TAURI__" in window)) return;
+        e.preventDefault();
+        openOutside(href);
+      }}
+    >
+      {children}
+    </a>
+  );
+}
+
 function Topics({ onClose, onShortcuts, onShowHints, onReport }: HelpDialogProps & { onReport: () => void }) {
   return (
     <Dialog key="help" label="Help" top={92} width={640} onClose={onClose} testId="help">
@@ -54,11 +75,21 @@ function Topics({ onClose, onShortcuts, onShowHints, onReport }: HelpDialogProps
             {g.topics.map((t) => (
               <details key={t.q} className="hp-topic" name="help">
                 <summary>{t.q}</summary>
-                <p className="st-muted">{keyText(t.a)}</p>
+                <p className="st-muted">
+                  {keyText(t.a)}{" "}
+                  <DocsLink className="hp-more" href={docsUrl(t.page, t.section)} label={`Read more: ${t.q}`}>
+                    Read more
+                  </DocsLink>
+                </p>
               </details>
             ))}
           </section>
         ))}
+        <p className="hp-all">
+          <DocsLink className="hp-more" href={docsUrl()}>
+            All docs
+          </DocsLink>
+        </p>
       </div>
       <div className="st-line">
         {onShortcuts ? (
