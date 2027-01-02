@@ -14,6 +14,8 @@ import { PROTOCOL_VERSION } from "../protocol.js";
 
 /** Changed boxes are sent at most this often (a page that animates changes them on every frame). */
 export const BOXES_EVERY_MS = 100;
+/** While the page's elements are still waited for, it is looked at again this often. */
+const PENDING_AGAIN_MS = 250;
 
 const MOVES = ["scroll", "resize", "load", "transitionend", "animationend"] as const;
 
@@ -25,6 +27,7 @@ export function installDraw(ctx: OverlayContext): OverlayFeature {
   let sent = "";
   let sentAt = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let again: ReturnType<typeof setTimeout> | undefined;
 
   const send = (requestId: string, to: string): void => {
     const { boxes, truncated } = collectMarkBoxes(doc);
@@ -32,6 +35,9 @@ export function installDraw(ctx: OverlayContext): OverlayFeature {
     const ground = groundOf(win, doc);
     const now = JSON.stringify([boxes, pending, ground]);
     sentAt = Date.now();
+    // The wait can end with nothing changing on the page.
+    clearTimeout(again);
+    if (pending) again = setTimeout(changed, PENDING_AGAIN_MS);
     if (!requestId && now === sent) return;
     sent = now;
     post(
@@ -83,6 +89,7 @@ export function installDraw(ctx: OverlayContext): OverlayFeature {
     },
     dispose() {
       clearTimeout(timer);
+      clearTimeout(again);
       observer?.disconnect();
       for (const type of MOVES) win.removeEventListener(type, changed, true);
     },

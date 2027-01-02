@@ -44,7 +44,7 @@ export const BoxesMessageSchema = z.object({
   ground: z.enum(["light", "dark"]).optional(),
   /** True when the page had more visible stamped elements than the overlay sends. */
   truncated: z.boolean().optional(),
-  /** True while elements on the page still wait for their source (a source map is loading): more boxes follow. */
+  /** True while the page has drawn nothing yet, or its elements still wait for their source (a source map is loading): more boxes follow. */
   pending: z.boolean().optional(),
 });
 export type BoxesMessage = z.infer<typeof BoxesMessageSchema>;

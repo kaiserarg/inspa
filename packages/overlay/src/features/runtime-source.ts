@@ -80,7 +80,10 @@ export function largePageWarning(elements: number): string {
 export interface SourceLookup extends OverlayFeature {
   /** The fields `inspa:ready` carries: what is known right now. Changes after this call are posted as `inspa:source`. */
   ready(): Pick<ReadyMessage, "source" | "react">;
-  /** True while elements on the page still wait for their source (React 19: a module's source map is loading). */
+  /**
+   * True while elements on the page still wait for their source (React 19: a module's source map is loading), and while
+   * a page that just loaded has drawn none yet.
+   */
   pending(): boolean;
 }
 
@@ -156,6 +159,8 @@ export function installSourceLookup(ctx: OverlayContext): SourceLookup {
   /** What the UI was last told (a key of the answer), or null before `inspa:ready` went out. */
   let told: string | null = null;
   let readySent = false;
+  /** Nothing with a source was drawn long after the page loaded: it is no longer waited for. */
+  let gaveUp = false;
   let warned = false;
   let disposed = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -275,16 +280,16 @@ export function installSourceLookup(ctx: OverlayContext): SourceLookup {
       });
       observer.observe(doc, { childList: true, subtree: true });
     }
-    if (requested) {
-      const wait = () => {
-        deadline = setTimeout(() => {
-          deadline = undefined;
-          if (!answer) look(true);
-        }, NO_REACT_AFTER_MS);
-      };
-      if (doc.readyState === "complete") wait();
-      else win.addEventListener("load", wait, { once: true });
-    }
+    const wait = () => {
+      if (answer || disposed) return;
+      deadline = setTimeout(() => {
+        deadline = undefined;
+        gaveUp = true;
+        if (requested && !answer) look(true);
+      }, NO_REACT_AFTER_MS);
+    };
+    if (doc.readyState === "complete") wait();
+    else win.addEventListener("load", wait, { once: true });
   }
 
   // Pointing at an element whose location is out of date.
@@ -396,7 +401,7 @@ export function installSourceLookup(ctx: OverlayContext): SourceLookup {
   }
 
   return {
-    pending: () => (stamper?.unstamped().pending ?? 0) > 0,
+    pending: () => (!answer && !gaveUp) || (stamper?.unstamped().pending ?? 0) > 0,
     ready() {
       readySent = true;
       // `inspa:ready` has no room for the reason: a `none` known this early is followed by its `inspa:source`.

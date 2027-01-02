@@ -124,6 +124,11 @@ for (const plugin of [true, false]) {
         await expect(page.getByTestId("editor-design-states")).toBeVisible({ timeout: 60_000 });
         const rest = await look(page, demo);
 
+        // The first change is shown by an app of its own. Its page can take long to draw, and the state stays picked.
+        await page.route("**/src/main.tsx*", async (route) => {
+          await new Promise((r) => setTimeout(r, 1500));
+          await route.continue();
+        });
         await pick(page, "hover");
         await expect(page.getByTestId("editor-design-state-note")).toContainText("hover only");
         await expect(page.locator(".ed-state-off > [inert]").filter({ hasText: "Layout" }).first()).toBeVisible();
@@ -203,7 +208,10 @@ for (const plugin of [true, false]) {
       await expect(page.getByTestId("editor-design-state-border")).toContainText("moves what is around it");
       await page.getByTestId("editor-design-inside-line").click();
       await expect.poll(css, { timeout: 60_000 }).toMatch(/\.cta:focus-visible \{[^}]*box-shadow: inset 0 0 0 1px/);
-      expect((await look(page, "module")).width).toBe("0px");
+      // A hot update gives the class another name, and the button has no style until it is drawn with that one.
+      await expect
+        .poll(async () => (({ width, shadow }) => ({ width, inside: /inset/.test(shadow) }))(await look(page, "module")), { timeout: 60_000 })
+        .toEqual({ width: "0px", inside: true });
 
       // Another element: the first is let go.
       await select(page, "tailwind", /^(TailwindButton|button)$/);
