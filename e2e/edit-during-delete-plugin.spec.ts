@@ -1,5 +1,5 @@
-// In an app with the build plugin the server takes a place in the code (`file:line:column`) as it is, and a delete gives
-// the places below it to other elements: what is moved or restyled while the delete is still being written is left as it
+// In an app with the build plugin the server takes a place in the code (`file:line:column`) as it is, and a delete or a
+// duplicate gives the places below it to other elements: what is moved or restyled while that is still being written is left as it
 // was, and so is the element that is at its place by then. Without the plugin the server refuses these itself.
 import type { ChildProcess } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -69,7 +69,7 @@ async function pick(page: Page, word: string) {
   }).toPass({ timeout: 30_000 });
 }
 
-test("what is moved or restyled while a delete above it is being written changes no other element", async ({ page }) => {
+test("what is moved or restyled while a delete or a duplicate above it is being written changes no other element", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("inspa.editor.welcomed", "1"));
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(baseUrl);
@@ -77,19 +77,19 @@ test("what is moved or restyled while a delete above it is being written changes
   await expect(inPage(page).getByText("One", { exact: true })).toHaveAttribute("data-inspa-src", /:\d+:\d+$/, { timeout: 60_000 });
   await page.keyboard.press("e");
 
-  /** Deletes `word`, and makes `edit` to `next` while the server hasn't been asked for the delete yet. */
-  const during = async (word: string, next: string, edit: () => Promise<void>) => {
+  /** Deletes or duplicates `word`, and makes `edit` to `next` while the server hasn't been asked for that yet. */
+  const during = async (word: string, next: string, edit: () => Promise<void>, key = "Delete") => {
     let go = () => {};
     const held = new Promise<void>((r) => (go = r));
     await page.route("**/api/structure", async (route) => (await held, route.continue()), { times: 1 });
     await pick(page, word);
     const asked = page.waitForRequest("**/api/structure");
-    await page.keyboard.press("Delete");
+    await page.keyboard.press(key);
     await asked;
     await pick(page, next);
     await edit();
     go();
-    await expect(inPage(page).getByText(word, { exact: true })).toHaveCount(0, { timeout: 90_000 });
+    await expect(inPage(page).getByText(word, { exact: true })).toHaveCount(key === "Delete" ? 0 : 2, { timeout: 90_000 });
   };
 
   await test.step("moved", async () => {
@@ -106,5 +106,20 @@ test("what is moved or restyled while a delete above it is being written changes
     });
     await expect(page.getByText(/Couldn't save the change. The page has just changed/).first()).toBeVisible();
     expect(code()).toBe(PAGE(WORDS.filter((w) => w !== "Two" && w !== "Six")));
+  });
+
+  await test.step("moved below a duplicate", async () => {
+    await expect(page.getByText(/Couldn't move/)).toHaveCount(0, { timeout: 30_000 });
+    await during("Three", "Four", () => page.keyboard.press("Control+ArrowDown"), "Control+d");
+    await expect(page.getByText(/Couldn't move: The page has just changed/).first()).toBeVisible();
+    expect(code()).toBe(PAGE(["One", "Three", "Three", "Four", "Five", "Seven", "Eight"]));
+  });
+
+  await test.step("duplicated twice at once: nothing moved that element, so both are written", async () => {
+    await pick(page, "Eight");
+    await page.keyboard.press("Control+d");
+    await page.keyboard.press("Control+d");
+    await expect(inPage(page).getByText("Eight", { exact: true })).toHaveCount(3, { timeout: 90_000 });
+    expect(code()).toBe(PAGE(["One", "Three", "Three", "Four", "Five", "Seven", "Eight", "Eight", "Eight"]));
   });
 });
