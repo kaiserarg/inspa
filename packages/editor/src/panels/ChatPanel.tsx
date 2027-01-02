@@ -39,6 +39,7 @@ import { Agents } from "./Agents.js";
 import { OutsideQuestions } from "./OutsideQuestions.js";
 import { useArrivals } from "./arrivals.js";
 import { ChatEntry } from "./ChatMessages.js";
+import { ChatPullLine } from "./PullLine.js";
 import { ReviewsLine, ReviewsList } from "./Reviews.js";
 import { useLibraryTopic } from "../system/libraryView.js";
 import { useDrawnScreens } from "../scene/alone.js";
@@ -205,6 +206,7 @@ export const ChatPanel = memo(function ChatPanel({ runs = NO_RUNS, snapshots }: 
       </header>
       {chats && <Agents runs={runs} chats={chats} />}
       <ReviewsLine onOpen={() => setReviewing(true)} />
+      <ChatPullLine />
       <OutsideQuestions />
       <div
         className="ed-chat"

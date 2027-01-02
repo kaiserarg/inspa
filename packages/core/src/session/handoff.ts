@@ -57,6 +57,7 @@ import {
 } from "../prototypes.js";
 import { buildProblem } from "./build-check.js";
 import { appTree, designContents, mustLeave } from "./contents.js";
+import { pullSentRef, sentTip } from "./pull-news.js";
 import { choosePages, keepFiles, pagePlan, splitPages } from "./page-split.js";
 import { projectChecksSection } from "../project-checks.js";
 import { designerNotesSection, type DesignerNote } from "./notes.js";
@@ -122,6 +123,8 @@ export interface SessionHandoffOptions {
   leave?: string[];
   /** A new branch and pull request for the pages no earlier one of this design has. */
   rest?: boolean;
+  /** A new pull request with all of it, though the design has one: that one changed in a way the design doesn't fit on. */
+  apart?: boolean;
   /**
    * Prototype screens (#437) to promote to real pages in the branch. Every draft file
    * (`inspa/drafts/**`, #28) is left out of the branch; these screens are written at `file`.
@@ -687,13 +690,18 @@ export async function handoffSession(session: Session, opts: SessionHandoffOptio
   const base = opts.baseRef.replace(new RegExp(`^(refs/remotes/)?${remote.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/`), "");
   const record = session.handoff;
   const ownBranch = session.design?.branch ?? `inspa/${handoffSlug(session.name)}`;
-  // After a send that left pages out, what is sent next goes where that one went.
-  let branch = opts.branch ?? ((record?.left || record?.others) && !opts.rest ? record.branch : ownBranch);
+  // What is sent next goes where the last one went.
+  let branch = opts.branch ?? (record && (session.design || record.left || record.others) && !opts.rest ? record.branch : ownBranch);
   const existingPr = opts.rest ? undefined : opts.existingPr;
   const git = async (...args: string[]) => {
     const r = await run("git", args, { cwd: root });
     if (r.code !== 0) throw gitFailed(args, r);
     return r.stdout.trim();
+  };
+
+  const refTip = async (ref: string) => {
+    const r = await run("git", ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], { cwd: root });
+    return r.code === 0 ? r.stdout.trim() : "";
   };
 
   if (session.cur < 1) throw new HandoffError("This session has no steps yet; make an edit before handing off.");
@@ -773,7 +781,9 @@ export async function handoffSession(session: Session, opts: SessionHandoffOptio
   const sessionTree = await branchTree(copy.cur);
   if (sessionTree === startTree) throw new HandoffError(NOTHING_TO_SEND);
 
-  if (opts.rest) {
+  /** What Inspa sent of this design before it goes its own way. */
+  const before = opts.apart && record ? (await sentTip(root, remote, record.branch, run)) || (await refTip(pullSentRef(session))) : "";
+  if (opts.rest || (opts.apart && (await refTip(`refs/remotes/${remote}/${branch}`)))) {
     // A branch of its own: the next number nobody has.
     const taken = async (name: string) =>
       (await run("git", ["rev-parse", "--verify", "--quiet", `refs/heads/${name}`], { cwd: root })).code === 0 ||
@@ -797,10 +807,6 @@ export async function handoffSession(session: Session, opts: SessionHandoffOptio
   const who = ["-c", `user.name=${await cfg("user.name", "Inspa")}`, "-c", `user.email=${await cfg("user.email", "inspa@localhost")}`];
   const title = opts.title?.trim() ? prTitle(opts.title) : prTitle(session.name);
   // The branch starts where the remote's base branch and the session's base part: commits after that are the user's own.
-  const refTip = async (ref: string) => {
-    const r = await run("git", ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], { cwd: root });
-    return r.code === 0 ? r.stdout.trim() : "";
-  };
   const baseRef = `refs/remotes/${remote}/${base}`;
   let remoteBase = existingPr ? "" : await refTip(baseRef);
   if (!remoteBase && !existingPr) {
@@ -814,16 +820,22 @@ export async function handoffSession(session: Session, opts: SessionHandoffOptio
     )
       throw new HandoffError(`Your branch ${base} isn't on GitHub yet, so a pull request can't go into it. Publish ${base}, then try again.`);
   }
-  const shared = (opts.head && (await refTip(opts.head))) || remoteBase;
-  const fork = shared ? await run("git", ["merge-base", session.base, shared], { cwd: root }) : undefined;
-  const start = fork?.code === 0 ? fork.stdout.trim() : session.base;
+  // The pull request's own newer commits are in the design (pull-news.ts), and this goes on top of them. A branch for the
+  // pages left out starts from the base branch, without them.
+  const took = opts.rest || record?.others?.length || session.design?.took?.copied ? undefined : session.design?.took;
+  const local = took?.local ?? session.base;
+  const shared = (opts.head && (await refTip(opts.head))) || remoteBase || (took?.opened ? took.tip : "");
+  const fork = shared ? await run("git", ["merge-base", local, shared], { cwd: root }) : undefined;
+  const start = fork?.code === 0 ? fork.stdout.trim() : local;
+  /** What the user's own unpublished commits are part of: they come out of what is sent. */
+  const localTree = took ? await git("rev-parse", `${local}^{tree}`) : startTree;
   const forkTree = await git("rev-parse", `${start}^{tree}`);
   const { top } = await repoPaths(root);
   /** The session's changes up to `tree`, on the branch's start. */
   const onStart = async (tree: string) => {
-    if (startTree === forkTree) return tree;
+    if (localTree === forkTree) return tree;
     const loose = (t: string, ...parents: string[]) => git(...who, "commit-tree", t, ...parents.flatMap((p) => ["-p", p]), "-m", "Inspa");
-    const from = await loose(startTree);
+    const from = await loose(localTree);
     const merged = await threeWay(top, from, await loose(forkTree, from), await loose(tree, from));
     if ("tree" in merged) return merged.tree;
     const files = [...new Set(merged.conflict)].join(", ");
@@ -849,14 +861,18 @@ export async function handoffSession(session: Session, opts: SessionHandoffOptio
     await commit(finalTree, `${title}\n\nInspa session "${oneLine(session.name)}":\n${stepList(steps)}`);
   }
   // A branch Inspa pushed before is added to, never rewritten (#1067): its open PR keeps its history and
-  // picks up the new state. The remote-tracking ref is what Inspa's last push left; a remote that moved past it
-  // since makes the plain push fail, and nothing is pushed over someone else's commits.
+  // picks up the new state. It goes on top of what Inspa sent last (or the design took in since): a remote that moved
+  // past that makes the plain push fail, and nothing is pushed over someone else's commits.
   // What was added to a pull request it was opened from is under a ref of its own: others push to that branch too.
-  const sentRef = `refs/inspa/pull-sent/${session.id}`;
+  const sentRef = pullSentRef(session);
   const isIn = async (a: string, b: string) => (await run("git", ["merge-base", "--is-ancestor", a, b], { cwd: root })).code === 0;
-  let prevTip = await refTip(existingPr ? sentRef : `refs/remotes/${remote}/${branch}`);
+  let prevTip = existingPr ? await refTip(sentRef) : await sentTip(root, remote, branch, run);
+  /** The branch is on the remote already, so a pull request that can't be opened must not take it away. */
+  const pushedBefore = !!prevTip;
+  prevTip ||= before;
+  if (took && (!prevTip || (await isIn(prevTip, took.tip)))) prevTip = took.tip;
   // The design was updated from the pull request since, and has what was sent in its base.
-  if (existingPr && prevTip && (await isIn(prevTip, start))) prevTip = "";
+  if ((existingPr || took || before) && prevTip && (await isIn(prevTip, start))) prevTip = "";
   if (prevTip) {
     commits.length = 0;
     parent = prevTip;
@@ -944,7 +960,7 @@ export async function handoffSession(session: Session, opts: SessionHandoffOptio
     ...(existingPr ? { existingPr } : {}),
     ...(opts.push ? { push: true } : {}),
     ...(opts.draft === false ? { draft: false } : {}),
-    ...(prevTip ? { pushedBefore: true } : {}),
+    ...(pushedBefore ? { pushedBefore: true } : {}),
     ...(opts.onProgress ? { onProgress: opts.onProgress } : {}),
     commitMode: false,
     title,

@@ -159,6 +159,7 @@ export * from "./session/open-patch.js";
 export * from "./session/page-split.js";
 export * from "./session/prototype-pages.js";
 export * from "./session/publish.js";
+export * from "./session/pull-news.js";
 export * from "./session/put-in-app.js";
 export * from "./session/remove-things.js";
 export * from "./session/revert-element.js";

@@ -29,6 +29,7 @@ import type { ViewState, ViewStore } from "./view.js";
 import type { ContextCommands } from "./context/context.js";
 import type { DeleteCommands } from "./deletes/deletes.js";
 import type { PrototypeCommands } from "./drafts/prototypes.js";
+import type { PullCommands } from "./panels/pull-store.js";
 import type { ReviewCommands } from "./panels/review-store.js";
 import type { StepShotsView } from "./history/turns.js";
 import type { WindowMenu } from "./windowMenu.js";
@@ -117,6 +118,8 @@ export interface EditorCommands {
   connectGithub?: () => Promise<void>;
   /** The comments on the open design's pull request. */
   reviews?: ReviewCommands;
+  /** Its newer changes, made by someone else. */
+  pull?: PullCommands;
   /** Puts a project that is only on this computer on GitHub (`designs.publish`). */
   publishProject?: (req: { name: string; private: boolean; anyway?: boolean }) => Promise<PublishReply>;
   sendToEngineers?: (req: { title: string; notes: string; to: string }) => Promise<StaticHandoffSent>;
@@ -307,7 +310,7 @@ export interface HandoffRequest {
   draft: boolean;
   /** Put the design's share link into the pull request's text. */
   shareLink?: boolean;
-  /** Opened from a pull request: add to that one, or make a new one. */
+  /** Opened from a pull request: add to that one, or make a new one. Sent before: `new` puts all of it in another one. */
   pullRequest?: "add" | "new";
   /** Only push the branch; a pull request open on it gets the changes. */
   push?: boolean;

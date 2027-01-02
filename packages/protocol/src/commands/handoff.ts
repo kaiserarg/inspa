@@ -89,7 +89,8 @@ export const handOffSessionCommand = defineCommand({
     shareLink: z.boolean().optional(),
     /**
      * Opened from a pull request (`handoff.status` `from`): `add` puts the changes on that one's branch, `new` opens one
-     * of their own. A design's first hand-off has to say which.
+     * of their own. A design's first hand-off has to say which. A design that has a pull request goes to that one; with
+     * `new` all of it goes into another one.
      */
     pullRequest: z.enum(["add", "new"]).optional(),
     flowReports: z.array(HandoffFlowReportSchema).nullish(),

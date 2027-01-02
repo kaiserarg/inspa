@@ -106,6 +106,7 @@ import { createReviews } from "./reviews-api.js";
 import { createGithubShare } from "./share-github.js";
 import { createHandoffStatus } from "./handoff-status.js";
 import { openedFrom, type OpenedFrom } from "./opened-from.js";
+import { createPullNews } from "./pull-news-api.js";
 import { createProjectChecks } from "./project-checks.js";
 import type { CloudDeps } from "./cloud-auth.js";
 import { designLink } from "./design-link.js";
@@ -1216,6 +1217,11 @@ export function createVariantsApi(options: VariantsApiOptions): VariantsApi {
     const skipNotes = new Set(read.excludeNotes);
     const pinnedNotes = (await core.listNotes(session)).filter((x) => !skipNotes.has(x.id));
     const target = await handoffTarget(true);
+    const sent = session.handoff;
+    // Pushed onto the branch of a pull request that is over, the changes would be in none.
+    const prState = read.push && sent?.prUrl ? await pullState(sent.prUrl, sent.prUrl !== target.pr?.url) : "open";
+    if (prState !== "open")
+      throw new HttpError(409, `${sent?.prNumber ? `Pull request ${sent.prNumber}` : "The pull request"} was ${prState}, so nothing was sent. Make a new one.`);
     const existingPr = addsTo(target, read);
     const preview = opts.basePreview ?? worktreePreview(opts.startDevServer);
     let before: BasePreview | undefined;
@@ -1258,7 +1264,7 @@ export function createVariantsApi(options: VariantsApiOptions): VariantsApi {
         ...(flowReports.length ? { flowReports } : {}),
         exclude,
         ...(read.leave ? { leave: read.leave } : {}),
-        ...(read.rest ? { rest: true } : {}),
+        ...(read.rest ? { rest: true } : sent?.prUrl && read.pullRequest === "new" ? { apart: true } : {}),
         ...(read.commitPerStep ? { commitPerStep: true } : {}),
         ...(read.push ? { push: true } : {}),
         ...(read.onPurpose.length ? { onPurpose: read.onPurpose } : {}),
@@ -1302,20 +1308,20 @@ export function createVariantsApi(options: VariantsApiOptions): VariantsApi {
     return branch ? openedFrom(opts.root, branch) : null;
   }
 
-  let closedBefore: { url: string; at: number; closed: Promise<boolean> } | undefined;
-  /** GitHub says it is closed or merged; when GitHub can't be asked, it isn't. The status asks often, so an answer stands a while. */
-  function isClosed(url: string, now = false): Promise<boolean> {
-    if (now || closedBefore?.url !== url || Date.now() - closedBefore.at > PULL_STATE_MS) {
+  let stateBefore: { url: string; at: number; state: Promise<core.PullRequestState["state"]> } | undefined;
+  /** Whether GitHub says it is closed or merged; when GitHub can't be asked, it is open. The status asks often, so an answer stands a while. */
+  function pullState(url: string, now = false): Promise<core.PullRequestState["state"]> {
+    if (now || stateBefore?.url !== url || Date.now() - stateBefore.at > PULL_STATE_MS) {
       const read = prReader ? prReader(opts.root, url).catch(() => undefined) : Promise.resolve(undefined);
-      closedBefore = { url, at: Date.now(), closed: read.then((pr) => !!pr && pr.state !== "open") };
+      stateBefore = { url, at: Date.now(), state: read.then((pr) => pr?.state ?? "open") };
     }
-    return closedBefore.closed;
+    return stateBefore.state;
   }
 
   /** Where a session handoff goes: into the project's branch, or to do with the pull request it was opened from (opened-from.ts). */
   async function handoffTarget(now = false) {
     const pr = await pullRequestHere();
-    const closed = !!pr?.url && (await isClosed(pr.url, now));
+    const closed = !!pr?.url && (await pullState(pr.url, now)) !== "open";
     const sent = opts.session?.current()?.handoff;
     return {
       pr,
@@ -1330,7 +1336,7 @@ export function createVariantsApi(options: VariantsApiOptions): VariantsApi {
     if (!pr?.url || asked.rest) return undefined;
     const open = closed ? undefined : pr.existingPr;
     const sent = opts.session?.current()?.handoff;
-    if (sent) return sent.prUrl === pr.url ? open : undefined;
+    if (sent) return sent.prUrl === pr.url && asked.pullRequest !== "new" ? open : undefined;
     const name = pr.number ? `pull request ${pr.number}` : "the pull request";
     if (asked.pullRequest === "add" && !open)
       throw new HttpError(409, closed ? `You can't add to ${name}: it is closed. Make a new one.` : `Inspa can't add to ${name}. Make a new one.`);
@@ -1362,6 +1368,15 @@ export function createVariantsApi(options: VariantsApiOptions): VariantsApi {
     session: () => opts.session?.current() ?? undefined,
     openedFrom: async () => (await pullRequestHere())?.url,
     read: opts.reviewReader ?? (opts.prReader === null ? null : githubReviewReader()),
+  });
+
+  const pullNews = createPullNews({
+    session: () => opts.session?.current() ?? undefined,
+    opened: pullRequestHere,
+    state: (url) => pullState(url, true),
+    act: (take) => opts.session!.act("take", { take }),
+    sending: handoffStatus.running,
+    run: githubRunner,
   });
 
   const githubShare = createGithubShare({
@@ -1541,7 +1556,7 @@ export function createVariantsApi(options: VariantsApiOptions): VariantsApi {
       await sendShot(path, res);
       return true;
     }
-    for (const part of [handoffStatus, projectChecks, reviews, githubShare]) if (await part.handle(req, res, path)) return true;
+    for (const part of [handoffStatus, projectChecks, reviews, pullNews, githubShare]) if (await part.handle(req, res, path)) return true;
     const handlers: Record<string, (body: Record<string, unknown>) => Promise<unknown>> = {
       "/api/session/handoff": postSessionHandoff,
       "/api/variants": postVariants,

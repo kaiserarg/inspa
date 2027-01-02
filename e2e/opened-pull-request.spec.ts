@@ -2,6 +2,7 @@
 // that was opened in Inspa, against the GitHub of fake-github.ts.
 //   - its comments are beside the design, and a fix of one stays on this computer until Send
 //   - Send asks where the changes go; added, they are on the first one's branch and the next fix follows by itself
+//   - someone else's newer commits are brought in under the design's changes, or the pages that clash are named
 //   - a new pull request goes into the first one's branch; one that can't be added to says so
 import { execFileSync, type ChildProcess } from "node:child_process";
 import { appendFileSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
@@ -40,7 +41,8 @@ test.beforeAll(async () => {
   fake.entered = true;
   app = makeDemoCopy(".e2e-opened-pull-request-");
   git(app, "push", "-q", "--force", join(fake.gitRoot, `${REPO}.git`), "main");
-  git(app, "remote", "add", "origin", `https://github.com/${REPO}.git`);
+  // Written the ssh way, with no key on this computer: git then goes where Inspa's own sign-in sends it, the fake one.
+  git(app, "remote", "add", "origin", `git@github.com:${REPO}.git`);
   // As the launcher leaves a pull request it opened (cli launcher/pull-request.ts, tried in launcher-open-pull.spec.ts).
   git(app, "checkout", "-q", "-b", "inspa/pr-12");
   appendFileSync(join(app, "src/settings/SettingsPage.tsx"), "// bolder\n");
@@ -67,6 +69,10 @@ test.beforeAll(async () => {
     INSPA_CONFIG_DIR: join(scratch, "config"),
     GIT_CONFIG_GLOBAL: gitConfig,
     GIT_CONFIG_NOSYSTEM: "1",
+    // None of this computer's own rules for git, and no https: nothing reaches the real GitHub.
+    GIT_CONFIG_COUNT: "0",
+    GIT_ALLOW_PROTOCOL: "file:http:ssh",
+    GIT_SSH_COMMAND: "sh -c 'echo Host key verification failed. >&2; exit 255'",
     GH_CONFIG_DIR: join(scratch, "no-gh"),
     GH_TOKEN: "",
     GITHUB_TOKEN: "",
@@ -84,7 +90,7 @@ test.afterAll(async () => {
 });
 
 /** A change in a design, its page open. */
-async function designWithChange(page: Page, request: APIRequestContext, at: string): Promise<void> {
+async function designWithChange(page: Page, request: APIRequestContext, at: string, option = 1): Promise<void> {
   const call = async (path: string, data: unknown) => {
     const res = await request.fetch(new URL(path, at).toString(), { method: "POST", headers: { origin: new URL(at).origin }, data, timeout: 0 });
     expect(res.status(), await res.text()).toBe(200);
@@ -92,7 +98,7 @@ async function designWithChange(page: Page, request: APIRequestContext, at: stri
   };
   const context = { target: { file: "src/billing/InvoiceTable.tsx", line: 14, component: "InvoiceTable" } };
   const made = await call("/api/variants", { prompt: "Louder header", context, n: 2 });
-  await call("/api/variants/continue", { id: made.variants[1]!.id });
+  await call("/api/variants/continue", { id: made.variants[option]!.id });
   await page.goto(at);
 }
 
@@ -194,6 +200,83 @@ test("another design makes a new pull request into the first one's branch", asyn
   expect(fake!.pulls[0]).toMatchObject({ base: "bolder" });
   expect(served("diff", "--name-only", `bolder...${String(fake!.pulls[0]!.head)}`)).toBe("src/billing/InvoiceTable.tsx");
   expect(served("rev-parse", "bolder")).toBe(before);
+});
+
+/** Someone else's commit on the pull request's branch. */
+function theirs(edit: (dir: string) => void): string {
+  const dir = mkdtempSync(join(scratch, "bo-"));
+  git(scratch, "clone", "-q", "-b", "bolder", join(fake!.gitRoot, `${REPO}.git`), dir);
+  edit(dir);
+  git(dir, "-c", "user.name=Bo", "-c", "user.email=bo@inspa.invalid", "commit", "-qam", "Bo's change");
+  git(dir, "push", "-q", "origin", "HEAD:bolder");
+  return git(dir, "rev-parse", "HEAD");
+}
+
+test("someone else's newer changes come in first, or a new pull request is offered", async ({ page, request }) => {
+  test.setTimeout(240_000);
+  const at = await openDesign(root, "Together");
+  await signIn(request, at);
+  const bo = theirs((dir) => appendFileSync(join(dir, "src/settings/SettingsPage.tsx"), "// Bo was here\n"));
+  await designWithChange(page, request, at);
+  const line = page.getByTestId("pull-news");
+  await expect(line).toContainText("Pull request 12 has newer changes.", { timeout: 60_000 });
+  await shot(page, "moved-chat");
+
+  const openSheet = async () => {
+    await page.getByTestId("editor-handoff").click();
+    await page.getByTestId("export-pr").click();
+  };
+  const pop = page.getByTestId("handoff");
+  const send = pop.getByTestId("handoff-send");
+  await openSheet();
+  await pop.getByRole("radio", { name: "Add to pull request 12" }).check();
+  await expect(send).toBeDisabled();
+  await shot(page, "moved-sheet");
+  const axe = await new AxeBuilder({ page }).include('[data-testid="handoff"]').analyze();
+  expect(axe.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
+  await pop.getByTestId("pull-get").click();
+  await expect(line).toHaveCount(0, { timeout: 60_000 });
+  await expect(pop.getByRole("radio", { name: "Add to pull request 12" })).toBeChecked();
+  await send.click();
+  await expect(pop.getByRole("heading")).toHaveText("Pull request 12 is ready", { timeout: 60_000 });
+  expect(served("rev-parse", "bolder^")).toBe(bo);
+  expect(served("diff", "--name-only", bo, "bolder")).toBe("src/billing/InvoiceTable.tsx");
+  await page.keyboard.press("Escape");
+
+  // Both change the same line of the table.
+  const table = "src/billing/InvoiceTable.tsx";
+  const was = served("show", `bolder:${table}`);
+  await designWithChange(page, request, at, 0);
+  await openSheet();
+  await expect(send).toBeEnabled({ timeout: 60_000 });
+  // While the pop-up is open, so it is the send that finds out.
+  const tip = theirs((dir) => writeFileSync(join(dir, table), `${was.replace(">Customer<", ">Client<")}\n`));
+  await send.click();
+  await expect(pop).toContainText("theirs are safe", { timeout: 60_000 });
+  await shot(page, "moved-race");
+  await pop.getByTestId("pull-get").click();
+  await expect(pop.getByTestId("pull-news")).toContainText("changed the same lines on InvoiceTable.tsx. Nothing was changed.", { timeout: 60_000 });
+  await shot(page, "moved-clash");
+  expect(served("rev-parse", "bolder")).toBe(tip);
+  await page.keyboard.press("Escape");
+  await line.getByTestId("pull-new").click();
+  await expect(pop.getByTestId("handoff-apart")).toContainText("Pull request 12 stays as it is");
+  await shot(page, "moved-apart");
+  await pop.getByTestId("handoff-pictures").uncheck();
+  const pulls = fake!.pulls.length;
+  await send.click();
+  await expect(pop.getByRole("heading")).toHaveText(`Pull request ${pulls + 1} is ready`, { timeout: 60_000 });
+  expect(fake!.pulls.at(-1)).toMatchObject({ base: "bolder", head: "inspa/together" });
+  expect(served("rev-parse", "bolder")).toBe(tip);
+
+  // Merged meanwhile.
+  await page.keyboard.press("Escape");
+  await designWithChange(page, request, at);
+  fake!.pullIs = { number: pulls + 1, state: "MERGED" };
+  await page.reload();
+  await expect(line).toContainText("was merged. Your changes need a new one.", { timeout: 60_000 });
+  await shot(page, "moved-merged");
+  fake!.pullIs = undefined;
 });
 
 test("a fork whose owner allows it gets the changes on its own branch", async ({ page, request }) => {

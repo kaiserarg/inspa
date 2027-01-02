@@ -7,6 +7,7 @@
 import { matchCommandPath, type Command, type HttpMethod } from "./command.js";
 import { agentEditCommands } from "./agent-edit.js";
 import { handoffApiCommands } from "./handoff.js";
+import { pullGetCommand, pullNewsCommand } from "./pull-news.js";
 import { reviewsCommand } from "./reviews.js";
 import { canvasCommands } from "./canvas.js";
 import { compareMainCommands } from "./compare-main.js";
@@ -64,6 +65,7 @@ export * from "./tokens.js";
 export * from "./launcher.js";
 export * from "./session.js";
 export * from "./handoff.js";
+export * from "./pull-news.js";
 export * from "./reviews.js";
 export * from "./shapes.js";
 export * from "./components.js";
@@ -120,6 +122,8 @@ export const COMMANDS: readonly Command[] = [
   ...sessionCommands,
   ...handoffApiCommands,
   reviewsCommand,
+  pullNewsCommand,
+  pullGetCommand,
   ...componentsCommands,
   ...canvasCommands,
   ...variantsCommands,
