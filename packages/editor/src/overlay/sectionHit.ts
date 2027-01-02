@@ -1,5 +1,5 @@
 /**
- * Selecting a shared section (#1413, master doc › C07-HtmlCss): in an HTML/CSS project, a press inside an included
+ * Selecting a shared section (#1413): in an HTML/CSS project, a press inside an included
  * partial selects the section, not the element in it. The static server stamps a partial's elements with the
  * partial's own file (`data-inspa-src="components/site-header.html:3:5"`), so the section's root is the outermost
  * element written in that file. ⌘ (deep) still reaches the element inside.

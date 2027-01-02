@@ -1,6 +1,6 @@
 // The sample app in the desktop bundle (#1396, ON-5): examples/ledgerly's source and nothing it only needs for tests.
 //
-// The founder's call on #1396 (11 Dec, option b): the bundle ships the sample's SOURCE only, and its run dependencies
+// #1396: the bundle ships the sample's SOURCE only, and its run dependencies
 // (react, react-dom, vite, @vitejs/plugin-react: 40-45 MiB with Vite's native bundler) are installed on first use,
 // with progress, into a folder the user can write to. The 280 MiB budget and the signed bundle stay as they are:
 // no .node file ships under sample/, so nothing new needs signing.

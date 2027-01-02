@@ -1,5 +1,5 @@
 /**
- * Drafts read tokens from TK-1's one model (#1751; master doc › PM-Specs-DX DX-10, PM-Specs-TK): Make it real's snap
+ * Drafts read tokens from TK-1's one model (#1751): Make it real's snap
  * and the draft scene's token choices take `readTokenModel`'s entries (the `GET /api/tokens/model` reply), per mode,
  * and name an alias the repo uses rather than the token it points to. One case per TK fixture format.
  */

@@ -1,6 +1,5 @@
 /*
- * The v2 frame's parts on the new canvas (#486; master doc › E04 Frames, FR-1, FR-2, FR-9; project/editor2.css on
- * editor.css). The kit draws the header and its chips (@inspa/kit/frames.css, .v-fh and .v-chip); this places them on
+ * The v2 frame's parts on the new canvas (#486). The kit draws the header and its chips (@inspa/kit/frames.css, .v-fh and .v-chip); this places them on
  * the canvas. Canvas.tsx writes --ed-chrome (the scale that keeps chrome its size on screen, down to 25%), --ed-px (one
  * screen pixel in canvas px) and --k-zoom; each frame sets --ed-w, its width in canvas px. Tokens only, no hex.
  */

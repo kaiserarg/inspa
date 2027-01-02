@@ -1,5 +1,5 @@
 /**
- * The publish scan for a share-link snapshot (#445, master doc › Canvas screens › E15 › FR-17 "No secrets"): before a
+ * The publish scan for a share-link snapshot (#445): before a
  * snapshot leaves the machine, every file in it is searched for
  * - anything shaped like a credential (the same shapes the repository's own guard refuses,
  *   `scripts/credential-literals.mjs`, mirrored here because core cannot import a script), and

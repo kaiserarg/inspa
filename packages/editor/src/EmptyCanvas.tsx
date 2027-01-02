@@ -1,5 +1,5 @@
 /**
- * The empty and first-load canvas (master doc › E03 Canvas, SH-6). Never a blank window:
+ * The empty and first-load canvas. Never a blank window:
  *
  * - **A new project** has no page yet: a card in the middle of the canvas with the ways to make the first one (describe
  *   it, start from a ready-made page), and the chat has the keys.

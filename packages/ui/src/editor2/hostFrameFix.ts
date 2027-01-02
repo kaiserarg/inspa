@@ -1,7 +1,5 @@
 /**
- * A crashed frame on a draft file gets one fix by itself (master doc › E04 Frames › "FR-8 Frame status", Simple
- * column: "In Simple the agent tries one fix by itself first. Plain sentences, no stack trace."; E14 SY-3 Runs row;
- * Decisions › Reliability, "one automatic retry"). The runs half is hostRuns.ts (#908); this is the frame half.
+ * A crashed frame on a draft file gets one fix by itself. The runs half is hostRuns.ts (#908); this is the frame half.
  *
  * When a frame's status turns crashed on a draft file and an agent is connected, the host starts the same run the
  * card's "Try to fix it" starts (FrameCommands.fixError, a fix run that never tries another by itself) and marks the

@@ -1,4 +1,4 @@
-// The note a project gets on open (#1532, master doc › PM-Specs-ON: ON-2) is the support matrix's verdict, word for word,
+// The note a project gets on open (#1532) is the support matrix's verdict, word for word,
 // in the CLI and in the launcher's open answer; Next 16 on Turbopack has rows; React 19.0 gets its fix and the init diff.
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -145,7 +145,7 @@ describe("the note on open", () => {
     expect(note.fix).toBe("Update React to 19.1 or later, or add the Inspa build plugin with `inspa init`, which makes this change:");
     expect(note.init).toContain("vite.config.ts");
     expect(note.init).toMatch(/^\+.*inspa/m);
-    // Outside git, the init text is the change only: it starts at the diff, with no git sentence (#1866, master doc › Terms).
+    // Outside git, the init text is the change only: it starts at the diff, with no git sentence (#1866).
     expect(gitState(path.join(root, "vite.config.ts"))).toBe("unknown");
     expect(note.init!.startsWith("--- a/vite.config.ts\n")).toBe(true);
     expect(note.init).not.toMatch(/\bgit\b|Note:/);

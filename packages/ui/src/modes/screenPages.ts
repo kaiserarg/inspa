@@ -1,5 +1,5 @@
 /**
- * Screens are routes, SR-6 (#1142; master doc › PM-Specs-SR, Terms › Make it real), the drafts side the editor host
+ * Screens are routes, SR-6 (#1142), the drafts side the editor host
  * calls. Every word here is a drafts word: no git words (Decisions › Words).
  *
  * - A new screen proposes a route from its name ({@link proposedScreenRoute}: `Pricing` → `/pricing`), which its

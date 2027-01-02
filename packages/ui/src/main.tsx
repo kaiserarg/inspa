@@ -18,7 +18,7 @@ sendTab();
 // Home has its own tab: a button for it here would be the second one.
 if (tabLink()) root.setAttribute("data-in-tab", "");
 
-// Editor 2 (@inspa/editor) is the editor: no switch, no query, no env (founder, 30 Nov). The classic shell (Home.tsx) stays
+// Editor 2 (@inspa/editor) is the editor: no switch, no query, no env. The classic shell (Home.tsx) stays
 // in the tree until the lead deletes it, but nothing chooses it.
 // How the canvas was left is put back first: the editor reads it as it starts.
 void keepView().then(() =>

@@ -1,4 +1,4 @@
-// The check pass on the edit route (#444, master doc › E15 › RN-11, RN-12): `POST /api/edit` with the fake agent, a
+// The check pass on the edit route (#444): `POST /api/edit` with the fake agent, a
 // real design session and real git, and the daemon's event bus. With `checkPass` on, a step that writes a raw hex is
 // checked, sent back once with the finding and lands on-system; a step that still fails lands marked; the JSON reply
 // and the stream's `done` carry `check`, and the run events carry `run.check` with the on-system score. Off: none.

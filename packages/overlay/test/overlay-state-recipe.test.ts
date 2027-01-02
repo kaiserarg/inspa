@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// Pinned states (#440; master doc › E04 Frames › FR-10): the overlay records the clicks and keys since load, answers
+// Pinned states (#440): the overlay records the clicks and keys since load, answers
 // `inspa:capture-state` with a recipe, and replays one on `inspa:restore-state` after the app has drawn. Every message
 // it posts is checked against the real `@inspa/protocol` schema. (happy-dom stands in for jsdom, as in every overlay test.)
 import {

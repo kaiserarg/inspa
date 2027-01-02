@@ -4,7 +4,7 @@
  * used (its blast radius) before it edits one. Read-only; discovery is `@inspa/core`
  * (`discoverRoutes` from the Pages tab, `findTokenRefs` from Where used).
  *
- * `get_canvas` is in the master doc's set (#143): its input schema comes from `@inspa/protocol`.
+ * `get_canvas` is in the protocol's tool set (#143): its input schema comes from `@inspa/protocol`.
  * It was `list_routes`; no alias is kept.
  */
 import { readFileSync } from "node:fs";

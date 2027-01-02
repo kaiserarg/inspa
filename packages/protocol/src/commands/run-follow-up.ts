@@ -1,6 +1,5 @@
 /**
- * Follow up on a run (#197, master doc › Agentic features › "Many prompts" › Follow up on a run; AG-Runtime "Life of a
- * run"): the designer replies to a finished run ("tighter", "now the footer too") and it continues as a new run that
+ * Follow up on a run (#197): the designer replies to a finished run ("tighter", "now the footer too") and it continues as a new run that
  * follows the first and lands as its own step.
  *
  * - `runs.followUp { runId, prompt, marks?, mentions? }` answers with the new run. It inherits the parent's targets,

@@ -1,5 +1,5 @@
 /**
- * Sample data over the local API (master doc › Architecture 3 › DA-4 "Where fixtures come from"): `@inspa/protocol`'s
+ * Sample data over the local API: `@inspa/protocol`'s
  * `data.*` commands (`commands/data.ts`) on `@inspa/data/node`'s `generateSampleData` and `dataStatus`.
  *
  *   GET  /api/data/status

@@ -1,4 +1,4 @@
-// DA-4 as a normal run (master doc › ARCH-Data, E11 Runs, C11 History): the generate run is announced on the event bus
+// DA-4 as a normal run: the generate run is announced on the event bus
 // like an edit run (`run.created` -> `run.cost` -> `run.state`), its written fixtures are one History step with the run's
 // label, and a retry sends only the keys that failed.
 import { execFileSync } from "node:child_process";

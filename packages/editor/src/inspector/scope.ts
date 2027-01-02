@@ -1,5 +1,5 @@
 /**
- * The scope chip (master doc › E09 Inspector, IN-3; Designer panel P1-5): the size and theme an edit writes to,
+ * The scope chip: the size and theme an edit writes to,
  * "md · light". Pure, so it is unit tested without a DOM.
  *
  * - The size is the app breakpoint that holds the frame's viewport width: the widest breakpoint at or under it

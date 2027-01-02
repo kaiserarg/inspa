@@ -1,5 +1,5 @@
 /**
- * Commands: decision memory (cli `decisions-api.ts` over core `decisions.ts`, #657; master doc › E15 › PN-10). Every
+ * Commands: decision memory (cli `decisions-api.ts` over core `decisions.ts`, #657). Every
  * pick between options, with its losers, criteria, votes and reasons, searchable and filtered by screen or component.
  * Read only: building the index writes nothing (`git status` stays as it was).
  *

@@ -1,7 +1,7 @@
 /*
- * inspa rail and panels v2 (#461, #313): the left rail and the panel it opens, as one island, from the master doc's
+ * inspa rail and panels v2 (#461, #313): the left rail and the panel it opens, as one island, from the design's
  * project/editor2.css ("rail and the panel it opens: one island"; Canvas screens › E08 Panels, PN-1 and PN-2; geometry
- * from E02 Inventory). There is no Decisions panel (master doc › Decisions log, "Picks in History"), so no row for
+ * from E02 Inventory). There is no Decisions panel, so no row for
  * one. It builds on two kit files, loaded first:
  * @inspa/kit/shell.css for the icon buttons (.v-ib, .v-ib--on or aria-expanded) and count badges (.v-count,
  * .v-count--ink), and @inspa/kit/menu.css for the rows (.v-li, .v-gh, .v-sep; .q the muted italic aside). This file

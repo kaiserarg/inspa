@@ -1,5 +1,5 @@
 /**
- * The minimap's geometry (master doc › E03 Canvas, SH-5; V3-05 Islands), testable without a DOM. The map is 220 × 140 and
+ * The minimap's geometry, testable without a DOM. The map is 220 × 140 and
  * never scrolls: it scales the whole content box (every frame and its header) into the space it has, centred, and
  * draws the camera's view box over it. A click centres the camera on that point at the zoom it has; dragging the view
  * box pans by the drag, scaled back up to canvas px. Also the minimap's key, M, as a pure test of a keydown.
@@ -71,7 +71,7 @@ export function centreOn(cam: Camera, x: number, y: number, vw: number, vh: numb
 }
 
 /**
- * Whether a keydown is M, which opens and closes the minimap (master doc › E14 System, SY-1): a bare M, not held
+ * Whether a keydown is M, which opens and closes the minimap: a bare M, not held
  * down, and not while a text field has focus (keys.ts's isTextField; ⌘M minimises the window on macOS, and ⌘⇧M is the
  * depth switch).
  */

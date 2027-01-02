@@ -1,5 +1,5 @@
 /**
- * Commands: the design-system site (#1509, DS-1; master doc › PF-Features › Tokens, Components), built from the repo's
+ * Commands: the design-system site (#1509, DS-1), built from the repo's
  * tokens, components and house rules (cli `routes/design-system.ts` over core `design-system-site.ts`).
  *
  * `project.designSystem`: whether the site is built locally, and its files.
