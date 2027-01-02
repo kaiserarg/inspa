@@ -3,6 +3,8 @@
  * is, and what came of it. It is kept here, not in the page: closing the pop-up or the tab does not stop a hand-off.
  *
  * - `GET /api/session/handoff` → {@link HandoffStatus}
+ * - `GET /api/session/handoff/pages?leave=/a&leave=/b&rest=1` → {@link core.PagesPreview}: the pages the design
+ *   changes and how much is going with `leave` left out
  * - `GET /api/session/handoff/values` → `{ values }`: the hard-coded values on the lines this design changed
  * - `GET /api/session/handoff/picture/<file>.png`: a picture of the last hand-off, from its screenshots ref
  * - `POST /api/session/handoff/connect`: sign in to GitHub (github-account.ts). Its code and address are in the status.
@@ -142,7 +144,13 @@ export function createHandoffStatus(o: {
     },
     async handle(req: IncomingMessage, res: ServerResponse, path: string): Promise<boolean> {
       if (path === HANDOFF_PATH && req.method === "GET") sendJson(res, 200, await status());
-      else if (path === `${HANDOFF_PATH}/values` && req.method === "GET") {
+      else if (path === `${HANDOFF_PATH}/pages` && req.method === "GET") {
+        const s = o.session();
+        const query = new URL(req.url ?? "/", "http://localhost").searchParams;
+        const leave = query.has("leave") ? query.getAll("leave").filter(Boolean) : undefined;
+        const none: core.PagesPreview = { pages: [], left: [], waiting: [], steps: [], files: 0, lines: 0 };
+        sendJson(res, 200, s && s.cur > 0 ? await core.previewPages(s, { ...(leave ? { leave } : {}), rest: query.get("rest") === "1" }) : none);
+      } else if (path === `${HANDOFF_PATH}/values` && req.method === "GET") {
         const s = o.session();
         // Advice before sending: when it can't be worked out, there is nothing to show and sending goes on.
         const values = s && s.cur > 0 ? await core.designValues({ root: o.root, base: s.base, head: shaOf(s) }).catch(() => []) : [];

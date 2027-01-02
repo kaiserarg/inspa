@@ -180,6 +180,10 @@ export interface SessionHandoffRecord {
   sha: string;
   /** ISO timestamp. */
   at: string;
+  /** Pages (routes) left out of this branch: they stay in the design. */
+  left?: string[];
+  /** Pages that an earlier pull request of this design has. */
+  others?: string[];
 }
 
 export interface Session {
@@ -823,12 +827,17 @@ export function prNumberOf(url: string): number | undefined {
  * Remember that the session was handed off at its current step (#1378): the branch, and the
  * draft PR when one was opened. A later handoff replaces the record. Metadata only.
  */
-export async function recordHandoff(s: Session, input: { branch: string; prUrl?: string | null }): Promise<SessionHandoffRecord> {
+export async function recordHandoff(
+  s: Session,
+  input: { branch: string; prUrl?: string | null; left?: readonly string[]; others?: readonly string[] },
+): Promise<SessionHandoffRecord> {
   const n = input.prUrl ? prNumberOf(input.prUrl) : undefined;
   const record: SessionHandoffRecord = {
     branch: input.branch,
     ...(input.prUrl ? { prUrl: input.prUrl } : {}),
     ...(n !== undefined ? { prNumber: n } : {}),
+    ...(input.left?.length ? { left: [...input.left] } : {}),
+    ...(input.others?.length ? { others: [...input.others] } : {}),
     step: s.cur,
     sha: shaOf(s.checkpoints, s.cur),
     at: new Date().toISOString(),
