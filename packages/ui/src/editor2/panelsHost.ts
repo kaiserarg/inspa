@@ -44,7 +44,7 @@ export function panelsCommands(api: InspaApi): Pick<EditorCommands, "panels"> {
         ? {
             setTokenValue: async (name, value, mode) => {
               const r = await api.setTokenValue!(name, value, mode);
-              return r.notice ? { notice: r.notice } : undefined;
+              return { ...(r.notice && { notice: r.notice }), ...(r.step !== undefined && { step: r.step }) };
             },
           }
         : {}),

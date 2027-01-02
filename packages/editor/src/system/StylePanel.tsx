@@ -29,11 +29,11 @@ export function StylePanel({ name }: { name: string }) {
   const [next, setNext] = useState<string | null>(null);
   const [held, setHeld] = useState<{ mode: string; was: string; value: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  const [said, setSaid] = useState<{ text: string; err?: boolean; from?: string; saved?: string } | null>(null);
-  // The save's step can come a moment after its answer, in a design it started.
+  const [said, setSaid] = useState<{ text: string; err?: boolean; from?: string; step?: number | undefined; saved?: string } | null>(null);
+  // The save's step can come a moment after its answer. A design it started is there first, still without the step.
   useEffect(() => {
-    if (said?.from && !said.saved && point !== said.from) setSaid({ ...said, saved: point });
-  }, [said, point]);
+    if (said?.from && !said.saved && point !== said.from && latest === said.step) setSaid({ ...said, saved: point });
+  }, [said, point, latest]);
   useEffect(() => setHeld(null), [token]);
   const [defs, setDefs] = useState<readonly LibTokenDefinition[] | undefined>();
   const [refs, setRefs] = useState<LibTokenRef[] | null>(null);
@@ -81,7 +81,7 @@ export function StylePanel({ name }: { name: string }) {
       was.current[now.mode] ??= before;
       setHeld({ mode: now.mode, was: before, value: value.trim() });
       setNext(null);
-      setSaid({ text: (r && r.notice) || "Saved to your code. Every page that uses it changes.", from });
+      setSaid({ text: (r && r.notice) || "Saved to your code. Every page that uses it changes.", from, ...(r && { step: r.step }) });
       // The page has the saved value by the time the shown one is let go.
       setTimeout(() => preview(name, null), 800);
     } catch (e) {

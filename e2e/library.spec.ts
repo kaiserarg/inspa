@@ -108,10 +108,12 @@ test("the library has the chat beside it, and its own changes, apart from the de
   await expect(page.getByTestId("editor-panel")).toHaveAttribute("data-panel", "chat");
   await page.locator('[data-testid="library-part"][data-name="Button"]').click();
   await expect(page.getByTestId("composer-chip-component-Button")).toBeVisible();
-  const sent = page.waitForRequest((r) => r.method() === "POST" && (r.postData() ?? "").includes("Make it rounder"));
+  const sent = page.waitForRequest((r) => r.url().endsWith("/api/edit") && r.method() === "POST");
   await page.getByTestId("composer-input").fill("Make it rounder");
   await page.keyboard.press("Enter");
-  expect((await sent).postData()).toContain("component Button");
+  const message = (await sent).postData();
+  expect(message).toContain("Make it rounder");
+  expect(message).toContain("component Button");
   await expect(page.getByTestId("chat-entry").last()).toHaveAttribute("data-status", /landed|done/, { timeout: 60_000 });
   await expect(page.getByTestId("library-component")).toBeVisible();
   await page.getByTestId("rail-history").click();

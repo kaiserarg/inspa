@@ -168,8 +168,8 @@ export interface PanelsApi {
   /** Library › Tokens. */
   loadTokens?: () => Promise<{ tokens: LibToken[]; files: string[] }>;
   tokenRefs?: (name: string) => Promise<{ refs: LibTokenRef[]; truncated: boolean }>;
-  /** `notice`: said once after the write, e.g. "Saved to tokens/tokens.json. src/tokens.css is generated; …" (TK-4). */
-  setTokenValue?: (name: string, value: string, mode?: string) => Promise<void | { notice?: string }>;
+  /** `notice`: said once after the write, e.g. "Saved to tokens/tokens.json. src/tokens.css is generated; …" (TK-4). `step`: the one it made in the session. */
+  setTokenValue?: (name: string, value: string, mode?: string) => Promise<void | { notice?: string; step?: number }>;
   /** Every token's definitions by name, for "Edits go to <file>" and refused tokens (TK-2 line 7, TK-4 #1693). */
   loadTokenModel?: () => Promise<Record<string, LibTokenDefinition[]>>;
   addToken?: (token: { name: string; value: string }) => Promise<void>;
