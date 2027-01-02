@@ -14,6 +14,7 @@ import { COMPONENT_ATTRIBUTE, SRC_ATTRIBUTE, USAGE_ATTRIBUTE } from "./constants
 import type { OverlayContext } from "./context.js";
 import { locationProof, parseSrc, textSnippet } from "./element.js";
 import { PROTOCOL_VERSION } from "./protocol.js";
+import { hashSource } from "./runtime-source/hash.js";
 import { type Fingerprint, fingerprint, sameFingerprint, stampedElements } from "./selection-key.js";
 
 /** What the element at an asked location was when it was asked about. */
@@ -29,6 +30,10 @@ interface Identity {
   places: number;
   /** How many of the other places have the same text. */
   alike: number;
+  /** All of it as it is drawn, without what only says where it is written. */
+  drawn: string;
+  /** How many of the places before it in the file have one drawn exactly like it. */
+  before: number;
 }
 
 interface Asked {
@@ -49,6 +54,9 @@ export const MAX_ASKED = 100;
 const askedOf = new WeakMap<Document, Map<string, Asked>>();
 
 const componentOf = (el: Element): string => el.getAttribute(COMPONENT_ATTRIBUTE) ?? "";
+/** Left out of `drawn`: the stamps, and the ids a page can make anew each time it draws. */
+const NOT_DRAWN = /\s(?:data-inspa-[\w-]+|id|for|aria-(?:controls|labelledby|describedby))="[^"]*"/g;
+const drawnOf = (el: Element): string => hashSource(el.outerHTML.replace(NOT_DRAWN, ""));
 const textOf = (el: Element): string => textSnippet(el, Infinity);
 
 /** The places in the file of `src` with an element of this kind, and how many besides `src` itself have `text` in one. */
@@ -68,7 +76,24 @@ function placesOf(doc: Document, src: string, { stamp, component, tag }: Pick<Id
 function identityOf(doc: Document, src: string, el: Element, stamp: Identity["stamp"]): Identity {
   const kind = { stamp, component: componentOf(el), tag: el.tagName.toLowerCase() };
   const text = textOf(el);
-  return { ...kind, fp: fingerprint(el), text, ...placesOf(doc, src, kind, text) };
+  const drawn = drawnOf(el);
+  return { ...kind, fp: fingerprint(el), text, ...placesOf(doc, src, kind, text), drawn, before: drawnBefore(doc, src, kind, text, drawn) };
+}
+
+/** How many places before `src` in its file have an element of this kind that is drawn exactly as `drawn`. */
+function drawnBefore(doc: Document, src: string, { stamp, component, tag }: Pick<Identity, "stamp" | "component" | "tag">, text: string, drawn: string) {
+  const here = parseSrc(src);
+  const before = new Set<string>();
+  if (!here) return 0;
+  for (const el of stampedElements(doc)) {
+    const at = el.getAttribute(stamp);
+    if (!at || before.has(at) || el.tagName.toLowerCase() !== tag || componentOf(el) !== component) continue;
+    const there = parseSrc(at);
+    if (there?.file !== here.file || (there.line - here.line || (there.column ?? 0) - (here.column ?? 0)) >= 0) continue;
+    // Its text first: most differ in it, and it is cheaper to read.
+    if (textOf(el) === text && drawnOf(el) === drawn) before.add(at);
+  }
+  return before.size;
 }
 
 /** The element that was asked about, where it is still at `src`: the same node, or the one a hot update drew for it. */
@@ -79,7 +104,15 @@ function stillThere(doc: Document, src: string, { el: was, is }: Asked): Element
   const el = was.isConnected && same(was) ? was : stampedElements(doc).find(same);
   if (!el) return null;
   const now = placesOf(doc, src, is, is.text);
-  if (now.places !== is.places) return null;
+  // One of its kind was added or removed, and it is the same only where it is drawn exactly as it was. Removed: unless one
+  // that looked like it may have moved up into its place. Added: with as many like it before it as there were, or one of
+  // those has moved down into its place. The copy a duplicate makes goes after it, so it stays the same. One added above
+  // that is drawn exactly like it can't be told from that copy: the place is then taken for the same element.
+  if (now.places !== is.places) {
+    if (drawnOf(el) !== is.drawn) return null;
+    const stays = now.places > is.places ? drawnBefore(doc, src, is, is.text, is.drawn) === is.before : is.alike === 0;
+    return stays ? el : null;
+  }
   // Its text is now at another place: the two changed places.
   if (now.alike > is.alike && textOf(el) !== is.text) return null;
   return el;
@@ -121,6 +154,9 @@ export function checkAsked(ctx: OverlayContext): void {
     const el = stillThere(ctx.doc, src, asked);
     if (!el) continue;
     asked.el = el;
+    const before = asked.token;
     prove(ctx, src, asked);
+    // An edit can have changed how it is drawn: the next look compares with what it is now.
+    if (asked.token !== before) asked.is = identityOf(ctx.doc, src, el, asked.is.stamp);
   }
 }

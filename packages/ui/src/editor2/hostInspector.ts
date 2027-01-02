@@ -6,6 +6,7 @@
 import { leaveForChat, toast, undoRouter, type DesignWrite, type EditorCommands, type MotionPatch, type SessionData } from "@inspa/editor";
 import { ApiError, type InspaApi } from "../api.js";
 import { STALE_SOURCE } from "../api/http.js";
+import { noteHandEdit } from "../api/source-rev.js";
 import { designHeadline, designPrompt } from "../design.js";
 import { directNeedsAgent } from "../directWrite.js";
 import { isReloadMessage } from "../reload-seen.js";
@@ -235,6 +236,7 @@ export const inTurn = <T>(write: () => Promise<T>, { shown = false }: { shown?: 
 /** A hand edit from the moment it is made: it can look up how many places it changes, and ask about them, before its turn to write. */
 export const handEdit = <T>(edit: () => Promise<T>): Promise<T> => {
   const made = track(edit());
+  noteHandEdit(made);
   undoRouter.saving(made);
   return made;
 };

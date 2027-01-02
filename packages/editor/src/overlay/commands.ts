@@ -61,6 +61,8 @@ export interface OverlayCommands {
   text?(target: OverlayTarget, text: string): Promise<void>;
   /** The selection changed (empty: nothing is selected): the host tells agents outside Inspa what "this" is. */
   selected?(elements: readonly ElementRef[]): void;
+  /** Calls `hear` with a place (`file:line:column`) that an edit took from what was picked there. Returns the undo. */
+  onLost?(hear: (place: string) => void): () => void;
   /** OV-11: lock or unlock the element written at `src` from agents (agents can never lease it; hand edits work). */
   setLock?(src: string, locked: boolean): Promise<void>;
   /** OV-11: the elements locked from agents, as the host's keys (`file:line`). */
