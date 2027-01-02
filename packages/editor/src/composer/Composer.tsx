@@ -58,7 +58,8 @@ import { agentName, dropQuery, KIND_LABEL, mentionables, mentionQuery, mentionRo
 import { SignIn } from "../settings/Accounts.js";
 import { BringFigma } from "../settings/Figma.js";
 import { createSetupApi, SetupError } from "../settings/setupApi.js";
-import { AgentMenu, ChipX, EffortBars, FileChip, MentionChip, MentionMenu, ModeMenu } from "./menus.js";
+import { useEngines } from "./engines.js";
+import { AgentMenu, ChipX, EffortBars, EngineMenu, FileChip, MentionChip, MentionMenu, ModeMenu } from "./menus.js";
 import { PlusMenu, type PlusGroup, type PlusItem, type PlusRow } from "./PlusMenu.js";
 import { inComposerPop } from "./ComposerPop.js";
 import { serverMention, useServers } from "./servers.js";
@@ -1103,7 +1104,9 @@ export function Composer({
   const picker = useModels(commands.agent);
   const { name: model, effort: thinks, efforts } = picker.models;
   const effort = efforts.length ? thinks : null;
-  const toggleMenu = (m: "plus" | "where" | "agent") => {
+  const engines = useEngines(!!canPrompt && !!commands.libraryEdits, menu === "engine");
+  const engine = engines?.engines.find((e) => e.id === engines.use)?.name;
+  const toggleMenu = (m: "plus" | "where" | "agent" | "engine") => {
     store.getState().setOpen(true);
     store.getState().setMenu(menu === m ? null : m);
   };
@@ -1125,8 +1128,30 @@ export function Composer({
       </svg>
     </button>
   );
-  // One line holds about 24 letters of the three names; past that the bars stand in, so the model's name is never cut.
-  const tight = `${model ?? agent}${effort ? EFFORT_LABEL[effort] : ""}${WHERE_LABEL[s.where]}`.length > 24;
+  // One line holds about 24 letters of the names; past that bars stand in for the thinking, and then an icon for the
+  // engine, so the model's name is never cut.
+  const names = `${model ?? agent}${WHERE_LABEL[s.where]}${engine?.slice(0, 14) ?? ""}`.length;
+  const tight = names + (effort ? EFFORT_LABEL[effort].length : 0) > 24;
+  const engineButton = engine && (
+    <button
+      type="button"
+      className={`v-mod ed-engine${menu === "engine" ? " v-mod--open" : ""}`}
+      aria-label={`Engine: ${engine}`}
+      aria-expanded={menu === "engine"}
+      aria-haspopup="dialog"
+      data-testid="composer-engine"
+      {...tip(`Engine: ${engine}`)}
+      onClick={() => toggleMenu("engine")}
+    >
+      {names > 23 ? (
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M3.2 12.5a6 6 0 1 1 9.6 0M8 9.5l2.5-3.5" />
+        </svg>
+      ) : (
+        <b>{engine}</b>
+      )}
+    </button>
+  );
   const agentButton = (
     <button
       type="button"
@@ -1145,7 +1170,6 @@ export function Composer({
           <EffortBars effort={effort} />
         </span>
       )}
-      {CHEVRON}
     </button>
   );
   const modeButton = (
@@ -1160,7 +1184,6 @@ export function Composer({
       onClick={() => toggleMenu("where")}
     >
       {WHERE_LABEL[s.where]}
-      {CHEVRON}
     </button>
   );
 
@@ -1251,6 +1274,7 @@ export function Composer({
             onMode={(m) => add(() => store.getState().setMode(m))()}
           />
         )}
+        {open && menu === "engine" && engines && <EngineMenu root={root} onClose={closeMenu} engines={engines} onMake={manage} />}
         {open && menu === "agent" && (
           <AgentMenu
             root={root}
@@ -1507,6 +1531,7 @@ export function Composer({
                     Go back to now to send
                   </span>
                 )}
+                {!draftFile && engineButton}
                 {!draftFile && agentButton}
                 {!draftFile && modeButton}
                 {onStop && !hasText ? (
@@ -1538,22 +1563,6 @@ export function Composer({
     </div>
   );
 }
-
-const CHEVRON = (
-  <svg
-    viewBox="0 0 16 16"
-    width="12"
-    height="12"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.6"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden="true"
-  >
-    <path d="M4.5 6.5L8 10l3.5-3.5" />
-  </svg>
-);
 
 /** CM-1 / CM-10: what the composer says while offline, and while a queue it took offline is going. */
 export function offlineNote(offline: boolean, queued: number): string {

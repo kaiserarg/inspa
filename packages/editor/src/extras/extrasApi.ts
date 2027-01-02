@@ -128,6 +128,14 @@ export interface ExtrasApi {
   removeSkill(dir: string): Promise<{ message: string }>;
 }
 
+/** Said in the window when another engine is put in use, so everything that names it follows. */
+const ENGINES_EVENT = "inspa:engines";
+export function onEngines(heard: (now: Engines) => void): () => void {
+  const hear = (e: Event) => heard((e as CustomEvent<Engines>).detail);
+  window.addEventListener(ENGINES_EVENT, hear);
+  return () => window.removeEventListener(ENGINES_EVENT, hear);
+}
+
 export function createExtrasApi(fetchImpl: typeof fetch = (...a) => fetch(...a)): ExtrasApi {
   const call = async <T>(path: string, init?: RequestInit): Promise<T> => {
     const res = await fetchImpl(`/api/${path}`, init).catch((e: unknown) => {
@@ -140,7 +148,11 @@ export function createExtrasApi(fetchImpl: typeof fetch = (...a) => fetch(...a))
   };
   const post = <T>(path: string, body: unknown, signal?: AbortSignal) =>
     call<T>(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), ...(signal ? { signal } : {}) });
-  const engine = (what: string, body: unknown) => post<Engines>(`engines/${what}`, body);
+  const engine = (what: string, body: unknown) =>
+    post<Engines>(`engines/${what}`, body).then((now) => {
+      if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(ENGINES_EVENT, { detail: now }));
+      return now;
+    });
   const server = (what: string, body: unknown) => post<{ server: McpServer }>(`mcp-servers/${what}`, body).then((r) => r.server);
   return {
     engines: () => call<Engines>("engines"),

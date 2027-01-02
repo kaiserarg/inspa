@@ -40,6 +40,20 @@ test("an engine is swapped, one of your own is made, and a request from the term
   // A choice of how to work isn't a change to the app, so it makes no design.
   expect(designDir(app)).toBe(app);
 
+  // The message box names it and swaps it too.
+  await page.keyboard.press("Escape");
+  const inBox = page.getByTestId("composer-engine");
+  await expect(inBox).toHaveText("Our way");
+  await inBox.click();
+  await page.getByTestId("composer-engine-quick").click();
+  await expect(inBox).toHaveText("Quick");
+  await inBox.click();
+  await expect(page.getByTestId("composer-engine-quick")).toHaveAttribute("aria-checked", "true");
+  await page.getByTestId("composer-engine-make").click();
+  await expect(engines.getByTestId("engine-quick")).toContainText("In use");
+  await engines.getByRole("button", { name: "Use Our way" }).click();
+  await expect(inBox).toHaveText("Our way");
+
   const bin = join(import.meta.dirname, "../packages/cli/bin/inspa.js");
   const said = execFileSync(process.execPath, [bin, "run", "make the buttons rounder", "--page", "/invoices", "--json"], {
     cwd: app,

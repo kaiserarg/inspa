@@ -6,7 +6,7 @@ order: 25
 ---
 An engine says how your AI works: when it looks at its work again before you see it, and what a page has to get right. You can swap it at any time without touching your app.
 
-Press **Skills and MCP servers**, the plug in the left panel. **Engine** is at the top.
+The message box names the engine in use, beside the AI. Press it to swap, or to make your own. It is also at the top of **Skills and MCP servers**, the plug in the left panel.
 
 | Engine | What it does |
 | --- | --- |
