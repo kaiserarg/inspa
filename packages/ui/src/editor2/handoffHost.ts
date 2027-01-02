@@ -3,7 +3,7 @@
  * far it is, `/api/designs` knows which designs change the same page, and `/api/static/handoff` sends an HTML/CSS
  * project. None of it writes the project's files.
  */
-import type { DesignValue, EditorCommands } from "@inspa/editor";
+import type { DesignValue, EditorCommands, HandoffPages } from "@inspa/editor";
 import { stepsInApp, type DesignSchema, type HandoffStatus, type PublishReply } from "@inspa/protocol";
 import type { InspaApi } from "../api.js";
 import type { Infer } from "../api/infer.js";
@@ -13,6 +13,7 @@ import { saved } from "./hostInspector.js";
 type Keys =
   | "loadHandoff"
   | "handoffStatus"
+  | "handoffPages"
   | "handoffOverlap"
   | "sendHandoff"
   | "connectGithub"
@@ -56,17 +57,24 @@ export function handoffCommands(api: InspaApi): Pick<EditorCommands, Keys> {
       const steps = (session?.steps ?? []).filter((s) => inIt.has(s.n));
       return {
         name: session?.name || "Your changes",
-        changes: steps.map((s) => changeRow(stepTitle(s, { filePaths: false }))),
+        changes: steps.map((s) => ({ ...changeRow(stepTitle(s, { filePaths: false })), n: s.n })),
         routes: steps.flatMap((s) => (s.route ? [s.route.split(/[?#]/)[0]!] : [])),
         ...(fixed?.static ? { engineers: { repo: fixed.engineersRepo ?? "" } } : {}),
       };
     },
     handoffStatus: () => call<HandoffStatus>("/api/session/handoff"),
+    handoffPages: ({ leave, rest }) => {
+      const query = new URLSearchParams();
+      // An empty list is said too: every page ticked is not "as last time".
+      if (leave) for (const r of leave.length ? leave : [""]) query.append("leave", r);
+      if (rest) query.set("rest", "1");
+      return call<HandoffPages>(`/api/session/handoff/pages${query.size ? `?${query}` : ""}`);
+    },
     handoffOverlap: async (routes) => {
       const { designs, open } = await call<{ designs: Design[]; open: string | null }>("/api/designs");
       return overlapOf(designs, open, routes);
     },
-    sendHandoff: async ({ title, notes, pictures, draft, shareLink, push, onPurpose }) => {
+    sendHandoff: async ({ title, notes, pictures, draft, shareLink, push, onPurpose, leave, rest }) => {
       await api.sessionHandoff!({
         title,
         ...(notes ? { notes } : {}),
@@ -75,6 +83,8 @@ export function handoffCommands(api: InspaApi): Pick<EditorCommands, Keys> {
         ...(shareLink ? { shareLink } : {}),
         ...(push ? { push } : {}),
         ...(onPurpose ? { onPurpose } : {}),
+        ...(leave ? { leave } : {}),
+        ...(rest ? { rest } : {}),
       });
     },
     designValues: async () => (await call<{ values: DesignValue[] }>("/api/session/handoff/values")).values,

@@ -18,6 +18,8 @@ To show your work to someone without handing over code, [share a link](share.htm
 
 Inspa puts your changes on a branch, pushes it and opens a **draft** pull request, with pictures of each page before and after. Keep editing if you like: new changes can go to the same pull request.
 
+A small pull request is merged sooner. When the design changes more than one page, each page has a box, all ticked, and you see how many pages, files and lines are going. Untick a page and it stays in the design; **Send the other pages** puts it in a pull request of its own later. A file that several pages use goes with the first one that needs it, and the list says which other pages it changes. Pages that changed the same lines go together. With pages left out, Inspa builds a copy of what is going before it sends it, and sends nothing if that fails.
+
 If the design has a share link you made on this computer, tick **Add the share link** to put it in the pull request, above the pictures. It is off until you tick it, because anyone who can see the pull request can see the link. When the design is newer than the link, press **Update link** first. A link's password is never added.
 
 If the lines you changed hold values that aren't from your design system, one line under the button says how many. Open it to see each value, where it is and the nearest token. **Use it** writes the token, and you can undo it. **Show on the page** selects the element. **Keep as it is** leaves the value, and the pull request says it was on purpose. You can create the pull request either way.

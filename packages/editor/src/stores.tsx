@@ -89,6 +89,8 @@ export interface EditorCommands {
   loadHandoff?: () => Promise<HandoffInfo>;
   /** Where the pull request goes, how far the one being created is and what came of it; the daemon keeps it. */
   handoffStatus?: () => Promise<HandoffStatus>;
+  /** The pages and how much goes with `leave` left out (none given: as the last send). */
+  handoffPages?: (ask: { leave?: string[]; rest?: boolean }) => Promise<HandoffPages>;
   /** Another design that changes one of these pages and is not merged, if any. */
   handoffOverlap?: (routes: string[]) => Promise<{ design: string; route: string } | null>;
   /** Resolves when it is over; `handoffStatus` has the result. */
@@ -264,7 +266,7 @@ export interface HandoffInfo {
   /** The design's name. */
   name: string;
   /** Its changes: what changed, and what it is now when that is known ("Button fill", "ink"). */
-  changes: Array<{ label: string; value?: string }>;
+  changes: Array<{ label: string; value?: string /** Its step. */; n?: number }>;
   /** The page each change was made on. */
   routes: string[];
   /** An HTML/CSS project: its changes go to the engineers' repository ("" until it is given). */
@@ -283,6 +285,32 @@ export interface HandoffRequest {
   push?: boolean;
   /** Hard-coded values kept as they are, by id: the pull request says they are on purpose. */
   onPurpose?: string[];
+  /** Unticked pages: they stay in the design. */
+  leave?: string[];
+  /** A new pull request for the pages no earlier one has. */
+  rest?: boolean;
+}
+
+/** What is going into the pull request, page by page (`GET /api/session/handoff/pages`). */
+export interface HandoffPages {
+  pages: Array<{
+    route: string;
+    /** Pages it changed the same lines as: they go together. */
+    with: string[];
+    /** Another change builds on it, so it can't stay out. */
+    fixed: boolean;
+    /** Pages that share a changed file with it. */
+    also: string[];
+    /** An earlier pull request has it. */
+    sent: boolean;
+  }>;
+  left: string[];
+  /** Pages no pull request has yet, after one that left some out. */
+  waiting: string[];
+  /** The steps whose changes go. */
+  steps: number[];
+  files: number;
+  lines: number;
 }
 
 /** A value on a changed line that isn't from the design system (`GET /api/session/handoff/values`). */

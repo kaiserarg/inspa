@@ -36,6 +36,10 @@ export interface SessionHandoffRequest {
   push?: boolean;
   /** Hard-coded values the designer kept as they are: its text says they are on purpose. */
   onPurpose?: string[];
+  /** Unticked pages: they stay in the design. */
+  leave?: string[];
+  /** A new pull request for the pages no earlier one has. */
+  rest?: boolean;
 }
 
 /**

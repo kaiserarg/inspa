@@ -48,6 +48,10 @@
 .v-pr-card .r > span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .v-pr-card .r .v-pr-mono { max-width: 55%; padding-right: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
 
+.v-pr-card .r .v-pr-page { flex: 1; min-width: 0; align-items: flex-start; overflow: visible; padding: 7px 0; white-space: normal; }
+.v-pr-page input { margin-top: 3px; }
+.v-pr-page small { display: block; font-size: var(--fs-small); line-height: 17px; color: var(--muted); }
+
 .v-pr-steps { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .v-pr-steps li { display: grid; grid-template: 30px / 18px 1fr auto; column-gap: 10px; align-items: center; }
 .v-pr-steps .m { font-size: var(--fs-small); font-variant-numeric: tabular-nums; color: var(--muted); }
