@@ -1,6 +1,5 @@
 /**
- * The bridge from the stdio `inspa mcp` to the daemon's scope coordinator (#556, master doc › AG-Runtime "MCP tools
- * agents get for working together"). An agent started in the user's own terminal talks to `inspa mcp`, a process of
+ * The bridge from the stdio `inspa mcp` to the daemon's scope coordinator (#556). An agent started in the user's own terminal talks to `inspa mcp`, a process of
  * its own; the leases it asks for must be the daemon's, on the one run scheduler every run of the project goes
  * through. So `inspa mcp` forwards each coordination tool call to the daemon:
  *

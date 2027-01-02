@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// The camera's moving parts on the canvas (#405, master doc › E03 SH-2): one animation slot for the F flight and the
+// The camera's moving parts on the canvas (#405): one animation slot for the F flight and the
 // soft bounds' ease back, any input stops it where it is, reduced motion jumps; the view store's selection (a
 // marquee selects several frames, F flies to the first); a WebKit pinch (gesture events).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

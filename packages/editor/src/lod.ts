@@ -1,5 +1,5 @@
 /**
- * Level of detail (master doc › E03 Canvas, SH-3): how much of each frame the canvas draws. Real apps are the budget,
+ * Level of detail: how much of each frame the canvas draws. Real apps are the budget,
  * and everything else is a picture of the last load:
  *
  * | Zoom          | A frame shows                                                         | Live frames |

@@ -1,5 +1,5 @@
 // Playwright project `editor-frames` (derived from this file, see e2e/projects.mjs): the v2 frame on the new canvas
-// (#486, master doc › E04 Frames, FR-1, FR-2, FR-9) on examples/ledgerly, behind ?editor=2:
+// (#486) on examples/ledgerly, behind ?editor=2:
 //   1. the header is 22 px tall and sits 6 px above its frame at 25%, 100% and 200%; under 15% the block carries the name;
 //   2. dragging a header moves the frame, and the move is saved (still there after a reload);
 //   3. double-click renames the canvas label; a draft shows the hatched Draft chip; hover and selected rings show;
@@ -444,7 +444,7 @@ test("⇧S spreads a frame's states under a bracket with its label; Collapse fol
   expect(layout()).toBe(fileBefore);
 });
 
-// OV-13 alignment guides while a frame is dragged by its header (#561, master doc › E06 Overlay), restored from the
+// OV-13 alignment guides while a frame is dragged by its header (#561), restored from the
 // editor-measure-guides spec #885 folded away. Each drag starts from wherever an earlier test left the frame.
 const savedAny = (id: string) => {
   const doc = JSON.parse(readFileSync(join(designDir(app), ".inspa", "workspace.json"), "utf8")) as {

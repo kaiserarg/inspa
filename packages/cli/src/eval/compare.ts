@@ -1,5 +1,5 @@
 /**
- * `inspa eval compare <runA> <runB>` (#1752, master doc › PM-Specs-QH › QH-2b): two eval runs side by side.
+ * `inspa eval compare <runA> <runB>` (#1752): two eval runs side by side.
  *
  * Reads only the per-task run directories (`<runs>/<task>/result.json`, the contract settled on #1504 / #1528), never
  * `report.json` and never an agent. Tasks are matched by their directory name, so a task whose result.json can't be

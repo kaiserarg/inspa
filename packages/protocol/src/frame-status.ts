@@ -1,5 +1,5 @@
 /**
- * Frame status (FR-8, #442; master doc › Canvas screens › E04 Frames › FR-8 Frame status). A frame that can't show its
+ * Frame status (FR-8, #442). A frame that can't show its
  * screen says why: the engine detects each case and sends the raw facts; the editor (FR-8 UI) and the minimap (SH-5,
  * crashed screens outlined in danger) word and draw them. Simple-depth wording is the editor's, never sent here.
  *

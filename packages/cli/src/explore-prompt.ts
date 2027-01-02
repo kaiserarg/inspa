@@ -1,5 +1,5 @@
 /**
- * A prompt in an explore project (#721, master doc › Product features › PF-Explore, P0-12): the agent makes the
+ * A prompt in an explore project (#721): the agent makes the
  * result as an explore draft, never in the working tree or the design session's history.
  *
  * Each take runs the agent in a scratch copy of the project (a detached checkout of the current commit in the

@@ -1,5 +1,5 @@
 /**
- * The camera's rules (master doc › E03 Canvas, SH-1 grid and SH-2 camera; docs/polish.md, "Focus a screen (F)"),
+ * The camera's rules,
  * pure and DOM-free so they can be tested without a browser: the zoom presets and ⌘+ / ⌘− stepping, zoom about the
  * pointer, the grid's spacing per zoom, fitting a box (⇧1, ⇧2), the soft bounds and their ease back, the F flight
  * on spring.camera, and the per-person, per-project saved camera.
@@ -202,8 +202,7 @@ export function keepInSafe(
  * as the safe area goes from `prev` to `next`. When it would carry a frame that was whole in `prev` out of `next` (the
  * audit's #1157 case: the inspector already open over the right-hand frames, then a panel opening over the selection
  * on the left pushes them under the inspector), the camera that keeps every such frame, the selection with them,
- * inside `next` instead: a pan when one is enough, else their fit in `next`, which only zooms out (PM-Specs-CS States,
- * 12 Dec: a panel zooms out only when no pan can clear the selection). Otherwise `to`, unchanged. `keep` is the
+ * inside `next` instead: a pan when one is enough, else their fit in `next`, which only zooms out. Otherwise `to`, unchanged. `keep` is the
  * selection's boxes; the result always leaves them inside `next` on x, or it is `to`.
  */
 export function shiftKeepingRoom(

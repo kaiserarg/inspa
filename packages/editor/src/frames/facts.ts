@@ -1,5 +1,5 @@
 /**
- * The frame facts (#486, master doc › E04 Frames): what the host knows about each frame beyond its place on the
+ * The frame facts (#486): what the host knows about each frame beyond its place on the
  * canvas (its states, viewport, theme, status, kind and file) and the app's viewports (#453, `GET /api/app/viewports`).
  * Like the session store it is a read-only mirror the host feeds (`mirror`); the editor reads it in slices and asks
  * for every change through `FrameCommands`. Every field is typed now so the later frame tickets only read it.

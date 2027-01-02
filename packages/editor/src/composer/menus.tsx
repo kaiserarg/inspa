@@ -1,5 +1,5 @@
 /**
- * The composer's menus (master doc › E10 Composer, "CM-3 Input menus"): the @ list above the box, and the model and
+ * The composer's menus: the @ list above the box, and the model and
  * mode menus over their buttons. Presentational: the composer owns which is open and what a pick does.
  */
 import { useEffect, useState } from "react";

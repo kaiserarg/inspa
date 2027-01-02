@@ -101,7 +101,7 @@ describe("the overlay draws the kit (#63)", () => {
     expect(overlay.selected).toBe($("pay"));
     expect(chip.style.display).toBe("");
     expect(chip.textContent).toBe("Button");
-    // On the box's top-left handle (its top 24 px above the box: the master doc's 20 px chip, 4 px clear), placed with
+    // On the box's top-left handle (its top 24 px above the box), placed with
     // a transform so it rides with the box.
     expect(SELCHIP_ABOVE).toBe(24);
     expect(chip.style.transform).toBe("translate(40px, 76px)");

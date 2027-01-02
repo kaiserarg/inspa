@@ -1,5 +1,5 @@
 /**
- * The inspector's Draw section for drawn layers (master doc › E16 › DR-6, PM-Specs-WF › WF-5; #1696): the pure part.
+ * The inspector's Draw section for drawn layers (#1696): the pure part.
  * Fill, stroke, type, radius and space pick the project's tokens first; a raw value is allowed and carries the
  * off-token mark with "Snap to <nearest token>". The choices, the mark and the nearest token come from the drafts
  * model in core (`@inspa/core/draft-tokens`, #1591), so the inspector, the check and Make it real agree on what is

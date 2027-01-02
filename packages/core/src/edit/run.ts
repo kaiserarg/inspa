@@ -237,7 +237,7 @@ export interface RunEditOptions {
     reach?: { said?: "here" | "all"; route?: string; element: boolean };
   };
   /**
-   * The check pass (#444, master doc › E15 › RN-11, RN-12): look at the finished step before it lands (off-token
+   * The check pass (#444): look at the finished step before it lands (off-token
    * values, contrast, and the renderer's and critics' findings when given) and score it. On a blocking finding the
    * agent is sent back once with the findings, in the same step; the second result lands either way, marked when it
    * still fails. `done` carries the result as `check`. `true` is the check with no renderer or critics. Unset: off.
@@ -262,7 +262,7 @@ export interface RunEditOptions {
    */
   ask?: (question: { text: string; quickAnswers?: string[]; target?: string }) => Promise<string>;
   /**
-   * RN-10 one fix (#443, master doc › E11 › RN-10: "The agent tries one fix itself first"): when the agent's step throws,
+   * RN-10 one fix (#443): when the agent's step throws,
    * send it back once with the error, on the files as it left them, in the same step, before any failure shows. The fix
    * lands like any step; a fix that fails too holds both back with `failure.triedFix: true` and the fix's error. Not for an
    * agent that could not run (its error carries a hint) nor a cancelled run; a parallel multi-select is not retried.
@@ -1540,7 +1540,7 @@ async function execute(
         return { clean: !undo.kept.length && !stuck.length, wrote, message };
       };
       /**
-       * RN-10 one fix (#443, master doc › E11 › RN-10 "The agent tries one fix itself first"): the first try threw, so the
+       * RN-10 one fix (#443): the first try threw, so the
        * agent is sent back once with the error, on the files as that try left them, in the same step. Its own guard, from a
        * fresh context. `undefined`: the fix could not start (the element moved); the first failure stands. A fix that
        * throws ends the edit with the fix's error, and the hold-back puts both tries back (`triedFix: true`).

@@ -1,5 +1,5 @@
 /**
- * Connectors (master doc › E05 Flow, FR-12 and FR-13), testable without a DOM: where a connector starts and ends,
+ * Connectors, testable without a DOM: where a connector starts and ends,
  * how it is routed round the frames, how parallel ones bundle, how each kind is stroked, how strong it is drawn, and
  * where its label sits. Positions are never stored: routes are computed from the frames every time they move.
  */

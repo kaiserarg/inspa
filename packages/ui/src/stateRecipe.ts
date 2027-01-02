@@ -1,5 +1,5 @@
 /**
- * Pinned states (#234; master doc › E04 Frames › FR-10), the editor's side of the two overlay messages that capture and
+ * Pinned states (#234), the editor's side of the two overlay messages that capture and
  * restore a state (an open modal, a drawer, a wizard step) in a live frame:
  *
  *   capture  UI → app  `inspa:capture-state`  { id }

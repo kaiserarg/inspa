@@ -1,6 +1,5 @@
 /**
- * The inspector for drawn layers (master doc › E16 › DR-6 "Instances, tokens, inspector Draw section"; PM-Specs-WF ›
- * WF-5; #1696): the same inspector as live screens, with a Draw section for the picked layer.
+ * The inspector for drawn layers (#1696): the same inspector as live screens, with a Draw section for the picked layer.
  *
  * - Fill, stroke, radius (shapes and frames), colour and type (text), gap and padding (a Stack or Grid frame) each
  *   pick the project's tokens first (the token picker, ⌥-click or a click on the token), then a typed raw value.

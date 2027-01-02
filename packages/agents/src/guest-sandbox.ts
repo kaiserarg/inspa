@@ -1,5 +1,5 @@
 /**
- * Guest runs (#240, master doc › PANEL-Actions › P0-4 "Safe guest runs", Decisions › Guest agents): a guest's run
+ * Guest runs (#240): a guest's run
  * happens on the host's machine in a sandbox with edit tools only: no shell, no network, no env. This file is the
  * profile every adapter honours when a task says `sandbox: "guest"`:
  *
@@ -29,18 +29,7 @@ export const RUN_SANDBOXES = ["guest"] as const satisfies readonly RunSandbox[];
 export const GUEST_TOOLS = ["Read", "Edit", "MultiEdit", "Write"] as const;
 
 /** Tools taken out of a guest run's context outright (shell, network, sub-agents, search). */
-export const GUEST_DISALLOWED_TOOLS = [
-  "Bash",
-  "BashOutput",
-  "KillShell",
-  "WebFetch",
-  "WebSearch",
-  "Task",
-  "NotebookEdit",
-  "Glob",
-  "Grep",
-  "LS",
-] as const;
+export const GUEST_DISALLOWED_TOOLS = ["Bash", "BashOutput", "KillShell", "WebFetch", "WebSearch", "Task", "NotebookEdit", "Glob", "Grep", "LS"] as const;
 
 /**
  * inspa's MCP read tools (packages/cli/src/mcp/tools), the only MCP tools a guest run may call. Kept here by name
