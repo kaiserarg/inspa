@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { type FakeCloud, startFakeCloud } from "./fake-cloud.ts";
-import { killTree, makeDemoCopy, removeDir, startInspa } from "./helpers";
+import { keepOnCloud, killTree, makeDemoCopy, removeDir, startInspa } from "./helpers";
 
 let app = "";
 let config = "";
@@ -40,6 +40,7 @@ test.beforeAll(async () => {
   const started = await startInspa(app, env());
   inspa = started.child;
   url = started.url;
+  await keepOnCloud(url);
 });
 
 test.afterAll(async () => {

@@ -1,5 +1,6 @@
 /**
- * What the Share button opens: the project's links on Inspa Cloud. Making one, keeping it up to date, and reading and
+ * What the Share button opens. First it asks where the project's designs are kept: in its own GitHub (GithubShare.tsx),
+ * or on Inspa Cloud, whose links are here. Making one, keeping it up to date, and reading and
  * answering what people wrote on it, which can go into the chat as the next thing to do.
  */
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
@@ -15,7 +16,9 @@ import { useCommands, useDoc, useSession, useViewApi, type LinkChange, type Shar
 import { toast } from "../surfaces/toasts.js";
 import { askAbout, askedStore, forget, workedOn } from "./askComments.js";
 import { newsStore, watchComments } from "./news.js";
-import { copyLink, holdsAbout, keep, linkPicks, loadShare, makeLink, pageOf, sharePages, shareStore, show, whyNot } from "./store.js";
+import { GithubShare } from "./GithubShare.js";
+import { Head, LeftOut, PlaceChoice, Problem, Update, usePagePick, WhatPeopleSee } from "./parts.js";
+import { copyLink, holdsAbout, keep, loadShare, makeLink, pageOf, shareStore, show, whyNot } from "./store.js";
 import "./share.css";
 
 const SIGN_IN_MS = 1500;
@@ -37,33 +40,27 @@ export function ShareMenu() {
         <p className="ds-quiet">This can take a minute. You can close this while it works.</p>
       </div>
     );
+  if (state.place === "github") return <GithubShare cmd={cmd} state={state} />;
+  // Links made before the question was there go on as they were; a new one asks.
+  if (!state.place && !(state.account && state.links.length)) return <WhereFirst cmd={cmd} state={state} />;
   if (!state.account) return <SignIn cmd={cmd} state={state} />;
   if (view.is === "link") return <OneLink key={view.id} cmd={cmd} id={view.id} />;
+  if (!state.place && view.is === "new") return <WhereFirst cmd={cmd} state={state} back />;
   if (view.is === "new" || !state.links.length) return <NewLink cmd={cmd} state={state} />;
   return <Links cmd={cmd} state={state} />;
 }
 
-function Head({ title, back }: { title: string; back?: boolean }) {
+/** Before anything is built or sent, or a sign-in is asked for. */
+function WhereFirst({ cmd, state, back }: { cmd: ShareCommands; state: ShareState; back?: boolean }) {
   return (
-    <div className="ds-head sh-head">
-      {back ? (
-        <button type="button" className="ds-ghost sh-back" aria-label="Back to your links" onClick={() => show({ is: "links" })} data-testid="share-back">
-          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M9.5 3.5L5 8l4.500 4.500" />
-          </svg>
-        </button>
-      ) : null}
-      <b>{title}</b>
-    </div>
+    <>
+      <Head title="Share" back={back} />
+      <div className="sh-body">
+        <PlaceChoice cmd={cmd} state={state} />
+      </div>
+    </>
   );
 }
-
-const Problem = ({ children }: { children: ReactNode }) =>
-  children ? (
-    <p className="ex-error sh-error" role="alert">
-      {children}
-    </p>
-  ) : null;
 
 function SignIn({ cmd, state }: { cmd: ShareCommands; state: ShareState }) {
   const [failed, setFailed] = useState<string | null>(null);
@@ -87,6 +84,9 @@ function SignIn({ cmd, state }: { cmd: ShareCommands; state: ShareState }) {
     <>
       <Head title="Share" />
       <Problem>{failed ?? state.problem}</Problem>
+      <div className="sh-body">
+        <PlaceChoice cmd={cmd} state={state} />
+      </div>
       {waiting ? (
         <div className="sh-body" role="status">
           <p>Approve the sign-in in your browser to continue.</p>
@@ -158,7 +158,8 @@ const about = (l: SharedLink) =>
 
 function NewLink({ cmd, state }: { cmd: ShareCommands; state: ShareState }) {
   const view = useViewApi();
-  const pages = sharePages(useDoc((s) => s.frames));
+  const pagePick = usePagePick();
+  const { chosen } = pagePick;
   const design = useSession((s) => s.designs?.designs.find((d) => d.slug === s.designs?.open)?.name);
   const error = useStore(shareStore, (s) => s.error);
   const asksAbout = useStore(shareStore, (s) => s.asksAbout);
@@ -174,9 +175,6 @@ function NewLink({ cmd, state }: { cmd: ShareCommands; state: ShareState }) {
   const [who, setWho] = useState<"anyone" | "password">("anyone");
   const [password, setPassword] = useState("");
   const [comments, setComments] = useState(true);
-  const [which, setWhich] = useState<"all" | "some">("all");
-  const [left, setLeft] = useState<readonly string[]>([]);
-  const chosen = which === "all" ? pages : pages.filter((p) => !left.includes(p.id));
   const short = who === "password" && password.trim().length < LINK_PASSWORD_MIN;
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -184,7 +182,7 @@ function NewLink({ cmd, state }: { cmd: ShareCommands; state: ShareState }) {
     void makeLink(
       cmd,
       {
-        pages: chosen.map(({ id: _, ...p }) => p),
+        pages: chosen,
         title: (design ?? state.project).slice(0, 100),
         comments,
         ...(who === "password" ? { password: password.trim() } : {}),
@@ -198,6 +196,7 @@ function NewLink({ cmd, state }: { cmd: ShareCommands; state: ShareState }) {
       <Head title={`Share ${design ?? state.project}`} back={state.links.length > 0} />
       <Problem>{error ?? state.problem}</Problem>
       <div className="sh-body">
+        <PlaceChoice cmd={cmd} state={state} />
         <div className="ds-lab">
           Who can open it
           <Seg
@@ -222,27 +221,7 @@ function NewLink({ cmd, state }: { cmd: ShareCommands; state: ShareState }) {
             />
           ) : null}
         </div>
-        {pages.length > 1 ? (
-          <div className="ds-lab">
-            Pages
-            <Seg
-              label="Pages"
-              value={which}
-              onPick={setWhich}
-              options={[
-                ["all", `All ${pages.length} pages`],
-                ["some", "Choose pages"],
-              ]}
-            />
-            {which === "some" ? (
-              <PageList
-                pages={pages}
-                checked={(id) => !left.includes(id)}
-                onCheck={(id, on) => setLeft((l) => (on ? l.filter((x) => x !== id) : [...l, id]))}
-              />
-            ) : null}
-          </div>
-        ) : null}
+        {pagePick.field}
         {asksAbout ? (
           <label className="ds-lab">
             What should people look at? (optional)
@@ -260,46 +239,20 @@ function NewLink({ cmd, state }: { cmd: ShareCommands; state: ShareState }) {
           <input type="checkbox" checked={comments} onChange={(e) => setComments(e.target.checked)} />
           Allow comments
         </label>
-        <div className="sh-note">
-          <b>What people see</b>
-          {state.buildsWithData
-            ? "Your app as it looks now, including data its pages load when they're built. Check for anything private first."
-            : "Your app as it looks now. The link can't reach your server, so pages show sample data or stay empty."}
-        </div>
+        <WhatPeopleSee state={state} />
         <button type="submit" className="ip-kit-btn ip-kit-btn--primary sh-wide" disabled={short || !chosen.length} data-testid="share-create">
           Create link
         </button>
-        {pages.length ? null : <p className="ds-quiet">No pages to share yet.</p>}
+        {pagePick.none}
       </div>
     </form>
-  );
-}
-
-function PageList({
-  pages,
-  checked,
-  onCheck,
-}: {
-  pages: ReturnType<typeof sharePages>;
-  checked: (id: string) => boolean;
-  onCheck: (id: string, on: boolean) => void;
-}) {
-  return (
-    <div className="ds-pages">
-      {pages.map((p) => (
-        <label key={p.id}>
-          <input type="checkbox" checked={checked(p.id)} onChange={(e) => onCheck(p.id, e.target.checked)} />
-          {p.name}
-          <span className="ed-mono">{p.route}</span>
-        </label>
-      ))}
-    </div>
   );
 }
 
 type Act = (work: Promise<SharedLinkDetail>) => Promise<void>;
 
 function OneLink({ cmd, id }: { cmd: ShareCommands; id: string }) {
+  const view = useViewApi();
   const { link, error, leftOut, state } = useStore(shareStore);
   const [failed, setFailed] = useState<string | null>(null);
   const [tab, setTab] = useState<"comments" | "versions" | "settings">("comments");
@@ -335,11 +288,7 @@ function OneLink({ cmd, id }: { cmd: ShareCommands; id: string }) {
     <>
       <Head title={link.title} back />
       <Problem>{failed ?? error}</Problem>
-      {leftOut.length ? (
-        <p className="sh-note sh-left" role="status">
-          {`Not in the link: ${leftOut.join(", ")}. ${leftOut.length === 1 ? "That page needs" : "Those pages need"} your app's server.`}
-        </p>
-      ) : null}
+      <LeftOut pages={leftOut} where="in the link" />
       <div className="sh-body">
         <div className="sh-url" data-off={link.off ? "" : undefined}>
           <a href={link.url} target="_blank" rel="noreferrer" title="Open it in your browser" data-testid="share-url">
@@ -357,7 +306,11 @@ function OneLink({ cmd, id }: { cmd: ShareCommands; id: string }) {
           >{`An earlier link: every folder called ${state?.project} lists it, so check it is this project's before you update it.`}</p>
         ) : null}
         <Verdicts link={link} />
-        <Update key={link.version} cmd={cmd} link={link} />
+        <Update
+          key={link.version}
+          has={link.pages}
+          onSend={(pages, note) => void makeLink(cmd, { link: link.id, pages, ...(note ? { note } : {}) }, () => view.getState().popover === "share")}
+        />
         <Seg
           label="About this link"
           value={tab}
@@ -397,73 +350,6 @@ function Verdicts({ link }: { link: SharedLinkDetail }) {
         );
       })}
     </ul>
-  );
-}
-
-/** Sends the pages the link has. New ones are left unticked, and when Inspa can't tell which it has, it asks first. */
-function Update({ cmd, link }: { cmd: ShareCommands; link: SharedLinkDetail }) {
-  const view = useViewApi();
-  const pages = sharePages(useDoc((s) => s.frames));
-  const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
-  const [open, setOpen] = useState(false);
-  const match = link.pages ? linkPicks(pages, link.pages) : null;
-  // With one page there is nothing to choose.
-  const several = pages.length > 1;
-  const known = !!match && !match.lost;
-  const ticked = picked ?? match?.chosen ?? new Set<string>();
-  const chosen = several ? pages.filter((p) => ticked.has(p.id)) : pages;
-  const ask = several && !known && !open;
-  const submit = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    if (ask) return setOpen(true);
-    if (!chosen.length) return;
-    const note = String(new FormData(e.currentTarget).get("note")).trim();
-    void makeLink(cmd, { link: link.id, pages: chosen.map(({ id: _, ...p }) => p), ...(note ? { note } : {}) }, () => view.getState().popover === "share");
-  };
-  return (
-    <form className="sh-update" onSubmit={submit}>
-      {several && (known || open) ? (
-        <div className="sh-line">
-          <span className="ds-quiet" data-testid="share-update-count">{`${chosen.length} of ${pages.length} pages`}</span>
-          <button type="button" className="ds-ghost" aria-expanded={open} onClick={() => setOpen(!open)} data-testid="share-update-pages">
-            {open ? "Hide pages" : "Choose pages"}
-          </button>
-        </div>
-      ) : null}
-      {several && open ? (
-        <>
-          {known ? null : (
-            <p className="ds-quiet" role="status">
-              {match?.lost
-                ? "The link has a page that isn't on the canvas now. Check the pages, then update."
-                : "Inspa doesn't know which pages this link has. Tick the ones to send, then update."}
-            </p>
-          )}
-          <PageList
-            pages={pages}
-            checked={(id) => ticked.has(id)}
-            onCheck={(id, on) => {
-              const next = new Set(ticked);
-              if (on) next.add(id);
-              else next.delete(id);
-              setPicked(next);
-            }}
-          />
-        </>
-      ) : null}
-      <div className="sh-line">
-        <input className="ds-in" name="note" aria-label="What changed" placeholder="What changed? (optional)" autoComplete="off" maxLength={300} />
-        <button
-          type="submit"
-          className="ip-kit-btn"
-          disabled={!ask && !chosen.length}
-          title="Update the link to match the design now"
-          data-testid="share-update"
-        >
-          Update link
-        </button>
-      </div>
-    </form>
   );
 }
 

@@ -116,12 +116,14 @@ export async function startFakeGithub(dir: string): Promise<FakeGithub> {
   const row = (r: Omit<(typeof REPOS)[number], "description"> & { description: string | null }) => ({
     ...r,
     default_branch: "main",
+    visibility: r.private ? "private" : "public",
     permissions: { push: true, pull: true },
     clone_url: `${fake.url}/git/${r.full_name}.git`,
   });
   const server: Server = createServer((req, res) => {
     const url = new URL(req.url ?? "/", fake.url);
-    if (url.pathname.startsWith("/git/")) return serveGit(gitRoot, gitEnv, fake, req, res, url);
+    // Also without /git: there Inspa's own sign-in looks for a repository whose remote is written the ssh way.
+    if (/^\/git\/|\.git\//.test(url.pathname)) return serveGit(gitRoot, gitEnv, fake, req, res, url);
     const send = (status: number, body: unknown) => {
       res.writeHead(status, { "content-type": "application/json" });
       res.end(JSON.stringify(body));

@@ -7,7 +7,7 @@ import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { type FakeCloud, startFakeCloud } from "./fake-cloud.ts";
-import { killTree, makeDemoCopy, removeDir, startInspa } from "./helpers";
+import { keepOnCloud, killTree, makeDemoCopy, removeDir, startInspa } from "./helpers";
 
 let app = "";
 let config = "";
@@ -37,6 +37,13 @@ test("a link from sign-in to turned off", async ({ page, context }) => {
   await page.goto(url);
   await expect(page.getByTestId("editor-frame").first()).toBeVisible({ timeout: 60_000 });
   await page.getByTestId("editor-share").click();
+  // First where it is kept: no sign-in is asked for, and nothing can be made, before that.
+  const place = page.getByTestId("share-place");
+  await expect(place).toBeVisible();
+  await expect(place.getByRole("radio", { checked: true })).toHaveCount(0);
+  await expect(page.getByTestId("share-sign-in")).toHaveCount(0);
+  await expect(page.getByTestId("share-create")).toHaveCount(0);
+  await place.getByRole("radio", { name: "Inspa Cloud" }).click();
   const allow = context.waitForEvent("page");
   await page.getByTestId("share-sign-in").click();
   await (await allow).close();
@@ -134,6 +141,7 @@ async function expectMenuOverMinimap(page: Page) {
 
 test("several comments go to Inspa as one message, and are marked done only when the person says", async ({ page, context }) => {
   test.setTimeout(150_000);
+  await keepOnCloud(url);
   const comment = (id: string, author: string, body: string, more: object = {}) => ({
     id,
     version: 1,
@@ -199,6 +207,7 @@ test("several comments go to Inspa as one message, and are marked done only when
 
 test("what people should look at is asked only of a server that keeps it", async ({ page, context }) => {
   test.setTimeout(150_000);
+  await keepOnCloud(url);
   const tab = (name: string) => page.getByTestId("share-tabs").getByRole("radio", { name });
   const field = page.getByTestId("share-about");
   // A link made before is enough to open one.

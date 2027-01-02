@@ -9,6 +9,7 @@ import { createLinkCommand, designLinkCommand, readLinkCommand, shareStateComman
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { type FakeCloud, LINK, startFakeCloud } from "../../../../e2e/fake-cloud.js";
 import { designLink } from "../design-link.js";
+import { choosePlace, sharePlace } from "../share-place.js";
 import { shareRoutes } from "./share.js";
 import type { RouteContext } from "./types.js";
 
@@ -200,6 +201,43 @@ describe("share links", () => {
     const made = await call("POST", "/links", { pages: [page("/")] });
     expect(made.json.link).not.toHaveProperty("about");
     expect(cloud.published[0]).not.toHaveProperty("about");
+  });
+});
+
+describe("where a project's designs are kept", () => {
+  it("is asked once for the project, and with GitHub nothing is asked of Inspa Cloud or sent to it", async () => {
+    await signIn();
+    await call("POST", "/links", { pages: [page("/")] });
+    expect(await state()).not.toHaveProperty("place");
+    expect(shareStateCommand.response.parse((await call("POST", "/place", { place: "github" })).json)).toMatchObject({
+      place: "github",
+      account: null,
+      links: [],
+    });
+    cloud.asked.length = 0;
+    expect(await state()).toMatchObject({ place: "github", account: null, links: [] });
+    expect((await call("GET", "/design-link")).json.link).toBeNull();
+    const refused = await call("POST", "/links", { pages: [page("/")] });
+    expect([refused.status, refused.json.error]).toEqual([409, expect.stringContaining("nothing was sent")]);
+    expect(cloud.asked).toEqual([]);
+    // Another design of the project has the same answer, and another project has none.
+    const env = { INSPA_CONFIG_DIR: join(dir, "config") };
+    expect(await sharePlace(env, join(dir, "shop", ".inspa", "worktrees", "green"))).toBe("github");
+    mkdirSync(join(dir, "other"));
+    expect(await sharePlace(env, join(dir, "other"))).toBeUndefined();
+
+    await call("POST", "/place", { place: "cloud" });
+    expect(await state()).toMatchObject({ place: "cloud", account: { name: "Bo" }, links: [{ id: LINK }] });
+    expect((await call("POST", "/place", { place: "elsewhere" })).status).toBe(400);
+  }, 60_000);
+
+  it("stays when the project gets its address on GitHub", async () => {
+    const env = { INSPA_CONFIG_DIR: join(dir, "config") };
+    const project = join(dir, "shop");
+    await choosePlace(env, project, "github");
+    execFileSync("git", ["init", "-q"], { cwd: project });
+    execFileSync("git", ["remote", "add", "origin", "https://github.com/acme/shop.git"], { cwd: project });
+    expect(await sharePlace(env, project)).toBe("github");
   });
 });
 

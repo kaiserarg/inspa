@@ -2,7 +2,7 @@
 import type { EditorCommands, ShareCommands } from "@inspa/editor";
 
 async function call<T>(method: string, path: string, body?: object): Promise<T> {
-  const res = await fetch(`/api/share${path}`, {
+  const res = await fetch(`/api${path}`, {
     method,
     // The daemon takes a change only as JSON, also one that has nothing to say.
     ...(method === "GET" ? {} : { headers: { "content-type": "application/json" }, body: JSON.stringify(body ?? {}) }),
@@ -16,16 +16,20 @@ async function call<T>(method: string, path: string, body?: object): Promise<T> 
 
 export function shareCommands(): Pick<EditorCommands, "share"> {
   const share: ShareCommands = {
-    state: () => call("GET", ""),
-    signIn: (action) => call("POST", "/sign-in", { action }),
-    create: (o) => call("POST", "/links", o),
-    read: (id) => call("GET", `/links/${id}`),
-    change: (id, to) => call("PATCH", `/links/${id}`, to),
-    remove: async (id) => void (await call("DELETE", `/links/${id}`)),
-    answer: (id, parent, body) => call("POST", `/links/${id}/comments`, { parent, body }),
-    resolve: (id, comment, resolved) => call("PATCH", `/links/${id}/comments/${comment}`, { resolved }),
-    designLink: () => call("GET", "/design-link"),
-    chooseDesignLink: async (add) => void (await call("POST", "/design-link", { add })),
+    state: () => call("GET", "/share"),
+    choosePlace: (place) => call("POST", "/share/place", { place }),
+    signIn: (action) => call("POST", "/share/sign-in", { action }),
+    create: (o) => call("POST", "/share/links", o),
+    read: (id) => call("GET", `/share/links/${id}`),
+    change: (id, to) => call("PATCH", `/share/links/${id}`, to),
+    remove: async (id) => void (await call("DELETE", `/share/links/${id}`)),
+    answer: (id, parent, body) => call("POST", `/share/links/${id}/comments`, { parent, body }),
+    resolve: (id, comment, resolved) => call("PATCH", `/share/links/${id}/comments/${comment}`, { resolved }),
+    designLink: () => call("GET", "/share/design-link"),
+    chooseDesignLink: async (add) => void (await call("POST", "/share/design-link", { add })),
+    github: () => call("GET", "/session/github-link"),
+    sendGithub: (o) => call("POST", "/session/github-link", o),
+    removeGithub: (pullRequest) => call("DELETE", "/session/github-link", { pullRequest }),
   };
   return { share };
 }
