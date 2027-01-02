@@ -14,7 +14,7 @@ This folder is not one of the repo's npm workspaces: it has its own small `packa
 | Path | What |
 | --- | --- |
 | `docs/*.md` | One file per docs page: see "Add a docs page" below |
-| `src/home.html`, `home.css`, `home.js` | The home page: a first screen with how to get inspa, then a box with a canvas that scrolling flies over |
+| `src/home.html`, `home.css`, `home.js` | The home page: a first screen with how to get inspa, then a canvas with a sample app to use, edit and prototype on, and a row of films |
 | `src/logos` | The framework and AI logos, from Simple Icons (CC0) and LobeHub Icons (MIT). Add one to `LOGOS` in `build.mjs` |
 | `src/download.html`, `download.js` | The download page every Download button leads to. Its look is in `home.css` |
 | `samples` | The sample apps: Lanewise (a task board), Dealfold (a sales pipeline) and Deskfern (a support desk). Each is a plain Vite and React app that also runs by itself and opens in Inspa. Every name in them is made up |

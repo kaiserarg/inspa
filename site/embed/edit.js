@@ -1,12 +1,15 @@
 // Lets the home page edit a sample, the way Inspa does: pick what is on the page, change the rule in app.css that draws it,
 // and take it back. It really is the sample's own stylesheet that changes, so everything that shares a rule changes with
-// it. The two pages only talk through messages.
+// it. It also opens the sample's prototype. The two pages only talk through messages.
+import { PROTOTYPES, WINDOW_CSS } from "./prototypes.js";
 import { SAMPLES } from "./rules.js";
 
 /* global __SAMPLE__ -- vite.config.mjs puts the sample's name here */
 
 const { rules: RULES, paint, first: FIRST } = SAMPLES[__SAMPLE__];
 const anyRule = Object.keys(RULES).join(",");
+
+const idea = PROTOTYPES[__SAMPLE__];
 
 let editing = false;
 let picked = null;
@@ -27,7 +30,7 @@ style.textContent = `
 .inspa-pick b { position: absolute; left: -2.5px; bottom: 100%; margin-bottom: 10px; padding: 3px 10px; border-radius: 5px; background: #2f5bff; color: #fff; font: 600 16px/1.4 system-ui, sans-serif; white-space: nowrap; }
 .inspa-pick.low b { bottom: auto; top: 100%; margin: 10px 0 0; }
 .inspa-editing, .inspa-editing * { cursor: default !important; }
-@media (prefers-reduced-motion: reduce) { .inspa-pick { transition: none; } }`;
+@media (prefers-reduced-motion: reduce) { .inspa-pick { transition: none; } }${WINDOW_CSS}`;
 document.head.append(style);
 for (const [el, name] of [
   [box, "inspa-pick"],
@@ -141,10 +144,41 @@ function rewrite(el) {
   );
 }
 
+// The prototype: `trying` marks what to press, `kept` means the idea was added to the app and works there.
+let trying = false;
+let kept = false;
+let over = null;
+function closeWindow() {
+  over?.remove();
+  over = null;
+}
+function openWindow(from) {
+  closeWindow();
+  over = document.createElement("div");
+  over.className = "try-over";
+  over.innerHTML = `<section class="try-window" role="dialog">${idea.window}</section>`;
+  idea.fill?.(over, from);
+  const heading = over.querySelector("h1");
+  over.firstElementChild.setAttribute("aria-label", heading.textContent);
+  over.addEventListener("click", (event) => {
+    if (event.target === over || event.target.closest("button")) closeWindow();
+  });
+  document.body.append(over);
+  tell({ opened: true });
+}
+// React draws the page anew when someone moves through the app, so the mark is set again after every change.
+const mark = () => {
+  for (const el of document.querySelectorAll(idea.opens)) el.classList.toggle("try-spot", trying || kept);
+};
+new MutationObserver(mark).observe(document.body, { childList: true, subtree: true });
+addEventListener("keydown", (event) => event.key === "Escape" && closeWindow());
+
 addEventListener(
   "click",
   (event) => {
     tell({ touched: true });
+    const from = !editing && (trying || kept) && event.target.closest?.(idea.opens);
+    if (from) openWindow(from);
     if (!editing || event.target.isContentEditable) return;
     event.preventDefault();
     event.stopPropagation();
@@ -194,9 +228,20 @@ addEventListener("message", ({ source, data }) => {
     }
     report();
   }
+  if ("trying" in data) {
+    trying = data.trying;
+    kept = data.kept;
+    document.documentElement.classList.toggle("trying", trying);
+    closeWindow();
+    mark();
+  }
+  if (data.press) {
+    const from = document.querySelector(idea.opens);
+    if (from) openWindow(from);
+  }
   // Where a thing is, in parts of the page, for the cursor that shows how editing goes.
   if (data.find) {
-    const r = document.querySelector(data.find)?.getBoundingClientRect();
+    const r = document.querySelector(data.find === true ? idea.opens : data.find)?.getBoundingClientRect();
     if (r) tell({ found: [(r.left + Math.min(r.width / 2, 90)) / innerWidth, (r.top + Math.min(r.height / 2, 40)) / innerHeight] });
   }
   if (data.pick) {

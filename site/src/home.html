@@ -11,60 +11,59 @@
   </div>
 </section>
 
-<section class="fly" aria-label="What you can do in Inspa">
-<div class="pin"><div class="box">
-<div class="world">
-  <svg class="lines" aria-hidden="true"></svg>
-  <section class="spot s-sample" data-name="The real app">
-    <h2>Not a picture of an app. The&nbsp;app.</h2>
+<section class="mid" aria-label="What you can do in Inspa">
+<div class="box">
+<div class="try">
+  <h2>Not a picture of an app. The&nbsp;app.</h2>
+  <div class="try-app">
+    <div class="try-head"><b class="try-name">Lanewise</b><span class="tag">In app</span><div class="seg" role="group" aria-label="Sample app"><button type="button" data-sample="lanewise" aria-pressed="true">Tasks</button><button type="button" data-sample="dealfold" aria-pressed="false">Sales</button><button type="button" data-sample="deskfern" aria-pressed="false">Support</button></div></div>
     <div class="sample"><iframe src="samples/lanewise/index.html" title="Lanewise, a sample task board that really runs in this page"></iframe><svg class="ghost" viewBox="0 0 26 30" aria-hidden="true"><path d="M3 2v19l5.3-4.6 3.3 7.4 3.5-1.5-3.2-7.3H19z"/></svg></div>
-    <div class="frame" aria-hidden="true"><i></i><i></i><i></i><i></i><u></u></div>
-  </section>
-
-  <section class="spot s-slop" data-name="No slop">
-    <div class="words"><h2>Superpowers for design that isn't slop</h2><p>Ask any AI for a page and you get this one. In Inspa it starts from your app: your components, your colors, your type. Then you take over by hand.</p></div>
-    <div class="slop" role="img" aria-label="The page every AI makes, with a purple gradient, a vague heading and three cards with emoji, scribbled out by hand">
-      <div class="slop-page" aria-hidden="true">
-        <span class="slop-pill">✨ Introducing the future</span>
-        <b>Unlock Your Potential</b>
-        <span class="slop-sub">The all-in-one platform to supercharge your workflow and elevate your brand.</span>
-        <span class="slop-acts"><i>Get Started →</i><i>Learn More</i></span>
-        <span class="slop-cards"><span><em>🚀</em><strong>Lightning Fast</strong>Blazing performance at any scale.</span><span><em>🔒</em><strong>Secure</strong>Enterprise-grade from day one.</span><span><em>🎯</em><strong>Seamless</strong>Works with everything you love.</span></span>
-      </div>
-      <svg class="scribble" viewBox="0 0 800 500" aria-hidden="true"><path pathLength="1" d="M60 400C180 250 300 130 400 70C330 210 210 350 170 440C320 300 450 150 570 60C500 220 360 370 320 460C470 330 600 170 720 80C660 230 540 360 480 460C580 380 680 280 750 210"/></svg>
+  </div>
+  <div class="tool" role="group" aria-label="What to do with the sample app">
+    <div class="verb">
+      <button type="button" data-mode="use" aria-expanded="true" aria-controls="use-it">Use it</button>
+      <div id="use-it"><p>A real React app, running in this page. Press its buttons, open its pages.</p></div>
     </div>
-  </section>
-
-  <section class="spot s-hand" data-name="Edit">
-    <div class="words"><h2>Change it by hand</h2><p>Click it and change it. Two edits here, two lines in the code.</p><pre class="diff"><span class="del">- font-size: 34px;</span><span class="add">+ font-size: 48px;</span><span class="del">- Spring launch</span><span class="add">+ Summer launch</span></pre></div>
-    {{film:hand The title of a task board is made bigger and rewritten, by hand}}
-  </section>
-
-  <section class="spot s-ask" data-name="Chat">
-    {{film:ask The chat is asked to show who owns each deal, and the sales pipeline changes}}
-    <div class="words"><h2>Or just ask</h2><p>Your own AI edits the real app, with the components it already has. Every answer is one undo.</p></div>
-  </section>
-
-  <section class="spot s-three" data-name="Versions">
-    <div class="words"><h2>Get three. Keep any.</h2><p>Three new pages of the real app, each at its own address. Click around in them. The taste is yours.</p></div>
-    {{film:versions Three new versions of a task board appear beside the original, one is opened and one is deleted}}
-  </section>
-
-  <section class="spot s-pr" data-name="Pull request">
-    {{film:pr A pull request is created from a design, with pictures of the page before and after}}
-    <div class="words"><h2>Hand over code, not a spec</h2><p>A draft pull request with before and after. Inspa never merges it. You do.</p></div>
-  </section>
-
+    <div class="verb">
+      <button type="button" data-mode="edit" aria-expanded="false" aria-controls="edit-it">Edit it</button>
+      <div id="edit-it" hidden><p class="tool-name" role="status"></p><div class="tool-fields"></div><pre class="tool-code" tabindex="0" aria-label="The rule in the sample's code"></pre><button type="button" class="btn tool-undo" disabled>Undo</button></div>
+    </div>
+    <div class="verb">
+      <button type="button" data-mode="try" aria-expanded="false" aria-controls="try-it">Prototype on&nbsp;it</button>
+      <div id="try-it" hidden><p class="try-say" role="status"></p><button type="button" class="btn try-keep">Add to app</button></div>
+    </div>
+  </div>
 </div>
 
-<div class="tool" role="group" aria-label="Try it on a sample app">
-  <p class="tool-say">These sample apps run right here. Use them, or edit them.</p>
-  <div class="seg" role="group" aria-label="Sample app"><button type="button" data-sample="lanewise" aria-pressed="true">Tasks</button><button type="button" data-sample="dealfold" aria-pressed="false">Sales</button><button type="button" data-sample="deskfern" aria-pressed="false">Support</button></div>
-  <div class="seg" role="group" aria-label="What a click does"><button type="button" data-mode="use" aria-pressed="true">Use it</button><button type="button" data-mode="edit" aria-pressed="false">Edit it</button></div>
-  <div class="tool-edit" hidden><p class="tool-name" role="status"></p><div class="tool-fields"></div><pre class="tool-code" tabindex="0" aria-label="The rule in the sample's code"></pre><button type="button" class="btn tool-undo" disabled>Undo</button></div>
+<div class="reel">
+  <h2>From first idea to pull&nbsp;request</h2>
+  <div class="strip" tabindex="0" role="group" aria-label="Five films, side by side">
+  <div class="row">
+    <article class="take" data-name="Prototype">
+      <header><div><h3>Prototype an idea</h3><span class="tag proto">Prototype</span></div><p>Ask for what your app doesn't have yet. It opens on your real page, and you can click through it. One button adds it to the app.</p></header>
+      {{film:prototype A button that does nothing yet gets a prototype window, and a click on the real page opens it}}
+    </article>
+    <article class="take" data-name="Versions">
+      <header><div><h3>Get three. Keep&nbsp;any.</h3></div><p>Three new pages of the real app, each at its own address. Click around in them. The taste is yours.</p></header>
+      {{film:versions Three new versions of a task board appear beside the original, one is opened and one is deleted}}
+    </article>
+    <article class="take" data-name="Edit">
+      <header><div><h3>Change it by hand</h3></div><p>Click it and change it. Two edits here are two lines in the code.</p></header>
+      {{film:hand The title of a task board is made bigger and rewritten, by hand}}
+    </article>
+    <article class="take" data-name="Ask">
+      <header><div><h3>Or just ask</h3></div><p>Your own AI edits the real app, with the components it already has. Every answer is one undo.</p></header>
+      {{film:ask The chat is asked to show who owns each deal, and the sales pipeline changes}}
+    </article>
+    <article class="take" data-name="Pull request">
+      <header><div><h3>Hand over code, not a&nbsp;spec</h3></div><p>A draft pull request with before and after. Inspa never merges it. You do.</p></header>
+      {{film:pr A pull request is created from a design, with pictures of the page before and after}}
+    </article>
+  </div>
+  </div>
+  <div class="dock" role="group" aria-label="Pick a film"></div>
 </div>
-<nav class="mini" aria-label="Pages on the canvas"></nav>
-</div></div>
+</div>
 </section>
 
 <section class="works">

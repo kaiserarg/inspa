@@ -1,6 +1,5 @@
-// The home page: a first screen of light, then a box with a canvas in it. Scrolling flies from page to page on the canvas,
-// the logo docks in the bar, and a panel edits the sample app that runs in the box. The flight happens once in a visit:
-// after it, the same pages lie under each other and scroll like any page.
+// The home page: a first screen of light, then a canvas with a sample app that really runs, which people can use, edit and
+// prototype on, and a row of films. The logo docks in the bar on the way down.
 import { sky } from "./sky.js";
 
 const $ = (s, from = document) => from.querySelector(s);
@@ -8,119 +7,25 @@ const $$ = (s, from = document) => [...from.querySelectorAll(s)];
 const root = document.documentElement;
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 root.classList.add(still ? "still" : "moving");
-const FLOWN = "inspa-flown";
-const flownBefore = () => {
+// What moves by itself does so once in a visit.
+const SEEN = "inspa-flown";
+const seenBefore = (() => {
   try {
-    return sessionStorage.getItem(FLOWN) === "1";
+    return sessionStorage.getItem(SEEN) === "1";
   } catch {
     return false;
   }
+})();
+const remember = () => {
+  try {
+    sessionStorage.setItem(SEEN, "1");
+  } catch {
+    // Then it happens again on the next page load.
+  }
 };
-let flat = still || flownBefore();
 const clamp = (n, low = 0, high = 1) => Math.max(low, Math.min(high, n));
 const mix = (a, b, t) => a + (b - a) * t;
 const ease = (t) => t * t * t * (t * (6 * t - 15) + 10);
-
-let last = "",
-  rest = 0;
-const fly = $(".fly"),
-  pin = $(".box"),
-  world = $(".world"),
-  spots = $$(".spot"),
-  panel = $(".tool"),
-  mini = $(".mini");
-// Where each page lies on the canvas, in screens.
-const AT = { sample: [0, 0], slop: [1.45, 0], hand: [2.75, 0], ask: [2.75, 1.36], three: [1.45, 1.36], pr: [0.15, 1.36] };
-const key = (el) => el.className.match(/s-(\w+)/)[1];
-let W = 0,
-  H = 0,
-  stops = [],
-  total = 0;
-function measure() {
-  W = pin.clientWidth;
-  H = pin.clientHeight;
-  const narrow = innerWidth <= 900;
-  for (const el of spots) {
-    const [x, y] = AT[key(el)];
-    el.style.left = `${x * W}px`;
-    el.style.top = `${y * H}px`;
-  }
-  const mid = (k, z = 1, dx = 0, dy = 0) => ({ k, x: AT[k][0] * W + W / 2 + dx, y: AT[k][1] * H + H / 2 + dy, z });
-  // The sample starts as a page on the canvas, with a heading above it and the panel beside or below it.
-  const [head, side, foot] = narrow ? [92, 0, 142] : [84, 372, 40];
-  const out = Math.min((W - side - (narrow ? 32 : 40)) / W, (H - head - foot) / H);
-  const middle = { x: narrow ? W / 2 : 32 + (out * W) / 2, y: head + (H - head - foot) / 2 };
-  const plan = [
-    [{ ...mid("sample", out, (W / 2 - middle.x) / out, (H / 2 - middle.y) / out), framed: 1 }, 0, 0.9],
-    [mid("slop"), 0.85, 0.8],
-    [mid("hand"), 0.8, 0.6],
-    [mid("ask"), 0.8, 0.6],
-    [mid("three"), 0.8, 0.6],
-    [mid("pr"), 0.8, 0.6],
-    [{ k: "all", x: 1.875 * W, y: 1.18 * H, z: 1 / 4 }, 0.7, 0.3],
-  ];
-  let at = 0;
-  stops = plan.map(([s, go, stay]) => {
-    at += go * H;
-    const from = at;
-    at += stay * H;
-    return { ...s, from, to: at };
-  });
-  total = at;
-  fly.style.height = flat ? "" : `${total + pin.parentElement.offsetHeight}px`;
-  const sample = $(".sample"),
-    frame = $("iframe"),
-    scale = sample.clientWidth > 620 ? sample.clientWidth / 1280 : 1;
-  frame.style.width = `${sample.clientWidth / scale}px`;
-  frame.style.height = `${sample.clientHeight / scale}px`;
-  frame.style.transform = `scale(${scale})`;
-  // The lines from page to page
-  const a = (k, fx, fy) => [(AT[k][0] + fx) * W, (AT[k][1] + fy) * H];
-  const line = ([x1, y1], [x2, y2]) => {
-    const n = Math.atan2(y2 - y1, x2 - x1) * 57.3;
-    return `<path d="M${x1} ${y1}L${x2} ${y2}"/><path class="tip" transform="translate(${x2} ${y2}) rotate(${n})" d="M10 0L-10 -11V11Z"/>`;
-  };
-  const right = (from, to) => line(a(from, 1.03, 0.5), a(to, -0.02, 0.5));
-  const left = (from, to) => line(a(from, -0.02, 0.5), a(to, 1.02, 0.5));
-  const down = (from, to) => line(a(from, 0.5, 1.04), a(to, 0.5, 0));
-  $(".lines").innerHTML = right("sample", "slop") + right("slop", "hand") + down("hand", "ask") + left("ask", "three") + left("three", "pr");
-  const s = 130 / (3.75 * W);
-  mini.innerHTML = `<div style="height:${2.36 * H * s}px">${spots
-    .map((el) => {
-      const [x, y] = AT[key(el)];
-      return `<a href="#${key(el)}" data-go="${key(el)}" aria-label="${el.dataset.name}" title="${el.dataset.name}" style="left:${x * W * s}px;top:${y * H * s}px;width:${W * s}px;height:${H * s}px"></a>`;
-    })
-    .join("")}<i></i></div>`;
-  mini.s = s;
-}
-const topOf = () => fly.getBoundingClientRect().top + scrollY;
-const goTo = (k, behavior = "smooth") => {
-  if (flat) {
-    $(`.s-${k}`).scrollIntoView({ behavior: still ? "instant" : behavior });
-    return;
-  }
-  const s = stops.filter((q) => q.k === k).at(-1);
-  scrollTo({ top: topOf() + mix(s.from, s.to, 0.3), behavior });
-};
-document.addEventListener("click", (e) => {
-  const a = e.target.closest("a[data-go]");
-  if (!a) return;
-  e.preventDefault();
-  goTo(a.dataset.go);
-});
-
-world.addEventListener("focusin", (e) => {
-  pin.scrollTop = pin.scrollLeft = 0;
-  const spot = e.target.closest(".spot");
-  if (!flat && spot && e.target.matches(":focus-visible") && !e.target.isContentEditable) goTo(key(spot));
-});
-// Tabbing into the sample tells this page nothing but that it lost the focus.
-addEventListener("blur", () => {
-  const { activeElement } = document;
-  if (flat || activeElement?.tagName !== "IFRAME") return;
-  const { left, right, top, bottom } = activeElement.getBoundingClientRect();
-  if (right < 0 || left > W || bottom < 0 || top > H) goTo("sample");
-});
 
 const skies = [
   // Beside the heading the spiral opens to its right. On a phone it stays above the words.
@@ -138,51 +43,7 @@ const spiral = $(".lockup .spiral"),
 const len = spiral.getTotalLength(),
   LW = Number(lockup.getAttribute("viewBox").split(" ")[2]);
 const opened = performance.now();
-const slop = $(".slop");
-function flight() {
-  const s = clamp(scrollY - topOf(), 0, total);
-  let i = stops.findIndex((q) => s <= q.to);
-  if (i < 0) i = stops.length - 1;
-  const b = stops[i],
-    a = stops[i - 1] ?? b;
-  const p = s >= b.from ? 1 : ease(clamp((s - a.to) / (b.from - a.to)));
-  const far = a.k !== b.k && a.k !== "all" && b.k !== "all" && !a.framed;
-  const z = a.z ** (1 - p) * b.z ** p * (1 - (far ? 0.42 : 0) * Math.sin(Math.PI * p));
-  // Zooming and travelling share one curve on the screen, so the way in never swings past its target.
-  const q = a.z === b.z ? p : (1 / a.z - 1 / z) / (1 / a.z - 1 / b.z);
-  const x = mix(a.x, b.x, far ? p : clamp(q)),
-    y = mix(a.y, b.y, far ? p : clamp(q));
-  const state = [x, y, z].map((n) => n.toFixed(3)).join();
-  if (state !== last) {
-    last = state;
-    rest = 0;
-    world.style.willChange = "transform";
-    const tx = W / 2 - x * z,
-      ty = H / 2 - y * z;
-    world.style.transform = `translate(${tx}px, ${ty}px) scale(${z})`;
-    let d = 26 * z;
-    while (d < 15) d *= 2;
-    pin.style.setProperty("--ds", `${d}px`);
-    pin.style.setProperty("--dx", `${tx % d}px`);
-    pin.style.setProperty("--dy", `${ty % d}px`);
-    const framed = clamp(mix(a.framed ?? 0, b.framed ?? 0, p) * 1.6);
-    world.style.setProperty("--framed", framed);
-    panel.classList.toggle("in", framed > 0.98);
-    // Until then a wheel or a finger on the sample scrolls this page.
-    $("iframe").style.pointerEvents = framed > 0.98 ? "" : "none";
-    mini.classList.toggle("in", i > 0 && i < stops.length - 1);
-    const m = mini.s,
-      box = $("i", mini);
-    Object.assign(box.style, { left: `${(x - W / z / 2) * m}px`, top: `${(y - H / z / 2) * m}px`, width: `${(W / z) * m}px`, height: `${(H / z) * m}px` });
-    const on = p > 0.5 ? b.k : a.k;
-    for (const l of $$("a", mini)) l.classList.toggle("on", l.dataset.go === on);
-  } else if (++rest === 6) world.style.willChange = "";
-  // The scribble is drawn as the page comes near and while it is read.
-  const at = stops.find((q) => q.k === "slop");
-  slop.style.setProperty("--drawn", clamp((s - at.from + H * 0.12) / (H * 0.6)));
-}
 function frame(now) {
-  if (!flat) flight();
   for (const draw of skies) draw(1.1 + (now - opened) * 0.00013 + scrollY * 0.0009);
   // The logo leaves the page for the bar while its spiral winds.
   const t = ease(clamp(scrollY / (innerHeight * 0.4)));
@@ -197,38 +58,12 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
+// The sample is laid out as wide as a laptop and shown smaller. On a phone it gets a phone's width.
+const box = $(".sample");
 new ResizeObserver(() => {
-  measure();
-  last = "";
-}).observe(pin);
-measure();
-// Lays the pages out under each other. What is on the screen stays where it is.
-function land() {
-  const after = $(".works");
-  const before = after.getBoundingClientRect().top;
-  flat = true;
-  root.classList.add("flat");
-  $(".s-sample").append(panel);
-  world.style.willChange = "";
-  slop.style.removeProperty("--drawn");
-  $("iframe").style.pointerEvents = "";
-  measure();
-  scrollBy({ top: after.getBoundingClientRect().top - before, behavior: "instant" });
-}
-if (flat) land();
-else {
-  const over = new IntersectionObserver(([entry]) => {
-    if (entry.isIntersecting || entry.boundingClientRect.top > 0) return;
-    over.disconnect();
-    try {
-      sessionStorage.setItem(FLOWN, "1");
-    } catch {
-      // Then it happens again on the next page load.
-    }
-    land();
-  });
-  over.observe(fly);
-}
+  const scale = box.clientWidth > 620 ? box.clientWidth / 1280 : 1;
+  Object.assign($("iframe", box).style, { width: `${box.clientWidth / scale}px`, height: `${box.clientHeight / scale}px`, transform: `scale(${scale})` });
+}).observe(box);
 if (!still) requestAnimationFrame(frame);
 else for (const draw of skies) draw(1.1);
 
@@ -258,16 +93,44 @@ const hex = (value) => {
     : value;
 };
 
-function setMode(on) {
-  editing = on;
-  for (const b of $$("[data-mode]", tool)) b.setAttribute("aria-pressed", (b.dataset.mode === "edit") === on);
-  $(".tool-edit", tool).hidden = !on;
-  tool.classList.toggle("editing", on);
-  say({ editing: on });
+const IDEAS = {
+  lanewise: "<b>Share board</b> does nothing in this app yet. Press it to try an idea.",
+  dealfold: "<b>New deal</b> does nothing in this app yet. Press it to try an idea.",
+  deskfern: "The customer's name does nothing in this app yet. Press it to try an idea.",
+};
+let name = "lanewise";
+let trying = false;
+let kept = false;
+const tag = $(".try-head .tag");
+function showIdea(words) {
+  tag.textContent = trying && !kept ? "Prototype" : "In app";
+  tag.classList.toggle("proto", trying && !kept);
+  $(".try-keep").textContent = kept ? "Undo" : "Add to app";
+  if (words) $(".try-say").innerHTML = words;
+  say({ editing, trying: trying && !kept, kept });
 }
-for (const b of $$("[data-mode]", tool)) b.addEventListener("click", () => setMode(b.dataset.mode === "edit"));
-// The first time the sample comes into view, a cursor edits it: the title, then every card at once. Whoever touches the
-// page takes over. The edits are real ones, so Undo takes them back.
+function setMode(mode) {
+  editing = mode === "edit";
+  trying = mode === "try";
+  for (const b of $$("[data-mode]", tool)) {
+    const on = b.dataset.mode === mode;
+    b.setAttribute("aria-expanded", on);
+    b.nextElementSibling.hidden = !on;
+  }
+  showIdea(kept ? "It's part of the app now." : IDEAS[name]);
+}
+for (const b of $$("[data-mode]", tool))
+  b.addEventListener("click", () => {
+    setMode(b.dataset.mode);
+    // On a phone the sample is above these, and what to press in it may have scrolled away.
+    if (innerWidth <= 900) box.scrollIntoView({ behavior: still ? "instant" : "smooth" });
+  });
+$(".try-keep").addEventListener("click", () => {
+  kept = !kept;
+  showIdea(kept ? "It's part of the app now. Press it again, or take it back." : IDEAS[name]);
+});
+// The first time the sample comes into view, a cursor edits it: the title, then every card at once. Then it tries the
+// prototype. Whoever touches the page takes over. The edits are real ones, so Undo takes them back.
 const ghost = $(".ghost");
 const DEMO = [
   { pick: ".board-title", prop: "font-size", to: [38, 42, 46, 50] },
@@ -281,24 +144,26 @@ function endDemo() {
   if (demo === "over") return;
   demo = "over";
   ghost.classList.remove("in");
-  $(".tool-say", tool).textContent = "Your turn. Click anything in the app, or try another one.";
+}
+async function pointAt(what) {
+  found = null;
+  say({ find: what });
+  await sleep(150);
+  if (found) ghost.style.transform = `translate(${found[0] * 100}cqw, ${found[1] * 100}cqh)`;
+  return found;
 }
 async function playDemo() {
   demo = "playing";
+  remember();
   const on = () => demo === "playing";
   await sleep(500);
   if (!on()) return;
   ghost.classList.add("in");
   for (const { pick, prop, to } of DEMO) {
-    found = null;
-    say({ find: pick });
-    await sleep(150);
-    if (!on()) return;
-    if (!found) break;
-    ghost.style.transform = `translate(${found[0] * 100}cqw, ${found[1] * 100}cqh)`;
+    if (!on() || !(await pointAt(pick))) return endDemo();
     await sleep(900);
     if (!on()) return;
-    if (!editing) setMode(true);
+    if (!editing) setMode("edit");
     say({ pick });
     await sleep(650);
     for (const value of to) {
@@ -306,16 +171,21 @@ async function playDemo() {
       say({ set: [prop, typeof value === "number" ? `${value}px` : value] });
       await sleep(190);
     }
-    await sleep(900);
+    await sleep(700);
     if (!on()) return;
   }
+  setMode("try");
+  await sleep(700);
+  if (!on() || !(await pointAt(true))) return endDemo();
+  await sleep(1100);
+  if (on()) say({ press: true });
   endDemo();
 }
 let inView = false;
 const mayPlay = () => {
   if (inView && ready && demo === "waiting") playDemo();
 };
-if (still || flownBefore()) demo = "over";
+if (still || seenBefore) demo = "over";
 else
   new IntersectionObserver(
     ([entry]) => {
@@ -331,10 +201,13 @@ const TITLES = {
   dealfold: "Dealfold, a sample sales pipeline that really runs in this page",
   deskfern: "Deskfern, a sample support desk that really runs in this page",
 };
-for (const b of $$("[data-sample]", tool))
+for (const b of $$("[data-sample]"))
   b.addEventListener("click", () => {
-    for (const other of $$("[data-sample]", tool)) other.setAttribute("aria-pressed", other === b);
+    for (const other of $$("[data-sample]")) other.setAttribute("aria-pressed", other === b);
     shownFor = "";
+    name = b.dataset.sample;
+    kept = false;
+    $(".try-name").textContent = name[0].toUpperCase() + name.slice(1);
     sample.title = TITLES[b.dataset.sample];
     // Not through src: that would add a step to the browser's Back button.
     sample.contentWindow.location.replace(new URL(`samples/${b.dataset.sample}/index.html`, location.href));
@@ -399,11 +272,73 @@ addEventListener("message", ({ source, data }) => {
   if (source !== sample.contentWindow || !data?.inspa) return;
   if (data.wheel) scrollBy({ top: data.wheel, behavior: "instant" });
   if (data.touched) endDemo();
+  if (data.opened && !kept) $(".try-say").textContent = "Made from the app's own parts and colors. It stays out of the app until you add it.";
   if (data.found) found = data.found;
   if (data.ready) {
     ready = true;
-    say({ editing });
+    showIdea(IDEAS[name]);
     mayPlay();
   }
   if ("edits" in data && editing) show(data);
 });
+
+// The films lie side by side on the canvas. At first all of them are in view, then the page moves in on the first one. When
+// a film ends the next one comes, until someone picks one.
+const strip = $(".strip");
+const row = $(".row");
+const takes = $$(".take");
+const dock = $(".dock");
+const goTo = (i) => strip.scrollTo({ left: takes[i].offsetLeft - (strip.clientWidth - takes[i].offsetWidth) / 2, behavior: still ? "instant" : "smooth" });
+let now = 0;
+let leading = !still;
+const lead = () => {
+  for (const t of takes) $("video", t).loop = !leading;
+};
+const takeOver = () => {
+  leading = false;
+  lead();
+};
+lead();
+takes.forEach((take, i) => {
+  dock.append(
+    make("button", {
+      type: "button",
+      textContent: take.dataset.name,
+      onclick: () => {
+        takeOver();
+        goTo(i);
+      },
+    }),
+  );
+  take.addEventListener("click", () => i !== now && goTo(i));
+  $("video", take).addEventListener("ended", () => {
+    if (i !== now) return;
+    if (i === takes.length - 1) takeOver();
+    goTo((i + 1) % takes.length);
+  });
+});
+for (const type of ["pointerdown", "keydown"]) strip.addEventListener(type, takeOver);
+strip.addEventListener("wheel", (event) => Math.abs(event.deltaX) > Math.abs(event.deltaY) && takeOver(), { passive: true });
+const follow = () => {
+  const middle = strip.scrollLeft + strip.clientWidth / 2;
+  const far = (t) => Math.abs(t.offsetLeft + t.offsetWidth / 2 - middle);
+  const next = takes.reduce((best, t, i) => (far(t) < far(takes[best]) ? i : best), 0);
+  if (next !== now) $("video", takes[next]).currentTime = 0;
+  now = next;
+  [...dock.children].forEach((b, i) => b.setAttribute("aria-pressed", i === now));
+  takes.forEach((t, i) => t.classList.toggle("on", i === now));
+};
+strip.addEventListener("scroll", follow, { passive: true });
+follow();
+if (!still && !seenBefore && innerWidth > 900) {
+  strip.classList.add("far");
+  row.style.setProperty("--far", (strip.clientWidth - 80) / row.scrollWidth);
+  new IntersectionObserver(
+    ([entry], watch) => {
+      if (!entry.isIntersecting) return;
+      watch.disconnect();
+      setTimeout(() => strip.classList.remove("far"), 500);
+    },
+    { threshold: 0.55 },
+  ).observe(strip);
+}
