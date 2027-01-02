@@ -56,7 +56,7 @@ export function createFrameStatusApi(tracker: Pick<FrameStatusTracker, "all" | "
     }
     const status = await tracker.report(parsed.data);
     if (!status) {
-      sendJson(res, 404, { ok: false, reason: "unknown-frame", error: "No screen on the canvas has that id." });
+      sendJson(res, 404, { ok: false, reason: "unknown-frame", error: "No page on the canvas has that id." });
       return true;
     }
     sendJson(res, 200, { ok: true, frameId: parsed.data.frameId, status });

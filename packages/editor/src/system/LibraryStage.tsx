@@ -9,6 +9,7 @@ import "./stage.css";
 import { compose } from "../composer/compose.js";
 import { useDeletes } from "../deletes/deletes.js";
 import type { Frame } from "../doc.js";
+import { namedAgent } from "../history/turns.js";
 import { useThumb } from "../inspector/thumbs.js";
 import { VariantForm } from "../inspector/VariantForm.js";
 import { overlayLink } from "../layers/overlayLink.js";
@@ -426,12 +427,13 @@ const stateOf = (label: string) => {
 };
 
 function WhenToUse({ part }: { part: LibraryPart }) {
+  const agent = useSession((s) => s.facts.agent);
   const { libraryEdits } = useCommands();
   const [draft, setDraft] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const lines = (part.note ?? "").split("\n").filter((l) => l.trim());
   return (
-    <Card title="When to use it" line="Claude follows these too" testId="library-notes">
+    <Card title="When to use it" line={`${namedAgent(agent, "start")} follows these too`} testId="library-notes">
       {draft === null ? (
         <>
           {lines.length ? (
@@ -624,6 +626,7 @@ function PartAside({
   const { go } = useLibraryApi().getState();
   const { libraryEdits, addVariant, openSource } = useCommands();
   const frames = useDoc((s) => s.frames);
+  const agent = useSession((s) => s.facts.agent);
   const deletes = useDeletes();
   const openPage = useOpenPage();
   const [tab, setTab] = useState("Component");
@@ -714,7 +717,7 @@ function PartAside({
                     compose({ text: `Change ${part.name} everywhere it's used: ` });
                   }}
                 >
-                  Ask Claude to change it
+                  Ask {namedAgent(agent)} to change it
                 </button>
               )}
               {deletes && !part.from && (
@@ -743,6 +746,7 @@ function NewComponent({ ask, before, since }: { ask: string; before: readonly st
   const { revertSteps } = useCommands();
   const parts = useLibrary((s) => s.data!.parts);
   const steps = useSession((s) => s.steps);
+  const agent = useSession((s) => s.facts.agent);
   const [problem, setProblem] = useState<string | null>(null);
   const made = parts.filter((p) => !before.includes(p.id));
   const part = made[0];
@@ -753,7 +757,7 @@ function NewComponent({ ask, before, since }: { ask: string; before: readonly st
         <header className="ed-lc-top">
           <h2>New component</h2>
           <span role="status">
-            {mine.length ? "Claude didn't make a component. See its answer in the chat." : "Claude is writing the component. It will show here."}
+            {`${namedAgent(agent, "start")} ${mine.length ? "didn't make a component. See its answer in the chat." : "is writing the component. It will show here."}`}
           </span>
           <button type="button" className="ed-lib-btn" onClick={() => go({ at: "everything" })}>
             Back to your library

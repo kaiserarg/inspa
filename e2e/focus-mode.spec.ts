@@ -103,7 +103,7 @@ test("a page, and a screen drawn on the canvas, open alone from their name line"
   await expect(bar(page)).toBeVisible();
   await expect(invoices.locator(".ed-frame")).toBeHidden();
   await expect(drawings(page)).toHaveCount(2);
-  await expect(page.getByTestId("chat-about")).toContainText("While New screen is expanded, the chat only edits this screen.");
+  await expect(page.getByTestId("chat-about")).toContainText("While New page is expanded, the chat only edits this page.");
   // Picking what is on it keeps it open; Esc lets go of that, then goes back to every page.
   const box = (await page.locator('[data-sketch] [data-kind="rect"]').boundingBox())!;
   await page.mouse.click(box.x + 1, box.y + box.height / 2);

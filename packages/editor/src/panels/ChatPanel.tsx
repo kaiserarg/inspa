@@ -370,7 +370,7 @@ function AboutNote({ composer }: { composer: ComposerStore }) {
           </>
         ) : page || inMessage ? (
           <>
-            While <b>{name}</b> is expanded, the chat {prototype ? "is about" : "only edits"} this {page ? "page" : "screen"}.
+            While <b>{name}</b> is expanded, the chat {prototype ? "is about" : "only edits"} this page.
           </>
         ) : (
           <>

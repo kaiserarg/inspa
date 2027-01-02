@@ -116,12 +116,12 @@ export function Slider({
       {afterSrc && (
         <iframe name={name} style={{ colorScheme }} className="ed-cmp-app" src={afterSrc} title={`${after} (after)`} tabIndex={-1} width={w} height={h} />
       )}
-      {afterImg && <img className="ed-cmp-img" src={afterImg} alt={`${after} screen`} draggable={false} />}
+      {afterImg && <img className="ed-cmp-img" src={afterImg} alt={`${after} page`} draggable={false} />}
       <div className="ed-cmp-pane" style={{ clipPath: `inset(0 ${(1 - at) * 100}% 0 0)` }}>
         {src ? (
           <iframe name={name} style={{ colorScheme }} className="ed-cmp-app" src={src} title={`${before} (before)`} tabIndex={-1} width={w} height={h} />
         ) : beforeImg ? (
-          <img className="ed-cmp-img" src={beforeImg} alt={`${before} screen`} draggable={false} />
+          <img className="ed-cmp-img" src={beforeImg} alt={`${before} page`} draggable={false} />
         ) : (
           <span className="ed-cmp-none">{before}</span>
         )}

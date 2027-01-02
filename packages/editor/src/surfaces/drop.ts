@@ -18,10 +18,10 @@ export function dropTarget(el: Element | null): DropTarget {
   const frame = el.closest<HTMLElement>("[data-frame]");
   if (frame) {
     const name = frame.getAttribute("data-frame-name") ?? frame.getAttribute("aria-label")?.split(",")[0] ?? "";
-    // A frame named only by its route ("/") reads as a screen, not a slash.
+    // A frame named only by its route ("/") reads as a page, not a slash.
     const named = name.trim().replace(/^\/+$/, "");
     const id = frame.getAttribute("data-frame");
-    return id ? { kind: "element", name: named || "this screen", frame: id } : { kind: "element", name: named || "this screen" };
+    return id ? { kind: "element", name: named || "this page", frame: id } : { kind: "element", name: named || "this page" };
   }
   return { kind: "canvas" };
 }

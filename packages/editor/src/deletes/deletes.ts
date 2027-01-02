@@ -8,6 +8,7 @@ import { startsDesign } from "../designs/model.js";
 import type { Frame } from "../doc.js";
 import type { Prototype } from "../drafts/prototypes.js";
 import { prototypes } from "../drafts/prototypes.js";
+import { namedAgent } from "../history/turns.js";
 import type { ChatSummary } from "../runs/chats.js";
 import { useCommands, useDocApi, useSessionApi } from "../stores.js";
 import { confirm } from "../surfaces/Confirm.js";
@@ -110,7 +111,7 @@ export function useDeletes() {
         const going = c.status === "running" || c.status === "waiting";
         const ok = await confirm({
           title: `Delete the chat ${c.title}?`,
-          body: `${going ? "Claude is still working in it and will stop. " : ""}You can't undo this. Changes made in the chat stay in your design.`,
+          body: `${going ? `${namedAgent(session.getState().facts.agent, "start")} is still working in it and will stop. ` : ""}You can't undo this. Changes made in the chat stay in your design.`,
           action: going ? "Stop and delete" : "Delete chat",
           danger: true,
           ...(opener ? { opener } : {}),
