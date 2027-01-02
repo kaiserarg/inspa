@@ -84,9 +84,9 @@ textarea.ds-in { display: block; height: 78px; padding: 8px 10px; line-height: 1
 /* Compare: over the canvas, under the top-left bar and the rail. What acts on the canvas is away meanwhile. */
 .ds-cmp { position: absolute; inset: 0; z-index: 1; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px; min-width: 0; padding: 76px 82px 24px 84px; background: var(--canvas); font-size: var(--fs-ui); line-height: 19px; color: var(--ink); }
 .ds-cmp { animation: k-fade var(--dur-fade) linear; }
-.ed:has(> .ds-cmp) :is(.e-tr, .ed-tools, [data-testid="editor-inspector"], [data-testid="editor-runs"]),
-.ed:has(> .ds-cmp) > .ed-canvas { visibility: hidden; }
-.ed:has(> .ds-cmp) .ed-name ~ * { display: none; }
+.ed[data-comparing] :is(.e-tr, .ed-tools, [data-testid="editor-inspector"], [data-testid="editor-runs"]),
+.ed[data-comparing] > .ed-canvas { visibility: hidden; }
+.ed[data-comparing] .ed-name ~ * { display: none; }
 .ds-bar { position: absolute; top: 12px; left: 50%; z-index: 3; display: flex; align-items: center; gap: 6px; height: 44px; box-sizing: border-box; padding: 6px; transform: translateX(-50%); border-radius: var(--r-isl); background: var(--float); box-shadow: var(--sh-isl); white-space: nowrap; }
 .ds-bar .ds-seg { width: 196px; }
 .ds-bar select { appearance: none; max-width: 200px; height: 32px; padding: 0 24px 0 6px; border: 0; background: transparent; font: inherit; font-weight: var(--fw-medium); color: inherit; }

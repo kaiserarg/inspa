@@ -10,6 +10,7 @@ import { panelLink } from "../panels/panelLink.js";
 import { useCommands, useDoc, useSession, useView, useViewApi } from "../stores.js";
 import { Slider } from "../surfaces/compare.js";
 import { toast } from "../surfaces/toasts.js";
+import { useEditorMark } from "../surfaces/useEditorMark.js";
 import { useAppLook } from "../frames/facts.js";
 import { bare, originalName, pagesOf, plural, whatOf, why } from "./model.js";
 import { Seg } from "./Seg.js";
@@ -81,6 +82,8 @@ export function Compare({ onClose }: { onClose: () => void }) {
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   }, []);
+  // The project's name stays, and what follows it goes (designs.css).
+  useEditorMark("comparing", !!list);
   const first = useRef<HTMLSelectElement>(null);
   useEffect(() => first.current?.focus(), []);
 

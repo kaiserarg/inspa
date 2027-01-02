@@ -138,7 +138,7 @@ describe("@inspa/kit inspector (#313)", () => {
     });
 
     it("SY-5 fold: a header button folds its section to the header, with a 29 px hit target that leaves the layout alone", () => {
-      expect(px('.v-sec:has(> .v-sh[aria-expanded="false"]) > :not(.v-sh)', "display")).toBe("none");
+      expect(px('.v-sec > .v-sh[aria-expanded="false"] ~ :not(.v-sh)', "display")).toBe("none");
       const b = rule("button.v-sh");
       expect(decl(b, "margin")).toBe("-6px -8px");
       expect(decl(b, "padding")).toBe("6px 8px");
@@ -247,7 +247,7 @@ describe("@inspa/kit inspector (#313)", () => {
     });
 
     it("IN-10 folded section: a header with aria-expanded=false hides everything but itself; no new class", () => {
-      expect(px('.v-sec:has(> .v-sh[aria-expanded="false"]) > :not(.v-sh)', "display")).toBe("none");
+      expect(px('.v-sec > .v-sh[aria-expanded="false"] ~ :not(.v-sh)', "display")).toBe("none");
       expect(px("button.v-sh:hover", "background")).toBe("var(--fill)");
       // The editor's base :where(button) rule centres and caps buttons: the header stays on the left, the full width.
       expect(px("button.v-sh", "justify-content")).toBe("flex-start");

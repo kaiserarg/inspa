@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useDoc, useView } from "../stores.js";
 import { usePageBoxes } from "./pageBoxes.js";
 import { addToApp } from "./adding.js";
+import { useEditorMark } from "../surfaces/useEditorMark.js";
 import { linkBoxes, linkHint, prototypes, rowOf, stepFrameId, usePrototypes, type Prototype } from "./prototypes.js";
 import "./prototypes.css";
 
@@ -50,6 +51,8 @@ function Player({ proto: { slug, doc } }: { proto: Prototype }) {
   const page = useRef<HTMLIFrameElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const close = () => prototypes.setState({ playing: null });
+  // Nothing but the player shows (prototypes.css).
+  useEditorMark("playing");
 
   const { at, link, row } = visits.at(-1)!;
   const step = doc.steps[at] ?? doc.steps[0]!;

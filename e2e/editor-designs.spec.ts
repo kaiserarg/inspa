@@ -107,6 +107,10 @@ test("a design of picked pages opens with only those pages; switching mixes noth
   expect(inDesign("shorter-list")).not.toContain("First words");
   await page.getByTestId("editor-compare").click();
   await expect(page.getByTestId("compare-side")).toHaveCount(2);
+  // What acts on the canvas is away meanwhile; the project's name stays.
+  await expect(page.locator(".ed-name")).toBeVisible();
+  await expect(page.locator(".ed-name ~ *:visible")).toHaveCount(0);
+  await expect(page.getByTestId("editor-canvas")).toBeHidden();
   const rows = page.getByTestId("compare-list").locator("tbody tr");
   await expect(rows).toHaveCount(1, { timeout: 30_000 });
   await expect(rows).toContainText("HeadingAs it wasFirst words");
