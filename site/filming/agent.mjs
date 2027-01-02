@@ -1,8 +1,9 @@
-// The AI in the website's pictures and films: the fake agent, taught the three requests they show. Load it into Inspa with
+// The AI in the website's pictures and films: the fake agent, taught the four requests they show. Load it into Inspa with
 // NODE_OPTIONS=--import=<this file> and INSPA_AGENT=fake. INSPA_FILM_PACE (in milliseconds) makes it take its time.
 //
 //   "three versions of the board"   three pages for Lanewise, from ./versions
 //   "who owns each deal"            the owner on every card of Dealfold's pipeline
+//   "why this week was better"      a note beside the best week in Lanewise's chart
 //   "Share board"                   a prototype of the window that Lanewise's button opens, from ./share
 import { copyFileSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -56,6 +57,25 @@ async function dealOwners({ file, read }) {
   return "Every deal now shows who owns it. I used the Owner component from your company page.";
 }
 
+async function weekNote({ cwd, read, file }) {
+  await read("src/pages/Reports.jsx");
+  await file("src/components/Note.jsx", (to) => copyFileSync(new URL("./note/Note.jsx", import.meta.url), to));
+  await file("src/components/note.css", (to) => copyFileSync(new URL("./note/note.css", import.meta.url), to));
+  await file("src/pages/Reports.jsx", (to) => {
+    const code = readFileSync(join(cwd, "src/pages/Reports.jsx"), "utf8");
+    writeFileSync(
+      to,
+      code
+        .replace("import Page from", 'import Note from "../components/Note.jsx";\nimport Page from')
+        .replace(
+          "              <b>{count}</b>",
+          '              <b>\n                {week === "2 Mar" && <Note>Shorter sign-up went live</Note>}\n                {count}\n              </b>',
+        ),
+    );
+  });
+  return "The best week now says why, right beside its bar. The reason comes from your Done column.";
+}
+
 async function shareWindow({ cwd, file, read, prompt }) {
   const folder = prompt.match(/inspa\/drafts\/[\w-]+/)[0];
   const button =
@@ -83,6 +103,7 @@ FakeAgent.prototype.run = async function (task, opts) {
   const jobs = [
     [/three versions of the board/, threeVersions],
     [/who owns each deal/, dealOwners],
+    [/why this week was better/, weekNote],
     [/what Share board opens/, shareWindow],
   ];
   const job = jobs.find(([words]) => words.test(task.prompt))?.[1];

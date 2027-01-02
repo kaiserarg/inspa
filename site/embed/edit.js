@@ -21,14 +21,15 @@ box.innerHTML = "<i></i><i></i><i></i><i></i><b></b>";
 const hover = document.createElement("div");
 const style = document.createElement("style");
 style.textContent = `
-.inspa-pick, .inspa-hover { position: fixed; left: 0; top: 0; z-index: 9; pointer-events: none; border: 2.5px solid #2f5bff; transition: transform 140ms cubic-bezier(.2,.8,.2,1), width 140ms cubic-bezier(.2,.8,.2,1), height 140ms cubic-bezier(.2,.8,.2,1); }
-.inspa-hover { border-width: 2px; transition: none; }
+.inspa-pick, .inspa-hover { position: fixed; left: 0; top: 0; z-index: 9; pointer-events: none; border: calc(2.5px * var(--iz, 1)) solid #2f5bff; transition: transform 140ms cubic-bezier(.2,.8,.2,1), width 140ms cubic-bezier(.2,.8,.2,1), height 140ms cubic-bezier(.2,.8,.2,1); }
+.inspa-hover { border-width: calc(2px * var(--iz, 1)); transition: none; }
 .inspa-pick[hidden], .inspa-hover[hidden] { display: none; }
-.inspa-pick i { position: absolute; width: 14px; height: 14px; background: #fff; border: 2.5px solid #2f5bff; border-radius: 2px; }
-.inspa-pick i:nth-child(1) { left: -8px; top: -8px; } .inspa-pick i:nth-child(2) { right: -8px; top: -8px; }
-.inspa-pick i:nth-child(3) { left: -8px; bottom: -8px; } .inspa-pick i:nth-child(4) { right: -8px; bottom: -8px; }
-.inspa-pick b { position: absolute; left: -2.5px; bottom: 100%; margin-bottom: 10px; padding: 3px 10px; border-radius: 5px; background: #2f5bff; color: #fff; font: 600 16px/1.4 system-ui, sans-serif; white-space: nowrap; }
-.inspa-pick.low b { bottom: auto; top: 100%; margin: 10px 0 0; }
+.inspa-pick i { position: absolute; width: calc(14px * var(--iz, 1)); height: calc(14px * var(--iz, 1)); background: #fff; border: calc(2.5px * var(--iz, 1)) solid #2f5bff; border-radius: calc(2px * var(--iz, 1)); }
+.inspa-pick i:nth-child(1) { left: calc(-8px * var(--iz, 1)); top: calc(-8px * var(--iz, 1)); } .inspa-pick i:nth-child(2) { right: calc(-8px * var(--iz, 1)); top: calc(-8px * var(--iz, 1)); }
+.inspa-pick i:nth-child(3) { left: calc(-8px * var(--iz, 1)); bottom: calc(-8px * var(--iz, 1)); } .inspa-pick i:nth-child(4) { right: calc(-8px * var(--iz, 1)); bottom: calc(-8px * var(--iz, 1)); }
+.inspa-pick b { position: absolute; left: -2.5px; bottom: 100%; margin-bottom: 10px; padding: 3px 10px; border-radius: 5px; background: #2f5bff; color: #fff; font: 600 16px/1.4 system-ui, sans-serif; white-space: nowrap; transform: scale(var(--iz, 1)); transform-origin: 0 100%; }
+.inspa-pick.low b { bottom: auto; top: 100%; margin: 10px 0 0; transform-origin: 0 0; }
+.inspa-pick.far b { left: auto; right: calc(-2.5px * var(--iz, 1)); transform-origin: 100% 100%; } .inspa-pick.far.low b { transform-origin: 100% 0; }
 .inspa-editing, .inspa-editing * { cursor: default !important; }
 @media (prefers-reduced-motion: reduce) { .inspa-pick { transition: none; } }${WINDOW_CSS}`;
 document.head.append(style);
@@ -66,6 +67,7 @@ function report() {
   place(box, picked);
   // At the top of the sample there is no room for the name above it.
   box.classList.toggle("low", picked.getBoundingClientRect().top < 48);
+  box.classList.toggle("far", picked.getBoundingClientRect().right > innerWidth - 320 && picked.getBoundingClientRect().left > innerWidth / 2);
   box.querySelector("b").textContent = info.name;
   const rule = ruleOf(selector);
   const seen = getComputedStyle(picked);
@@ -96,8 +98,12 @@ function set(prop, value) {
   if (!picked) return;
   const rule = ruleOf(selector);
   const last = edits.at(-1);
-  if (!(last?.selector === selector && last.prop === prop)) edits.push({ selector, prop, before: rule.style.getPropertyValue(prop) });
+  if (!(last?.selector === selector && last.prop === prop)) {
+    edits.push({ selector, prop, before: rule.style.getPropertyValue(prop) });
+    tell({ step: true });
+  }
   rule.style.setProperty(prop, value);
+  tell({ did: [selector, prop, value] });
   report();
 }
 function undo() {
@@ -107,6 +113,7 @@ function undo() {
     const rule = ruleOf(last.selector);
     if (last.before) rule.style.setProperty(last.prop, last.before);
     else rule.style.removeProperty(last.prop);
+    tell({ did: [last.selector, last.prop, last.before] });
   } else last.node.data = last.before;
   report();
 }
@@ -137,7 +144,10 @@ function rewrite(el) {
       // React keeps the text node it made: put the words back into that one.
       node.data = words;
       el.replaceChildren(node);
-      if (words !== before) edits.push({ node, before, selector });
+      if (words !== before) {
+        edits.push({ node, before, selector });
+        tell({ step: true });
+      }
       report();
     },
     { once: true },
@@ -222,7 +232,7 @@ addEventListener("message", ({ source, data }) => {
     editing = data.editing;
     document.documentElement.classList.toggle("inspa-editing", editing);
     hover.hidden = true;
-    if (editing && !picked?.isConnected) {
+    if (editing && data.first && !picked?.isConnected) {
       const first = document.querySelector(FIRST);
       if (first && keyOf(first)) pick(first);
     }
@@ -250,6 +260,17 @@ addEventListener("message", ({ source, data }) => {
   }
   if (data.set) set(data.set[0], data.set[1]);
   if (data.undo) undo();
+  // The same app shows several of its pages at once: what one changed, the others take over.
+  if (data.same) {
+    const [key, prop, value] = data.same;
+    ruleOf(key)?.style.setProperty(prop, value);
+  }
+  if (data.token) document.documentElement.style.setProperty(...data.token);
+  if (data.drop) {
+    picked = null;
+    box.hidden = true;
+  }
+  if (data.zoom) document.documentElement.style.setProperty("--iz", Math.max(1, 0.8 / data.zoom));
 });
 const ready = () => (document.querySelector(".page") ? tell({ ready: true }) : requestAnimationFrame(ready));
 ready();
