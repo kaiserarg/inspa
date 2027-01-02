@@ -4,7 +4,7 @@
  * only* (`.ts/.tsx/.css`), against the project's discovered design tokens (MISSION
  * principle 2), and raw `<button>`/`<a>`/`<input>`… where a shared component wraps
  * that element (#753). It also checks the draft import boundary across the whole project
- * (#819, master doc › drafts stay out of the app until made real): an app file importing
+ * (#819): an app file importing
  * `inspa/drafts/…`, or a draft importing what the app couldn't, fails the check.
  *
  * The engine is `checkDiff` in @inspa/core; this module only gathers the

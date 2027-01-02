@@ -142,7 +142,7 @@ export const BoxRefSchema = z.object({
 export type BoxRef = z.infer<typeof BoxRefSchema>;
 
 /**
- * UI → app (OV-8, master doc › E06 Overlay: "neighbours make room in 180 ms"): the editor's reorder drag would drop
+ * UI → app (OV-8): the editor's reorder drag would drop
  * this element next to `target` (`where` it lands). The overlay slides the element and its siblings into that order,
  * transform only (the CSS `translate` property), 180 ms --ease-out, retargeted from where each is drawn; under reduced
  * motion they jump. Sent on every drop-index change. No `target`: put them back (Esc, a drop where it was, a failed
@@ -197,7 +197,7 @@ export const StylesMessageSchema = z.object({
   /** Accessibility facts of the element found (#281), so the board can flag a contrast regression. */
   a11y: A11yFactsSchema.optional(),
   /**
-   * #1800 (master doc › V3-07: the scope chip shows "only when they matter"): whether the rules that style
+   * #1800: whether the rules that style
    * the element differ across sizes (a width `@media` rule or a Tailwind size variant) and themes (a
    * theme-scoped or `prefers-color-scheme` rule, or a `dark:` class). A token that swaps per theme is not a
    * difference. Absent when the page's stylesheets couldn't be read.

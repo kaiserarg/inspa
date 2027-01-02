@@ -1,5 +1,5 @@
 /**
- * Option metrics (#456, master doc › Canvas screens › E15 › RN-13 Option criteria; Build order P0-11): every ×3 option
+ * Option metrics (#456): every ×3 option
  * carries numbers to choose by, computed by the check pass on the option's diff, never by the agent.
  *
  * - {@link optionMetrics}: the check pass (`checkStep`, no retry) on what the option changed: its on-system score

@@ -1,5 +1,4 @@
-// Draw perf budgets (#1348; master doc › E16 Draw › DR-11 "Perf budgets in CI": drawing stays at 60 fps at 2,000
-// layers; PM-Specs-WF › WF-2: no long task over 50 ms). A no-repo draft whose canvas document (`inspa/canvas.json`,
+// Draw perf budgets (#1348). A no-repo draft whose canvas document (`inspa/canvas.json`,
 // #1150) already holds 2,000 drawn layers (40 frames of 49 rectangles) opens in the editor, and the spec measures:
 //   - drawPan / drawZoom: the p95 frame time of a wheel pan there and back and a ⌘ zoom out and in, with every layer on
 //     screen;

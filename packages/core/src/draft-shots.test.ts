@@ -275,7 +275,7 @@ describe("intent.md shot links", () => {
 });
 
 describe("intent.md shot links keep the notes on one column (#371 QA)", () => {
-  // The master doc's own example (MODE-Drafts), its notes lined up on one column.
+  // The design's own example (MODE-Drafts), its notes lined up on one column.
   const INTENT = [
     "---",
     "draft: home",

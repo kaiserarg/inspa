@@ -1,5 +1,5 @@
 /**
- * The design-system site (#1509, DS-1; master doc › PF-Features › Tokens, Components): a static site generated from the
+ * The design-system site (#1509, DS-1): a static site generated from the
  * repo's own token model (#1505, `token-model.ts`), its component catalogue (#1607, `component-catalogue.ts`) and its
  * house rules (`rules.ts`):
  *

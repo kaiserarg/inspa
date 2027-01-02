@@ -1,5 +1,5 @@
 /**
- * IN-13 Field, its pure logic (master doc › E09 Inspector, #547): what a field shows and where a key, a scrub or a
+ * IN-13 Field, its pure logic (#547): what a field shows and where a key, a scrub or a
  * typed name takes it. Pure, so it is unit tested without a DOM; Field.tsx draws it.
  *
  * - A field holds a token (`space-2`), a raw value (`13px`) or Mixed (several things selected that differ, IN-15).
@@ -307,7 +307,7 @@ export function nearestTo(raw: string, tokens: readonly Token[]): Token | null {
 const VAR = /^var\(\s*--([\w-]+)\s*(?:,[^)]*)?\)$/i;
 
 /**
- * T-INS-01 (master doc › V3-07 Inspector › Value resolution): a CSS value as a field value. `var(--x)` is the token
+ * T-INS-01: a CSS value as a field value. `var(--x)` is the token
  * named x; a variable the project doesn't list keeps its name and `computed`; a value that is a token's value (by size,
  * or by colour) is that token; anything else is raw, with the nearest token as its suggestion when it is off-token.
  */

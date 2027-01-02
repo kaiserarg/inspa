@@ -1,5 +1,5 @@
 /**
- * The page crashed (FR-8, #442; master doc › E04 Frames › FR-8 Frame status): "This screen crashed", with the error,
+ * The page crashed (FR-8, #442): "This screen crashed", with the error,
  * file and line, and Fix it sends both to the agent. The overlay hears what nothing in the page caught — an uncaught
  * error (`error` on the window: a throw in a handler, a timer, or React's root error, which React rethrows) and an
  * unhandled rejection (`unhandledrejection`) — and posts `inspa:frame-error` with the message, the browser's stack and,

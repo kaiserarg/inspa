@@ -1,4 +1,4 @@
-// #1432 (master doc › V3-11 SF-8): the host mirrors GET /api/app/status into the session's app, and a request that
+// #1432: the host mirrors GET /api/app/status into the session's app, and a request that
 // can't connect means inspa itself is gone.
 import { createSessionStore } from "@inspa/editor";
 import { describe, expect, it } from "vitest";

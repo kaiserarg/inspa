@@ -1,5 +1,5 @@
 /**
- * Visual only (#239, master doc › PANEL-Actions › P0-3: "logic changes need approval"; E11 › RN-5 Approval card):
+ * Visual only (#239):
  * a change made away from the main files (a picked option, a kept component preview) that changes behaviour is held
  * for approval through the Ask first path (#142, `held-runs.ts`) with reason `"behaviour"`, like an edit-runner step.
  * Since #848 the other Ask first rules hold it too, as they hold a run: more than `maxFiles` files, a new dependency,

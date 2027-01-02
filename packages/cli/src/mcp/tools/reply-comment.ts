@@ -1,5 +1,5 @@
 /**
- * MCP tool `reply_comment` (#143, PF-Integrations "Answer or resolve a comment it addressed"): the agent answers a
+ * MCP tool `reply_comment` (#143): the agent answers a
  * designer's comment (a note pinned to an element, as `get_comments` lists it) in the comment's thread, resolves
  * it, or both. Its input schema comes from `@inspa/protocol`.
  *

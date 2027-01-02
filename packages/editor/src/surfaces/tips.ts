@@ -1,5 +1,5 @@
 /**
- * SF-5 tooltips (master doc › Canvas screens › V3-11 Surfaces, which replaces E12's): name plus key, a 300 ms rest
+ * SF-5 tooltips: name plus key, a 300 ms rest
  * for the first one, then instant (the same element gliding) within 600 ms of one hiding, and at once on keyboard
  * focus; placed away from the pointer's path. The timing and the placement are here, free of the DOM, so they are
  * tested without a page (tips.test.ts, T-SF-04).
