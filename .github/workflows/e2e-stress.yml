@@ -1,5 +1,4 @@
-# e2e stress runs (#1738): the tool for proving a flaky test fixed (master doc › PM-Specs-CS › CS-3, "20/20 under CPU
-# throttle 4x"). Runs the given specs --repeat-each N with no retries, every page's CPU throttled (INSPA_E2E_CPU_THROTTLE,
+# e2e stress runs (#1738): the tool for proving a flaky test fixed. Runs the given specs --repeat-each N with no retries, every page's CPU throttled (INSPA_E2E_CPU_THROTTLE,
 # e2e/cpu-throttle.mjs), on a hosted ubuntu-latest runner, and writes each test's passed/runs and the throttle that was
 # really applied to the job summary (e2e/repeat-reporter.mjs). The html report is uploaded on every run.
 #

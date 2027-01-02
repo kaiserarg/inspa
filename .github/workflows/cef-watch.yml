@@ -1,6 +1,5 @@
 # The Tauri CEF watch (#226): once a week, is Tauri's CEF runtime stable for the shell's `tauri` major?
-# The shell keeps Tauri, and Chromium frames on macOS come through that runtime once it is stable (master
-# doc, ARCH-Target › Choices › Desktop; Designer panel P0-5). Until then Check in Chrome is the pixel check.
+# The shell keeps Tauri, and Chromium frames on macOS come through that runtime once it is stable. Until then Check in Chrome is the pixel check.
 #
 # What a run does: `node scripts/desktop/cef-watch.mjs --json` asks crates.io (REST, no token, no secret)
 # for the newest non-prerelease `tauri-runtime-cef` and the Tauri major it depends on, and compares it with
@@ -89,7 +88,7 @@ jobs:
             echo
             echo "$REASON."
             echo
-            echo "Chromium frames on macOS (master doc, ARCH-Target › Choices › Desktop; Designer panel P0-5) can now be tried:"
+            echo "Chromium frames on macOS can now be tried:"
             echo "follow \"Chromium frames on macOS\" in \`apps/desktop/README.md\`: the \`cef\` feature in \`apps/desktop/src-tauri/Cargo.toml\`,"
             echo "the bundle size before and after, signing. Check in Chrome stays the pixel check until CEF frames ship."
             echo

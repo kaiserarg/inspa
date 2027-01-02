@@ -1,6 +1,5 @@
 /**
- * MCP tool `make_options` (#593; was `variants`, renamed to the master doc's set in #143 with no alias kept, its
- * input schema from `@inspa/protocol`): "give me N options" from inside the agent. Builds the edit
+ * MCP tool `make_options` (#593; was `variants`, renamed to, #143): "give me N options" from inside the agent. Builds the edit
  * context for a stamped `src` (like `resolve_element`), runs `createVariants` with the
  * configured agent (`INSPA_AGENT`), and returns each option's branch, changed files and
  * summary. The worktrees and branches are left in place for the Inspa board; cleanup is
@@ -11,7 +10,7 @@
  * when every option is done (one agent run per option, in parallel, so about as long as a
  * single edit) or after `DEFAULT_EDIT_TIMEOUT_MS` (5 min), whichever comes first.
  *
- * Option metrics (#456, master doc › E15 › RN-13): each option carries the check pass's numbers (`metrics`: on-system,
+ * Option metrics (#456): each option carries the check pass's numbers (`metrics`: on-system,
  * contrast and accessibility findings, and the bundle size change where the app could be built, measured by
  * `appBundleMeasurer` into a temp folder, Vite and Next apps; never a server), in the JSON and one line per option in the text.
  * The LCP change (`viteLcpMeasurer`) needs the screenshot browser to be ready in this process; its static preview

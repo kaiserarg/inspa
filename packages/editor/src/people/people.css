@@ -1,4 +1,4 @@
-/* The people layer (master doc › E13 People): above the canvas, under the islands. The kit draws the pieces
+/* The people layer: above the canvas, under the islands. The kit draws the pieces
    (@inspa/kit/people.css); this places them. The layer takes no pointer, only what it draws does. */
 .ed-ppl { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 5; }
 .ed-ppl-pins { position: absolute; inset: 0; }

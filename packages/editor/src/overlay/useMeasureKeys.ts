@@ -1,5 +1,5 @@
 /**
- * OV-5's key (master doc › E14 SY-1, "⌥ hold to measure"): whether ⌥ is held, for Measure. Pressing ⌥ in a text field
+ * OV-5's key: whether ⌥ is held, for Measure. Pressing ⌥ in a text field
  * does not start it; releasing ⌥, or the window losing focus, ends it at once.
  *
  * ⌥ also gives the frames' apps the wheel (FR-1 ⌥-scroll, FrameEdges.tsx's `data-ed-alt`). While Measure is on, the

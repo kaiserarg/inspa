@@ -1,5 +1,5 @@
 // Flow-level options, engine half (#258): a pick or a mix keeps the options that lost as Rejected explore drafts on
-// `refs/inspa/explore/<session>` (`keepRejectedOptions`, #594; master doc › Decisions › "Losing options") before their
+// `refs/inspa/explore/<session>` (`keepRejectedOptions`, #594) before their
 // branches are cleaned up. Nothing reaches the working tree or the session branch.
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";

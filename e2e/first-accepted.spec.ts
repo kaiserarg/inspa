@@ -1,5 +1,5 @@
 // Playwright project `first-accepted` (derived from this file, see e2e/projects.mjs): install to first accepted change
-// (#1530, master doc › PM-Specs-ON: ON-8), the founder's bar: open an app, prompt, see the result, accept it, measured
+// (#1530): open an app, prompt, see the result, accept it, measured
 // on machine time. first-change.spec.ts (ON-6) measures the same start to a direct edit; this one goes on to a prompt.
 // Per stack, through what the desktop app runs on its first launch: the Tauri shell spawns
 // `inspa desktop --port 0 --no-open --json` (apps/desktop/src-tauri/src/launcher.rs), which e2e/launcher-helpers.ts

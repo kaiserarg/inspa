@@ -1,5 +1,5 @@
 /**
- * Roles and what each can do (master doc › E13 People, PP-10). A small, separate model: inspa Cloud feeds the role of
+ * Roles and what each can do. A small, separate model: inspa Cloud feeds the role of
  * each person (`Person.role`, "Editor", "Reviewer"...); the editor only asks `can(role, ability)`. With no one signed in
  * (a local session) you are the host. Prices and seats are Cloud's, not here.
  *

@@ -1,6 +1,5 @@
 /**
- * The size and theme chips' rules (FR-5, FR-6; master doc › E04 Frames, anatomy callouts 3 and 4 and the "Every part,
- * specified" rows), pure so they test without a DOM.
+ * The size and theme chips' rules (FR-5, FR-6), pure so they test without a DOM.
  *
  * FR-5: the chip reads "Desktop · 1280" for a page at exactly a device's size, "Custom · 1500" for any other
  * size. Its menu lists the app's breakpoints (read from Tailwind or its CSS, `app.viewports`), then Phone 390,

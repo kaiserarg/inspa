@@ -1,4 +1,4 @@
-// T-SF-05 (master doc › V3-11 Surfaces, SF-2 menus): type-ahead jumps to the first row starting with the typed letters
+// T-SF-05: type-ahead jumps to the first row starting with the typed letters
 // (a 500 ms buffer), ↑ ↓ wrap, and rows that can't act are skipped.
 import { describe, expect, it } from "vitest";
 import { submenuItems, TYPE_AHEAD_MS, typeAhead } from "./menu.js";

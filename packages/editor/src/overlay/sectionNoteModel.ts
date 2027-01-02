@@ -1,5 +1,5 @@
 /**
- * C07's canvas note (#1413, master doc › C07-HtmlCss): the first time a shared section of an HTML/CSS project is
+ * C07's canvas note (#1413): the first time a shared section of an HTML/CSS project is
  * selected, a quiet note says what it is: "<site-header> is a shared section. Edit it once, it changes on all 2
  * pages." It shows once per project: the project is remembered in this browser when the note first shows, so a
  * reload or a later selection doesn't bring it back. Storage can be missing or throw (a private window, blocked site

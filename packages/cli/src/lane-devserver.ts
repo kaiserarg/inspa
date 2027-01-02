@@ -1,6 +1,5 @@
 /**
- * A lane's own dev server (#144, master doc › AG-Runtime › Lease rules › Limits: "Each lane shares the package store
- * and runs its own dev server on a free port"). The run scheduler starts one in the lane's app root when the lane
+ * A lane's own dev server (#144). The run scheduler starts one in the lane's app root when the lane
  * opens and stops it when the lane closes; this is the daemon's starter for it, backed by the launcher's dev-server
  * manager with the same command the launcher would run (the project's dev script, `--port {port}`).
  *

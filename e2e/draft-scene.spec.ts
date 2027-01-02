@@ -1,6 +1,5 @@
 // Playwright project `draft-scene` (derived from this file, see e2e/projects.mjs): a draft with no repo keeps its drawing
-// in its own folder's canvas document, `<projects folder>/<name>/inspa/canvas.json` (#1150; master doc › E16 › DR-1 and
-// DR-7 "Stored", Terms › Draft), with the fake agent. The demo copy sits in the projects folder (INSPA_PROJECTS_DIR) with
+// in its own folder's canvas document, `<projects folder>/<name>/inspa/canvas.json` (#1150), with the fake agent. The demo copy sits in the projects folder (INSPA_PROJECTS_DIR) with
 // no remote, as Start from zero leaves it. Run one after another, on one server:
 //   1. AC1: a frame with a rectangle and text, drawn and closed, reopens in a fresh browser (no localStorage), and the
 //      file is on disk;

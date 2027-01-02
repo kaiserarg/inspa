@@ -1,6 +1,5 @@
 // Playwright project `editor-shared-sections` (derived from this file, see e2e/projects.mjs): Screens › Shared sections
-// in editor 2 (#1413; master doc › C07-HtmlCss: "Shared sections" under the pages, a diamond, "3 pages" / "6 uses";
-// Decisions › "HTML/CSS projects": shared sections as web components, P2-5). Real inspa, INSPA_AGENT=fake.
+// in editor 2 (#1413). Real inspa, INSPA_AGENT=fake.
 //   1. A project made from templates/html-css: Screens lists its 2 pages, then Shared sections with
 //      site-header · 2 pages, site-footer · 2 pages and feature-card · N uses (the counts GET /api/sections serves).
 //   2. A section row's click (or Enter) flies the camera to the first page frame that has it and selects the section

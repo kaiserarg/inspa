@@ -1,5 +1,5 @@
 /**
- * The live-frame lease table (#439, SH-3 Level of detail; master doc › E03 Canvas): how many real apps run at once on
+ * The live-frame lease table (#439, SH-3 Level of detail): how many real apps run at once on
  * the canvas is the budget, everything else is a snapshot of the last load.
  *
  * - At most {@link MAX_LIVE_FRAMES} leases are live per project (one table per daemon), across every editor window and

@@ -247,7 +247,7 @@ export const KeyMessageSchema = z.object({
 export type KeyMessage = z.infer<typeof KeyMessageSchema>;
 
 /**
- * App → UI (master doc › E06 OV-14, #314): a ⌘/Ctrl-click inside the app while the overlay is in mode `off`
+ * App → UI (#314): a ⌘/Ctrl-click inside the app while the overlay is in mode `off`
  * (Interact, where the app takes plain clicks). The app never sees it: the overlay keeps the press, the release and
  * the click from it and posts this once, on the click, so the editor can select at that point ("⌘-click selects").
  * Only the primary button, without Alt, and only inside a frame. `x`/`y` are the app's viewport CSS px, as

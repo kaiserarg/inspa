@@ -1,5 +1,4 @@
-// Playwright project `first-change` (derived from this file, see e2e/projects.mjs): time to first change (#1392,
-// master doc › PM-Specs-ON: ON-6), the product's 5-minute promise measured on machine time. Per stack, through the
+// Playwright project `first-change` (derived from this file, see e2e/projects.mjs): time to first change (#1392), the product's 5-minute promise measured on machine time. Per stack, through the
 // desktop launcher (`inspa desktop`, e2e/launcher-helpers.ts) with the fake agent and no agent call:
 // launch the launcher → open the project's folder → its dev server runs and the editor opens → a canvas frame's overlay
 // is ready → click an element (selected) → double-click its text, type, ↵ (a direct edit) → the source file has the new

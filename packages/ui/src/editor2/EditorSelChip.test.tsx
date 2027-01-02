@@ -1,4 +1,4 @@
-// The selection chip in the new editor (#487, master doc › E06 Overlay, OV-3; E14 SY-2), mounted in a real Editor under
+// The selection chip in the new editor (#487), mounted in a real Editor under
 // jsdom: its label crossfades when the words change (the kit's .k-label-out markup), never from nothing and at once
 // under reduced motion; a click on it opens the rail's Layers panel; and the selection is announced with "N like this".
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";

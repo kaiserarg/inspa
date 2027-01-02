@@ -1,5 +1,5 @@
 /**
- * The agent working (#63, the master doc's canvas and agent kit, DS-Canvas "Agent working"): while a run holds an
+ * The agent working (#63): while a run holds an
  * element, the spark comet (`.k-agent`, @inspa/kit/canvas.css: a conic gradient of spark colours, a lap every 1.6 s,
  * linear) orbits it, and the agent chip (`.k-agentchip`) under it names the agent and the file it is editing. Reduced
  * motion: the kit draws a still spark ring, nothing animates. `inspa:glint` names the element (`src`) and the agent
@@ -9,7 +9,7 @@
  * "Blue is you. The spark is the agent": while the comet is on a selected element the blue leaves it (`holds`, asked
  * by client.ts before it places the selection), and it comes back when the run lets go.
  *
- * Replaces the Ink v8 (I4) glint band: the master doc draws the comet, not a wash.
+ * Replaces the Ink v8 (I4) glint band: the design draws the comet, not a wash.
  */
 import { OVERLAY_ATTRIBUTE } from "../constants.js";
 import type { OverlayContext } from "../context.js";
