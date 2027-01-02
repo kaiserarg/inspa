@@ -81,7 +81,8 @@ The Claude adapter (`packages/core/src/agent/claude.ts`) runs the Claude Agent S
 | What the agent sends to an [MCP server](site/docs/mcp-servers.md), which can include parts of your project | You added that server, and the agent uses it | The key you gave that server, if any |
 | **Sign-in to Inspa Cloud** (`packages/cli/src/cloud-auth.ts`): this computer's name, so the token can be told apart | You sign in | Returns a token, kept in `credentials.json` (0600) in your settings folder |
 | **Share** (`packages/cli/src/share.ts`): a build of the app with sample data (section 4), the names, addresses and sizes of the pages you pick, the project's name (see below), and the link's name, password, comments setting and note | You press **Create link** or **Update link** | The Inspa Cloud token |
-| What you do with your links: the project's name to list them, your answers to comments, and changes to a link's settings | While you are signed in and use the Share menu | The Inspa Cloud token |
+| **Share** with **This project's GitHub** chosen (`packages/cli/src/share-github.ts`): the same build, the names, addresses and sizes of the pages you pick, the design's name, your name in git and your note, to **your** repository under `refs/inspa/review/<pull request>`. Nothing goes to Inspa Cloud | You press **Create link** or **Update link** | Your own git and GitHub credentials |
+| What you do with your links: the project's name to list them, your answers to comments, and changes to a link's settings | While you are signed in and the project's designs are not kept in its GitHub | The Inspa Cloud token |
 | **Keep in Inspa Cloud** (`packages/cli/src/context-cloud.ts`): a copy of one piece of context, with its file name, title, kind, size and SHA-256, and the project's name. A video goes with the picture of its moments | You choose it on that piece | The Inspa Cloud token |
 | The project's name, to list what you keep there | While you are signed in and look at your context | The Inspa Cloud token |
 | `git push` of the handoff branch to **your** remote, and `gh pr create --draft` with before/after screenshots, the designer's notes and, if they tick **Add the share link**, the link's address, version and note (never its password) | Only when the editor picks a variant and hands it off | The editor's own git and `gh` credentials |
@@ -100,7 +101,7 @@ The project's name in Inspa Cloud is the folder's name and a short tag, so that 
 
 Inspa Cloud is a separate service, and its code is not in this repository.
 This section covers what Inspa on your computer sends to it and reads back, which you can check here.
-It is used only for **Share** and **Keep in Inspa Cloud**, and needs an account.
+It is used only for **Share**, when you choose to keep the design there, and **Keep in Inspa Cloud**. It needs an account.
 
 ### What a share link holds
 

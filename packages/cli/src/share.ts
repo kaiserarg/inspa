@@ -3,7 +3,7 @@
  * and gets back a link. Only files Cloud doesn't have yet are sent, so an update of a link is quick.
  */
 import { createHash } from "node:crypto";
-import { buildSnapshot, SnapshotBuildError, SnapshotRefusedError } from "@inspa/core";
+import { buildSnapshot, SnapshotBuildError, type SnapshotFrame, SnapshotRefusedError } from "@inspa/core";
 import type { SharedLink, SharedLinkDetail, SharePage } from "@inspa/protocol";
 import { api, CloudError, credentialsPath, readCredentials, type ApiReply, type CloudDeps } from "./cloud-auth.js";
 import { projectKey, type ProjectKey, projectName } from "./project-key.js";
@@ -101,6 +101,13 @@ export interface CreateLink {
   about?: string;
 }
 
+/** The pages the person picked, as a build takes them. */
+export const framesOf = (pages: readonly SharePage[]): SnapshotFrame[] =>
+  pages.map(({ route, ...page }) => {
+    const url = new URL(route, "http://app");
+    return { ...page, route: url.pathname, search: url.search };
+  });
+
 export async function createLink(deps: CloudDeps, root: string, opts: CreateLink): Promise<{ link: SharedLinkDetail; leftOut: string[] }> {
   // First: a build takes a while, and is for nothing without a sign-in.
   const { filesOrigin } = await asPerson<{ filesOrigin: string }>(deps, "GET", "/api/me");
@@ -109,10 +116,7 @@ export async function createLink(deps: CloudDeps, root: string, opts: CreateLink
   const made = await buildSnapshot({
     root,
     siteUrl: filesOrigin,
-    frames: opts.pages.map(({ route, ...page }) => {
-      const url = new URL(route, "http://app");
-      return { ...page, route: url.pathname, search: url.search };
-    }),
+    frames: framesOf(opts.pages),
     data: shareData(root),
   }).catch((e: unknown) => {
     if (e instanceof SnapshotBuildError || e instanceof SnapshotRefusedError) throw new ShareError(e.message);
