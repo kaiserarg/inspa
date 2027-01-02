@@ -212,6 +212,42 @@ test("SF-2 / V3-11 DOM contract: ContextMenu has menu-hover pill", async ({ page
   await page.keyboard.press("Escape");
 });
 
+test("the right-click menu's highlight is on the row the keys are on", async ({ page }) => {
+  await open(page);
+  await page.mouse.click(430, 860, { button: "right" }); // bare canvas; the mouse then stays still
+  const ctx = page.getByTestId("editor-context-menu");
+  await expect(ctx).toHaveAttribute("data-state", "open");
+  const pill = ctx.locator('[data-glide="menu-hover"]');
+  const row = ctx.locator(".ed-ctx-row[data-highlighted]");
+  const onRow = () =>
+    expect(async () => {
+      await expect(pill).toHaveCSS("opacity", "1", { timeout: 500 });
+      const [a, b] = [(await pill.boundingBox())!, (await row.boundingBox())!];
+      for (const k of ["x", "y", "width", "height"] as const) expect(Math.abs(a[k] - b[k]), k).toBeLessThan(1);
+    }).toPass({ timeout: 5_000 });
+  await expect(pill).toHaveCSS("opacity", "0");
+  await page.keyboard.press("ArrowDown");
+  await onRow();
+  const first = await row.getAttribute("data-testid");
+  await page.keyboard.press("ArrowDown");
+  await expect(row).not.toHaveAttribute("data-testid", first!);
+  await onRow();
+  await page.screenshot({ path: test.info().outputPath("context-menu-keys.png") });
+  // The filter's own line pushes the rows down, and taking it away leaves no row picked.
+  await page.keyboard.press("a");
+  await expect(page.getByTestId("editor-context-filter")).toBeVisible();
+  await onRow();
+  await page.keyboard.press("Backspace");
+  await expect(row).toHaveCount(0);
+  await expect(pill).toHaveCSS("opacity", "0");
+  // The pointer moves the same highlight, and it stays on the row Enter would run once the pointer has left.
+  await ctx.locator(".ed-ctx-row").first().hover();
+  await onRow();
+  await page.mouse.move(5, 5);
+  await expect(row).toHaveCount(1);
+  await onRow();
+});
+
 test("the right-click menu shows no focus ring of its own once a key is pressed", async ({ page }) => {
   await open(page);
   await page.mouse.click(430, 860, { button: "right" }); // bare canvas

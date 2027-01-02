@@ -10,6 +10,10 @@
 .ed-tokpick-make { padding: 4px 8px 8px; }
 .ed-tokpick-make input { width: 100%; box-sizing: border-box; }
 .ed-tokpick .o .n { font-family: var(--mono); }
+/* The raw row's label is always whole: a value too long to stand beside it goes on a line of its own under it. */
+.ed-tokpick .ed-tokpick-raw { flex-wrap: wrap; row-gap: 4px; height: auto; min-height: 30px; padding-block: 6px; }
+.ed-tokpick .ed-tokpick-raw > .n { flex: none; line-height: 18px; }
+.ed-tokpick .ed-tokpick-raw > .r { max-width: 100%; overflow: hidden; text-overflow: ellipsis; line-height: 14px; }
 
 /*
  * The scale as swatches, 8 to a row (T-INS-03). One 2-tone focus ring (paper inside, --sel outside) glides between them

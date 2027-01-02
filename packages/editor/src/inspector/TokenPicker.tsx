@@ -223,7 +223,9 @@ export function TokenPicker({
         key={`${r.kind}-${n}`}
         id={`${id}-o${n}`}
         role="option"
-        className={["o", extra.dim && "dim", r.kind === "token" && r.token.name === current && !r.suggested && "on"].filter(Boolean).join(" ")}
+        className={["o", extra.dim && "dim", r.kind === "raw" && "ed-tokpick-raw", r.kind === "token" && r.token.name === current && !r.suggested && "on"]
+          .filter(Boolean)
+          .join(" ")}
         aria-selected={on}
         aria-disabled={disabled || undefined}
         data-highlighted={on ? "" : undefined}
