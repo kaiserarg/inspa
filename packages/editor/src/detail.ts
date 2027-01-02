@@ -112,9 +112,6 @@ export function createDetailStore({ view, doc, snapshots, clock = BROWSER_CLOCK,
       seen,
       now,
     });
-    // What the store's own camera looked at was never live, so the keep-alive must not bring it back.
-    if (placed) for (const id of next.wanted) seen.set(id, now);
-    for (const id of [...seen.keys()]) if (!next.detail.has(id)) seen.delete(id);
     const before = current;
     // No view yet, or the camera is moving: a frame that is not live yet stays as it would be without the promotion.
     const stillAt = movedAt + STILL_MS;
@@ -127,6 +124,10 @@ export function createDetailStore({ view, doc, snapshots, clock = BROWSER_CLOCK,
         held = true;
       }
     }
+    // The keep-alive is for apps that run. A frame held back above never started, and one that dropped back has stopped:
+    // neither may start again out of view.
+    for (const id of next.wanted) if (next.detail.get(id) === "live") seen.set(id, now);
+    for (const id of [...seen.keys()]) if (next.detail.get(id) !== "live") seen.delete(id);
     // Without a view there is no time to wait for: setting it plans again.
     const wakeAt = held && placed ? Math.min(stillAt, next.wakeAt ?? Infinity) : next.wakeAt;
     if (wake !== null) clock.cancelLater(wake);

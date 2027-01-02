@@ -224,6 +224,41 @@ describe("createDetailStore", () => {
     expect(f9.mock.calls.length).toBeLessThanOrEqual(2);
   });
 
+  it("a frame the camera only flew past stays a picture: it was never live, so there is nothing to keep alive", () => {
+    const { view, detail, tick, advance } = setup({ n: 1 });
+    view.getState().setCamera(at(1, -30000, 200), "user");
+    tick();
+    // The app that ran at the start is long gone.
+    advance(KEEP_ALIVE_MS);
+    tick();
+    expect(detail.get("f0")).toBe("snapshot");
+    const told = vi.fn();
+    detail.subscribe("f0", told);
+    for (const cx of [320, 30000]) {
+      view.getState().setCamera(at(1, cx, 200), "user");
+      tick();
+      advance(16);
+    }
+    advance(STILL_MS * 2);
+    tick();
+    expect(detail.get("f0")).toBe("snapshot");
+    expect(told).not.toHaveBeenCalled();
+  });
+
+  it("a live app that stopped does not start again out of view, though it ran less than 10 s ago", () => {
+    const { view, detail, tick, advance } = setup({ n: 1 });
+    expect(detail.get("f0")).toBe("live");
+    // Out past 40%, where nothing runs, then in again somewhere else.
+    for (const camera of [at(0.2, 700, 200), at(1, 30000, 200)]) {
+      view.getState().setCamera(camera, "user");
+      tick();
+      advance(16);
+    }
+    advance(STILL_MS);
+    tick();
+    expect(detail.get("f0")).toBe("snapshot");
+  });
+
   it("frames already live stay live while the camera moves, and a held frame with no tile stays a block", () => {
     const { view, detail, tick, advance } = setup({ snapshots: NO_SNAPSHOTS });
     expect(detail.get("f0")).toBe("live");
