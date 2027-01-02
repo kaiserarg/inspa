@@ -14,7 +14,7 @@
  * injectable `Screenshotter` ({@link createHandoffTool}), as in the core handoff tests.
  * No MCP SDK import, so it is unit-testable by calling `tool.run()` directly.
  *
- * In the master doc's set (#143): its input schema comes from `@inspa/protocol`.
+ * In the protocol's tool set (#143): its input schema comes from `@inspa/protocol`.
  */
 import path from "node:path";
 import {

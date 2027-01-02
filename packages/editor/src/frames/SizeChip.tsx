@@ -1,5 +1,5 @@
 /**
- * The size chip (FR-5; master doc › E04 Frames, anatomy callout 3 and the "Every part, specified" row): the device
+ * The size chip (FR-5): the device
  * and the width, "Desktop · 1280", as V3-02's header chips and AU-4 (#1193) draw it (E04's "W × H" and "md · 1280"
  * are older; V3-02 wins). Its menu lists the app's breakpoints (`app.viewports`, #453), then Phone, Tablet,
  * Desktop and Custom; Simple has the three devices only. Picking resizes this frame's viewport through

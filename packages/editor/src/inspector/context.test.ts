@@ -1,4 +1,4 @@
-// The inspector's context choice (#545, master doc › E09 Inspector IN-15 "Ten contexts", IN-2 header words).
+// The inspector's context choice (#545).
 import { describe, expect, it } from "vitest";
 import type { Frame } from "../doc.js";
 import type { ElementRef } from "../overlay/selection.js";

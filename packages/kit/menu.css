@@ -1,5 +1,5 @@
 /*
- * inspa menus and lists (#418, #313): the shared menu and list-row primitives of the v2 editor, from the master doc's
+ * inspa menus and lists (#418, #313): the shared menu and list-row primitives of the v2 editor, from the design's
  * project/editor2.css (Canvas screens › E04 Frames draws the state menu, FR-3; the composer's suggestions CM-11, the
  * rail's panels E08 and the surfaces E12 reuse the same rows). This file owns .v-menu, .v-li, .v-gh and .v-sep; other
  * kit files add only what is theirs on top (e.g. a panel's row height).

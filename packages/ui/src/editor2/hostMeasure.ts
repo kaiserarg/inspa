@@ -1,5 +1,5 @@
 /**
- * The host side of OV-5, Measure (#561, master doc › E06 Overlay): `OverlayCommands.measure` over the overlay's own
+ * The host side of OV-5, Measure (#561): `OverlayCommands.measure` over the overlay's own
  * distance math (`measureBoxes`, `@inspa/overlay/measure`) and the project's spacing scale (`--space-*` from
  * `GET /api/tokens`, read once; `spacingScale`, `@inspa/overlay/design`), so a label names the token a distance equals.
  * With no tokens the distances are still measured, in px.

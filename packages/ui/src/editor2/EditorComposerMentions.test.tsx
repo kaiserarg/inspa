@@ -1,4 +1,4 @@
-// The composer's @ list (#609, master doc › E10 Composer CM-3c, CM-5) when the host's tokens and components land after
+// The composer's @ list (#609) when the host's tokens and components land after
 // the list opened (#1147: editor-composer-core's "@ lists the screens and agents" failed whenever @ was typed before
 // the host's one fetch came back, because the open list never read them again). Mounted in a real Editor under jsdom
 // with the host's real commands (`useHostComposer`), and the fetch held until the test lets it go.

@@ -1,5 +1,5 @@
 // Playwright project `instance-style-edit` (derived from this file, see e2e/projects.mjs): a style edit on a component
-// instance (#995; master doc › E06 OV-7, E09 IN-4 "This one"). In Ledgerly, the header's New invoice <Button> builds its
+// instance (#995). In Ledgerly, the header's New invoice <Button> builds its
 // className at run time (`["btn", `btn--${variant}`, className].join(" ")`):
 // - `POST /api/style-edit` with the instance's call site (`usage`) sizes that button alone: a class on its <Button> in
 //   InvoicesPage.tsx and a rule of its own in Button.css, one History step; `.btn` and Button.tsx stay byte for byte;

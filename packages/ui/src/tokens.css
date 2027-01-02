@@ -60,7 +60,7 @@
   --ip-bg-raised: var(--raised);
   --ip-canvas: var(--canvas);
   /* Controls: a fill with no outline. Rest, hover, pressed; --ip-raise is the raised chip in a segmented control and
-     the switch thumb (paper, like the master doc's selected tab). */
+     the switch thumb (paper, like). */
   --ip-fill: var(--fill);
   --ip-fill-hover: var(--fill-hover);
   --ip-fill-pressed: var(--fill-on);
@@ -199,7 +199,7 @@
   --ip-shimmer: linear-gradient(100deg, transparent 20%, rgba(124, 58, 237, 0.22) 38%, rgba(8, 145, 178, 0.22) 50%, rgba(219, 39, 119, 0.22) 62%, transparent 80%);
 }
 
-/* Dark (master doc › Design system › Dark theme): the inspa tokens' dark values are in @inspa/kit/tokens.css, with
+/* Dark: the inspa tokens' dark values are in @inspa/kit/tokens.css, with
    the reasoning. Here: the Ink scales and the Ink names whose dark value is not their light alias. */
 @media (prefers-color-scheme: dark) {
   :root {
@@ -248,7 +248,7 @@
   }
 }
 
-/* Neutral light (#463, master doc › E14 System › SY-4) replaces the canvas-only neutral tone (#216): the whole light
+/* Neutral light (#463) replaces the canvas-only neutral tone (#216): the whole light
    theme re-mixed to greys, in @inspa/kit/tokens-neutral.css (imported above), on <html data-theme="light"
    data-canvas="neutral">. Dark has no neutral form, so there is no grey dark canvas any more. */
 

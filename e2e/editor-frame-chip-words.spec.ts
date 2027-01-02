@@ -1,6 +1,5 @@
 // Playwright project `editor-frame-chip-words` (derived from this file, see e2e/projects.mjs): a frame's chips say
-// what V3-02 and E04 say, under one name each, and never collide at low zoom (AU-4 #1193; master doc › PM-Specs-AU,
-// V3-02 › Header chips) on examples/ledgerly, behind ?editor=2, INSPA_AGENT=fake:
+// what V3-02 and E04 say, under one name each, and never collide at low zoom (AU-4 #1193) on examples/ledgerly, behind ?editor=2, INSPA_AGENT=fake:
 //   1. the selected /invoices frame's size chip reads "Desktop · 1280", and the inspector's Size says the same;
 //   2. at 24% the selected frame's size and theme chips give way (labels and ⋯ stay),
 //      and no chip's box crosses its frame's right edge or the next frame's header (boxes measured).

@@ -1,5 +1,5 @@
 /**
- * The run scheduler (#13, docs/architecture.md › Agents: runs, leases and lanes; master doc › AG-Runtime): several
+ * The run scheduler (#13, docs/architecture.md › Agents: runs, leases and lanes): several
  * agent runs per project at once, each inside a write lease, each landing on the session as a commit.
  *
  * Life of a run here: **submit** (`queued`) → **lease** (its scope's files are free and fewer than `maxRuns` runs are
@@ -25,13 +25,13 @@
  * only through `ctx.heartbeat()`. Once a run has ended, its `ctx.commit()` refuses, so a run that wakes up after its
  * lease expired can neither commit nor land.
  *
- * The queue (#14, master doc › AG-Features › Many prompts): {@link RunScheduler.enqueue} asks one prompt over many
+ * The queue (#14): {@link RunScheduler.enqueue} asks one prompt over many
  * targets, one run per target; {@link RunScheduler.reorder} moves queued runs ahead of others (running and ended runs
  * keep their place); {@link RunScheduler.edit} changes a queued run's prompt or budget before it starts;
  * {@link RunScheduler.pause} holds every queued run the scheduler drives until {@link RunScheduler.resume} (going runs
  * go on); {@link RunScheduler.subscribeQueue} hears the queued ids, and whether the queue is paused, after every change.
  *
- * Budgets (#14, master doc › AG-Features › Staying in control › Budgets per run): a run's `budget` is a ceiling on its
+ * Budgets (#14): a run's `budget` is a ceiling on its
  * tokens (`inputTokens + outputTokens`) and dollars (`costUsd`, only when the provider reports it). The usage a step
  * records (`ctx.commit(summary, usage)`, that step's share) adds up on `usage`; `work`'s own `usage`, when it hands one
  * back, is the run's total. Once the usage reaches the ceiling the run is `stopped` with `stopReason: "budget"`: its
@@ -46,7 +46,7 @@
  * still granted. A function is read each time, so raising or removing the ceiling starts the queue again (within one
  * lease sweep). The total lives as long as the scheduler: a daemon restart starts it from 0.
  *
- * Lanes (#144, master doc › AG-Runtime › Lease rules; AG-Features › Many agents › Lanes when work overlaps): when
+ * Lanes (#144): when
  * {@link RunSchedulerOptions.lanes} allows them, a queued run whose files are under another run's write lease does not
  * wait: it works in its own git worktree (`lane`: `<root>/.inspa/worktrees/<id>`, git-ignored, detached at the session
  * checkpoint it starts from) that shares the project's `node_modules` (a symlink, no install) and, when a dev-server
@@ -83,9 +83,9 @@ import type { AgentUsage, DrawnMark, MentionRefs } from "@inspa/agents";
 export type { RunState } from "@inspa/agents";
 export type { RunMerge, RunMergeVersion } from "./merge-card.js";
 
-/** Runs at once on the main tree (master doc › AG-Runtime › Lease rules › Limits). */
+/** Runs at once on the main tree. */
 export const DEFAULT_MAX_RUNS = 3;
-/** Lanes at once, when lanes are allowed (master doc › AG-Runtime › Lease rules › Limits). */
+/** Lanes at once, when lanes are allowed. */
 export const DEFAULT_MAX_LANES = 3;
 /** Beside each lane's folder under `.inspa/worktrees/`: marks it a lane, so a crashed one is found and removed. */
 export const LANE_MARK = ".lane";
@@ -96,8 +96,7 @@ const IDENTITY = { GIT_AUTHOR_NAME: "Inspa", GIT_AUTHOR_EMAIL: "inspa@localhost"
 const LAND_ATTEMPTS = 5;
 
 /**
- * The run record and its parts are `@inspa/protocol`'s (`RunRecordSchema`, `RunAuthorSchema`, master doc › AG-Runtime ›
- * "The run record"), never typed by hand here (#1287): a field the scheduler records goes into the schema first.
+ * The run record and its parts are `@inspa/protocol`'s (`RunRecordSchema`, `RunAuthorSchema`), never typed by hand here (#1287): a field the scheduler records goes into the schema first.
  * `lane` is `main` or the absolute path of the run's worktree; `scope.files` is what it holds a write lease on.
  */
 export type { RunAuthor, RunRecord } from "@inspa/protocol";
@@ -186,7 +185,7 @@ export interface RunRequest {
   heartbeat?: "auto" | "manual";
   work: RunWork;
   /**
-   * RN-10, master doc › E11 Runs › RN-10 (Simple): "The agent tries one fix itself first". When `work` throws, `fix`
+   * RN-10: the agent tries one fix itself first. When `work` throws, `fix`
    * runs once, on the same context, with the broken files still on disk. If it resolves, the run goes on as if `work`
    * had (its result is the run's: the step commits and lands). If it throws too, the step is held back and the failure
    * card says `triedFix: true`, with the fix's error. Absent: a throw holds the step back at once (`triedFix: false`).
@@ -490,7 +489,7 @@ export class RunScheduler {
   }
 
   /**
-   * Edit a queued run before it starts (`runs.edit`, master doc › AG-Features › Prompt queue: "edit before it starts"):
+   * Edit a queued run before it starts (`runs.edit`):
    * its prompt and its budget (`null` takes the ceiling off). Its work reads the prompt from its record when it starts
    * (`ctx.record().prompt`). The edited record, or undefined (nothing changes) when the run is not queued.
    */

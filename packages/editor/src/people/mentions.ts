@@ -1,5 +1,5 @@
 /**
- * @mentions in a comment (master doc › E13 People, PP-6). Pure. An @ at the start of a word opens the list of the
+ * @mentions in a comment. Pure. An @ at the start of a word opens the list of the
  * people in the session (and the agent); a pick writes `@First` and the thread keeps who was named. `@agent` asks the
  * agent (an editor runs it, a reviewer's becomes a proposal).
  */

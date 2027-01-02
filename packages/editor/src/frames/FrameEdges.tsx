@@ -1,5 +1,5 @@
 /**
- * The frame's viewport edges (FR-1; master doc › E04 Frames): drag the right edge to change the viewport's width, the
+ * The frame's viewport edges (FR-1): drag the right edge to change the viewport's width, the
  * bottom edge its height. The width snaps to the app's breakpoints (to Phone, Tablet and Desktop in Simple) and a
  * label beside the edge says which ("md · 768 → lg 1024"). The size is written to the DOM while dragging and asked
  * of the host (`resize`) on release, with a "Resized to W × H" toast and Undo. No handles: the edges are invisible strips that show a resize cursor.

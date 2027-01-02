@@ -1,5 +1,5 @@
 /**
- * The camera's moving parts on the canvas (master doc › E03 Canvas, SH-2), on top of camera.ts's pure rules: one
+ * The camera's moving parts on the canvas, on top of camera.ts's pure rules: one
  * animation slot for the F flight and the soft bounds' ease back, and the per-person camera saved per project.
  *
  * One slot: a flight and an ease back never run together, and any input stops whichever is running where it is

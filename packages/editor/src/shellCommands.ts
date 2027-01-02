@@ -1,5 +1,5 @@
 /**
- * The shell's commands in the composer's `/` list (master doc › E14 SY-1, E10 CM-3b): Settings, Home, History, Undo,
+ * The shell's commands in the composer's `/` list: Settings, Home, History, Undo,
  * Redo, Create PR, Share, Keyboard shortcuts, Hide chrome. Only the palette registry is touched
  * (composer/commands.ts `registerCommand`); a command whose host command is missing is left out, so there is never a
  * row that does nothing.

@@ -1,5 +1,4 @@
-// The composer (#420, a slice of #313): @inspa/kit/composer.css draws the v2 editor's composer (master doc › E10,
-// project/editor2.css: v-comp, v-in, v-chip2, v-send, v-sugg) with the board's sizes, on the inspa tokens only, readable
+// The composer (#420, a slice of #313): @inspa/kit/composer.css draws the v2 editor's composer with the board's sizes, on the inspa tokens only, readable
 // in light, dark and .e-dark, with same-frame hover and press and the kit focus ring. It writes only the scoped
 // overrides of the shared .v-ib (#417) and .v-li / .v-gh (#418). Parses the stylesheet: vitest stubs CSS imports.
 import { readFileSync } from "node:fs";
@@ -472,7 +471,7 @@ describe("@inspa/kit composer suggestions with menu.css (#420, QA on #426)", () 
 // #607: CM-3a to CM-3d (the + menu, / commands and skills, the @ list, the permission mode) and E10 state 7, dictating.
 describe("@inspa/kit composer input menus and dictation (#607)", () => {
   const neutral = block(strip(readFileSync(join(kit, "tokens-neutral.css"), "utf8")), ".e-neutral {");
-  // The two editor themes (29 Nov), with dark in each of its sheets.
+  // The two editor themes, with dark in each of its sheets.
   const both = { "Neutral light": neutral, "dark (OS)": darkMedia, ".e-dark": eDark } as const;
 
   it("CM-3 menus: a 320 px .v-menu rising from the composer's bottom-left corner on the popover motion; 30 px rows", () => {

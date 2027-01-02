@@ -1,5 +1,5 @@
 /**
- * The reply field with the @ list (master doc › E13 People, PP-6): an @ at the start of a word opens the session's
+ * The reply field with the @ list: an @ at the start of a word opens the session's
  * people and the agent; ↑ ↓ move, ↵ or Tab pick, Esc closes the list. ↵ without a list sends.
  */
 import { useRef, useState, type KeyboardEvent } from "react";

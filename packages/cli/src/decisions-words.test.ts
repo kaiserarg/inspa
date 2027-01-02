@@ -1,5 +1,5 @@
 /**
- * Decision memory's words (#657, master doc › Decisions › No git words): every string of every index entry the shell
+ * Decision memory's words (#657): every string of every index entry the shell
  * shows is fit for any file, checked with the shell's own `gitWordsIn`. Losers live in a "draft" or an "explore
  * draft", never a ref; reasons, criteria and votes are the designer's words.
  */
