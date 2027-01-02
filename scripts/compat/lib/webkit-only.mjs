@@ -34,10 +34,8 @@ export const WEBKIT_LABEL = "webview-rendering";
 export const WEBKIT_BROWSERS = ["webkit"];
 export const STALE_DAYS = 7;
 export const STALE_TITLE = "WebKit-only bug older than a week";
-export const GATE_SOURCE = "master doc, Designer panel, the ditch-Figma gate, test 10";
-export const PLAN_SOURCE = "master doc, Decisions, Desktop shell";
 /** What the section says about the macOS fidelity plan: one sentence, no shell change. */
-export const PLAN_LINE = `The plan for macOS (${PLAN_SOURCE}): Tauri stays; Check in Chrome opens the selected frames in the user's Chrome beside the canvas today, and Chromium frames come later through Tauri's CEF runtime once it is stable.`;
+export const PLAN_LINE = `The plan for macOS: Tauri stays; Check in Chrome opens the selected frames in the user's Chrome beside the canvas today, and Chromium frames come later through Tauri's CEF runtime once it is stable.`;
 
 /** What a WebKit-only difference's key starts with: it never parses as a cell id. */
 export const DIFFERENCE_PREFIX = "render-diff:";
@@ -205,7 +203,7 @@ export function webkitOnly({
   const lines = [
     "### WebKit-only bugs",
     "",
-    `Gate 10 (${GATE_SOURCE}): no open WebKit-only bug older than a week. Open WebKit-only bugs: **${bugs.length}**, older than a week: **${stale.length}**.`,
+    `Gate 10: no open WebKit-only bug older than a week. Open WebKit-only bugs: **${bugs.length}**, older than a week: **${stale.length}**.`,
     "",
     `Counted: open issues labelled \`${WEBKIT_LABEL}\`, WebKit cells that do not pass (an expected failure, a failing run, an excuse in budgets.json), one per ticket, and WebKit-only differences (a render-diff screen over its tolerance), one per fixture and screen. Age: since the issue was opened, or since the first nightly in which its cell stopped passing or its screen first differed.`,
   ];
@@ -245,7 +243,7 @@ export function webkitOnly({
 export function staleIssueBody(gate, commit = "unknown") {
   return [
     gate.marker,
-    `At \`${commit}\` the compat matrix has ${gate.stale.length} WebKit-only ${gate.stale.length === 1 ? "bug" : "bugs"} older than a week: ${gate.stale.map((b) => b.key).join(", ")}. Gate 10 (${GATE_SOURCE}) asks for "no open WebKit-only bug older than a week".`,
+    `At \`${commit}\` the compat matrix has ${gate.stale.length} WebKit-only ${gate.stale.length === 1 ? "bug" : "bugs"} older than a week: ${gate.stale.map((b) => b.key).join(", ")}. Gate 10 asks for "no open WebKit-only bug older than a week".`,
     "",
     "Fix each one, or move it to the lane it belongs to. Close this issue when a full `compat` run on main says gate 10 holds.",
     "",

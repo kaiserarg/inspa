@@ -110,7 +110,7 @@ describe("draft files for prototypes and proposals (#28)", () => {
     for (const bad of ["../x", "Welcome", "a/b", "", "-x"]) expect(() => screenDraftFile(bad)).toThrow(/Not a draft name/);
   });
 
-  it("names a proposal's folder in kebab case, as the master doc does", () => {
+  it("names a proposal's folder in kebab case", () => {
     expect(proposalDraftName("StatCardDense")).toBe("stat-card-dense");
     expect(proposalDraftName("Card")).toBe("card");
     expect(proposalDraftName("HTMLBox")).toBe("html-box");

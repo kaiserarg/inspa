@@ -1,5 +1,5 @@
 /**
- * The daemon's event bus (#12, docs/architecture.md › Processes: "the daemon (Hono routes, event bus, …)"): every
+ * The daemon's event bus (#12): every
  * event the daemon tells the editor about goes through {@link EventBus.publish}, which checks it against
  * `@inspa/protocol`'s `DaemonEventSchema`, numbers it (`seq` 1, 2, 3, … for this process, named by `boot`) and hands
  * it to every subscriber (the event socket, event-socket.ts). The last `capacity` events are kept so a client that

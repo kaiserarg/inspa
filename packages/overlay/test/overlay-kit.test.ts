@@ -22,7 +22,7 @@ describe("the canvas kit's sheet in the overlay (#63)", () => {
     expect(() => execFileSync(process.execPath, [join(pkg, "scripts", "kit-css.mjs"), "--check"], { stdio: "pipe" })).not.toThrow();
   });
 
-  it("carries every k-* rule, and defines every token they read on the layer with the master doc's values", () => {
+  it("carries every k-* rule, and defines every token they read on the layer with the design system's values", () => {
     for (const cls of [".k-sel", ".k-sel > i", ".k-selchip", ".k-hover", ".k-measure", ".k-agent", ".k-agentchip", ".k-cursor", ".k-pin"]) {
       expect(KIT_CSS, cls).toContain(`${cls} {`);
     }

@@ -439,7 +439,7 @@ posixOnly("ensurePackageManager", () => {
     expect(await ensurePackageManager("pnpm", options({ project: oldLock() }))).toMatchObject({ bin: join(bin, "pnpm"), source: "path" });
   });
 
-  // Brad's computer: shadcn-admin has a workspace file with settings only, and pnpm 8 stops at it.
+  // Seen on a real computer: shadcn-admin has a workspace file with settings only, and pnpm 8 stops at it.
   it("gets a pnpm of its own when the person's is too old for the project, and leaves theirs alone", async () => {
     put("pnpm", versionOnly("8.15.4"));
     put("npm", FAKES.npm);

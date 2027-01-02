@@ -41,7 +41,7 @@ C  split layout               # rejected: weak on phone
 const EMPTY: IntentRecord = { draft: "", references: [], takes: [], offSystem: [] };
 
 describe("parseIntent", () => {
-  it("reads the master doc's example", () => {
+  it("reads the full example", () => {
     const { source, ...r } = parseIntent(EXAMPLE);
     expect(source).toBe(EXAMPLE);
     expect(r).toEqual({
@@ -86,7 +86,7 @@ describe("parseIntent", () => {
 });
 
 describe("formatIntent round trip", () => {
-  it("writes the master doc's example back byte for byte", () => {
+  it("writes the full example back byte for byte", () => {
     expect(formatIntent(parseIntent(EXAMPLE))).toBe(EXAMPLE);
   });
 

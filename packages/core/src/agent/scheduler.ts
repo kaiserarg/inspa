@@ -1,5 +1,5 @@
 /**
- * The run scheduler (#13, docs/architecture.md › Agents: runs, leases and lanes): several
+ * The run scheduler (#13): several
  * agent runs per project at once, each inside a write lease, each landing on the session as a commit.
  *
  * Life of a run here: **submit** (`queued`) → **lease** (its scope's files are free and fewer than `maxRuns` runs are

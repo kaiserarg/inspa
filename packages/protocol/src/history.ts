@@ -1,6 +1,6 @@
 /**
  * History credit (#141): who asked for a step and which agent
- * made it. The same `author { person, agent, model }` the run record carries (docs/architecture.md › Agents), so a
+ * made it. The same `author { person, agent, model }` the run record carries, so a
  * step that came from a run and a step written directly read alike in History and in the hand-off PR.
  */
 

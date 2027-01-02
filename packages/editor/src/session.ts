@@ -1,5 +1,5 @@
 /**
- * The session store (docs/architecture.md, "The editor's three stores"): a read-only mirror of what the daemon knows
+ * The session store (one of the editor's three stores): a read-only mirror of what the daemon knows
  * about this project: its name, whether its app is running, the session's steps, who else is here and what Hand off
  * would send. The editor only reads it, in slices (`useSession(s => s.cur)`), and never writes it: the host feeds it
  * from the daemon (`mirror`), and a change reaches it only as the daemon's next state. Until the protocol client lands

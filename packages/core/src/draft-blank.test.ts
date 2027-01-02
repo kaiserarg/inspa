@@ -255,7 +255,7 @@ describe("blankDraftSource", () => {
   });
 });
 
-describe("blank drafts on the wireframe kit (#649, master doc › Decisions › Wireframe kit)", () => {
+describe("blank drafts on the wireframe kit (#649)", () => {
   const KIT = WIREFRAME_KIT_IMPORT;
   /** A nav, an input and a button stacked with 16 px and 24 px between them. */
   const three = (): DraftPlacement[] => [

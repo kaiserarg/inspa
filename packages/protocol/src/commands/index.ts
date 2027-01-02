@@ -1,5 +1,5 @@
 /**
- * The local API as commands: one schema per request and response, one file per area (docs/architecture.md, Local
+ * The local API as commands: one schema per request and response, one file per area (the local
  * API). `COMMANDS` is every command described so far; `commands.test.ts` walks the CLI's routes and fails on a
  * route that has neither a command here nor a place on its not-yet-described list.
  */

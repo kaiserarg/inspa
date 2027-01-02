@@ -173,7 +173,7 @@ describe("@inspa/kit canvas kit (#24)", () => {
     });
   });
 
-  it("a change lands (#268): a --sel wash at 16% (the master doc's) and outline on a pseudo-element, faded out once over --dur-settle, ease-out", () => {
+  it("a change lands (#268): a --sel wash at 16% and outline on a pseudo-element, faded out once over --dur-settle, ease-out", () => {
     const landed = rule(".k-landed");
     expect(decl(landed, "--k-wash")).toBe("color-mix(in srgb, var(--sel) 16%, transparent)");
     expect(decl(landed, "--k-ring")).toBe("var(--sel)");
@@ -229,7 +229,7 @@ describe("@inspa/kit canvas kit (#24)", () => {
     expect(reduce).not.toMatch(/k-agent/);
   });
 
-  it("teammate cursors and comment pins: the master doc's arrow, name label and Note-orange pin", () => {
+  it("teammate cursors and comment pins: the arrow, name label and Note-orange pin", () => {
     const cursor = rule(".k-cursor");
     expect(decl(cursor, "will-change")).toBe("transform");
     expect(decl(rule(".k-cursor svg path"), "fill")).toBe("var(--k-color)");
@@ -263,7 +263,7 @@ describe("@inspa/kit canvas kit (#24)", () => {
       expect(decl(base, "right")).toBe("calc(6 * var(--k-px))");
     });
 
-    it("draws the master doc's badge (20 px, 7 px sides, 3 px radius, 11/600) at 1/zoom: every length in --k-px", () => {
+    it("draws the badge (20 px, 7 px sides, 3 px radius, 11/600) at 1/zoom: every length in --k-px", () => {
       const base = rule(".k-state");
       expect(decl(base, "height")).toBe("calc(20 * var(--k-px))");
       expect(decl(base, "padding")).toBe("0 calc(7 * var(--k-px))");

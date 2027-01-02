@@ -63,7 +63,7 @@ describe("the live mark is the inspa mark (#133)", () => {
     expect(spiral).toContain("transform-origin: 47.333% 47.333%");
   });
 
-  it("turns about the frame's centre, (50, 50): the master doc's 47.5% in the large cut, 47.333% in this small cut (#201)", () => {
+  it("turns about the frame's centre, (50, 50): 47.5% in the large cut, 47.333% in this small cut (#201)", () => {
     const at = (svg: string, pct: number) => {
       const [x, , w] = numbers(/viewBox="([^"]+)"/.exec(svg)![1]!);
       return x! + (w! * pct) / 100;

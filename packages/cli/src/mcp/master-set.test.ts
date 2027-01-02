@@ -52,14 +52,14 @@ afterAll(async () => {
 type Result = { content: Array<{ type: string; text?: string }>; isError?: boolean };
 const text = (r: unknown) => (r as Result).content.map((c) => c.text ?? "").join("\n");
 
-describe("MCP tools: the master doc's set from @inspa/protocol (#143)", () => {
+describe("MCP tools: the tool set from @inspa/protocol (#143)", () => {
   it("lists exactly the set's served tools plus the kept extras", async () => {
     const names = (await client.listTools()).tools.map((t) => t.name).sort();
     expect(names).toEqual([...SERVED_SET, ...EXTRAS].sort());
     for (const old of OLD_NAMES) expect(names).not.toContain(old);
   });
 
-  it("serves all 11 tools of the master doc's set", () => {
+  it("serves all 11 tools of the set", () => {
     expect(SERVED_SET).toEqual([
       "get_canvas",
       "get_selection",

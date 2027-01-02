@@ -74,7 +74,7 @@ describe("@inspa/kit/motion (#139)", () => {
     expect([...css.keys()].filter((name) => !known.has(name))).toEqual([]);
   });
 
-  it("names the master doc's three Motion springs", () => {
+  it("names the three Motion springs", () => {
     expect(spring).toEqual({
       camera: { stiffness: 260, damping: 32 },
       cursor: { stiffness: 500, damping: 40 },

@@ -1,5 +1,5 @@
 /**
- * Leases (#13, docs/architecture.md › Agents: runs, leases and lanes): what a
+ * Leases (#13): what a
  * run may write while it runs. The run scheduler (`@inspa/core`'s agent/scheduler.ts) takes a lease before a run starts and gives it
  * back when the run ends; a run whose lease is held by another one waits in the queue.
  *

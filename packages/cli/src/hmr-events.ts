@@ -1,5 +1,5 @@
 /**
- * `hmr.applied` on the event socket (#12, docs/architecture.md › Processes and wires: "events on one WebSocket"): the
+ * `hmr.applied` on the event socket (#12): the
  * app frames got a hot update. Read from what the dev server tells the page on its hot-reload socket, through the app's
  * proxy (./proxy/app-signals.ts, the same tap ./build-status.ts reads for the build's status). The proxy reads the dev
  * server's side of the pipe, so the event means "the dev server sent the page a hot update" (the bytes are on their

@@ -3,7 +3,7 @@
  * facts and app viewports, and turns its frame commands into writes of the canvas layout.
  *
  * Writes go through the existing `api.saveWorkspace` (packages/ui/src/api/canvas.ts), the smallest safe write path
- * until the canvas document is a Yjs doc (docs/architecture.md): each write reads the layout fresh, changes the one
+ * until the canvas document is a Yjs doc: each write reads the layout fresh, changes the one
  * screen (or scratch draft) and saves. The doc store is mirrored at once, so the frame stays where it was dropped; a
  * failed read or save puts the frame back where it was. The viewports are `GET /api/app/viewports` (#441, #453).
  */

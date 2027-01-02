@@ -9,7 +9,7 @@
  * Five events, each about one run (`runId`), each with its time and, for a follow-up, `parentRunId` (#197):
  * - `run.created`: a run exists: its prompt, author (person, agent, model), targets and plan, and where it starts
  *   (`queued` behind a lease, `waiting`, or `running`).
- * - `run.state`: it moved to another run state (`docs/architecture.md`, run record). `needsApproval` marks a run held
+ * - `run.state`: it moved to another run state (see the run record). `needsApproval` marks a run held
  *   for the designer (ask first, #142); the card's "needs you" comes from it, never from the state value alone.
  * - `run.progress`: where it is: the plan step it is on (`step 2 of 3`), how many of its parts are done, the file it
  *   is in now and what it is doing ("Editing InvoiceTable.tsx").

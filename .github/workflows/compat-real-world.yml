@@ -20,8 +20,8 @@
 # browser install before the run. The steps before the canvas use only Node's own modules.
 #
 # Triggers:
-#   - daily at 04:37 UTC (off the hour, and before the fixture matrix at 05:23). docs/company.md (CI targets)
-#     runs the heavy suites weekly unless a release is being cut, so the `when` job lets a scheduled run go
+#   - daily at 04:37 UTC (off the hour, and before the fixture matrix at 05:23). Heavy
+#     suites run weekly unless a release is being cut, so the `when` job lets a scheduled run go
 #     ahead on Sundays, and on other days only while a release is being cut: while any issue labelled
 #     `v1-push` is open (#1523: the v1 bar is seven nightly greens in a row). When the push ends, the
 #     check is weekly again with no change here;
@@ -54,7 +54,7 @@ run-name: "${{ github.event_name == 'schedule' && 'compat real-world main' || fo
 on:
   schedule:
     # Daily, but the `when` job skips it on days other than Sunday unless a release is being cut
-    # (docs/company.md, CI targets: a daily run holds a hosted runner for ~45 min).
+    # (a daily run holds a hosted runner for ~45 min).
     - cron: "37 4 * * *"
   workflow_dispatch:
     inputs:
@@ -97,7 +97,7 @@ jobs:
             if [ "$open" -gt 0 ] 2>/dev/null; then
               run=true why="a release is being cut (open \`$RELEASE_LABEL\` issues)"
             else
-              run=false why="skipped: not Sunday, and no open \`$RELEASE_LABEL\` issue (docs/company.md, CI targets)"
+              run=false why="skipped: not Sunday, and no open \`$RELEASE_LABEL\` issue"
             fi
           else
             run=true why="GitHub's issue list could not be read, so the run goes ahead"

@@ -1,5 +1,5 @@
 /**
- * The view store (docs/architecture.md, "The editor's three stores"): what this window shows, local and never
+ * The view store (one of the editor's three stores): what this window shows, local and never
  * synced, holding nothing about the project: which island popover is open, the camera, the selected frame, whether
  * the chrome is hidden (⌘\) and the file's depth fact (a draft or a repo file). Panels and hover join it with the slices that need them
  * (#312). The camera changes on every wheel event, so nothing in React reads it whole: the canvas writes it to the DOM

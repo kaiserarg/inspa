@@ -106,7 +106,6 @@ describe("what counts as a WebKit-only bug, and its age", () => {
   });
 
   it("says the macOS fidelity plan (#231): Check in Chrome now, Chromium frames through Tauri's CEF runtime later", () => {
-    expect(PLAN_LINE).toContain("(master doc, Decisions, Desktop shell)");
     expect(PLAN_LINE).toContain("Check in Chrome");
     expect(PLAN_LINE).toContain("Tauri's CEF runtime once it is stable");
     expect(PLAN_LINE).not.toMatch(/electron/i);
@@ -117,7 +116,7 @@ describe("what counts as a WebKit-only bug, and its age", () => {
     ]) {
       const paragraphs = gate.markdown.split("\n\n");
       expect(paragraphs).toContain(PLAN_LINE);
-      expect(paragraphs[1]).toMatch(/^Gate 10 /);
+      expect(paragraphs[1]).toMatch(/^Gate 10: /);
       expect(gate.markdown.split("\n").at(-1)).toMatch(/^Verdict: /);
       expect(staleIssueBody(gate)).toContain(PLAN_LINE);
     }
@@ -323,7 +322,7 @@ describe("WebKit-only differences (the render-diff check, #225) in the count", (
     expect(gate.markdown).toContain("| vite-react19 login (`/login`) | WebKit-only difference: 1.10% of pixels differ");
     expect(gate.history).toEqual({ "render-diff:vite-react19/login": NOW, "render-diff:vite-react19/start": NOW });
     // The paragraph that opens with gate 10 stays the second one.
-    expect(gate.markdown.split("\n\n")[1]).toMatch(/^Gate 10 /);
+    expect(gate.markdown.split("\n\n")[1]).toMatch(/^Gate 10: /);
   });
 
   it("is aged from the history; else from the last full run that had it too; else from this run", () => {
@@ -573,9 +572,7 @@ describe("report.mjs", () => {
       }),
     ).toBe(0);
     const text = t.lines.out.join("\n");
-    expect(text).toMatch(
-      /### WebKit-only bugs\n\nGate 10 \(master doc, Designer panel, the ditch-Figma gate, test 10\): no open WebKit-only bug older than a week\. Open WebKit-only bugs: \*\*\d+\*\*/,
-    );
+    expect(text).toMatch(/### WebKit-only bugs\n\nGate 10: no open WebKit-only bug older than a week\. Open WebKit-only bugs: \*\*\d+\*\*/);
     expect(text).toContain("| #100 rendering bug 100 | issue labelled `webview-rendering` | 3 days (since 2026-11-25) |");
     expect(text).toMatch(/Verdict: \*\*gate 10 (holds|broken: \d+ WebKit-only bugs? older than a week)\*\*\./);
     expect(text).not.toMatch(/electron/i);

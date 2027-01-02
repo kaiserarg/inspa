@@ -1,5 +1,5 @@
 /**
- * OV-11 on a whole frame (#561; master doc › E04 Frames, FR-11's "Lock from agents" row, and E06 OV-11): the frame
+ * OV-11 on a whole frame (#561, "Lock from agents"): the frame
  * menu locks the page from agents, through the same host lock path L uses (`OverlayCommands.setLock`,
  * `/api/controls`). A lock covers what is inside, so it goes on the page's own component (`OverlayCommands.pageSrc`),
  * never on the shell every page has. When the host doesn't know it, on the first element the frame's page stamps
