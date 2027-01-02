@@ -1700,5 +1700,6 @@ export async function filesBetween(from: Session, to: Session): Promise<{ restor
 /** Delete a session's metadata and private ref (#493: a fork whose switch was refused). */
 export async function deleteSession(s: Session): Promise<void> {
   await git(s.root, ["update-ref", "-d", s.ref], { ok: [0, 1] });
+  await git(s.root, ["update-ref", "-d", `refs/inspa/pull-sent/${s.id}`], { ok: [0, 1] });
   await rm(join(sessionsDir(s.root), `${s.id}.json`), { force: true });
 }

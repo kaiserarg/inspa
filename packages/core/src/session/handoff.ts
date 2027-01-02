@@ -155,6 +155,8 @@ export interface SessionHandoffOptions {
   remote?: string;
   /** Add to this pull request's branch instead of opening a new PR (#1668, a session opened from a PR). */
   existingPr?: ExistingPr;
+  /** A ref with the commits GitHub has of the pull request the session was opened from: they aren't the user's own work. */
+  head?: string;
   /**
    * Push only (#1067): push the branch and open no PR; the result says `pushed: true` and carries the host's
    * "new pull request" page. A PR already open on the branch picks the changes up.
@@ -812,7 +814,8 @@ export async function handoffSession(session: Session, opts: SessionHandoffOptio
     )
       throw new HandoffError(`Your branch ${base} isn't on GitHub yet, so a pull request can't go into it. Publish ${base}, then try again.`);
   }
-  const fork = remoteBase ? await run("git", ["merge-base", session.base, remoteBase], { cwd: root }) : undefined;
+  const shared = (opts.head && (await refTip(opts.head))) || remoteBase;
+  const fork = shared ? await run("git", ["merge-base", session.base, shared], { cwd: root }) : undefined;
   const start = fork?.code === 0 ? fork.stdout.trim() : session.base;
   const forkTree = await git("rev-parse", `${start}^{tree}`);
   const { top } = await repoPaths(root);
@@ -848,14 +851,19 @@ export async function handoffSession(session: Session, opts: SessionHandoffOptio
   // A branch Inspa pushed before is added to, never rewritten (#1067): its open PR keeps its history and
   // picks up the new state. The remote-tracking ref is what Inspa's last push left; a remote that moved past it
   // since makes the plain push fail, and nothing is pushed over someone else's commits.
-  const prevTip = existingPr ? "" : await refTip(`refs/remotes/${remote}/${branch}`);
+  // What was added to a pull request it was opened from is under a ref of its own: others push to that branch too.
+  const sentRef = `refs/inspa/pull-sent/${session.id}`;
+  const isIn = async (a: string, b: string) => (await run("git", ["merge-base", "--is-ancestor", a, b], { cwd: root })).code === 0;
+  let prevTip = await refTip(existingPr ? sentRef : `refs/remotes/${remote}/${branch}`);
+  // The design was updated from the pull request since, and has what was sent in its base.
+  if (existingPr && prevTip && (await isIn(prevTip, start))) prevTip = "";
   if (prevTip) {
     commits.length = 0;
     parent = prevTip;
     if ((await git("rev-parse", `${prevTip}^{tree}`)) === finalTree) commits.push(prevTip);
     else {
       // A design updated from its base since (rebaseDesign): a merge of it, or its commits would read as the design's own.
-      const behind = (await run("git", ["merge-base", "--is-ancestor", start, prevTip], { cwd: root })).code !== 0;
+      const behind = !(await isIn(start, prevTip));
       const msg = `${title}\n\nUpdated from Inspa session "${oneLine(session.name)}":\n${stepList(steps)}`;
       await commit(finalTree, msg, session.design && behind ? start : undefined);
     }
@@ -871,7 +879,16 @@ export async function handoffSession(session: Session, opts: SessionHandoffOptio
   }
   await git("update-ref", `refs/heads/${branch}`, parent);
 
-  const designCheck = await checkBranch({ root, branch, baseRef: opts.baseRef, base, remote, run, tokens: opts.tokens, onPurpose: opts.onPurpose });
+  const designCheck = await checkBranch({
+    root,
+    branch,
+    baseRef: opts.head ? start : opts.baseRef,
+    base,
+    remote,
+    run,
+    tokens: opts.tokens,
+    onPurpose: opts.onPurpose,
+  });
   const numstat = await git("diff", "--numstat", forkTree, finalTree);
   const lines = numstat.split("\n").reduce((n, l) => n + Math.max(...l.split("\t", 2).map((x) => Number(x) || 0)), 0);
   opts.onProgress?.({ step: "check", lines });
@@ -975,6 +992,7 @@ export async function handoffSession(session: Session, opts: SessionHandoffOptio
           : {}),
       }),
   }).finally(() => rm(exploredDir, { recursive: true, force: true }));
+  if (existingPr && result.addedToPr) await git("update-ref", sentRef, parent);
   // The drafts are marked handed-off (#564) only once the branch reached the remote: a failed push leaves them as they were.
   if (promoted.length && reachedRemote(result))
     recordDraftsHandedOff(

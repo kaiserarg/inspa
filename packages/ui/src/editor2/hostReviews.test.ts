@@ -38,6 +38,8 @@ it("goes by itself only when the team's fixes asked for here are all that is new
   expect(sendsItself({ comments: [{ ...fixed, team: false }], others: 0 }, asked)).toBe(false);
   expect(sendsItself({ comments: [fixed, comment("u", { team: false, fix: "changed" })], others: 0 }, asked)).toBe(false);
   expect(sendsItself({ comments: [comment("t", { fix: "sent" })], others: 0 }, asked)).toBe(false);
+  // Started from that pull request, and nothing was sent there yet.
+  expect(sendsItself({ comments: [fixed], others: 0, from: true }, asked)).toBe(false);
 });
 
 it("asks with the comment beside the message, and sends the fix once nothing works", async () => {

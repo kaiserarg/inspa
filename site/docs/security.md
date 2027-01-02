@@ -18,7 +18,7 @@ order: 40
 | A branch, pictures of before and after and, if you tick it, your share link | You create a pull request | Your own repository on GitHub |
 | What you write and, unless you untick them, lines about Inspa and your computer and your app's log. **Your report** shows the exact words | You press **Continue on GitHub** in **Report a problem** | GitHub. It is public once you post it |
 
-While a design with an open pull request is open, Inspa asks GitHub for the comments on it, with your own GitHub sign-in. When you press **Ask to fix**, that comment goes to the AI too.
+While a design with an open pull request is open,<!-- from 0.2.30 --> or one you made on a pull request you opened in Inspa,<!-- end --> Inspa asks GitHub for the comments on it, with your own GitHub sign-in. When you press **Ask to fix**, that comment goes to the AI too.
 
 Inspa also fetches things when you ask for them: a project you clone, a package you install, a sign-in.
 
