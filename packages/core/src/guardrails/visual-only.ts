@@ -1,5 +1,5 @@
 /**
- * Visual only (#239, master doc › PANEL-Actions › P0-3, Decisions › Visual only): is an agent's change
+ * Visual only (#239): is an agent's change
  * to one file only about how things look, or does it change how the app behaves?
  *
  *   classifyChange("src/InvoiceTable.tsx", before, after) // → { kind: "behaviour", reasons: ["sorting/logic: \"const rows = sortBy(…)\""] }

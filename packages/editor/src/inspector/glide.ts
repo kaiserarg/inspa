@@ -1,6 +1,5 @@
 /**
- * The inspector's camera moves (master doc › E02 Inventory, Geometry: "Selection. Never under chrome. When a panel
- * opens over it, the camera eases it clear by the overlap plus 24 px"; E09 IN-11 "Click flies there"). Best-effort,
+ * The inspector's camera moves. Best-effort,
  * on main's camera.ts (`fitBox`, `createFlight`, `runFlight`) and the view store's `setCamera`: any other camera
  * change (a wheel, a drag, a key) stops a move where it is (SH-2).
  *

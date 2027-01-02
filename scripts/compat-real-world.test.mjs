@@ -49,7 +49,7 @@ describe("real-world.json", () => {
   it("has an app for every supported framework", () => {
     const { byFramework, missing } = coverage(real);
     expect(Object.keys(byFramework)).toEqual(FRAMEWORKS);
-    // Every framework the master doc supports has a real app (#229); a new framework needs one too.
+    // Every supported framework has a real app (#229); a new framework needs one too.
     expect(missing).toEqual([]);
     expect(byFramework["next-pages"]).toEqual(["react-hook-form-docs"]);
   });

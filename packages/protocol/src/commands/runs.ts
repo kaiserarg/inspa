@@ -1,6 +1,5 @@
 /**
- * Commands: agent runs held for approval (#142, master doc › Agentic features › Staying in control › Ask first; the
- * run record's `needsApproval`). A run over the designer's ask-first rules (`approval` in the controls: more than
+ * Commands: agent runs held for approval (#142). A run over the designer's ask-first rules (`approval` in the controls: more than
  * `maxFiles` files, a new dependency, a locked element; with `visualOnly` on, a change to behaviour, #239) does not
  * land: its step is kept on `refs/inspa/runs/<id>` and the files stay as they were. The edit's `done` event (and its JSON answer) carries `needsApproval`.
  *
@@ -10,7 +9,7 @@
  *   while an edit or a history action runs.
  * - `POST /api/runs/reject { id }`: drop it; the files are not touched. 404 `not-found`.
  *
- * The cards that need the designer (#443, master doc › Canvas screens › E11 Runs › RN-6, RN-7, RN-10), served by the
+ * The cards that need the designer (#443), served by the
  * CLI's run desk (`packages/cli/src/runs-desk.ts`):
  * - `POST /api/runs/answer { runId, questionId, answer }`: answer a run's `run.question`; the run waits until then.
  *   404 `not-found`, 409 `not-asked`.

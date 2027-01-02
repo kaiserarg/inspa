@@ -1,5 +1,5 @@
 /**
- * The fold order between the two side panels (master doc › Canvas screens › V3-12 › Window sizes, MO-TH-3): from 1024
+ * The fold order between the two side panels: from 1024
  * to 1279 (md) one side panel shows at a time, and the person never has to close one to open the other. Opening the
  * inspector folds the rail panel back into the rail and remembers it; closing the inspector brings it back. Opening a
  * rail panel folds the inspector until that panel closes. A panel the person opens or closes themselves replaces the

@@ -1,5 +1,5 @@
 // The editor islands (#313): @inspa/kit/islands.css draws the E00 overhaul's island, floating panel, sheet and scrim
-// with the master doc's sizes (project/editor.css), on the inspa tokens only, and moves only per docs/polish.md:
+// with the design's sizes (project/editor.css), on the inspa tokens only, and moves only per docs/polish.md:
 // transform and opacity, inside no-preference, 140 ms in and 80 ms out for islands and panels, 220 / 140 ms for a
 // sheet. Parses the stylesheet: vitest stubs CSS imports.
 import { readFileSync } from "node:fs";
@@ -62,7 +62,7 @@ describe("@inspa/kit editor islands (#313)", () => {
     expect(decl(sheet, "background")).toBe("var(--float)");
     expect(decl(rule(".e-scrim"), "inset")).toBe("0");
     expect(decl(rule(".e-scrim"), "background")).toBe("var(--scrim)");
-    // The scrim token is warm ink at 20% (master doc editor.css), declared once so it is the same in both themes.
+    // The scrim token is warm ink at 20%, declared once so it is the same in both themes.
     expect(tokens).toMatch(/--scrim:\s*rgba\(28, 27, 24, 0\.2\);/);
     expect(tokens.match(/--scrim:/g)).toHaveLength(1);
     expect(decl(rule(".e-sheet-h h2"), "font-size")).toBe("var(--fs-heading)");

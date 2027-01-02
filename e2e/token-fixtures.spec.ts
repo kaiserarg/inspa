@@ -1,5 +1,5 @@
 // Playwright project `token-fixtures` (derived from this file, see e2e/projects.mjs): the token fixtures (TK-fx,
-// #1529, master doc › PM-Specs-TK) start under the e2e harness. Each of tokens-tailwind4 (Tailwind v4 @theme, a
+// #1529) start under the e2e harness. Each of tokens-tailwind4 (Tailwind v4 @theme, a
 // `dark` variant), tokens-cssvars (:root and [data-theme="dark"], an alias chain) and tokens-json (W3C token JSON
 // built to CSS) opens through the zero-config proxy with its shell and both screens, /invoices and /settings, live;
 // dark mode reaches the screens through the alias chain (Save's background is --color-accent -> --color-brand-600);

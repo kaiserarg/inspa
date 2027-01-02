@@ -1,5 +1,5 @@
 /**
- * The frame commands (#486, master doc › E04 Frames): what a frame asks the host to do. The editor never writes the
+ * The frame commands (#486): what a frame asks the host to do. The editor never writes the
  * canvas document itself; it calls these. `move`, `resize` and `rename` are this slice's (FR-1, FR-2); the optional
  * slots are filled by the other slice-2 frame tickets. A command the host leaves out shows its control with
  * `aria-disabled` and the "Not available yet" tooltip, as slice 1 does.

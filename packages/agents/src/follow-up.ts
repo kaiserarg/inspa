@@ -1,5 +1,5 @@
 /**
- * Follow up on a run (#197, master doc › Agentic features › "Many prompts" › Follow up on a run): the designer
+ * Follow up on a run (#197): the designer
  * replies to a finished run ("tighter", "now the footer too") and it continues with what it already knows, as a new
  * run that follows the first and lands as its own step.
  *
@@ -17,7 +17,7 @@ import type { RunState } from "@inspa/protocol";
 import { capHistory, historyStep, MAX_HISTORY_BYTES } from "./history.js";
 import type { DrawnMark, EditHistoryStep, MentionRefs } from "./adapter.js";
 
-/** A run's states: `@inspa/protocol`'s `RunStateSchema` (master doc › AG-Runtime › "The run record"). */
+/** A run's states: `@inspa/protocol`'s `RunStateSchema`. */
 export type { RunState };
 
 /** States a run is still going in: a follow-up to it queues behind it. */

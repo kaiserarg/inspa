@@ -1,9 +1,7 @@
-// WebKit-only bugs and their age (#223). The master doc keeps Tauri and drops the Electron fallback
-// (Designer panel, P0-5, decided 28 Nov: "Tauri (Rust) stays for speed and footprint; no Electron
-// ... the compat matrix tracks WebKit-only differences"). Gate test 10 of the ditch-Figma gate holds
-// while there is "no open WebKit-only bug older than a week". This lists those bugs with their age
-// so the nightly report can say whether gate 10 holds. The section also says the macOS fidelity plan
-// (#231, master doc, Decisions, Desktop shell): Check in Chrome now, and Chromium frames through
+// WebKit-only bugs and their age (#223). The desktop app is on Tauri, with no Electron fallback, so
+// the compat matrix tracks WebKit-only differences, and none should stay open longer than a week. This lists those bugs with their age
+// so the nightly report can say whether that holds. The section also says the macOS fidelity plan
+// (#231): Check in Chrome now, and Chromium frames through
 // Tauri's CEF runtime once it is stable (scripts/desktop/cef-watch.mjs watches for that).
 //
 // What counts as one open WebKit-only bug (the rules the count had before, #181):

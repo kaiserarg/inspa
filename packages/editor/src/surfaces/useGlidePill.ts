@@ -1,5 +1,5 @@
 /**
- * M7 "One highlight that glides" (master doc › V3-01 Motion; V3-05 MO-ISL-10): a list or menu has ONE highlight pill
+ * M7 "One highlight that glides": a list or menu has ONE highlight pill
  * that glides to the row under the pointer or keyboard focus on the snap spring (liquid.glide); rows have no hover
  * background of their own. The pill is the group's `[data-glide=<name>]` marker, absolutely placed in the container
  * (the container is its offsetParent), sized to the rows.

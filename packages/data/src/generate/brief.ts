@@ -1,6 +1,6 @@
 /**
  * The prompt of DA-4 step 2, "One run of your agent": the shape of every endpoint (DA-5, described with
- * `describeShape`), the project's context, and the FIXED BRIEF (the master doc's text). The prompt also carries a
+ * `describeShape`), the project's context, and the FIXED BRIEF. The prompt also carries a
  * machine-readable block, `<inspa-fixtures-brief>`, which the FakeAgent reads (core `agent/fake-fixtures.ts`).
  */
 import { FIXTURES_BRIEF_TAG } from "@inspa/core";

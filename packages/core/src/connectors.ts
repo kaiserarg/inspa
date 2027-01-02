@@ -1,5 +1,5 @@
 /**
- * Connectors found in the code (FR-12, master doc › E05): which element navigates where, for the
+ * Connectors found in the code (FR-12): which element navigates where, for the
  * editor's arrows between frames. Read from the syntax tree only (TypeScript compiler API, one file
  * at a time), next to route discovery (routes.ts), so nothing is stored: every call recomputes them.
  *

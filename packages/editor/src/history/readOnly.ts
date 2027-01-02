@@ -1,6 +1,5 @@
 /**
- * Read-only while viewing a History step (master doc › E12 SF-10: "Click: the canvas shows the app as it was then,
- * read-only, with a 'Viewing 13:30 · Back to now' banner"; SF-6). The frames already have a read-only cover
+ * Read-only while viewing a History step. The frames already have a read-only cover
  * (ViewingCover.tsx). This is the rest of the editor: while viewing, the commands that write the code are left out, so
  * the inspector's fields, the element bar and the direct-edit keys (Delete, ⌘D, ⌘↑/↓, ↵ on text) are read-only by the
  * same rule they already follow when a host doesn't offer a command ("Left out, fields are read-only"). The composer

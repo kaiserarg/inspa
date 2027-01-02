@@ -1,5 +1,5 @@
 // Playwright project `draft-make-page-html` (derived from this file, see e2e/projects.mjs): Make it real in an HTML/CSS
-// project (C07, #1452; master doc › Archive › C07, Terms › Make it real). On a copy of the built-in html-css template,
+// project (C07, #1452). On a copy of the built-in html-css template,
 // with the fake agent:
 // - Make it real on a new screen named Pricing (`POST /api/drafts/make-page`, the request the canvas sends with
 //   route /pricing) writes pricing.html beside the other pages, linking the project's stylesheets and its shared

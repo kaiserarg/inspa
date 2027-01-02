@@ -1,4 +1,4 @@
-// The new editor's overlay layer (#487, master doc › E06 Overlay, OV-1) mounted in a real Canvas under jsdom: the bridge
+// The new editor's overlay layer (#487) mounted in a real Canvas under jsdom: the bridge
 // asks a live frame for its boxes, the hover outline follows the pointer from the cached tree (⌘ reaching the deepest
 // element, also when ⌘ is pressed or released with the pointer still), and a press selects. jsdom has no layout and no
 // CSS.escape, and every unhandled error or rejection fails the test (QA of #498: they used to escape the run).
