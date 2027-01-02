@@ -9,6 +9,7 @@ import type {
   DesignComparison,
   DesignUpdates,
   HandoffStatus,
+  ProjectChecksStatus,
   PublishReply,
   PutInPicks,
   PutInPlan,
@@ -94,6 +95,13 @@ export interface EditorCommands {
   /** Resolves when it is over; `handoffStatus` has the result. */
   sendHandoff?: (req: HandoffRequest) => Promise<void>;
   designValues?: () => Promise<DesignValue[]>;
+  /** The project's lint and type check scripts, and how the last run on this design ended. */
+  projectChecks?: () => Promise<ProjectChecksStatus>;
+  /** Remembers for this project whether they run before a pull request. */
+  setProjectChecks?: (on: boolean) => Promise<void>;
+  /** Starts them; `projectChecks` has how far they are. */
+  runProjectChecks?: () => Promise<void>;
+  cancelProjectChecks?: () => Promise<void>;
   /** Writes the value's nearest token in its place, as one step with its own Undo. */
   useToken?: (v: DesignValue) => Promise<void>;
   /** Starts GitHub's own sign-in; `handoffStatus` has its code. */

@@ -182,6 +182,102 @@ export const handoffValuesCommand = defineCommand({
   }),
 });
 
+/** One error of a project check that wasn't there before the design's changes. */
+export const ProjectCheckErrorSchema = z.object({
+  /** From the app's folder; absent for an error about no file. */
+  file: z.string().optional(),
+  line: z.number().int().positive().optional(),
+  message: z.string(),
+  rule: z.string().optional(),
+});
+export type ProjectCheckError = z.infer<typeof ProjectCheckErrorSchema>;
+
+/** One of the project's own check scripts and how it ended. `passed` also when every error was there before. */
+export const ProjectCheckSchema = z.object({
+  /** The script's name in package.json. */
+  name: z.string(),
+  /** What runs: the script's text. */
+  command: z.string(),
+  outcome: z.enum(["passed", "failed", "could-not-run", "timed-out", "skipped"]),
+  /** Errors that were there before the changes, which don't count. */
+  before: z.number().optional(),
+  /** The new ones, the first of them. */
+  errors: z.array(ProjectCheckErrorSchema),
+  /** How many new ones `errors` leaves out. */
+  more: z.number().optional(),
+  /** Why, in words, when there is no list of errors to say it. */
+  note: z.string().optional(),
+});
+export type ProjectCheck = z.infer<typeof ProjectCheckSchema>;
+
+/** "lint: 2 new errors", the same words in the pop-up and the pull request. */
+export function checkEnding(c: ProjectCheck): string {
+  const were = c.before ? ` (${c.before} ${c.before === 1 ? "error" : "errors"} from before these changes)` : "";
+  if (c.outcome === "passed") return c.before ? `no new errors${were}` : "passed";
+  if (c.outcome === "skipped") return "skipped, not run";
+  if (c.outcome === "failed" && c.errors.length) {
+    const n = c.errors.length + (c.more ?? 0);
+    return `${n} new ${n === 1 ? "error" : "errors"}${were}`;
+  }
+  return c.note ?? "failed";
+}
+
+export const ProjectChecksStatusSchema = z.object({
+  /** The check scripts the design has; none: nothing is offered. */
+  commands: z.array(z.object({ name: z.string(), command: z.string() })),
+  /** "Run your project's checks first", as it was left for this project; off the first time. */
+  on: z.boolean(),
+  /** The run on the design as it is now; null when there is none, or it was cancelled. */
+  run: z
+    .discriminatedUnion("state", [
+      z.object({ state: z.literal("running"), current: z.string() }),
+      z.object({ state: z.literal("done"), checks: z.array(ProjectCheckSchema) }),
+      z.object({ state: z.literal("failed"), error: z.string() }),
+    ])
+    .nullable(),
+});
+export type ProjectChecksStatus = z.infer<typeof ProjectChecksStatusSchema>;
+
+export const projectChecksCommand = defineCommand({
+  name: "handoff.checks",
+  group: "handoff",
+  method: "GET",
+  path: "/api/session/handoff/checks",
+  summary: "The project's lint and type check scripts, whether they run before a pull request, and how the last run ended.",
+  request: NoRequestSchema,
+  response: ProjectChecksStatusSchema,
+});
+
+export const setProjectChecksCommand = defineCommand({
+  name: "handoff.setChecks",
+  group: "handoff",
+  method: "POST",
+  path: "/api/session/handoff/checks",
+  summary: "Remember for this project whether its checks run before a pull request.",
+  request: z.object({ on: z.boolean() }),
+  response: z.object({ ok: z.literal(true) }),
+});
+
+export const runProjectChecksCommand = defineCommand({
+  name: "handoff.runChecks",
+  group: "handoff",
+  method: "POST",
+  path: "/api/session/handoff/checks/run",
+  summary: "Start the project's check scripts on a copy of the design; `handoff.checks` has how far they are. Installs nothing.",
+  request: NoRequestSchema,
+  response: z.object({ ok: z.literal(true) }),
+});
+
+export const cancelProjectChecksCommand = defineCommand({
+  name: "handoff.cancelChecks",
+  group: "handoff",
+  method: "POST",
+  path: "/api/session/handoff/checks/cancel",
+  summary: "Stop the project's checks.",
+  request: NoRequestSchema,
+  response: z.object({ ok: z.literal(true) }),
+});
+
 export const handoffPictureCommand = defineCommand({
   name: "handoff.picture",
   group: "handoff",
@@ -287,6 +383,10 @@ export const handoffApiCommands = [
   handOffSessionCommand,
   handoffStatusCommand,
   handoffValuesCommand,
+  projectChecksCommand,
+  setProjectChecksCommand,
+  runProjectChecksCommand,
+  cancelProjectChecksCommand,
   handoffPictureCommand,
   connectGithubCommand,
   handOffVariantCommand,

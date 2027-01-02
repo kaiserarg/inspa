@@ -8,6 +8,7 @@ import { ORIGINAL_APP, type DesignLinkState, type HandoffStatus } from "@inspa/p
 import { usePrototypes } from "../drafts/prototypes.js";
 import { Swirl } from "../icons.js";
 import { DesignValues, keptValues } from "./DesignValues.js";
+import { ChecksBox, ChecksFound, ChecksRunning, useProjectChecks } from "./ProjectChecks.js";
 import { keep, linkPicks, sharePages } from "../share/store.js";
 import { useCommands, useDoc, useSession, useViewApi, type HandoffInfo, type HandoffRequest, type StaticHandoffSent } from "../stores.js";
 import { browserNotify, inBackground, prNote, type NotifyCommand } from "../surfaces/notify.js";
@@ -40,6 +41,7 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
   const [pictures, setPictures] = useState(true);
   const [draft, setDraft] = useState(true);
   const link = useDesignLink();
+  const checks = useProjectChecks(cur, setError);
   const inDesign = useSession((s) => !!s.designs?.open && s.designs.open !== ORIGINAL_APP);
   const design = useSession((s) => s.designs?.open ?? "");
   /** The project's page, once it was put on GitHub from the project itself. */
@@ -89,7 +91,7 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
   }, [busy, waiting, read]);
 
   // The button that was pressed is gone once the next screen shows: focus stays in the pop-up, so Esc and Tab go on.
-  const screen = !info ? "loading" : busy ? "sending" : (status?.progress?.state ?? "form");
+  const screen = !info || !checks.loaded ? "loading" : busy ? "sending" : (checks.gate?.state ?? status?.progress?.state ?? "form");
   const keepFocus = useCallback(() => {
     if (!closing && !box.current?.contains(document.activeElement)) box.current?.focus();
   }, [closing]);
@@ -99,6 +101,8 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
   const suggested = info ? (pages.length === 1 ? `${info.name} on ${page(pages[0]!)}` : info.name) : "";
   const send = async (over: Partial<HandoffRequest> = {}) => {
     if (sending) return;
+    // The project's checks go first, when asked for; passing or "Send anyway" comes back here.
+    if (checks.due()) return void checks.run(() => send(over));
     setSending(true);
     setError(null);
     let failed: string | null = null;
@@ -192,7 +196,7 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
     </section>
   );
 
-  if (!info || (!status && !info.engineers)) return frame("Create a pull request", error ? null : "Loading your changes…", null);
+  if (!info || (!info.engineers && (!status || !checks.loaded))) return frame("Create a pull request", error ? null : "Loading your changes…", null);
   if (info.engineers) return <ToEngineers info={info} repo={info.engineers.repo} pages={pages.length} frame={frame} onError={setError} />;
 
   if (busy) {
@@ -207,6 +211,9 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
       </>,
     );
   }
+
+  if (checks.gate?.state === "running") return frame("Running your project's checks", "Nothing is sent yet.", <ChecksRunning checks={checks} />);
+  if (checks.gate?.state === "found") return frame("Your project's checks didn't pass", "Nothing was sent.", <ChecksFound checks={checks} onAsked={onClose} />);
 
   if (published || (status && !status.hosted && status.publishAs && c.publishProject))
     return (
@@ -411,6 +418,7 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
           <ShareLinkBox share={link} />
         </>
       )}
+      <ChecksBox checks={checks} />
       {overlap && (
         <p className="v-pr-note" data-testid="handoff-overlap">
           {overlap.design} also changes {page(overlap.route)}. The second one to merge may need a small fix.

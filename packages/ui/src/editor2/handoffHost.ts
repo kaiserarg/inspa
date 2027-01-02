@@ -4,7 +4,7 @@
  * project. None of it writes the project's files.
  */
 import type { DesignValue, EditorCommands } from "@inspa/editor";
-import { stepsInApp, type DesignSchema, type HandoffStatus, type PublishReply } from "@inspa/protocol";
+import { stepsInApp, type DesignSchema, type HandoffStatus, type ProjectChecksStatus, type PublishReply } from "@inspa/protocol";
 import type { InspaApi } from "../api.js";
 import type { Infer } from "../api/infer.js";
 import { stepTitle } from "../History.js";
@@ -19,6 +19,10 @@ type Keys =
   | "publishProject"
   | "sendToEngineers"
   | "designValues"
+  | "projectChecks"
+  | "setProjectChecks"
+  | "runProjectChecks"
+  | "cancelProjectChecks"
   | "useToken";
 type Design = Infer<typeof DesignSchema>;
 
@@ -76,6 +80,17 @@ export function handoffCommands(api: InspaApi): Pick<EditorCommands, Keys> {
         ...(push ? { push } : {}),
         ...(onPurpose ? { onPurpose } : {}),
       });
+    },
+    projectChecks: () => call<ProjectChecksStatus>("/api/session/handoff/checks"),
+    setProjectChecks: async (on) => {
+      await call("/api/session/handoff/checks", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ on }) });
+    },
+    runProjectChecks: async () => {
+      await saved();
+      await call("/api/session/handoff/checks/run", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+    },
+    cancelProjectChecks: async () => {
+      await call("/api/session/handoff/checks/cancel", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
     },
     designValues: async () => (await call<{ values: DesignValue[] }>("/api/session/handoff/values")).values,
     // The design system's own one-click fix: one step, with one Undo.
