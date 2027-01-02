@@ -228,6 +228,12 @@ export function agentName(id: string | undefined | null): string {
   return AGENT_NAMES[raw.toLowerCase()] ?? raw;
 }
 
+/** The connected agent (session `facts.agent`) inside a sentence: its name, or "the AI" while Inspa hasn't said which one. */
+export function namedAgent(id: string | undefined | null, place?: "start"): string {
+  const name = agentName(id);
+  return name !== "Agent" ? name : place === "start" ? "The AI" : "the AI";
+}
+
 const MIN = 60_000;
 const HOUR = 60 * MIN;
 const DAY = 24 * HOUR;

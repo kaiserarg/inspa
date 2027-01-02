@@ -598,7 +598,7 @@ function LiveApp({
         className={held ? "ed-held" : "ed-app"}
         aria-hidden={held || undefined}
         src={src}
-        title={`Screen ${f.name}`}
+        title={`Page ${f.name}`}
         tabIndex={-1}
         width={f.w}
         height={f.h}

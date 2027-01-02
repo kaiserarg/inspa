@@ -135,8 +135,8 @@ test.describe("reduced motion", () => {
 
   test("the canvas is a region named for its screens, and the frames are a list", async ({ page }) => {
     await open(page);
-    await expect(page.getByTestId("editor-canvas")).toHaveAttribute("aria-label", "Canvas, 4 screens");
-    const list = page.getByRole("list", { name: "Screens" });
+    await expect(page.getByTestId("editor-canvas")).toHaveAttribute("aria-label", "Canvas, 4 pages");
+    const list = page.getByTestId("editor-canvas").getByRole("list", { name: "Pages" });
     await expect(list.getByRole("listitem")).toHaveCount(4);
     await expect(frame(page, "s2")).toHaveAttribute("role", "listitem");
     await expect(frame(page, "s2")).toHaveAttribute("aria-label", /^Invoices, \/invoices/);

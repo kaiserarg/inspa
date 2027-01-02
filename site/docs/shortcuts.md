@@ -57,7 +57,7 @@ The letters that pick a drawing tool work anywhere on the canvas, without choosi
 
 | | |
 | --- | --- |
-| New screen | [[F]] |
+| New page | [[F]] |
 | Rectangle, circle | [[R]] [[O]] |
 | Arrow, line | [[L]] [[⇧L]] |
 | Pencil, highlighter, eraser | [[P]] [[⇧P]] [[⇧E]] |

@@ -199,7 +199,7 @@ export function frameMenuItems(commands: FrameCommands, ctx: MenuContext): Frame
                 : r.id === "makeRealOnto" && ctx.origin
                   ? `Replace ${ctx.origin.name}`
                   : r.id === "makeRealPage" && ctx.origin
-                    ? "Make it a new screen"
+                    ? "Make it a new page"
                     : r.id === "makeReal" && ctx.exploreDraft
                       ? "Make it real in Drafts"
                       : r.id === "remove" && ctx.exploreDraft

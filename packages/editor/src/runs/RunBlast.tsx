@@ -31,7 +31,7 @@ const TILES = 6;
 
 /** "Changes 2 screens": the strip's caption (P0-8). */
 export function blastWords(n: number): string {
-  return n === 1 ? "Changes 1 screen" : `Changes ${n} screens`;
+  return n === 1 ? "Changes 1 page" : `Changes ${n} pages`;
 }
 
 /** Flies to a page, from anything drawn inside the editor. A menu it is pressed in stays open, and is kept clear too. */

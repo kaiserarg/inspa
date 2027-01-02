@@ -740,7 +740,7 @@ export function createEditApi(opts: EditApiOptions) {
       }
       if (typeof raw.over === "string" && validPromotionRoute(raw.over)) over = raw.over;
       chat = parseChatId(raw.chat);
-      if (typeof raw.prompt !== "string" || !raw.prompt.trim()) throw new BadRequest("Describe the screen (prompt is required)");
+      if (typeof raw.prompt !== "string" || !raw.prompt.trim()) throw new BadRequest("Describe the page (prompt is required)");
       description = raw.prompt;
       name = typeof raw.name === "string" && raw.name.trim() ? raw.name.trim().slice(0, MAX_PROTOTYPE_NAME) : nameFromPrompt(description);
       attached = parseRequestImages(raw.images).filter((i): i is EditImage => !("ref" in i));

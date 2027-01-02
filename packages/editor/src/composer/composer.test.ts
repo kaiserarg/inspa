@@ -228,7 +228,7 @@ describe("the target chip (CM-4)", () => {
     const t = targetsFor(["inv"], FRAMES, [el("inv", "StatusPill", "a.tsx:1:1"), el("inv", "td", "a.tsx:2:1"), el("inv", "td", "a.tsx:3:1")]);
     expect(t).toHaveLength(3);
     expect(chipLabel(t)).toBe("3 elements");
-    expect(chipLabel(targetsFor(["inv", "set"], FRAMES))).toBe("2 screens");
+    expect(chipLabel(targetsFor(["inv", "set"], FRAMES))).toBe("2 pages");
   });
 
   it("with the element chip taken off, the prompt goes to the element's screen", () => {

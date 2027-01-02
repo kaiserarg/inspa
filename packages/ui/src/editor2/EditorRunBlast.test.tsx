@@ -1,6 +1,6 @@
 // The blast radius of an agent's run (P0-8 on the approval card), in a real Editor under jsdom: three live screens
 // report the srcs on their page (`inspa:page-srcs`); StatusPill renders on two of them. A held step that changes
-// StatusPill.tsx shows "Changes 2 screens" with those two screens' snapshot tiles; one whose file renders on one screen
+// StatusPill.tsx shows "Changes 2 pages" with those two screens' snapshot tiles; one whose file renders on one screen
 // only shows no strip, and no strip names a file.
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { createDocStore, createFakeSnapshotSource, createRunsStore, createSessionStore, createViewStore, Editor, type Frame, type Run } from "@inspa/editor";
@@ -81,7 +81,7 @@ describe("a run's blast radius (#918, P0-8)", () => {
     const strip = within(card).getByTestId("run-blast");
     expect(titles(strip)).toEqual(["Invoices", "Overdue"]);
     expect(within(strip).getAllByTestId("run-blast-thumb")).toHaveLength(2);
-    expect(within(card).getByTestId("run-blast-changes").textContent).toBe("Changes 2 screens");
+    expect(within(card).getByTestId("run-blast-changes").textContent).toBe("Changes 2 pages");
     expect(strip.textContent).not.toMatch(/\.tsx|src\//);
     // A tile flies the camera there and selects nothing: the card stays.
     const before = view.getState().camera;

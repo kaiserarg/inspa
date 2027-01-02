@@ -52,7 +52,7 @@ export function chipFor(targets: readonly PromptTarget[], frames: readonly Frame
   if (chips.length === 1) return first;
   if (chips.every((c) => c.kind === first.kind && c.label === first.label)) return { label: `${first.label} · ${chips.length}`, kind: first.kind };
   return {
-    label: `${chips.length} ${targets.every((t) => t.element) ? "elements" : "screens"}`,
+    label: `${chips.length} ${targets.every((t) => t.element) ? "elements" : "pages"}`,
     kind: targets.every((t) => t.element) ? "component" : "frame",
   };
 }

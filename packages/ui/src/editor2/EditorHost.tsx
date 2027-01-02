@@ -201,7 +201,7 @@ export function docOf(file: WorkspaceDoc, appUrl: string | null, mainUrl: string
   frames.splice(0, frames.length, ...withBoxes(withRows));
   for (const d of ws.scratch ?? []) {
     if (d.kind !== "draft") continue;
-    frames.push({ id: d.id, name: d.name?.trim() || "New screen", route: "", x: d.x, y: d.y, w: d.w, h: d.h, src: null, draft: true });
+    frames.push({ id: d.id, name: d.name?.trim() || "New page", route: "", x: d.x, y: d.y, w: d.w, h: d.h, src: null, draft: true });
   }
   // Components placed from the Design system sheet: one live render of the component, through the app's harness page.
   for (const c of ws.components ?? []) {
