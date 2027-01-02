@@ -1,6 +1,8 @@
 export { AccountRows, SignIn, usedAccount, useAccounts } from "./Accounts.js";
 export { AgentsDialog } from "./AgentsDialog.js";
 export { HelpDialog } from "../help/HelpDialog.js";
+export { isTextField } from "../keys.js";
+export { watchTextFocus, type MenuAsk, type MenuCan } from "../windowMenu.js";
 export { CheckIcon, CloseIcon, Dialog, Segments } from "./Dialog.js";
 export { Gear } from "../icons.js";
 export { ThemeToggle } from "./ThemeToggle.js";

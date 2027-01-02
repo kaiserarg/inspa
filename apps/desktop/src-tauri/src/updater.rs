@@ -15,8 +15,6 @@ use std::time::Duration;
 use tauri::{AppHandle, Manager};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
-/// The app menu item's id (macOS).
-pub const MENU_ID: &str = "inspa-check-for-updates";
 /// How long after launch the first check waits, so it never competes with the launcher starting.
 pub const LAUNCH_DELAY: Duration = Duration::from_secs(8);
 /// Inspa can stay open for days.
@@ -51,20 +49,8 @@ pub fn plugin(s: &Settings) -> tauri::plugin::TauriPlugin<tauri::Wry, tauri_plug
     tauri_plugin_updater::Builder::new().pubkey(s.pubkey.clone()).build()
 }
 
-/// Adds "Check for Updates…" under "About Inspa" in the app menu.
-#[cfg(target_os = "macos")]
-pub fn add_menu_item(app: &AppHandle) -> tauri::Result<()> {
-    use tauri::menu::{Menu, MenuItem};
-    let menu = Menu::default(app)?;
-    let item = MenuItem::with_id(app, MENU_ID, "Check for Updates…", true, None::<&str>)?;
-    if let Some(app_menu) = menu.items()?.first().and_then(|i| i.as_submenu()) {
-        app_menu.insert(&item, 1)?;
-    }
-    app.set_menu(menu)?;
-    Ok(())
-}
-
 /// The menu's "Check for Updates…": the page's dialog, which checks when it opens.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn show(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.show();

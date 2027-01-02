@@ -11,9 +11,9 @@
 //!    with a deadline, a launcher that dies is noticed and what it started is swept, and the next start sweeps
 //!    what a crashed run left behind.
 //!
-//! The page gets four native permissions, the folder dialog (`dialog:allow-open`), Check in Chrome
+//! The page gets five native permissions, the folder dialog (`dialog:allow-open`), Check in Chrome
 //! (`open_in_chrome`, chrome.rs, #224), system notifications (`notify`, notify.rs, #961) and updates (`update_check`,
-//! `update_install`), and only on the launcher's own origin (a capability added at run time with the exact port).
+//! `update_install`) and the Mac's menu bar (`menu_state`, mac_menu.rs), and only on the launcher's own origin (a capability added at run time with the exact port).
 //!
 //! A release built with an updater key also checks for updates (updater.rs, #129); without one it never does.
 
@@ -22,6 +22,8 @@ pub mod cli_shim;
 pub mod deep_link;
 pub mod launcher;
 pub mod lifecycle;
+#[cfg(target_os = "macos")]
+mod mac_menu;
 pub mod notify;
 pub mod page_recovery;
 pub mod procs;
@@ -215,6 +217,18 @@ fn update_install(app: AppHandle) {
     std::thread::spawn(move || updater::install(&app));
 }
 
+/// What the Mac's menu bar can be used for now (mac_menu.rs). The other systems have no menu, and no page says.
+#[tauri::command]
+fn menu_state(app: AppHandle, state: serde_json::Value) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    return mac_menu::said(&app, state);
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (app, state);
+        Ok(())
+    }
+}
+
 /// Feed one event to the lifecycle and perform what it says. Returns true when an exit request must be prevented.
 /// Safe from any thread; nothing here blocks.
 fn dispatch(app: &AppHandle, event: Event) -> bool {
@@ -296,6 +310,8 @@ fn dispatch(app: &AppHandle, event: Event) -> bool {
                     .show(move |_| h.exit(1));
             }
             Action::ShowDied(how) => {
+                #[cfg(target_os = "macos")]
+                mac_menu::reset(app);
                 #[cfg(feature = "smoke")]
                 smoke::died(app);
                 match app.get_webview_window("main") {
@@ -363,6 +379,8 @@ fn page_died(app: &AppHandle, replace_window: bool) {
         (deaths.died(Instant::now()), deaths.count())
     };
     eprintln!("[shell] the window's page process ended ({count} so far): {next:?}");
+    #[cfg(target_os = "macos")]
+    mac_menu::reset(app);
     // For the report the page writes (packages/cli, the setup `about`).
     if let Some(run) = &shell.run {
         if let Err(e) = std::fs::write(run.path.join("page-stops"), count.to_string()) {
@@ -610,6 +628,7 @@ fn open_window(app: &AppHandle) -> tauri::Result<()> {
             .permission("allow-notify")
             .permission("allow-update-check")
             .permission("allow-update-install")
+            .permission("allow-menu-state")
             // The notification plugin puts its own `window.Notification` in every page. These three make that one
             // work too (the web API the editor falls back to without `notify`): it shows a native notification, and a
             // click brings the window forward. Nothing else of the plugin (listeners, actions) reaches the page.
@@ -640,6 +659,11 @@ fn open_window(app: &AppHandle) -> tauri::Result<()> {
         .background_color(color(system::background(false)))
         .visible(false)
         .on_page_load(move |window, payload| {
+            // A page that is loading has said nothing yet.
+            #[cfg(target_os = "macos")]
+            if payload.event() == tauri::webview::PageLoadEvent::Started {
+                mac_menu::reset(window.app_handle());
+            }
             if payload.event() == tauri::webview::PageLoadEvent::Finished {
                 if launcher::is_loopback(payload.url()) {
                     *window.state::<Shell>().page.lock().unwrap() = Some(payload.url().clone());
@@ -784,29 +808,9 @@ fn restart_for_update(app: &AppHandle) {
     dispatch(app, Event::QuitRequested);
 }
 
-const CLI_INSTALL_ID: &str = "inspa-install-command";
-const CLI_REMOVE_ID: &str = "inspa-remove-command";
-
-/// The app menu's Install / Remove the inspa command (#1670), under About (and Check for Updates when it is there).
-#[cfg(target_os = "macos")]
-fn add_cli_menu_items(app: &AppHandle) -> tauri::Result<()> {
-    use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
-    let menu = match app.menu() {
-        Some(menu) => menu,
-        None => Menu::default(app)?,
-    };
-    if let Some(app_menu) = menu.items()?.first().and_then(|i| i.as_submenu()) {
-        let at = if app.try_state::<updater::On>().is_some() { 2 } else { 1 };
-        app_menu.insert(&PredefinedMenuItem::separator(app)?, at)?;
-        app_menu.insert(&MenuItem::with_id(app, CLI_INSTALL_ID, "Install the inspa command", true, None::<&str>)?, at + 1)?;
-        app_menu.insert(&MenuItem::with_id(app, CLI_REMOVE_ID, "Remove the inspa command", true, None::<&str>)?, at + 2)?;
-    }
-    app.set_menu(menu)?;
-    Ok(())
-}
-
 /// Install or remove the `inspa` shim (cli_shim.rs) off the main thread (the macOS admin prompt blocks), then say
 /// plainly what happened: where it went, or why not with the line to paste.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 fn cli_command(app: &AppHandle, install: bool) {
     let h = app.clone();
     std::thread::spawn(move || {
@@ -859,16 +863,11 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         // Notifications (#961): the app's `notify`, and the plugin's web `Notification` (see `open_window`).
         .plugin(tauri_plugin_notification::init())
-        .invoke_handler(tauri::generate_handler![open_in_chrome, notify, update_check, update_install])
-        .on_menu_event(|app, event| {
-            if event.id() == updater::MENU_ID {
-                updater::show(app);
-            } else if event.id() == CLI_INSTALL_ID {
-                cli_command(app, true);
-            } else if event.id() == CLI_REMOVE_ID {
-                cli_command(app, false);
-            }
-        });
+        .invoke_handler(tauri::generate_handler![open_in_chrome, notify, update_check, update_install, menu_state]);
+    #[cfg(target_os = "macos")]
+    {
+        builder = builder.on_menu_event(|app, event| mac_menu::chosen(app, event.id().as_ref()));
+    }
     // The plain page of page_recovery.rs: served from memory, so it needs neither the launcher nor the dead page.
     builder = builder.register_uri_scheme_protocol(page_recovery::SCHEME, |_, _| {
         tauri::http::Response::builder().header("content-type", "text/html; charset=utf-8").body(page_recovery::page().into_bytes()).expect("a fixed header")
@@ -934,16 +933,12 @@ pub fn run() {
             if let Some(settings) = update {
                 eprintln!("[shell] updater on: {}", settings.endpoints.iter().map(|u| u.as_str()).collect::<Vec<_>>().join(", "));
                 app.manage(updater::On::new(settings, UPDATE_HOOKS));
-                #[cfg(target_os = "macos")]
-                if let Err(e) = updater::add_menu_item(app.handle()) {
-                    eprintln!("[shell] no Check for Updates menu item: {e}");
-                }
                 updater::watch(app.handle());
             }
-            // inspa › Install / Remove the inspa command (#1670); after the updater's item, which sets the menu.
+            // The menu bar (system.rs), after the updater is there to be asked.
             #[cfg(target_os = "macos")]
-            if let Err(e) = add_cli_menu_items(app.handle()) {
-                eprintln!("[shell] no Install the inspa command menu items: {e}");
+            if let Err(e) = mac_menu::install(app.handle(), app.try_state::<updater::On>().is_some()) {
+                eprintln!("[shell] no menu bar of Inspa's own: {e}");
             }
             // inspa:// links (#1669): one that launched the app, and every one that arrives while it runs.
             // The plugin hands over URLs the `url` crate has already parsed; deep_link::parse checks them again.
