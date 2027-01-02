@@ -17,6 +17,7 @@ export { type OpenAt } from "./home/openAt.js";
 export { Sheet, type SheetProps, type SheetSize } from "./sheets/Sheet.js";
 export { keyText } from "./keyText.js";
 export { SHORTCUTS } from "./keys.js";
+export type { MenuAsk, MenuCan, WindowMenu } from "./windowMenu.js";
 export type { ChatMessage, ChatsData, ChatsHost, ChatSummary } from "./runs/chats.js";
 export { aboutWords, saidText } from "./runs/chats.js";
 export { type RunsHost } from "./runs/cards.js";
