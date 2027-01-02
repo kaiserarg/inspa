@@ -104,6 +104,7 @@ import type { GithubAccount } from "./github-account.js";
 import { githubPrReader, githubReviewReader, githubRunner } from "./github-runner.js";
 import { createReviews } from "./reviews-api.js";
 import { createHandoffStatus } from "./handoff-status.js";
+import { createProjectChecks } from "./project-checks.js";
 import type { CloudDeps } from "./cloud-auth.js";
 import { designLink } from "./design-link.js";
 import { readSessionHandoffBody, SessionHandoffBodyError, type SessionHandoffBody } from "./session-handoff-body.js";
@@ -558,6 +559,7 @@ export function createVariantsApi(options: VariantsApiOptions): VariantsApi {
     await closePreview();
     compareState = "off";
     await compareBase.stop();
+    await projectChecks.cancel();
   };
 
   /**
@@ -1224,6 +1226,8 @@ export function createVariantsApi(options: VariantsApiOptions): VariantsApi {
     if (handoffStatus.running(session)) throw new HttpError(409, "This design is already being sent.");
     const status = handoffStatus.begin(session, read);
     try {
+      // Read here, never taken from the request. With steps left out, what was checked isn't what is sent.
+      const checks = projectChecks.forPullRequest(exclude.length > 0);
       // Read here, never taken from the request: only the design's own live link goes in.
       let noLink = false;
       const shareLink = read.shareLink
@@ -1240,6 +1244,7 @@ export function createVariantsApi(options: VariantsApiOptions): VariantsApi {
         ...(read.draft ? {} : { draft: false }),
         ...(read.pictures ? {} : { pictures: false }),
         ...(shareLink ? { shareLink } : {}),
+        ...(checks.length ? { checks } : {}),
         ...(notes ? { notes } : {}),
         ...(pinnedNotes.length ? { pinnedNotes } : {}),
         ...(flowReports.length ? { flowReports } : {}),
@@ -1313,6 +1318,12 @@ export function createVariantsApi(options: VariantsApiOptions): VariantsApi {
     into: async () => (await handoffTarget()).baseRef,
     prReader: opts.prReader === undefined ? githubPrReader() : opts.prReader,
     ...(opts.github ? { github: opts.github } : {}),
+  });
+
+  const projectChecks = createProjectChecks({
+    root: opts.root,
+    session: () => opts.session?.current() ?? undefined,
+    busy: () => !!opts.session?.isBusy() || core.isEditRunning(opts.root),
   });
 
   const reviews = createReviews({
@@ -1488,7 +1499,7 @@ export function createVariantsApi(options: VariantsApiOptions): VariantsApi {
       await sendShot(path, res);
       return true;
     }
-    if ((await handoffStatus.handle(req, res, path)) || (await reviews.handle(req, res, path))) return true;
+    if ((await handoffStatus.handle(req, res, path)) || (await projectChecks.handle(req, res, path)) || (await reviews.handle(req, res, path))) return true;
     const handlers: Record<string, (body: Record<string, unknown>) => Promise<unknown>> = {
       "/api/session/handoff": postSessionHandoff,
       "/api/variants": postVariants,

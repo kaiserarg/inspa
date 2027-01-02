@@ -279,6 +279,8 @@ export interface SpawnLinesOptions {
   timeoutMs?: number;
   /** Kill it when it prints nothing for this long. */
   idleTimeoutMs?: number;
+  /** `bin` is a command line for the shell (`sh`, or `cmd` on Windows). */
+  shell?: boolean;
 }
 
 export interface SpawnLinesExit {
@@ -326,7 +328,7 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 /** Run `bin args` without a shell, in its own process group, and hand over its output line by line. */
 export function spawnLines(bin: string, args: readonly string[], options: SpawnLinesOptions = {}): SpawnedLines {
   // A .cmd launcher (npm.cmd, pnpm.cmd) needs a shell on Windows; nothing else does.
-  const viaShell = isWindows && !/\.exe$/i.test(bin);
+  const viaShell = options.shell || (isWindows && !/\.exe$/i.test(bin));
   const spawnOptions: SpawnOptions = {
     cwd: options.cwd,
     stdio: ["ignore", "pipe", "pipe"],
@@ -338,7 +340,7 @@ export function spawnLines(bin: string, args: readonly string[], options: SpawnL
   let child: ChildProcess;
   const after = Date.now();
   try {
-    child = spawn(viaShell && /\s/.test(bin) ? `"${bin}"` : bin, [...args], spawnOptions);
+    child = spawn(viaShell && !options.shell && /\s/.test(bin) ? `"${bin}"` : bin, [...args], spawnOptions);
   } catch (e) {
     const failed: SpawnLinesExit = { code: null, stopped: null, spawnError: e as Error };
     return { pid: undefined, done: Promise.resolve(failed), kill: () => Promise.resolve(failed) };

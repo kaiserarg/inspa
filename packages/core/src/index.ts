@@ -137,6 +137,7 @@ export * from "./open-run-context.js";
 export * from "./pages/index.js";
 export * from "./plan.js";
 export * from "./pr-body.js";
+export * from "./project-checks.js";
 export * from "./proposals.js";
 export * from "./prototypes.js";
 export * from "./recipes.js";
