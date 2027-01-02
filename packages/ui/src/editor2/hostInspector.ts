@@ -242,12 +242,12 @@ export const handEdit = <T>(edit: () => Promise<T>): Promise<T> => {
   return made;
 };
 
-/** A delete written before this edit has put another element where the picked one was. */
+/** An edit written before this one has put another element where the picked one was. */
 const MOVED = "The page has just changed. Click the element again.";
 
 /**
  * A hand edit that names the places `srcs` in the code, as they are when it is made. It calls `check` when its turn to
- * write has come: that throws once a delete may have given one of them to another element. With the build plugin nothing
+ * write has come: that throws once another edit may have given one of them to another element. With the build plugin nothing
  * else notices, as the server takes a place as it is.
  */
 export async function atPlaces<T>(srcs: readonly string[], edit: (check: () => void) => Promise<T>): Promise<T> {

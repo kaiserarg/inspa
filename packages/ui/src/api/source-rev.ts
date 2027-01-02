@@ -403,6 +403,7 @@ export function resetSelection(): void {
   runtimePages = false;
   behind.clear();
   deletes.clear();
+  holds.clear();
   lost.clear();
   handEdits.clear();
   pickedAt = 0;
@@ -498,6 +499,7 @@ export function withSelection(fetchImpl: typeof fetch, catchUpMs = CATCH_UP_MS, 
     const files = isObject(answer) ? [answer.file, ...(Array.isArray(answer.files) ? answer.files : [])] : [];
     const wrote = new Set(files.filter((f): f is string => typeof f === "string").map(plainFile));
     const at = ++clock;
+    if (isObject(answer)) noteMoved(pathOf(input), wrote, answer);
     if (pathOf(input) === "/api/structure" && isObject(answer) && answer.op === "delete") noteDelete(wrote, init?.body, at);
     // An undo doesn't say which files it wrote.
     else for (const [file, was] of deletes) if (!wrote.size || wrote.has(file)) was.last = false;
@@ -598,13 +600,71 @@ function noteDelete(wrote: Set<string>, body: unknown, at: number): void {
   tokensChanged();
 }
 
+/** The places held for edits that are still to be written (see `holdPlaces`), and whether one was moved since. */
+const holds = new Set<{ srcs: readonly string[]; moved: boolean }>();
+
+type Place = ReturnType<typeof placeIn>;
+const firstOf = (places: Place[]): Place | undefined => places.sort((a, b) => (isBefore(a, b) ? -1 : 1))[0];
+
+/** Where a file's diff first adds or removes lines, as the file was before; undefined when it only changes some in place. */
+function firstShift(diff: Record<string, unknown>): Place | undefined {
+  const start = { line: 0, column: 0 };
+  let line = 0;
+  let removed: string[] = [];
+  let added: string[] = [];
+  for (const text of [...(typeof diff.diff === "string" ? diff.diff.split("\n") : []), " "]) {
+    if (text[0] === "-") removed.push(text.slice(1));
+    else if (text[0] === "+") added.push(text.slice(1));
+    else if (text[0] !== "\\") {
+      if (removed.length !== added.length) {
+        // An element that only goes on over more lines still starts where it did: up to the first other character nothing moved.
+        const same = removed.findIndex((was, i) => was !== added[i]);
+        const i = same < 0 ? removed.length : same;
+        const [was, now] = [removed[i] ?? "", added[i] ?? ""];
+        let column = 0;
+        while (column < was.length && was[column] === now[column]) column++;
+        return { line: line + i, column: column + 1 };
+      }
+      line += removed.length + 1;
+      removed = [];
+      added = [];
+      const hunk = /^@@ -(\d+)(,0)?/.exec(text);
+      // With none of the old lines in it, a hunk names the one before it.
+      if (hunk) line = Number(hunk[1]) + (hunk[2] ? 1 : 0);
+    }
+  }
+  // Cut off, or not made at all for a long file: anything can have moved.
+  return diff.truncated === true ? start : undefined;
+}
+
+/**
+ * A direct edit was written to the files `wrote`: what is held from the first place on where it put something in, took
+ * something out or added lines may be another element's now.
+ */
+function noteMoved(path: string, wrote: Set<string>, answer: Record<string, unknown>): void {
+  if (!holds.size) return;
+  const strings = (value: unknown) => (Array.isArray(value) ? value : [value]).filter((src): src is string => typeof src === "string");
+  // Where the copies or the moved element start now, and where that one was: nothing before the first of them changed.
+  // A diff can't tell a copy from what it is a copy of, so it is only read for the edits that can change other lines too.
+  const puts = /^\/api\/(structure|move|paste)$/.test(path) ? [...strings(answer.srcs), ...strings(answer.src), ...strings(answer.from)] : [];
+  const diffs = /^\/api\/(structure|move)$/.test(path) || !Array.isArray(answer.diffs) ? [] : answer.diffs.filter(isObject);
+  for (const file of wrote) {
+    const shifts = diffs.filter((diff) => typeof diff.file === "string" && plainFile(diff.file) === file).map(firstShift);
+    const from = firstOf([...puts.filter((src) => plainFile(fileOf(src)) === file).map(placeIn), ...shifts.filter((at) => at !== undefined)]);
+    if (!from) continue;
+    for (const hold of holds) if (hold.srcs.some((src) => plainFile(fileOf(src)) === file && !isBefore(placeIn(src), from))) hold.moved = true;
+  }
+}
+
 /**
  * Holds the places `srcs` as the designer sees them now, for an edit that is written later (it looks up first how far it
- * reaches, and waits its turn). `same` is false once a delete may have put another element at one of them: the page then
- * proves that one there, with a token the server takes. `done` ends it.
+ * reaches, and waits its turn). `same` is false once an edit written since may have put another element at one of them: the page
+ * then proves that one there, with a token the server takes. `done` ends it.
  */
 export function holdPlaces(srcs: readonly string[]): { same: () => boolean; done: () => void } {
   const heldAt = clock;
+  const hold = { srcs, moved: false };
+  holds.add(hold);
   // The page can still draw the code from before a delete that is written: its first proof of a place is of that text.
   const first = new Map<string, string>();
   const note = () => {
@@ -617,13 +677,17 @@ export function holdPlaces(srcs: readonly string[]): { same: () => boolean; done
   changeListeners.add(note);
   return {
     same: () =>
+      !hold.moved &&
       srcs.every((src) => {
         const at = deletedAt(src);
         if (at > heldAt) return false;
         const [was, now] = [first.get(src), tokens.get(src)];
         return !at || !deletes.get(plainFile(fileOf(src)))?.last || was === undefined || now === undefined || revOf(was) === revOf(now);
       }),
-    done: () => void changeListeners.delete(note),
+    done: () => {
+      changeListeners.delete(note);
+      holds.delete(hold);
+    },
   };
 }
 
