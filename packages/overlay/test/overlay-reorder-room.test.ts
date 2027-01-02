@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// OV-8 (master doc › E06 Overlay): the editor's reorder drag makes the frame's own elements make room, one element
+// OV-8: the editor's reorder drag makes the frame's own elements make room, one element
 // picked by src + usage + nth, transform (`translate`) only, 180 ms --ease-out, jumping under reduced motion.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installOverlay, type OverlayHandle } from "../src/client.js";

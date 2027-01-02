@@ -3,7 +3,7 @@
 // published @inspa/vite-plugin cannot find the kit by itself; a dev server the user started gets the plugin's plain
 // sentence instead of Vite's "Failed to resolve import" (#713).
 //
-// Master doc › Decisions › Wireframe kit; Terms › Wireframe kit ("a component library bundled with inspa"). The
+// The wireframe kit is a component library bundled with inspa. The
 // fixture app is a temp folder outside this repo, laid out the way a user's app is:
 //   - `node_modules/@inspa/vite-plugin` is a copy of the built plugin (not a link into this repo), so its own
 //     resolution of @inspa/kit finds nothing, like the published plugin in a user's node_modules;

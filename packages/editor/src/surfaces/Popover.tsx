@@ -1,5 +1,5 @@
 /**
- * SF-2 Popover (master doc › E12 Surfaces): anchored to what opened it, 8 px away, 12 px radius, sh-3. Closes on Esc
+ * SF-2 Popover: anchored to what opened it, 8 px away, 12 px radius, sh-3. Closes on Esc
  * (focus back to the opener), on a press outside, or when its anchor scrolls away. A menu or confirm opened over it
  * takes Esc first (they stop it), so Esc closes only the top surface.
  *

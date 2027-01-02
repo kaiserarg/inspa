@@ -1,5 +1,5 @@
 /**
- * IN-14 Token picker, its pure logic (master doc › E09 Inspector, #547): which of the field's tokens a search shows,
+ * IN-14 Token picker, its pure logic (#547): which of the field's tokens a search shows,
  * how they group, and what the keyboard moves through. TokenPicker.tsx draws it.
  *
  * - A search matches by name (`dang` finds `--color-danger`) and by value (`#b4`, `12px`), and by nearness: a length

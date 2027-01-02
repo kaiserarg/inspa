@@ -1,4 +1,4 @@
-// The composer's Go to rows with thumbnails (#609, master doc › E10 Composer CM-11: "places with thumbnails"), mounted
+// The composer's Go to rows with thumbnails (#609), mounted
 // in a real Editor under jsdom. A screen's thumbnail is its snapshot tile (SH-3), the same one the canvas draws, and it
 // follows a refresh after a hot reload; a draft, or a screen with no tile yet, shows the kit's loading fill.
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";

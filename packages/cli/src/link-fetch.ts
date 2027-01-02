@@ -1,5 +1,5 @@
 /**
- * Link context fetch (#1216, master doc › PM-Specs-DX › DX-5): a link pasted into Home's Add context is fetched once by
+ * Link context fetch (#1216): a link pasted into Home's Add context is fetched once by
  * the daemon and turned into a readable excerpt, so a run that reads `inspa/context/` gets the page, not only its address.
  *
  * Limits: http and https only, {@link LINK_FETCH_TIMEOUT_MS} for the whole fetch, {@link LINK_FETCH_MAX_BYTES} of body,

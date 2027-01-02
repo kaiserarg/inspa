@@ -1,5 +1,5 @@
 // Playwright project `editor-draw-inspector` (derived from this file, see e2e/projects.mjs): the inspector's Draw section
-// for drawn layers (master doc › E16 › DR-6, PM-Specs-WF › WF-5; #1696) in the editor over the real daemon on
+// for drawn layers (#1696) in the editor over the real daemon on
 // examples/ledgerly, with the fake agent.
 //   1. More, Change how it looks on a drawn frame opens the Draw section; its fill picked from the colour token list is stored as a
 //      token reference, not a hex;

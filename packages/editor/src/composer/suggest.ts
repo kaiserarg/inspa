@@ -49,5 +49,5 @@ export function activeIndex(rows: readonly Suggestion[], active: number): number
   return active >= 0 && active < rows.length ? active : 0;
 }
 
-/** No git words in the composer (Decisions 29 Nov, unless "I ship code" is on). */
+/** No git words in the composer (unless "I ship code" is on). */
 export const GIT_WORDS = /\b(PR|MR|pull request|branch|commit|main|push|pull|merge|rebase|diff)\b/i;

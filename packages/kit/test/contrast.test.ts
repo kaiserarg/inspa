@@ -1,4 +1,4 @@
-// T-TH-01 (master doc › Canvas screens › V3-12 Dark, sizes and density): every text and icon token pair in light
+// T-TH-01: every text and icon token pair in light
 // and dark meets 4.5:1 (text) and 3:1 (icons, rings, outlines), including frame-header chips and signals on --paper.
 import { describe, expect, it } from "vitest";
 import { colour, contrast, dark, light, over, read } from "./css";

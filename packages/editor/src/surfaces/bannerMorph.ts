@@ -1,5 +1,5 @@
 /**
- * MO-HI-5 (master doc › V3-10 History › Motion): the Viewing banner's "text crossfades when the distance changes
+ * MO-HI-5: the Viewing banner's "text crossfades when the distance changes
  * ('2 turns' → '3 turns'); its width morphs (FLIP)". The banner slot measures the banner after every change and asks
  * this which move to make from the last measure:
  * - another banner kind took the place: the slot's kind morph (one surface changes shape);

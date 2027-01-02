@@ -1,6 +1,6 @@
 # inspa brand
 
-The product is **inspa**, always lowercase: inspa, inspa Cloud. The source of truth is the Brand page of the inspa master doc; these files are its exports.
+The product is **inspa**, always lowercase: inspa, inspa Cloud. These files are the exports of the brand.
 
 ![The logo on light and dark grounds, at several sizes](inspa-logo-sheet.png)
 
@@ -24,7 +24,7 @@ The wordmark is lowercase Instrument Sans Bold at -2% tracking, outlined to path
 | `inspa-mark-small.svg` | The small cut for 16 to 32 px: heavier lines, bigger handles, fewer turns |
 | `inspa-mark-mono.svg` / `inspa-mark-mono-on-dark.svg` | One colour, ink or white: stamps, single-colour print |
 | `inspa-mark-working.svg` | The mark while an agent works: the spiral in the spark gradient |
-| `inspa-mark-frame.svg` + `inspa-spiral-working.svg` | The two layers of the working mark, for the top bar. Rule (29 Nov): the mark never spins as a whole and its centre never moves. The spiral line winds: its stroke draws in from the centre outward and back (stroke-dashoffset on the path, 2.4 s, ease-in-out), spark-coloured, then settles to ink. The files themselves are still; the app animates the path (`@inspa/kit/shell.css` `.v-mark-spiral`). Reduced motion: a still spark-coloured spiral |
+| `inspa-mark-frame.svg` + `inspa-spiral-working.svg` | The two layers of the working mark, for the top bar. Rule: the mark never spins as a whole and its centre never moves. The spiral line winds: its stroke draws in from the centre outward and back (stroke-dashoffset on the path, 2.4 s, ease-in-out), spark-coloured, then settles to ink. The files themselves are still; the app animates the path (`@inspa/kit/shell.css` `.v-mark-spiral`). Reduced motion: a still spark-coloured spiral |
 | `app-icon.svg` / `app-icon-working.svg` | The app icon on its ink tile, at rest and while an agent works. The desktop app's icons and installer pictures are drawn from these files: after a change, run `node apps/desktop/scripts/brand-images.mjs` |
 | `favicon.svg` | The small cut on the ink tile, for browser tabs. `packages/ui/public/favicon.svg` is a copy: keep the two identical |
 | `inspa-logo-sheet.png` | The sheet above, for quick reference |

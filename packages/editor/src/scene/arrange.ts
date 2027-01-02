@@ -1,5 +1,5 @@
 /**
- * Arrange commands on drawn layers (master doc › PM-Specs-WF › WF-3, E16 › DR-4): align (6), distribute (2), z-order
+ * Arrange commands on drawn layers: align (6), distribute (2), z-order
  * (4), group and ungroup, duplicate. Each is a pure function from the scene and the picked ids to the scene ops that do
  * it; the caller runs them in one transaction, so each command is one undo step.
  *

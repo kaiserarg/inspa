@@ -1,5 +1,5 @@
 // Playwright project `editor-frame-status` (derived from this file, see e2e/projects.mjs): frame status in the frame
-// (#560 FR-8; master doc › E04 Frames › "FR-8 Frame status") on examples/ledgerly, behind ?editor=2, INSPA_AGENT=fake:
+// (#560 FR-8) on examples/ledgerly, behind ?editor=2, INSPA_AGENT=fake:
 //   1. a route whose component really throws (`TypeError: items is undefined`, written into the demo copy's
 //      InvoiceTable.tsx before inspa starts) shows "This page crashed" in the frame, with the message and the file and
 //      line, and the header chip in danger; its neighbour stays live.

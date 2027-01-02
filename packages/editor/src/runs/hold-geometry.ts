@@ -1,10 +1,9 @@
 /**
- * RN-4 the canvas hold (#610, master doc › Canvas screens › E11 Runs; DS-Canvas "Agent working", the kit's `.k-agent`
- * and `.k-agentchip`): while a run works, the canvas carries it. What it holds wears the agent's aura and a chip says
+ * RN-4 the canvas hold (#610): while a run works, the canvas carries it. What it holds wears the agent's aura and a chip says
  * whose run it is, the agent, the file and the step. These are the pure reads: which runs hold something now, which
  * elements on the canvas they hold, and the chip's words.
  *
- * E11 draws a comet orbiting the box; DS-Canvas (29 Nov) replaced it with an aura, "never a comet or a stripe", and the
+ * E11 draws a comet orbiting the box; DS-Canvas replaced it with an aura, "never a comet or a stripe", and the
  * kit follows DS-Canvas, so the hold is the kit's aura.
  *
  * What a run holds is the element it was sent on (its `src`), seen on the canvas only while it is in the overlay's

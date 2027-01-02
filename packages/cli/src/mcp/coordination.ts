@@ -1,5 +1,5 @@
 /**
- * Scope coordination for MCP clients (#199, master doc › AG-Runtime "MCP tools agents get for working together"):
+ * Scope coordination for MCP clients (#199):
  * an agent started outside inspa takes part like a run inspa started. Its first `claim_scope` gives it an external
  * run on the run scheduler (`author.agent` = its MCP client name) holding a write lease on the files it named; the
  * lease id is the run id. The run is `heartbeat: "manual"`: it stays alive only while the client calls tools (every
@@ -11,7 +11,7 @@
  * the holder; asking again with the same files says how it stands now. Locked elements are refused before anything
  * is leased.
  *
- * `ask_designer` and `post_comment` (master doc › AG-Runtime) reach the editor as events through `onEvent`:
+ * `ask_designer` and `post_comment` reach the editor as events through `onEvent`:
  * `question.asked` puts a card on the canvas and the call waits until the designer's `questions.answer` comes back
  * ({@link ScopeCoordinator.answer}); `comment.created` pins a comment to an element. While a question waits, the
  * asking client's leases are kept alive: it is waiting on the designer, not dead.

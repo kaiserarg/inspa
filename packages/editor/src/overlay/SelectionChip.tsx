@@ -1,6 +1,5 @@
 /**
- * The selection's name tab (master doc › V3-03 Selection › Name tab, DOM contract `editor-selbar-tag`; #1191 retired the
- * old `editor-selchip` id), on a live frame. Its label (master doc › E06 Overlay, OV-3): "Its label crossfades 80 ms; width changes are instant."
+ * The selection's name tab (#1191), on a live frame. Its label: "Its label crossfades 80 ms; width changes are instant."
  * The markup is the kit's (@inspa/kit/overlay.css): when the words change, a new .k-label is keyed in and the old one
  * stays before it as .k-label-out until its animationend. The outgoing label is out of flow, so the chip takes the new
  * width in the same frame. Under reduced motion the old label goes at once (it is already invisible: the kit's

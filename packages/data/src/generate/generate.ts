@@ -1,5 +1,5 @@
 /**
- * DA-4, "Where fixtures come from: once, then they're just files" (master doc › Architecture 3):
+ * DA-4, "Where fixtures come from: once, then they're just files":
  *
  *  1. reuse the repo's mocks (no AI, `mocks.ts`);
  *  2. else ONE run of the designer's own agent through the existing agent adapter (the shape of every endpoint, the
