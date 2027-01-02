@@ -9,10 +9,12 @@ import {
   leaveForChat,
   missesData,
   type DocStore,
+  type ElementClip,
   type NoticeOffer,
   type OverlayCommands,
   partName,
   type PartUse,
+  type PasteHints,
   sampleData,
   setSampleData,
 } from "@inspa/editor";
@@ -194,13 +196,25 @@ export function withEdits<T extends OverlayCommands>(api: InspaApi, doc: DocStor
   if (api.pasteElements) {
     /** What was pasted last into a part they said to change everywhere: the next paste beside it isn't asked about again. */
     let everywhere: readonly string[] = [];
-    out.paste = async (frameId, target, clip, hints) => {
+    const pasteAt = async (frameId: string, target: string, clip: ElementClip, hints: PasteHints, same: () => boolean) => {
       const asked = everywhere.includes(target) ? null : await reachOf(api, target);
       if (asked?.to === "here")
         throw new Error(`${partName(asked.part.name)} is drawn from one place in the code, so what is pasted in it shows everywhere it is used.`);
-      const { message, srcs } = await inTurn(() => api.pasteElements!({ target, clip, hints, ...route(frameId) }));
+      const write = async () => {
+        if (!same()) throw new Error(MOVED);
+        return api.pasteElements!({ target, clip, hints, ...route(frameId) });
+      };
+      const { message, srcs } = await inTurn(write);
       everywhere = asked || everywhere.includes(target) ? srcs : [];
       return { message, srcs };
+    };
+    out.paste = async (frameId, target, clip, hints) => {
+      const places = holdPlaces([target]);
+      try {
+        return await pasteAt(frameId, target, clip, await hints, places.same);
+      } finally {
+        places.done();
+      }
     };
   }
   if (api.moveElement)
