@@ -1,4 +1,4 @@
-// The run's leash per request (#1009, master doc › E10 Composer › CM-3e): `POST /api/edit` and `POST /api/variants`
+// The run's leash per request (#1009): `POST /api/edit` and `POST /api/variants`
 // take `mode` ("ask" | "visual" | "auto", or `{ visualOnly?, approval?: { maxFiles? } }`). It holds that run only, over
 // `.inspa/controls.json`, and is never written to disk. Through the product: the fake agent, a real design session
 // and real git. `fake:sort` (core's agent/fake.ts) adds a sort, a behaviour change; the fake agent's usual edit (an

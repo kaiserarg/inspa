@@ -1,5 +1,5 @@
 /**
- * The Design tab's data (#547, master doc › E09 Inspector): the selected element's computed values, asked from its
+ * The Design tab's data (#547): the selected element's computed values, asked from its
  * frame over the overlay bridge (`inspa:inspect`, answered by `inspa:styles`), read as field values named the way the
  * source names them (a token when the value is one), and the frame previews (`inspa:style-preview`). Pure helpers
  * are unit tested; `useDesignTarget` is the frame's side.

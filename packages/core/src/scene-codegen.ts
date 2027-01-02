@@ -1,6 +1,5 @@
 /**
- * Make it real from the scene (#1085; master doc › E16 › DR-9, DR-5 "Tidy", DR-7 "5 · code"; Decisions › Drafts are
- * drawn): the daemon writes code once, from a draft's drawing. Each top-level frame is one screen and becomes one
+ * Make it real from the scene (#1085): the daemon writes code once, from a draft's drawing. Each top-level frame is one screen and becomes one
  * component file, written as TSX (or HTML plus CSS): project components as imports, layout as flex and grid, values as
  * the project's tokens (`var(--token)`). Pure: no files; the route (`cli/src/draft-scene-api.ts`) writes them.
  *

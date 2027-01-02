@@ -2,7 +2,7 @@
 // arm sends, one row per prompt from the two landed steps, the two arms' rates, the verdict against the threshold,
 // and the Markdown report. run.mjs does the running; everything here is tested on its own (lib.test.mjs).
 
-/** What every number is, until a real agent runs the set (the founder's call: a key and its cost). */
+/** What every number is, until a real agent runs the set (it needs a key and costs money). */
 export const LABEL = "fake agent: harness check, not the gate 11 rate";
 
 /** The check pass's looks: the ones a run here uses, and the ones that are later parts of #444. */

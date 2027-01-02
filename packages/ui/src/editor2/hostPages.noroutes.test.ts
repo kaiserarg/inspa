@@ -1,4 +1,4 @@
-// The first open of an app with no routes (#1543, master doc › E03 Canvas SH-6): the pages host keeps the default
+// The first open of an app with no routes (#1543): the pages host keeps the default
 // layout's one `/` screen and says so (doc.pages.noRoutes), saving nothing; closing the card saves the layout as it is,
 // so the next open is not a first run and the card stays closed. An app with pages, or a saved layout, never says so.
 import { cleanup, renderHook, waitFor } from "@testing-library/react";

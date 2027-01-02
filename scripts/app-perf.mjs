@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Whole-app performance harness (founder: "it's super laggy").
+// Whole-app performance harness: how laggy the everyday gestures are.
 //
 // Starts its own `inspa` on a throwaway copy of examples/ledgerly with an 8-screen canvas, opens it in headless
 // Chromium with the CPU throttled (4x by default, a laptop on battery) and plays the everyday gestures, each in its own
@@ -85,7 +85,7 @@ const pluginLink = (dir) => join(dir, "node_modules", "@inspa", "vite-plugin");
 
 function startInspa(cwd) {
   let log = "";
-  // stdin stays an open pipe: the CLI stops when its stdin closes. Port 0: a free port, never the founder's.
+  // stdin stays an open pipe: the CLI stops when its stdin closes. Port 0: a free port, never one already in use.
   const child = spawn(process.execPath, [cliBin, "canvas", "--no-open", "--port", "0"], {
     cwd,
     env: { ...process.env, INSPA_AGENT: "fake", NO_COLOR: "1", FORCE_COLOR: "0", INSPA_UI_DIR: uiDir },

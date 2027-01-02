@@ -1,6 +1,5 @@
 /**
- * The parts the Library, Checks and Comments panels share (master doc › E08 Panels, PN-2: header, search, filters, a
- * list that scrolls, and a designed empty, loading and error state): `useLoad` asks the host for a panel's data and
+ * The parts the Library, Checks and Comments panels share: `useLoad` asks the host for a panel's data and
  * says loading, error (with the reason, and Try again) or ready; `PanelSearch` is the 30 px search field.
  */
 import { type ReactNode } from "react";

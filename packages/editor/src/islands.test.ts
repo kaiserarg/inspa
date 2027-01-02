@@ -1,4 +1,4 @@
-// The top islands' logic (#404, master doc › E07 Islands; V3-05 Islands, #1089 P1): what each island holds for the
+// The top islands' logic (#404, #1089): what each island holds for the
 // open file (T-ISL-01), the app status chip's states and their words (SH-10), presence folding to three then
 // +n (SH-14), and the view store's ⌘\ chrome switch and the open file's depth (SY-3).
 import { describe, expect, it, vi } from "vitest";
