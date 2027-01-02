@@ -233,6 +233,7 @@ const COLOR_PREFIXES = [
   ...SIDES.map((s) => `border${s}`),
   "ring",
   "ring-offset",
+  "inset-ring",
   "outline",
   "fill",
   "stroke",
@@ -245,6 +246,7 @@ const COLOR_PREFIXES = [
   "shadow",
   "inset-shadow",
   "drop-shadow",
+  "text-shadow",
   "divide",
   "placeholder",
 ];
@@ -288,10 +290,14 @@ const SPACING_PREFIXES = [
   "left",
   "start",
   "end",
+  "translate",
   "translate-x",
   "translate-y",
-  "scroll-m",
-  "scroll-p",
+  "translate-z",
+  "border-spacing",
+  "border-spacing-x",
+  "border-spacing-y",
+  ...["", "x", "y", "t", "r", "b", "l", "s", "e"].flatMap((s) => [`scroll-m${s}`, `scroll-p${s}`]),
   "indent",
   "basis",
 ];
@@ -330,17 +336,31 @@ function utilityTable(themeTokens: readonly string[]): { exact: Map<string, stri
 
 const SPACING_SET = new Set(SPACING_PREFIXES);
 
+/** `word` without its variants (`group-hover/row:`, `[&_p]:`, Svelte's `class:`): what follows the last `:` outside brackets. */
+function withoutVariants(word: string): string {
+  let depth = 0;
+  for (let i = word.length - 1; i >= 0; i--) {
+    const c = word[i];
+    if (c === "]" || c === ")") depth++;
+    else if (c === "[" || c === "(") depth--;
+    else if (c === ":" && depth === 0) return word.slice(i + 1);
+  }
+  return word;
+}
+
 /** The theme tokens a class-like word uses (variants, `!`, negative and `/opacity` stripped). */
 function tokensOfWord(word: string, table: ReturnType<typeof utilityTable>, known: Set<string>): string[] {
   const out: string[] = [];
   // Arbitrary values naming a custom property: `bg-[--x]`, `bg-(--x)`, `bg-[var(--x)]`, `[--x:1px]` is a declaration.
   for (const m of word.matchAll(/-[[(](?:var\()?(--[A-Za-z0-9_-]+)/g)) if (known.has(m[1]!)) out.push(m[1]!);
-  let base = word.replace(/^(?:[A-Za-z0-9_@*&=.-]+(?:-\[[^\]]*\])?:)+/, "");
+  // HTML without quotes is one word (`class=p-4`), and so is Svelte's `class:p-4=`.
+  let base = withoutVariants(word.replace(/^class=|=$/g, ""));
   base = base.replace(/^!|!$/g, "").replace(/^-/, "");
   // `w-1/2` is a fraction, not step 1 with an opacity.
   const fraction = /^(.+)-\d+\/\d+$/.exec(base);
   if (fraction && SPACING_SET.has(fraction[1]!)) return out;
-  base = base.replace(/\/(?:\d+|\[[^\]]*\])$/, "");
+  // An opacity or a line height: `/50`, `/[0.3]`, `/(--o)`, `/tight`.
+  base = base.replace(/\/(?:[A-Za-z0-9_.-]+|\[[^\]]*\]|\([^)]*\))$/, "");
   const hit = table.exact.get(base);
   if (hit) out.push(hit);
   else if (table.spacingBase) {
