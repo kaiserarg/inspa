@@ -43,7 +43,7 @@ import {
   type ScreenshotRequest,
 } from "../handoff.js";
 import type { TokenInput } from "../guardrails/offSystem.js";
-import { capPrBody, clipText, pretendSection, safeText, type PrBodyPart } from "../pr-body.js";
+import { capPrBody, clipText, pretendSection, safeText, withoutMentions, type PrBodyPart } from "../pr-body.js";
 import { ScreenshotsUnavailableError } from "../screenshot-browser.js";
 import { DRAFT_FIRST_TAKE, DRAFT_INTENT_FILE, DRAFTS_PATH, isDraftName, screenDraftFile } from "../design-workspace.js";
 import {
@@ -55,7 +55,11 @@ import {
   type PromotedPrototype,
   type PrototypePromotion,
 } from "../prototypes.js";
+import { buildProblem } from "./build-check.js";
 import { appTree, designContents, mustLeave } from "./contents.js";
+import { pullSentRef, sentTip } from "./pull-news.js";
+import { choosePages, keepFiles, pagePlan, splitPages } from "./page-split.js";
+import { projectChecksSection } from "../project-checks.js";
 import { designerNotesSection, type DesignerNote } from "./notes.js";
 import type { DesignerScope } from "../context.js";
 import { designerScope, designerScopeSection } from "../designer-scope.js";
@@ -70,10 +74,11 @@ import {
   type CheckpointKind,
   type Session,
 } from "./session.js";
-import { MODEL_SERVICE_NAMES, type Decision, type OnSystemScore } from "@inspa/protocol";
+import { MODEL_SERVICE_NAMES, type Decision, type OnSystemScore, type ProjectCheck } from "@inspa/protocol";
 import { threeWay } from "../agent/scheduler.js";
 import { repoPaths } from "../edit/git.js";
 import { routePath } from "./status.js";
+import { routeMatches } from "../screen-scope.js";
 import { sumOnSystem } from "../edit/check-pass.js";
 import { listDecisions } from "../decisions.js";
 import { decisionsSection, handoffDecisions } from "./handoff-decisions.js";
@@ -112,6 +117,15 @@ export interface SessionHandoffOptions {
   /** Steps (1..current checkpoint) the designer unticked; they are left out of the branch. */
   exclude?: number[];
   /**
+   * Pages (routes) the designer unticked: they stay in the design ({@link pagePlan}). Default: the ones the last
+   * hand-off to this branch left out.
+   */
+  leave?: string[];
+  /** A new branch and pull request for the pages no earlier one of this design has. */
+  rest?: boolean;
+  /** A new pull request with all of it, though the design has one: that one changed in a way the design doesn't fit on. */
+  apart?: boolean;
+  /**
    * Prototype screens (#437) to promote to real pages in the branch. Every draft file
    * (`inspa/drafts/**`, #28) is left out of the branch; these screens are written at `file`.
    */
@@ -125,10 +139,14 @@ export interface SessionHandoffOptions {
   beforeUrl?: string | (() => Promise<string | undefined>);
   /** Preview of the session's final state. */
   afterUrl?: string;
+  /** Why a commit with pages left out doesn't build, or undefined. Default {@link buildProblem}. */
+  buildCheck?: typeof buildProblem;
   /** Explicit screenshot pairs; replaces the ones derived from `beforeUrl` / `afterUrl`. */
   shots?: SessionShot[];
   /** Off-system values the designer kept as they are (`findingId`): the PR says they are on purpose. */
   onPurpose?: readonly string[];
+  /** The project's lint and type check scripts: how they ended, or that they were skipped. */
+  checks?: ProjectCheck[];
   /** `false` takes no screenshots; the PR body says so. */
   pictures?: boolean;
   /** Open the PR as a draft. Default true. */
@@ -140,6 +158,8 @@ export interface SessionHandoffOptions {
   remote?: string;
   /** Add to this pull request's branch instead of opening a new PR (#1668, a session opened from a PR). */
   existingPr?: ExistingPr;
+  /** A ref with the commits GitHub has of the pull request the session was opened from: they aren't the user's own work. */
+  head?: string;
   /**
    * Push only (#1067): push the branch and open no PR; the result says `pushed: true` and carries the host's
    * "new pull request" page. A PR already open on the branch picks the changes up.
@@ -226,6 +246,10 @@ export function stepCreditLine(step: Pick<SessionStep, "author" | "costUsd" | "d
 }
 
 export interface SessionHandoffResult extends HandoffResult {
+  /** Pages left out of the branch. */
+  left: string[];
+  /** Pages earlier pull requests of this design have. */
+  others: string[];
   /** The steps on the branch, in order. */
   steps: SessionStep[];
   /** Step numbers left out (sorted). */
@@ -417,6 +441,8 @@ export interface SessionPrBodyInput extends PrBodyParts {
   explored?: string[];
   /** The design's share link (`share.designLink`): one line above the pictures. */
   shareLink?: ShareLinkLine;
+  /** The project's own checks: adds "## Project checks". */
+  checks?: ProjectCheck[];
 }
 
 /** A link to click through the changes. Only whether it asks for a password is known here, never the password. */
@@ -565,6 +591,7 @@ export function sessionPrBody(input: SessionPrBodyInput): string {
   lines.push(...decisionsSection(input.decisions));
   if (input.explored?.length) lines.push(...input.explored);
   lines.push(...designCheckSection(input.designCheck), "");
+  lines.push(...projectChecksSection(input.checks));
   lines.push(...flowReportSection(input.flowReports));
   if (input.shareLink) lines.push(shareLinkLine(input.shareLink), "");
   lines.push("## Before / after", "");
@@ -661,15 +688,32 @@ export async function handoffSession(session: Session, opts: SessionHandoffOptio
   const remote = opts.remote ?? "origin";
   const root = session.root;
   const base = opts.baseRef.replace(new RegExp(`^(refs/remotes/)?${remote.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/`), "");
-  const branch = opts.branch ?? session.design?.branch ?? `inspa/${handoffSlug(session.name)}`;
+  const record = session.handoff;
+  const ownBranch = session.design?.branch ?? `inspa/${handoffSlug(session.name)}`;
+  // What is sent next goes where the last one went.
+  let branch = opts.branch ?? (record && (session.design || record.left || record.others) && !opts.rest ? record.branch : ownBranch);
+  const existingPr = opts.rest ? undefined : opts.existingPr;
   const git = async (...args: string[]) => {
     const r = await run("git", args, { cwd: root });
     if (r.code !== 0) throw gitFailed(args, r);
     return r.stdout.trim();
   };
 
+  const refTip = async (ref: string) => {
+    const r = await run("git", ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], { cwd: root });
+    return r.code === 0 ? r.stdout.trim() : "";
+  };
+
   if (session.cur < 1) throw new HandoffError("This session has no steps yet; make an edit before handing off.");
-  const excluded = [...new Set(opts.exclude ?? [])].sort((a, b) => a - b);
+  const unticked = [...new Set(opts.exclude ?? [])].sort((a, b) => a - b);
+  if (opts.rest && !record?.left?.length) throw new HandoffError("Every page is in a pull request already.");
+  // Pages left out take their steps with them.
+  const plan = (opts.leave ?? record?.left)?.length || opts.rest ? await pagePlan(session, unticked) : undefined;
+  const chosen = plan ? choosePages(plan, record, opts) : { leave: [], others: record?.others ?? [] };
+  const split = plan ? splitPages(plan, chosen.leave) : undefined;
+  const left = split?.left ?? [];
+  if (plan && left.length && left.length === plan.pages.length) throw new HandoffError("Every page is unticked; tick at least one to send.");
+  const excluded = [...new Set([...unticked, ...(split?.drop ?? [])])].sort((a, b) => a - b);
   const kept = Array.from({ length: session.cur }, (_, i) => i + 1).filter((n) => !excluded.includes(n));
   if (kept.length === 0) throw new HandoffError("Every step is unticked; tick at least one step to hand off.");
 
@@ -680,7 +724,8 @@ export async function handoffSession(session: Session, opts: SessionHandoffOptio
   const promotedFile = new Map((opts.prototypes ?? []).map((p) => [screenDraftFile(p.slug), p.file]));
   // Only what is still in the design is listed: not a step that was undone, nor one that only made a prototype.
   const contents = mustLeave(await designContents(copy, (f) => promotedFile.has(f)));
-  const sent = new Set([...contents.files.map((f) => f.file), ...promotedFile.keys()]);
+  const held = new Set([...contents.held, ...(split?.held ?? [])]);
+  const sent = new Set([...contents.files.map((f) => f.file).filter((f) => !split?.held.has(f)), ...promotedFile.keys()]);
   const mapProtoFiles = (files: string[]) => [...new Set(files.filter((f) => sent.has(f)).map((f) => promotedFile.get(f) ?? f))];
   const inIt = contents.steps.map((i) => copy.checkpoints[i]!);
   const steps: SessionStep[] = [];
@@ -727,10 +772,26 @@ export async function handoffSession(session: Session, opts: SessionHandoffOptio
       },
     );
     if (n === copy.cur) promoted = r.promoted;
-    return (await appTree(root, startTree, r.tree, contents.notOurs, contents.held)).tree;
+    // A file a page being sent needs is as the design has it, whatever the steps taken out did to it.
+    const tree = plan && split && left.length ? await keepFiles(root, r.tree, plan.contents.tree, split.keep) : r.tree;
+    const app = await appTree(root, startTree, tree, contents.notOurs, held);
+    mustLeave(app);
+    return app.tree;
   };
   const sessionTree = await branchTree(copy.cur);
   if (sessionTree === startTree) throw new HandoffError(NOTHING_TO_SEND);
+
+  /** What Inspa sent of this design before it goes its own way. */
+  const before = opts.apart && record ? (await sentTip(root, remote, record.branch, run)) || (await refTip(pullSentRef(session))) : "";
+  if (opts.rest || (opts.apart && (await refTip(`refs/remotes/${remote}/${branch}`)))) {
+    // A branch of its own: the next number nobody has.
+    const taken = async (name: string) =>
+      (await run("git", ["rev-parse", "--verify", "--quiet", `refs/heads/${name}`], { cwd: root })).code === 0 ||
+      (await run("git", ["rev-parse", "--verify", "--quiet", `refs/remotes/${remote}/${name}`], { cwd: root })).code === 0;
+    let n = 2;
+    while (await taken(`${ownBranch}-${n}`)) n++;
+    branch = opts.branch ?? `${ownBranch}-${n}`;
+  }
 
   // Refuse to move a branch that's checked out anywhere (it would desync that working tree).
   const worktrees = await git("worktree", "list", "--porcelain");
@@ -746,13 +807,9 @@ export async function handoffSession(session: Session, opts: SessionHandoffOptio
   const who = ["-c", `user.name=${await cfg("user.name", "Inspa")}`, "-c", `user.email=${await cfg("user.email", "inspa@localhost")}`];
   const title = opts.title?.trim() ? prTitle(opts.title) : prTitle(session.name);
   // The branch starts where the remote's base branch and the session's base part: commits after that are the user's own.
-  const refTip = async (ref: string) => {
-    const r = await run("git", ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], { cwd: root });
-    return r.code === 0 ? r.stdout.trim() : "";
-  };
   const baseRef = `refs/remotes/${remote}/${base}`;
-  let remoteBase = opts.existingPr ? "" : await refTip(baseRef);
-  if (!remoteBase && !opts.existingPr) {
+  let remoteBase = existingPr ? "" : await refTip(baseRef);
+  if (!remoteBase && !existingPr) {
     // Never fetched here: without it the user's own commits can't be told from what the remote already has.
     await run("git", ["-c", "credential.interactive=false", "fetch", "--quiet", "--no-tags", remote, `+refs/heads/${base}:${baseRef}`], { cwd: root });
     remoteBase = await refTip(baseRef);
@@ -763,15 +820,22 @@ export async function handoffSession(session: Session, opts: SessionHandoffOptio
     )
       throw new HandoffError(`Your branch ${base} isn't on GitHub yet, so a pull request can't go into it. Publish ${base}, then try again.`);
   }
-  const fork = remoteBase ? await run("git", ["merge-base", session.base, remoteBase], { cwd: root }) : undefined;
-  const start = fork?.code === 0 ? fork.stdout.trim() : session.base;
+  // The pull request's own newer commits are in the design (pull-news.ts), and this goes on top of them. A branch for the
+  // pages left out starts from the base branch, without them.
+  const took = opts.rest || record?.others?.length || session.design?.took?.copied ? undefined : session.design?.took;
+  const local = took?.local ?? session.base;
+  const shared = (opts.head && (await refTip(opts.head))) || remoteBase || (took?.opened ? took.tip : "");
+  const fork = shared ? await run("git", ["merge-base", local, shared], { cwd: root }) : undefined;
+  const start = fork?.code === 0 ? fork.stdout.trim() : local;
+  /** What the user's own unpublished commits are part of: they come out of what is sent. */
+  const localTree = took ? await git("rev-parse", `${local}^{tree}`) : startTree;
   const forkTree = await git("rev-parse", `${start}^{tree}`);
   const { top } = await repoPaths(root);
   /** The session's changes up to `tree`, on the branch's start. */
   const onStart = async (tree: string) => {
-    if (startTree === forkTree) return tree;
+    if (localTree === forkTree) return tree;
     const loose = (t: string, ...parents: string[]) => git(...who, "commit-tree", t, ...parents.flatMap((p) => ["-p", p]), "-m", "Inspa");
-    const from = await loose(startTree);
+    const from = await loose(localTree);
     const merged = await threeWay(top, from, await loose(forkTree, from), await loose(tree, from));
     if ("tree" in merged) return merged.tree;
     const files = [...new Set(merged.conflict)].join(", ");
@@ -781,10 +845,11 @@ export async function handoffSession(session: Session, opts: SessionHandoffOptio
   const commits: string[] = [];
   let parent = start;
   const commit = async (tree: string, msg: string, merged?: string) => {
-    parent = await git(...who, "commit-tree", tree, "-p", parent, ...(merged ? ["-p", merged] : []), "-m", msg);
+    parent = await git(...who, "commit-tree", tree, "-p", parent, ...(merged ? ["-p", merged] : []), "-m", withoutMentions(msg));
     commits.push(parent);
   };
-  if (opts.commitPerStep) {
+  // Pages left out: one commit, as the steps between don't have the split.
+  if (opts.commitPerStep && !left.length) {
     let prevTree = forkTree;
     for (const i of liveSteps(copy)) {
       const tree = i === copy.cur ? finalTree : await onStart(await branchTree(i));
@@ -796,23 +861,50 @@ export async function handoffSession(session: Session, opts: SessionHandoffOptio
     await commit(finalTree, `${title}\n\nInspa session "${oneLine(session.name)}":\n${stepList(steps)}`);
   }
   // A branch Inspa pushed before is added to, never rewritten (#1067): its open PR keeps its history and
-  // picks up the new state. The remote-tracking ref is what Inspa's last push left; a remote that moved past it
-  // since makes the plain push fail, and nothing is pushed over someone else's commits.
-  const prevTip = opts.existingPr ? "" : await refTip(`refs/remotes/${remote}/${branch}`);
+  // picks up the new state. It goes on top of what Inspa sent last (or the design took in since): a remote that moved
+  // past that makes the plain push fail, and nothing is pushed over someone else's commits.
+  // What was added to a pull request it was opened from is under a ref of its own: others push to that branch too.
+  const sentRef = pullSentRef(session);
+  const isIn = async (a: string, b: string) => (await run("git", ["merge-base", "--is-ancestor", a, b], { cwd: root })).code === 0;
+  let prevTip = existingPr ? await refTip(sentRef) : await sentTip(root, remote, branch, run);
+  /** The branch is on the remote already, so a pull request that can't be opened must not take it away. */
+  const pushedBefore = !!prevTip;
+  prevTip ||= before;
+  if (took && (!prevTip || (await isIn(prevTip, took.tip)))) prevTip = took.tip;
+  // The design was updated from the pull request since, and has what was sent in its base.
+  if ((existingPr || took || before) && prevTip && (await isIn(prevTip, start))) prevTip = "";
   if (prevTip) {
     commits.length = 0;
     parent = prevTip;
     if ((await git("rev-parse", `${prevTip}^{tree}`)) === finalTree) commits.push(prevTip);
     else {
       // A design updated from its base since (rebaseDesign): a merge of it, or its commits would read as the design's own.
-      const behind = (await run("git", ["merge-base", "--is-ancestor", start, prevTip], { cwd: root })).code !== 0;
+      const behind = !(await isIn(start, prevTip));
       const msg = `${title}\n\nUpdated from Inspa session "${oneLine(session.name)}":\n${stepList(steps)}`;
       await commit(finalTree, msg, session.design && behind ? start : undefined);
     }
   }
+  // What is sent has to build without the pages that stay out.
+  if (left.length) {
+    const files = (await git("diff", "--name-only", "--no-renames", "--relative", "--diff-filter=d", forkTree, finalTree)).split("\n").filter(Boolean);
+    const why = await (opts.buildCheck ?? buildProblem)(root, parent, start, files);
+    if (why !== undefined)
+      throw new HandoffError(
+        `What you ticked doesn't build without the pages you left out, so nothing was sent. Tick them too, then try again.\n\n${why.slice(-600)}`,
+      );
+  }
   await git("update-ref", `refs/heads/${branch}`, parent);
 
-  const designCheck = await checkBranch({ root, branch, baseRef: opts.baseRef, base, remote, run, tokens: opts.tokens, onPurpose: opts.onPurpose });
+  const designCheck = await checkBranch({
+    root,
+    branch,
+    baseRef: opts.head ? start : opts.baseRef,
+    base,
+    remote,
+    run,
+    tokens: opts.tokens,
+    onPurpose: opts.onPurpose,
+  });
   const numstat = await git("diff", "--numstat", forkTree, finalTree);
   const lines = numstat.split("\n").reduce((n, l) => n + Math.max(...l.split("\t", 2).map((x) => Number(x) || 0)), 0);
   opts.onProgress?.({ step: "check", lines });
@@ -833,7 +925,9 @@ export async function handoffSession(session: Session, opts: SessionHandoffOptio
   const pictures = opts.pictures !== false && (await run("git", ["remote", "get-url", remote], { cwd: root })).code === 0;
   if (pictures) opts.onProgress?.({ step: "pictures", done: 0, total: 0 });
   const beforeUrl = pictures && typeof opts.beforeUrl === "function" ? await opts.beforeUrl() : opts.beforeUrl;
-  const shots = opts.shots ?? (pictures && typeof beforeUrl === "string" && opts.afterUrl ? sessionShots(inIt, beforeUrl, opts.afterUrl) : []);
+  // No pictures of pages that stay out.
+  const pictured = inIt.filter((cp) => !left.some((l) => cp.route && routeMatches(l, cp.route)));
+  const shots = opts.shots ?? (pictures && typeof beforeUrl === "string" && opts.afterUrl ? sessionShots(pictured, beforeUrl, opts.afterUrl) : []);
 
   // Each promoted draft's intent record (#564) goes into the PR body; reading it never fails a hand-off.
   const intentSection = handoffIntentSection(
@@ -863,10 +957,10 @@ export async function handoffSession(session: Session, opts: SessionHandoffOptio
           throw new ScreenshotsUnavailableError(opts.pictures === false ? "the designer left them out" : "no preview URLs were given");
         },
     gh: opts.gh,
-    ...(opts.existingPr ? { existingPr: opts.existingPr } : {}),
+    ...(existingPr ? { existingPr } : {}),
     ...(opts.push ? { push: true } : {}),
     ...(opts.draft === false ? { draft: false } : {}),
-    ...(prevTip ? { pushedBefore: true } : {}),
+    ...(pushedBefore ? { pushedBefore: true } : {}),
     ...(opts.onProgress ? { onProgress: opts.onProgress } : {}),
     commitMode: false,
     title,
@@ -893,6 +987,7 @@ export async function handoffSession(session: Session, opts: SessionHandoffOptio
         steps,
         excluded,
         notes: opts.notes,
+        ...(opts.checks?.length ? { checks: opts.checks } : {}),
         pinnedNotes: opts.pinnedNotes,
         ...(opts.shareLink ? { shareLink: opts.shareLink } : {}),
         shots,
@@ -913,11 +1008,12 @@ export async function handoffSession(session: Session, opts: SessionHandoffOptio
           : {}),
       }),
   }).finally(() => rm(exploredDir, { recursive: true, force: true }));
+  if (existingPr && result.addedToPr) await git("update-ref", sentRef, parent);
   // The drafts are marked handed-off (#564) only once the branch reached the remote: a failed push leaves them as they were.
   if (promoted.length && reachedRemote(result))
     recordDraftsHandedOff(
       root,
       promoted.map((p) => p.slug),
     );
-  return { ...result, steps, excluded, commits, promoted, decisions };
+  return { ...result, steps, excluded, commits, promoted, decisions, left, others: chosen.others };
 }

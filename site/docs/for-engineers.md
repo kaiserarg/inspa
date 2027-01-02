@@ -1,6 +1,7 @@
 ---
 title: For engineers
 description: Got a pull request from Inspa? What it wrote, what is in it, what stays out, and how to ask for changes.
+search: For engineers: pull requests from Inspa
 section: Work with your team
 order: 30
 ---
@@ -47,7 +48,7 @@ The pull request holds what the design changed in your app. It leaves out:
 
 In the chat, the designer chooses how freely it edits: **Ask before edits**, **Visual only** or **Auto**.
 
-With Claude, and the services that run through Claude Code, it only reads and edits files inside the project and looks at pages. It has no terminal and no web access. Codex and Cursor can run commands, inside their own sandbox.
+With Claude, and the services that run through Claude Code, it only reads and edits files inside the project and looks at pages. It has no terminal and no web access. Codex and Cursor can run commands, inside their own sandbox. Codex's commands can read files outside the project, but change files only inside it. [What each AI can do](security.html#what-the-ai-can-do) has the details.
 
 The designer can add [MCP servers](mcp-servers.html), and can connect [an agent of their own](mcp.html). That agent follows its own settings.
 
@@ -67,13 +68,13 @@ The plugin marks each element with its file and line, so a click in Inspa finds 
 
 ## Open the work
 
-With [Inspa set up](install.html):
+In the app, press **Clone from GitHub** on Home to get the repository. To open one pull request, use [the inspa command](install.html#the-inspa-command):
 
 ```sh
 inspa open https://github.com/owner/repo/pull/12
 ```
 
-It shows who made the pull request and from where. Once you press **Open**, it gets the branch in a folder of its own, installs, starts the app and opens the editor. This runs the project's code, so check who it is from.
+It shows who made the pull request and from where. <!-- before 0.2.30 -->Once you press **Open**, it<!-- end --><!-- from 0.2.30 -->If the design is [kept beside it on GitHub](share.html#keep-it-in-your-own-github), press **Review** to look around in it without the project. Once you press **Edit**, it<!-- end --> gets the branch in a folder of its own, installs, starts the app and opens the editor. This runs the project's code, so check who it is from.
 
 ## Ask for changes
 

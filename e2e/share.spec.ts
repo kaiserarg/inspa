@@ -1,13 +1,13 @@
 // Playwright project `share` (derived from this file, see e2e/projects.mjs): the Share menu, against the stand-in Inspa
 // Cloud of fake-cloud.ts. Sign in, make a link of the running app, answer a comment, hand it to the chat, turn it off.
 import type { ChildProcess } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { type FakeCloud, startFakeCloud } from "./fake-cloud.ts";
-import { killTree, makeDemoCopy, removeDir, startInspa } from "./helpers";
+import { keepOnCloud, killTree, makeDemoCopy, removeDir, startInspa } from "./helpers";
 
 let app = "";
 let config = "";
@@ -37,6 +37,13 @@ test("a link from sign-in to turned off", async ({ page, context }) => {
   await page.goto(url);
   await expect(page.getByTestId("editor-frame").first()).toBeVisible({ timeout: 60_000 });
   await page.getByTestId("editor-share").click();
+  // First where it is kept: no sign-in is asked for, and nothing can be made, before that.
+  const place = page.getByTestId("share-place");
+  await expect(place).toBeVisible();
+  await expect(place.getByRole("radio", { checked: true })).toHaveCount(0);
+  await expect(page.getByTestId("share-sign-in")).toHaveCount(0);
+  await expect(page.getByTestId("share-create")).toHaveCount(0);
+  await place.getByRole("radio", { name: "Inspa Cloud" }).click();
   const allow = context.waitForEvent("page");
   await page.getByTestId("share-sign-in").click();
   await (await allow).close();
@@ -110,30 +117,30 @@ test("a link from sign-in to turned off", async ({ page, context }) => {
   await expect.poll(() => sentPages(n), { timeout: 90_000 }).toBe(1);
 });
 
-/** Where the open Share menu and the minimap meet, the menu is the one on top. */
-async function expectMenuOverMinimap(page: Page) {
+/** Where the open Share menu and `under` meet by at least `min` pixels each way, the menu is the one on top. */
+async function expectMenuOver(page: Page, under: Locator, min: number) {
   const menu = page.getByTestId("editor-share-pop");
-  const minimap = page.getByTestId("editor-minimap");
-  await expect(minimap).toBeVisible();
+  await expect(under).toBeVisible();
   await expect
     .poll(async () => {
-      const [a, b] = [await menu.boundingBox(), await minimap.boundingBox()];
+      const [a, b] = [await menu.boundingBox(), await under.boundingBox()];
       if (!a || !b) return "not there";
       const left = Math.max(a.x, b.x);
       const top = Math.max(a.y, b.y);
       const right = Math.min(a.x + a.width, b.x + b.width);
       const bottom = Math.min(a.y + a.height, b.y + b.height);
-      if (right - left < 20 || bottom - top < 20) return "they don't meet";
+      if (right - left < min || bottom - top < min) return "they don't meet";
       return page.evaluate(
-        ([x, y]) => document.elementFromPoint(x!, y!)?.closest("[data-testid=editor-share-pop], [data-testid=editor-minimap]")?.getAttribute("data-testid"),
+        ([x, y]) => (document.elementFromPoint(x!, y!)?.closest("[data-testid=editor-share-pop]") ? "the menu" : "something else"),
         [(left + right) / 2, (top + bottom) / 2],
       );
     })
-    .toBe("editor-share-pop");
+    .toBe("the menu");
 }
 
 test("several comments go to Inspa as one message, and are marked done only when the person says", async ({ page, context }) => {
   test.setTimeout(150_000);
+  await keepOnCloud(url);
   const comment = (id: string, author: string, body: string, more: object = {}) => ({
     id,
     version: 1,
@@ -168,7 +175,9 @@ test("several comments go to Inspa as one message, and are marked done only when
   }
   await row.click();
   await expect(page.getByTestId("share-comment")).toHaveCount(3);
-  await expectMenuOverMinimap(page);
+  await expectMenuOver(page, page.getByTestId("editor-minimap"), 20);
+  await page.screenshot({ path: test.info().outputPath("share-menu-over-tools.png") });
+  await expectMenuOver(page, page.getByTestId("composer-tools"), 4);
   await expect(page.getByTestId("share-ask-picked")).toHaveCount(0);
   await page.getByTestId("share-pick").first().check();
   await expect(page.getByTestId("share-ask-picked")).toHaveText("Ask Inspa about 1 comment");
@@ -199,6 +208,7 @@ test("several comments go to Inspa as one message, and are marked done only when
 
 test("what people should look at is asked only of a server that keeps it", async ({ page, context }) => {
   test.setTimeout(150_000);
+  await keepOnCloud(url);
   const tab = (name: string) => page.getByTestId("share-tabs").getByRole("radio", { name });
   const field = page.getByTestId("share-about");
   // A link made before is enough to open one.
@@ -247,4 +257,63 @@ test("what people should look at is asked only of a server that keeps it", async
   await page.getByTestId("share-create").click();
   await expect.poll(() => cloud!.published[sent], { timeout: 90_000 }).toMatchObject({ about: "The prices" });
   cloud!.about = undefined;
+});
+
+test("a project that allows GitHub only, from the switch in Settings", async ({ page, context }) => {
+  test.setTimeout(150_000);
+  const file = join(app, "inspa.config.json");
+  await keepOnCloud(url);
+  // A link made before.
+  if (!cloud!.published.length) cloud!.published.push({});
+  cloud!.off = false;
+  await page.goto(url);
+  await expect(page.getByTestId("editor-frame").first()).toBeVisible({ timeout: 60_000 });
+  const share = page.getByTestId("editor-share");
+  await share.click();
+  const signIn = page.getByTestId("share-sign-in");
+  const row = page.getByTestId("share-link-row").first();
+  await expect(signIn.or(row).first()).toBeVisible();
+  if (await signIn.isVisible()) {
+    const allow = context.waitForEvent("page");
+    await signIn.click();
+    await (await allow).close();
+    cloud!.allowed = true;
+  }
+  await expect(row).toBeVisible({ timeout: 20_000 });
+  await page.keyboard.press("Escape");
+
+  await page.getByTestId("rail-settings").click();
+  await page.getByTestId("editor-menu-settings").click();
+  const settings = page.getByTestId("settings");
+  const only = settings.getByRole("group", { name: "Share through GitHub only" });
+  await only.getByRole("button", { name: "On", exact: true }).click();
+  await expect(settings.getByRole("status")).toContainText("Commit that file");
+  expect(JSON.parse(readFileSync(file, "utf8"))).toMatchObject({ share: "github" });
+  await page.screenshot({ path: test.info().outputPath("settings.png") });
+  expect((await new AxeBuilder({ page }).include("[data-testid=settings]").analyze()).violations.map((v) => v.id)).toEqual([]);
+  await settings.getByRole("button", { name: "Close" }).click();
+
+  cloud!.asked.length = 0;
+  await share.click();
+  await expect(page.getByTestId("share-github-only")).toContainText("inspa.config.json allows GitHub only.");
+  await expect(page.getByTestId("share-place")).toHaveCount(0);
+  await expect(page.getByTestId("share-earlier")).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath("share.png") });
+  expect((await new AxeBuilder({ page }).include("[data-testid=editor-share-pop]").analyze()).violations.map((v) => v.id)).toEqual([]);
+  await row.click();
+  await expect(page.getByTestId("share-only-back")).toBeVisible();
+  await expect(page.getByTestId("share-update")).toHaveCount(0);
+  await expect(page.getByTestId("share-answer")).toHaveCount(0);
+  await page.getByTestId("share-tabs").getByRole("radio", { name: "Settings" }).click();
+  await page.screenshot({ path: test.info().outputPath("link.png") });
+  await page.getByTestId("share-off").click();
+  await expect(page.getByTestId("share-off")).toHaveCount(0);
+  await expect(page.getByTestId("share-delete")).toBeVisible();
+  expect(cloud!.asked.filter((a) => !a.startsWith("GET "))).toEqual([expect.stringMatching(/^PATCH /)]);
+  await page.keyboard.press("Escape");
+
+  await page.getByTestId("rail-settings").click();
+  await page.getByTestId("editor-menu-settings").click();
+  await only.getByRole("button", { name: "Off", exact: true }).click();
+  await expect.poll(() => JSON.parse(readFileSync(file, "utf8"))).not.toHaveProperty("share");
 });

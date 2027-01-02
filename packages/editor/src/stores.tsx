@@ -8,13 +8,18 @@ import { useStore } from "zustand";
 import type {
   DesignComparison,
   DesignUpdates,
+  GithubShare,
   HandoffStatus,
+  ProjectChecksStatus,
   PublishReply,
   PutInPicks,
+  PatchPlan,
   PutInPlan,
+  SendGithubShare,
   DesignLinkState,
   SharedLinkDetail,
   SharePage,
+  SharePlace,
   ShareState,
 } from "@inspa/protocol";
 import type { DocState, DocStore } from "./doc.js";
@@ -24,8 +29,10 @@ import type { ViewState, ViewStore } from "./view.js";
 import type { ContextCommands } from "./context/context.js";
 import type { DeleteCommands } from "./deletes/deletes.js";
 import type { PrototypeCommands } from "./drafts/prototypes.js";
+import type { PullCommands } from "./panels/pull-store.js";
 import type { ReviewCommands } from "./panels/review-store.js";
 import type { StepShotsView } from "./history/turns.js";
+import type { WindowMenu } from "./windowMenu.js";
 
 /**
  * What the editor asks the host to do. The editor holds no project state, so every change goes out as a command;
@@ -48,6 +55,8 @@ export interface EditorCommands {
   quit?: () => void;
   /** In the desktop app: is there a newer Inspa? Its window says. */
   updates?: () => void;
+  /** In the Mac app: its menu bar (windowMenu.ts). */
+  windowMenu?: WindowMenu;
   /**
    * The project popover (SH-9): switch to a recent project, open a folder. A folder dropped on the window (E12 SF-8)
    * passes what the drop knows: its name, and its path when the host's File carries one; with no path the host asks.
@@ -89,17 +98,28 @@ export interface EditorCommands {
   loadHandoff?: () => Promise<HandoffInfo>;
   /** Where the pull request goes, how far the one being created is and what came of it; the daemon keeps it. */
   handoffStatus?: () => Promise<HandoffStatus>;
+  /** The pages and how much goes with `leave` left out (none given: as the last send). */
+  handoffPages?: (ask: { leave?: string[]; rest?: boolean }) => Promise<HandoffPages>;
   /** Another design that changes one of these pages and is not merged, if any. */
   handoffOverlap?: (routes: string[]) => Promise<{ design: string; route: string } | null>;
   /** Resolves when it is over; `handoffStatus` has the result. */
   sendHandoff?: (req: HandoffRequest) => Promise<void>;
   designValues?: () => Promise<DesignValue[]>;
+  /** The project's lint and type check scripts, and how the last run on this design ended. */
+  projectChecks?: () => Promise<ProjectChecksStatus>;
+  /** Remembers for this project whether they run before a pull request. */
+  setProjectChecks?: (on: boolean) => Promise<void>;
+  /** Starts them; `projectChecks` has how far they are. */
+  runProjectChecks?: () => Promise<void>;
+  cancelProjectChecks?: () => Promise<void>;
   /** Writes the value's nearest token in its place, as one step with its own Undo. */
   useToken?: (v: DesignValue) => Promise<void>;
   /** Starts GitHub's own sign-in; `handoffStatus` has its code. */
   connectGithub?: () => Promise<void>;
   /** The comments on the open design's pull request. */
   reviews?: ReviewCommands;
+  /** Its newer changes, made by someone else. */
+  pull?: PullCommands;
   /** Puts a project that is only on this computer on GitHub (`designs.publish`). */
   publishProject?: (req: { name: string; private: boolean; anyway?: boolean }) => Promise<PublishReply>;
   sendToEngineers?: (req: { title: string; notes: string; to: string }) => Promise<StaticHandoffSent>;
@@ -172,6 +192,10 @@ export interface DesignCommands {
   putIn: (slug: string, picks: PutInPicks) => Promise<{ notInstalled?: string }>;
   /** Undoes the last `putIn`. */
   takeOut: (slug: string) => Promise<{ notInstalled?: string }>;
+  /** What a patch from someone else would change. Nothing of it runs yet. */
+  planPatch: (patch: File) => Promise<PatchPlan>;
+  /** Makes a design of it and opens that. */
+  openPatch: (patch: File) => Promise<void>;
 }
 
 export interface ExportInfo {
@@ -243,6 +267,8 @@ export interface LinkChange {
 
 export interface ShareCommands {
   state: () => Promise<ShareState>;
+  /** Remembers, for the project, where its designs are kept. */
+  choosePlace: (place: SharePlace) => Promise<ShareState>;
   signIn: (action: "start" | "cancel" | "sign-out") => Promise<ShareState>;
   /** Builds the app and puts it at a new link, or at `link` as its next version. */
   create: (o: { pages: SharePage[]; link?: string; title?: string; password?: string; comments?: boolean; note?: string }) => Promise<{
@@ -254,6 +280,11 @@ export interface ShareCommands {
   remove: (id: string) => Promise<void>;
   answer: (id: string, comment: string, body: string) => Promise<SharedLinkDetail>;
   resolve: (id: string, comment: string, resolved: boolean) => Promise<SharedLinkDetail>;
+  /** The open design as it is kept in the project's own GitHub, and its pull request there. */
+  github: () => Promise<GithubShare>;
+  /** Builds the app and keeps it there, in place of what was there before. */
+  sendGithub: (o: SendGithubShare) => Promise<{ share: GithubShare; leftOut: string[] }>;
+  removeGithub: (pullRequest: number) => Promise<GithubShare>;
   /** The open design's live link, for its pull request. */
   designLink?: () => Promise<DesignLinkState>;
   /** Remembers, for the project, whether pull requests get that link. */
@@ -264,7 +295,7 @@ export interface HandoffInfo {
   /** The design's name. */
   name: string;
   /** Its changes: what changed, and what it is now when that is known ("Button fill", "ink"). */
-  changes: Array<{ label: string; value?: string }>;
+  changes: Array<{ label: string; value?: string /** Its step. */; n?: number }>;
   /** The page each change was made on. */
   routes: string[];
   /** An HTML/CSS project: its changes go to the engineers' repository ("" until it is given). */
@@ -279,10 +310,38 @@ export interface HandoffRequest {
   draft: boolean;
   /** Put the design's share link into the pull request's text. */
   shareLink?: boolean;
+  /** Opened from a pull request: add to that one, or make a new one. Sent before: `new` puts all of it in another one. */
+  pullRequest?: "add" | "new";
   /** Only push the branch; a pull request open on it gets the changes. */
   push?: boolean;
   /** Hard-coded values kept as they are, by id: the pull request says they are on purpose. */
   onPurpose?: string[];
+  /** Unticked pages: they stay in the design. */
+  leave?: string[];
+  /** A new pull request for the pages no earlier one has. */
+  rest?: boolean;
+}
+
+/** What is going into the pull request, page by page (`GET /api/session/handoff/pages`). */
+export interface HandoffPages {
+  pages: Array<{
+    route: string;
+    /** Pages it changed the same lines as: they go together. */
+    with: string[];
+    /** Another change builds on it, so it can't stay out. */
+    fixed: boolean;
+    /** Pages that share a changed file with it. */
+    also: string[];
+    /** An earlier pull request has it. */
+    sent: boolean;
+  }>;
+  left: string[];
+  /** Pages no pull request has yet, after one that left some out. */
+  waiting: string[];
+  /** The steps whose changes go. */
+  steps: number[];
+  files: number;
+  lines: number;
 }
 
 /** A value on a changed line that isn't from the design system (`GET /api/session/handoff/values`). */

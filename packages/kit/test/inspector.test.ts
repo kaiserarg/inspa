@@ -1,6 +1,6 @@
 // The inspector (#313): @inspa/kit/inspector.css draws the E09 v2 inspector (#419: frame, header, scope chip, tabs,
 // sections, field, Applies to, Used on, token picker; IN-1 to IN-4, IN-11 to IN-14) and keeps the E00 pieces (#369:
-// scope chip, token row, "Used on" thumbnails, Behaviour change flag) with the master doc's sizes (project/editor2.css,
+// scope chip, token row, "Used on" thumbnails, Behaviour change flag) with the design's sizes (project/editor2.css,
 // project/editor.css), on the inspa tokens only, readable in light and dark, with the kit focus ring on keyboard focus.
 // Parses the stylesheet: vitest stubs CSS imports.
 import { readFileSync } from "node:fs";
@@ -138,7 +138,7 @@ describe("@inspa/kit inspector (#313)", () => {
     });
 
     it("SY-5 fold: a header button folds its section to the header, with a 29 px hit target that leaves the layout alone", () => {
-      expect(px('.v-sec:has(> .v-sh[aria-expanded="false"]) > :not(.v-sh)', "display")).toBe("none");
+      expect(px('.v-sec > .v-sh[aria-expanded="false"] ~ :not(.v-sh)', "display")).toBe("none");
       const b = rule("button.v-sh");
       expect(decl(b, "margin")).toBe("-6px -8px");
       expect(decl(b, "padding")).toBe("6px 8px");
@@ -247,7 +247,7 @@ describe("@inspa/kit inspector (#313)", () => {
     });
 
     it("IN-10 folded section: a header with aria-expanded=false hides everything but itself; no new class", () => {
-      expect(px('.v-sec:has(> .v-sh[aria-expanded="false"]) > :not(.v-sh)', "display")).toBe("none");
+      expect(px('.v-sec > .v-sh[aria-expanded="false"] ~ :not(.v-sh)', "display")).toBe("none");
       expect(px("button.v-sh:hover", "background")).toBe("var(--fill)");
       // The editor's base :where(button) rule centres and caps buttons: the header stays on the left, the full width.
       expect(px("button.v-sh", "justify-content")).toBe("flex-start");

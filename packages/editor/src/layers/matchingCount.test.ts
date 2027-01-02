@@ -49,7 +49,7 @@ const TREE: LayerNode[] = [
 ];
 
 describe("matchingCount (#279)", () => {
-  it("counts the selection's source line and call site on this screen, and every instance of the component", () => {
+  it("counts the selection's source line and call site on this page, and every instance of the component", () => {
     expect(matchingCount(TREE, "b")).toEqual({ onScreen: 3, component: 4, isComponent: true, name: "StatusPill" });
     expect(matchingCount(TREE, "d")).toMatchObject({ onScreen: 1, component: 4 });
   });
@@ -79,12 +79,12 @@ describe("matchingCount (#279)", () => {
   });
 
   it("reads as C04: component, plain element, singular, and Simple's plain name", () => {
-    expect(matchingText(matchingCount(TREE, "a", { uses: 11 })!)).toBe("3 StatusPills on this screen, 11 across the app");
-    expect(matchingText(matchingCount(TREE, "a")!)).toBe("3 StatusPills on this screen");
-    expect(matchingText(matchingCount(TREE, "d", { uses: 1 })!)).toBe("1 StatusPill on this screen, 1 across the app");
-    expect(matchingText(matchingCount(TREE, "x")!)).toBe("2 matching <button>s on this screen");
-    expect(matchingText(matchingCount(TREE, "a", { uses: 11 })!, false)).toBe("3 Status pills on this screen, 11 across the app");
-    expect(matchingText(matchingCount(TREE, "x")!, false)).toBe("2 matching buttons on this screen");
+    expect(matchingText(matchingCount(TREE, "a", { uses: 11 })!)).toBe("3 StatusPills on this page, 11 across the app");
+    expect(matchingText(matchingCount(TREE, "a")!)).toBe("3 StatusPills on this page");
+    expect(matchingText(matchingCount(TREE, "d", { uses: 1 })!)).toBe("1 StatusPill on this page, 1 across the app");
+    expect(matchingText(matchingCount(TREE, "x")!)).toBe("2 matching <button>s on this page");
+    expect(matchingText(matchingCount(TREE, "a", { uses: 11 })!, false)).toBe("3 Status pills on this page, 11 across the app");
+    expect(matchingText(matchingCount(TREE, "x")!, false)).toBe("2 matching buttons on this page");
   });
 });
 

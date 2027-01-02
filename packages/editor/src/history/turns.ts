@@ -1,5 +1,5 @@
 /**
- * History and changes (master doc › Canvas screens › C11, E12 SF-10): the session's steps laid out as the
+ * History and changes: the session's steps laid out as the
  * conversation. Pure reads only: which entries there are, who made them, the filters and search, the day groups and
  * the header's one-line summary.
  *
@@ -226,6 +226,12 @@ export function agentName(id: string | undefined | null): string {
   const raw = (id ?? "").trim();
   if (!raw || raw.toLowerCase() === "default") return "Agent";
   return AGENT_NAMES[raw.toLowerCase()] ?? raw;
+}
+
+/** The connected agent (session `facts.agent`) inside a sentence: its name, or "the AI" while Inspa hasn't said which one. */
+export function namedAgent(id: string | undefined | null, place?: "start"): string {
+  const name = agentName(id);
+  return name !== "Agent" ? name : place === "start" ? "The AI" : "the AI";
 }
 
 const MIN = 60_000;

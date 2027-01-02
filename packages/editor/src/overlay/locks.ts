@@ -1,5 +1,5 @@
 /**
- * OV-11, the lock mark (master doc › E06 Overlay: "Lock from agents (L). Agents can never lease it. You can still
+ * OV-11, the lock mark ("Lock from agents (L). Agents can never lease it. You can still
  * edit it. Shown on hover and selection"): the pure parts. Which elements are locked comes from the host's list
  * (`OverlayCommands.locks`, `/api/controls`); core refuses an agent edit on a locked element, so nothing here
  * enforces it.

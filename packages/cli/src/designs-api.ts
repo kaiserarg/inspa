@@ -26,6 +26,9 @@ import {
   LIBRARY,
   ORIGINAL_APP,
   TAB_HEADER,
+  openPatchCommand,
+  PATCH_MAX_BYTES,
+  planPatchCommand,
   planPutInCommand,
   publishProjectCommand,
   putInCommand,
@@ -73,6 +76,9 @@ const SPARE_IDLE_MS = 10 * 60_000;
 const PAGE_TRIES = 3;
 /** A page that hasn't come by then is not waited for. */
 const PAGE_WAIT_MS = 60_000;
+
+/** A patch in base64, and the rest of its request. */
+const PATCH_BODY_BYTES = PATCH_MAX_BYTES * 1.4;
 
 /** 200 ms apart. */
 const STOP_TRIES = 75;
@@ -147,6 +153,7 @@ function refusal(e: unknown): { status: 404 | 409 | 500 | 502; body: Record<stri
   if (e instanceof Refusal) return { status: e.status as 404, body: body(e.reason, e.files) };
   if (e instanceof core.SessionConflictError) return { status: 409, body: body("conflict", e.files) };
   if (e instanceof core.SessionBusyError) return { status: 409, body: body("busy") };
+  if (e instanceof core.PatchError) return { status: 409, body: body(e.reason, e.files) };
   if (e instanceof core.DesignError && e.reason !== "failed") return { status: 409, body: body(e.reason) };
   return { status: 500, body: body("failed") };
 }
@@ -457,6 +464,13 @@ export function createDesignsApi(o: {
     return undefined;
   }
 
+  const freeDesignName = async (wanted: string): Promise<string> => {
+    const names = new Set((await core.listDesigns(root)).map((x) => x.name));
+    let name = wanted;
+    for (let n = 2; names.has(name); n++) name = `${wanted} ${n}`;
+    return name;
+  };
+
   /** The first change on the original app: the design it goes to, one for changes that arrive together. */
   let making: Promise<{ slug: string; daemon: DesignDaemon; shown: boolean }> | undefined;
   const makeForChange = (tab: string) => (inLibrary.has(tab) ? makeLibrary(tab) : makeDesign(tab));
@@ -470,9 +484,7 @@ export function createDesignsApi(o: {
     })().finally(() => (makingLibrary = undefined)));
   const makeDesign = (tab: string) =>
     (making ??= (async () => {
-      const names = new Set((await core.listDesigns(root)).map((x) => x.name));
-      let name = "New design";
-      for (let n = 2; names.has(name); n++) name = `New design ${n}`;
+      const name = await freeDesignName("New design");
       const ready = await useSpare(name);
       if (ready) {
         await openDesign(ready.slug, tab);
@@ -535,7 +547,7 @@ export function createDesignsApi(o: {
   };
 
   /** Serve `command`: its request checked, its refusals answered. */
-  const designRoute = (command: Command, work: (input: never, tab: string) => Promise<unknown>): CommandRoute => {
+  const designRoute = (command: Command, work: (input: never, tab: string) => Promise<unknown>, maxBytes = 100_000): CommandRoute => {
     const reply = async (input: unknown, tab: string): Promise<CommandReply> => {
       const asked = command.request.safeParse(input);
       if (!asked.success)
@@ -549,7 +561,7 @@ export function createDesignsApi(o: {
     };
     return command.method === "GET"
       ? commandReadReply(command, {}, (c) => reply(c.req.query(), tabOf(c.env.incoming)))
-      : commandRoute(command, { body: { maxBytes: 100_000 } }, (body, c) => reply(body, tabOf(c.env.incoming)));
+      : commandRoute(command, { body: { maxBytes } }, (body, c) => reply(body, tabOf(c.env.incoming)));
   };
 
   /** Installs packages when a written package.json asks for others than before. */
@@ -665,6 +677,28 @@ export function createDesignsApi(o: {
         const files = await writeOriginal(`Took out ${s.name}`, () => core.takeOut(root, s, packages.run));
         return { ok: true, files, ...packages.said() };
       }),
+    ),
+    designRoute(
+      planPatchCommand,
+      async ({ patch }: { patch: string }) => {
+        try {
+          const { files, older } = await core.planPatch(root, Buffer.from(patch, "base64"));
+          return { ok: true, files: files.map(({ file, status }) => ({ file, change: status })), older };
+        } catch (e) {
+          if (!(e instanceof core.PatchError)) throw e;
+          return { ok: true, files: [], older: false, problem: { error: e.message, files: e.files } };
+        }
+      },
+      PATCH_BODY_BYTES,
+    ),
+    designRoute(
+      openPatchCommand,
+      ({ file, patch }: { file: string; patch: string }) =>
+        inTurn(async () => {
+          const name = await freeDesignName(core.patchName(root, file));
+          return { ok: true, design: await publicDesign(await core.openPatch(root, { name, file, patch: Buffer.from(patch, "base64") })) };
+        }),
+      PATCH_BODY_BYTES,
     ),
     designRoute(publishProjectCommand, (asked: { name: string; private: boolean; anyway?: boolean }, from) =>
       inTurn(async () => {

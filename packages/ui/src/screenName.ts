@@ -1,5 +1,5 @@
 /**
- * A screen's readable default name (AU-1, #1190; master doc › V3-02 header lane: name, then route in mono). A frame
+ * A screen's readable default name (AU-1, #1190). A frame
  * laid out from a route is named from its page component when the engine knows it ("InvoicesPage" → "Invoices"), else
  * from the route's last segment ("/invoices" → "Invoices", "/" → "Home", "/settings/billing" → "Billing", params
  * dropped). A name the user typed always wins; a saved label that only repeats the route is treated as no name, so old

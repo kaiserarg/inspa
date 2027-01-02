@@ -26,6 +26,7 @@ import { Home, HomeEnd, Toasts } from "./Home.js";
 import { NewProject } from "./NewProject.js";
 import { openProject, type OpenProgress, type StepReport } from "./open-project.js";
 import { OpenRepo } from "./open-repo/index.js";
+import { OpenPull, pullOf, type PullLink } from "./screens/open-pull/index.js";
 import { Opening, type OpenFailure } from "./Opening.js";
 import { OpenPage } from "./OpenPage.js";
 import { ProjectContext } from "./ProjectContext.js";
@@ -51,7 +52,19 @@ interface Shown {
 }
 
 /** A dialog or page over Home. Opening a project replaces it. */
-type Over = "clone" | "new" | "folder" | "settings" | "help" | "agents" | "sign-in" | { page: HomeProject } | { context: HomeProject } | null;
+type Over =
+  | "clone"
+  | "new"
+  | "folder"
+  | "settings"
+  | "help"
+  | "report"
+  | "agents"
+  | "sign-in"
+  | { page: HomeProject }
+  | { context: HomeProject }
+  | { pull: PullLink }
+  | null;
 
 export interface LauncherProps {
   /** Default: every step in steps/. */
@@ -257,6 +270,18 @@ export function Launcher({ steps = foundSteps, api: givenApi, navigate, pickFold
     },
     [open, dispatch],
   );
+  /** A pull request's design in reviewer mode, in a tab of its own; the one it has already when there is one. */
+  const review = (pull: string, project: string, design?: { url: string; title: string }): boolean => {
+    const there = tabOn(tabsNow.current, pull, undefined);
+    if (!there && !design) return false;
+    setOver(null);
+    if (there) dispatch({ do: "show", id: there.id });
+    else if (design) {
+      const id = newId();
+      dispatch({ do: "open", tab: { id, root: pull, url: tabUrl(design.url, id), project, slug: null, name: design.title, review: design.url } });
+    }
+    return true;
+  };
   const go = (from: Tab, to: TabTarget, tell: (tab: string, message: ToTab) => void) => {
     if (to.to === "home") return dispatch({ do: "show", id: null });
     if (to.to === "project") return to.folder ? start(to.folder) : void openFolder();
@@ -274,16 +299,19 @@ export function Launcher({ steps = foundSteps, api: givenApi, navigate, pickFold
     dispatch({ do: "open", tab: { id: to.tab, root: from.root, url, project: from.project, slug: to.slug, name: to.name || null } });
   };
 
-  // An address with ?open=<folder> opens that project. Only once: coming back to Home shows Home.
+  // An address with ?open=<folder> opens that project, and one with ?pull=1 asks about that pull request. Only once: coming back to Home shows Home.
   const arrived = useRef(false);
   useEffect(() => {
     if (arrived.current) return;
     arrived.current = true;
     void load();
     const folder = new URLSearchParams(window.location.search).get("open")?.trim();
-    if (!folder) return;
+    const pull = pullOf(window.location.search);
+    if (!folder && !pull) return;
     window.history.replaceState(null, "", window.location.pathname);
-    start(folder);
+    // A link can come from anywhere, so a pull request is only asked about here.
+    if (pull) setOver({ pull });
+    else if (folder) start(folder);
   }, [load, start]);
 
   // Tabs kept over a reload of the window: a project that stopped meanwhile has nothing to show.
@@ -355,7 +383,7 @@ export function Launcher({ steps = foundSteps, api: givenApi, navigate, pickFold
     setClosing((all) => [...all, p.path]);
     await go(false).then(done, async (e: unknown) => {
       if (!(e instanceof LauncherApiError) || e.status !== 409) return failed(e);
-      const body = "Claude is still working in this project and will stop.";
+      const body = "The AI is still working in this project and will stop.";
       if (await confirm({ title: `Stop and close ${p.name}?`, body, action: "Stop and close", danger: true, opener })) await go(true).then(done, failed);
     });
     await load();
@@ -399,7 +427,7 @@ export function Launcher({ steps = foundSteps, api: givenApi, navigate, pickFold
     setDeleting((all) => [...all, p.path]);
     await go(false).then(done, async (e: unknown) => {
       if (!(e instanceof LauncherApiError) || e.status !== 409) return failed(e);
-      const body = "Claude is still working in this design and will stop.";
+      const body = "The AI is still working in this design and will stop.";
       if (await confirm({ title: `Stop and delete ${d.name}?`, body, action: "Stop and delete", danger: true, opener })) await go(true).then(done, failed);
     });
     await load();
@@ -417,10 +445,20 @@ export function Launcher({ steps = foundSteps, api: givenApi, navigate, pickFold
   }, [checkAccounts]);
   const value = useMemo<LauncherContextValue>(() => ({ api, open, settle }), [api, open, settle]);
 
+  // The Mac app's menu bar does here what the buttons of Home do.
+  const recent = useMemo(() => (projects ?? []).filter((p) => !p.missing).map((p) => ({ path: p.path, name: p.name })), [projects]);
+  const menu = { recent, open: () => void openFolder(), openRecent: (path: string) => start(path), show: setOver };
+
   return (
     <LauncherContext.Provider value={value}>
       <div data-testid="launcher">
-        <TabsWindow state={tabs} dispatch={dispatch} onGo={go} end={<HomeEnd onHelp={() => setOver("help")} onSettings={() => setOver("settings")} />}>
+        <TabsWindow
+          state={tabs}
+          dispatch={dispatch}
+          onGo={go}
+          menu={menu}
+          end={<HomeEnd onHelp={() => setOver("help")} onSettings={() => setOver("settings")} />}
+        >
           <Home
             api={api}
             projects={projects}
@@ -509,14 +547,16 @@ export function Launcher({ steps = foundSteps, api: givenApi, navigate, pickFold
           </Dialog>
         ) : over === "settings" ? (
           <SettingsDialog api={setup} onClose={home} onAgents={() => setOver("agents")} {...(isDesktop() ? { onUpdates: showUpdate } : {})} />
-        ) : over === "help" ? (
-          <HelpDialog api={setup} onClose={home} />
+        ) : over === "help" || over === "report" ? (
+          <HelpDialog key={over} api={setup} onClose={home} report={over === "report"} />
         ) : over === "sign-in" ? (
           <Dialog label="Sign in to chat" top={120} width={520} testId="home-sign-in-dialog" onClose={home}>
             <SignIn api={setup} line="Use Claude Code or Codex on your own plan, or another AI with your own key." onReady={home} onClose={home} />
           </Dialog>
         ) : over === "agents" ? (
           <AgentsDialog api={setup} project={current?.name ?? null} onClose={home} />
+        ) : over && "pull" in over ? (
+          <OpenPull link={over.pull} onReview={review} onEdit={start} onClose={home} />
         ) : over && "context" in over ? (
           <ProjectContext project={over.context} onClose={home} />
         ) : over ? (

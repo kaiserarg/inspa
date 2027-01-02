@@ -59,8 +59,15 @@ export interface OverlayCommands {
   move?(target: OverlayTarget, index: number): Promise<void>;
   /** OV-9: replace the element's text. */
   text?(target: OverlayTarget, text: string): Promise<void>;
-  /** The selection changed (empty: nothing is selected): the host tells agents outside Inspa what "this" is. */
-  selected?(elements: readonly ElementRef[]): void;
+  /**
+   * The selection changed (empty: nothing is selected): the host tells agents outside Inspa what "this" is. `picked` is
+   * false when nobody picked anything: the same elements were found again on a page that changed.
+   */
+  selected?(elements: readonly ElementRef[], picked?: boolean): void;
+  /** What is picked was moved by deletes that are written and drawn by now: it is where `elements` says. */
+  followed?(elements: readonly ElementRef[]): void;
+  /** Calls `hear` with a place (`file:line:column`) that an edit took from what was picked there. Returns the undo. */
+  onLost?(hear: (place: string) => void): () => void;
   /** OV-11: lock or unlock the element written at `src` from agents (agents can never lease it; hand edits work). */
   setLock?(src: string, locked: boolean): Promise<void>;
   /** OV-11: the elements locked from agents, as the host's keys (`file:line`). */
@@ -92,8 +99,11 @@ export interface OverlayCommands {
   structure?(frameId: string, op: "duplicate" | "delete", srcs: readonly string[]): Promise<string | null>;
   /** Copy elements (no agent, no file changes): their code. `drawn` is how the page drew each; `cut`: they are deleted next. */
   copy?(frameId: string, srcs: readonly string[], drawn: readonly (readonly DrawnAs[] | null)[], cut: boolean): Promise<ElementClip>;
-  /** Paste copied elements beside the element at `target`, or into it (no agent). `srcs` are where they start. */
-  paste?(frameId: string, target: string, clip: ElementClip, hints: PasteHints): Promise<{ message: string; srcs: string[] }>;
+  /**
+   * Paste copied elements beside the element at `target`, or into it (no agent). `srcs` are where they start. Called as
+   * soon as the target is known, so that a change to the code from then on counts: `hints` may still be on their way.
+   */
+  paste?(frameId: string, target: string, clip: ElementClip, hints: PasteHints | Promise<PasteHints>): Promise<{ message: string; srcs: string[] }>;
   /** Reorder: the element at `src` goes before or after its sibling at `target` (no agent). */
   reorder?(frameId: string, src: string, target: string, where: "before" | "after"): Promise<string | null>;
   measure?(from: OverlayRect, to: OverlayRect): readonly OverlayRedline[];

@@ -3,6 +3,8 @@
  * is, and what came of it. It is kept here, not in the page: closing the pop-up or the tab does not stop a hand-off.
  *
  * - `GET /api/session/handoff` → {@link HandoffStatus}
+ * - `GET /api/session/handoff/pages?leave=/a&leave=/b&rest=1` → {@link core.PagesPreview}: the pages the design
+ *   changes and how much is going with `leave` left out
  * - `GET /api/session/handoff/values` → `{ values }`: the hard-coded values on the lines this design changed
  * - `GET /api/session/handoff/picture/<file>.png`: a picture of the last hand-off, from its screenshots ref
  * - `POST /api/session/handoff/connect`: sign in to GitHub (github-account.ts). Its code and address are in the status.
@@ -30,8 +32,7 @@ const PROBLEMS: Record<core.HandoffProblem, string> = {
   "not-allowed":
     "This project's organization on GitHub hasn't approved Inspa yet. Ask one of its owners to approve it (Settings, then Third-party Access), then try again.",
   "sign-in": "GitHub didn't accept the sign-in on this computer. Connect GitHub, then try again.",
-  behind:
-    "Someone else changed this pull request since you last sent it. To keep their work, duplicate this design and create a new pull request from the copy.",
+  behind: "This pull request has newer changes from someone else, so nothing was sent and theirs are safe.",
   "own-checks": "Your changes didn't pass this project's checks. Ask an engineer to look, then try again.",
   refused: "This project's rules on GitHub blocked the changes. Ask an engineer to look, then try again.",
   offline: "Couldn't reach GitHub. Check your internet connection, then try again.",
@@ -56,8 +57,8 @@ type Progress = NonNullable<HandoffStatus["progress"]>;
 export function createHandoffStatus(o: {
   root: string;
   session: () => core.Session | undefined;
-  /** The branch the pull request goes into. */
-  into: () => Promise<string>;
+  /** The branch a new pull request goes into, and the one the design was opened from while it isn't sent. */
+  target: () => Promise<{ into: string; from?: HandoffStatus["from"] }>;
   prReader: core.PrReader | null;
   /** Default: the one this computer has. */
   github?: GithubAccount;
@@ -75,7 +76,7 @@ export function createHandoffStatus(o: {
     const live = s && last?.id === s.id && (last.progress.state === "running" || last.sha === shaOf(s)) ? last.progress : null;
     const { status, pr, changedSinceHandoff } = s ? await core.sessionStatus(s, live ? null : o.prReader) : { status: "draft" as const };
     return {
-      into: await o.into(),
+      ...(await o.target()),
       repo,
       hosted: !!remote,
       ...(remote ? {} : { publishAs: await nameOnGithub(o.root) }),
@@ -88,12 +89,19 @@ export function createHandoffStatus(o: {
   return {
     running: (s: core.Session) => last?.id === s.id && last.progress.state === "running",
     /** A hand-off of `s` starts; the calls it answers with keep the status. */
-    begin(s: core.Session, asked: { draft: boolean; pictures: boolean }) {
+    begin(s: core.Session, asked: { draft: boolean; pictures: boolean; pullRequest?: "add" | "new" | undefined }) {
       const branch = s.design?.branch ?? `inspa/${core.handoffSlug(s.name)}`;
       const mine: NonNullable<typeof last> = (last = {
         id: s.id,
         sha: shaOf(s),
-        progress: { state: "running", step: "check", branch, draft: asked.draft, ...(asked.pictures ? { pictures: { done: 0, total: 0 } } : {}) },
+        progress: {
+          state: "running",
+          step: "check",
+          branch,
+          draft: asked.draft,
+          ...(asked.pullRequest ? { pullRequest: asked.pullRequest } : {}),
+          ...(asked.pictures ? { pictures: { done: 0, total: 0 } } : {}),
+        },
       });
       if (github.connecting()?.state !== "waiting") github.cancel();
       return {
@@ -142,7 +150,13 @@ export function createHandoffStatus(o: {
     },
     async handle(req: IncomingMessage, res: ServerResponse, path: string): Promise<boolean> {
       if (path === HANDOFF_PATH && req.method === "GET") sendJson(res, 200, await status());
-      else if (path === `${HANDOFF_PATH}/values` && req.method === "GET") {
+      else if (path === `${HANDOFF_PATH}/pages` && req.method === "GET") {
+        const s = o.session();
+        const query = new URL(req.url ?? "/", "http://localhost").searchParams;
+        const leave = query.has("leave") ? query.getAll("leave").filter(Boolean) : undefined;
+        const none: core.PagesPreview = { pages: [], left: [], waiting: [], steps: [], files: 0, lines: 0 };
+        sendJson(res, 200, s && s.cur > 0 ? await core.previewPages(s, { ...(leave ? { leave } : {}), rest: query.get("rest") === "1" }) : none);
+      } else if (path === `${HANDOFF_PATH}/values` && req.method === "GET") {
         const s = o.session();
         // Advice before sending: when it can't be worked out, there is nothing to show and sending goes on.
         const values = s && s.cur > 0 ? await core.designValues({ root: o.root, base: s.base, head: shaOf(s) }).catch(() => []) : [];

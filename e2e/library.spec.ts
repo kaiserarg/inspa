@@ -108,10 +108,12 @@ test("the library has the chat beside it, and its own changes, apart from the de
   await expect(page.getByTestId("editor-panel")).toHaveAttribute("data-panel", "chat");
   await page.locator('[data-testid="library-part"][data-name="Button"]').click();
   await expect(page.getByTestId("composer-chip-component-Button")).toBeVisible();
-  const sent = page.waitForRequest((r) => r.method() === "POST" && (r.postData() ?? "").includes("Make it rounder"));
+  const sent = page.waitForRequest((r) => r.url().endsWith("/api/edit") && r.method() === "POST");
   await page.getByTestId("composer-input").fill("Make it rounder");
   await page.keyboard.press("Enter");
-  expect((await sent).postData()).toContain("component Button");
+  const message = (await sent).postData();
+  expect(message).toContain("Make it rounder");
+  expect(message).toContain("component Button");
   await expect(page.getByTestId("chat-entry").last()).toHaveAttribute("data-status", /landed|done/, { timeout: 60_000 });
   await expect(page.getByTestId("library-component")).toBeVisible();
   await page.getByTestId("rail-history").click();
@@ -202,8 +204,8 @@ test("a component asked for shows beside the chat once it is written", async ({ 
   await page.getByRole("menuitem", { name: /Ask for/ }).click();
   await page.getByRole("textbox", { name: "What should it do?" }).fill("A card for a number that went up or down");
   hold!.hold();
-  await page.getByRole("button", { name: "Ask Claude" }).click();
-  await expect(page.getByTestId("library-new-screen")).toContainText("Claude is writing the component");
+  await page.getByRole("button", { name: "Ask Fake agent" }).click();
+  await expect(page.getByTestId("library-new-screen")).toContainText("Fake agent is writing the component");
   // The fake agent makes no component, so this writes what one would while it works, in the design the message starts.
   await expect.poll(() => designDir(app), { timeout: 60_000 }).not.toBe(app);
   await expect(page.getByTestId("chat-entry").last()).toHaveAttribute("data-status", "working", { timeout: 60_000 });
@@ -218,6 +220,8 @@ test("a component asked for shows beside the chat once it is written", async ({ 
   await expect(made.locator('.ed-pv[data-status="drawn"]')).toHaveCount(2, { timeout: 30_000 });
   await made.getByRole("button", { name: "Add to library" }).click();
   await expect(page.getByTestId("library-component")).toBeVisible();
+  // The component shows before Claude is done. Until then, the next test could add nothing to the project.
+  await expect(page.getByTestId("chat-entry").last()).toHaveAttribute("data-status", /landed|done/, { timeout: 60_000 });
 });
 
 test("adding a library says what it does first, and what can't be added says why", async ({ page }) => {
@@ -253,7 +257,7 @@ test("the chat copies a component of the library that new pages use, as part of 
   await dialog.getByTestId("library-linked-@parts").click();
   await dialog.getByRole("button", { name: "Use for new pages" }).click();
   await expect(said).toHaveText("New pages now use parts.", { timeout: 30_000 });
-  await expect(dialog).toContainText("Claude builds them with parts");
+  await expect(dialog).toContainText("Fake agent builds them with parts");
   expect(JSON.parse(read("inspa/library.json"))).toMatchObject({
     newScreens: "@parts",
     registries: { "@parts": { list: [{ name: "shine" }, { name: "glow" }] } },

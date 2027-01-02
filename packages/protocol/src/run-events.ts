@@ -1,6 +1,5 @@
 /**
- * Run events (#314, master doc › Canvas screens › E00 Editor overhaul and C05 Agent, PANEL-Actions › P0-6 "dollars
- * per run beside every run"): what the daemon tells the editor about each agent run, so the run cards above the
+ * Run events (#314): what the daemon tells the editor about each agent run, so the run cards above the
  * command bar and the inspector's run view can show its step, its agent and what it has cost so far.
  *
  * A card reads "Overdue rows louder · $0.04 / Claude Code · InvoiceTable.tsx · step 2 of 3"; a queued one "Waiting:
@@ -10,16 +9,16 @@
  * Five events, each about one run (`runId`), each with its time and, for a follow-up, `parentRunId` (#197):
  * - `run.created`: a run exists: its prompt, author (person, agent, model), targets and plan, and where it starts
  *   (`queued` behind a lease, `waiting`, or `running`).
- * - `run.state`: it moved to another run state (`docs/architecture.md`, run record). `needsApproval` marks a run held
+ * - `run.state`: it moved to another run state (see the run record). `needsApproval` marks a run held
  *   for the designer (ask first, #142); the card's "needs you" comes from it, never from the state value alone.
  * - `run.progress`: where it is: the plan step it is on (`step 2 of 3`), how many of its parts are done, the file it
  *   is in now and what it is doing ("Editing InvoiceTable.tsx").
  * - `run.cost`: what it has cost so far (`usage`, the whole run's total up to now, not a delta) and, when the daemon
  *   keeps a daily total, today's spend against the cap. A cost the provider did not report stays absent, never 0.
- * - `run.check` (#444, master doc › E15 › RN-11, RN-12): the check pass looked at a step (`check`, with its on-system
+ * - `run.check` (#444): the check pass looked at a step (`check`, with its on-system
  *   score). `retrying` when it failed and the agent is sent back once; `marked` when the step lands still failing.
  *
- * The cards that need the designer (#443, master doc › Canvas screens › E11 Runs › RN-5, RN-6, RN-7, RN-10):
+ * The cards that need the designer (#443):
  * - RN-5 Approval: `run.state { waiting, needsApproval }`, whose `needsApproval` says why and what would change
  *   (files, new dependencies, locked elements, the step, a summary); a guest's run adds `guest` (who, which sandbox).
  *   Answered by `runs.approve` / `runs.reject`.
@@ -122,7 +121,7 @@ export const RunStateEventSchema = z
     /**
      * With `queued`: what it waits for now. With `running`: a run in its own lane (#144) whose work is done, waiting
      * for the holder's lease to land; a `running` event without it means it no longer waits. The run record's states
-     * stay the master doc's (AG-Runtime), so waiting to land is `running` plus this, not a state of its own.
+     * stay as they are, so waiting to land is `running` plus this, not a state of its own.
      */
     waitingOn: RunWaitSchema.optional(),
     /** Held for the designer (ask first): why, and where its step is kept. */

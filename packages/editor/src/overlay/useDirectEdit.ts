@@ -1,5 +1,5 @@
 /**
- * Direct edits on the selection, no agent (master doc › E06 Overlay; classic useTextEditing.ts, useStructureEdits.tsx):
+ * Direct edits on the selection, no agent:
  *
  * - ↵ on a text element, or a double-click on it: edit its text in place. The host says whether the text is a literal
  *   in the source (`readText`); if so the frame's overlay makes the element editable (`inspa:text-begin`) and the
@@ -13,6 +13,7 @@ import { PROTOCOL_VERSION, type LayerNode } from "@inspa/protocol";
 import { useEffect, useRef } from "react";
 import { isTextField } from "../keys.js";
 import type { Bridge, FrameMessage } from "./bridge.js";
+import { deleteSelection, isGoing } from "./deleting.js";
 import type { NoticeOffer, OverlayCommands } from "./commands.js";
 import type { BoxTree } from "./hit.js";
 import type { ElementRef, OverlayStore } from "./selection.js";
@@ -238,9 +239,10 @@ export function useDirectEdit(deps: DirectEditDeps): DirectEdit {
   const structure = (op: "duplicate" | "delete") => {
     const { store, commands, notify } = d.current;
     const sel = store.getState().selection;
-    if (!sel.length || !commands.structure) return;
+    if (!sel.length || !commands.structure || isGoing(sel)) return;
     const done = op === "delete" ? "Deleted" : "Duplicated";
-    void commands.structure(sel[0]!.frameId, op, sel.map(srcOf)).then(
+    const write = () => commands.structure!(sel[0]!.frameId, op, sel.map(srcOf));
+    void (op === "delete" ? deleteSelection(store, sel, write) : write()).then(
       (m) => m !== null && notify(m || done),
       (x) => notify(`Couldn't ${op}: ${reason(x)}`, true),
     );
@@ -248,8 +250,9 @@ export function useDirectEdit(deps: DirectEditDeps): DirectEdit {
   /** Move the selected element before its previous sibling (`up`) or after its next one. */
   const reorder = (up: boolean) => {
     const { store, commands, tree, notify } = d.current;
-    const first = store.getState().selection[0];
-    if (!first || !commands.reorder) return;
+    const sel = store.getState().selection;
+    const first = sel[0];
+    if (!first || !commands.reorder || isGoing(sel)) return;
     const t = tree(first.frameId);
     const node = nodeOf(t, first);
     if (!t || !node) return;

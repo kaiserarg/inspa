@@ -29,6 +29,7 @@ import { PROC_DIR_ENV } from "./owned.js";
 import type { LauncherReply } from "./server.js";
 import { OpenError, projectFramework } from "./session.js";
 import { projectName } from "../routes/meta.js";
+import { githubOnly, setGithubOnly, SharePolicyError } from "../share-policy.js";
 
 export const SETUP_PATH = "/api/launcher/setup";
 
@@ -63,6 +64,7 @@ async function projectSettings(root: string) {
     return [command, ...args].join(" ");
   };
   const all = await branches(root);
+  const only = githubOnly(root);
   const base = all.length ? await branchBase(root).catch(() => null) : null;
   return {
     path: root,
@@ -71,13 +73,22 @@ async function projectSettings(root: string) {
     start: devScript ? { script: devScript.name, choices: scriptsOf(root).map((script) => ({ script, command: command(script) })) } : null,
     base: base ? { branch: base, choices: all.includes(base) ? all : [base, ...all] } : null,
     askPackages: readAgentControls(root).approval.newDependencies,
+    githubOnly: { on: !!only, problem: only?.problem ? only.why : null },
   };
 }
 
 async function save(root: string, body: Record<string, unknown>) {
-  const { script, branch, askPackages } = body;
+  const { script, branch, askPackages, githubOnly: only } = body;
   if (script !== undefined && !scriptsOf(root).includes(String(script))) throw new OpenError(400, "This project's package.json has no such script.");
   if (branch !== undefined && !(await branches(root)).includes(String(branch))) throw new OpenError(400, "This project has no such branch.");
+  if (only !== undefined && typeof only !== "boolean") throw new OpenError(400, "Say whether sharing is through GitHub only.");
+  if (only !== undefined) {
+    try {
+      setGithubOnly(root, only);
+    } catch (e) {
+      throw e instanceof SharePolicyError ? new OpenError(e.status, e.message) : e;
+    }
+  }
   if (askPackages !== undefined) writeAgentControls(root, { approval: { newDependencies: askPackages } });
   await writeSettings(root, { ...(script !== undefined ? { devScript: script } : {}), ...(branch !== undefined ? { baseBranch: branch } : {}) });
   return projectSettings(root);

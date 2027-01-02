@@ -1,5 +1,4 @@
-//! The E14 system rules that live in the native window, not in the editor (#723; master doc › Canvas screens ›
-//! E14-System): the window sizes (SY-5), the keyboard map the native menu must leave to the editor (SY-1) and the
+//! The E14 system rules that live in the native window, not in the editor (#723): the window sizes (SY-5), the keyboard map the native menu must leave to the editor (SY-1) and the
 //! ground the window paints before the page does (SY-4). Plain data and pure functions, no Tauri, so `cargo test` (and
 //! `rustc --test` on this file alone) checks them on any machine; lib.rs applies them to the window.
 
@@ -43,31 +42,92 @@ const fn k(menu: &'static str, item: &'static str, key: Option<&'static str>) ->
     MenuKey { menu, item, key }
 }
 
-/// Every item of the shell's native menu on macOS and the key it binds: Tauri's default menu (tauri 2.13.1
-/// `Menu::default`, with muda 0.22.3's `PredefinedMenuItemType::accelerator` for macOS) plus updater.rs's "Check for
-/// Updates…" and lib.rs's "Install / Remove the inspa command" (#1670), none with a key, after a separator (which has
-/// none either). The test below pins those crate versions: a bump means doing this audit again.
+/// A line between two groups of a menu.
+pub const SEPARATOR: &str = "-";
+
+/// The shell's whole native menu on macOS, in order, and the key each item binds with no project's tab in front:
+/// mac_menu.rs builds exactly this. About, Services, Hide, Quit, Cut, Copy, Paste, Select All, Full Screen, Minimize
+/// and Zoom are the system's own items, with muda 0.22.3's `PredefinedMenuItemType::accelerator` for macOS (the test
+/// below pins the crate versions: a bump means doing this audit again). [`menu_key`] says what a tab changes.
 pub const MACOS_MENU: &[MenuKey] = &[
     k("Inspa", "About Inspa", None),
     k("Inspa", "Check for Updates…", None),
+    k("Inspa", SEPARATOR, None),
+    k("Inspa", "Settings…", Some("Cmd+,")),
+    k("Inspa", SEPARATOR, None),
     k("Inspa", "Install the inspa command", None),
     k("Inspa", "Remove the inspa command", None),
+    k("Inspa", SEPARATOR, None),
     k("Inspa", "Services", None),
+    k("Inspa", SEPARATOR, None),
     k("Inspa", "Hide Inspa", Some("Cmd+H")),
     k("Inspa", "Hide Others", Some("Alt+Cmd+H")),
+    k("Inspa", SEPARATOR, None),
     k("Inspa", "Quit Inspa", Some("Cmd+Q")),
+    k("File", "Open…", None),
+    k("File", "Open Recent", None),
+    k("File", SEPARATOR, None),
+    k("File", "Close Tab", None),
     k("File", "Close Window", Some("Cmd+W")),
     k("Edit", "Undo", Some("Cmd+Z")),
     k("Edit", "Redo", Some("Shift+Cmd+Z")),
+    k("Edit", SEPARATOR, None),
     k("Edit", "Cut", Some("Cmd+X")),
     k("Edit", "Copy", Some("Cmd+C")),
     k("Edit", "Paste", Some("Cmd+V")),
     k("Edit", "Select All", Some("Cmd+A")),
+    k("View", "Home", Some("Shift+Cmd+H")),
+    k("View", SEPARATOR, None),
     k("View", "Enter Full Screen", Some("Ctrl+Cmd+F")),
     k("Window", "Minimize", Some("Cmd+M")),
     k("Window", "Zoom", None),
-    k("Window", "Close Window", Some("Cmd+W")),
+    k("Help", "Inspa Help", None),
+    k("Help", "Documentation", None),
+    k("Help", "Keyboard Shortcuts", None),
+    k("Help", SEPARATOR, None),
+    k("Help", "Report a Problem…", None),
 ];
+
+/// What the window's page last said (`menu_state`, packages/ui/src/launcher/macMenu.ts).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct MenuState {
+    /// A project's tab is in front.
+    pub tab: bool,
+    /// Its editor is there to be asked.
+    pub editor: bool,
+    pub undo: bool,
+    pub redo: bool,
+    /// A text field has the focus.
+    pub text: bool,
+    /// There is a project under Open Recent.
+    pub recent: bool,
+}
+
+/// Whether an item can be used. `None`: no page has said anything yet (still starting, or stopped), so what asks the
+/// page is gray. Undo and Redo then stay the system's own.
+pub fn enabled(item: &str, state: Option<MenuState>) -> bool {
+    let page = matches!(item, "Settings…" | "Open…" | "Open Recent" | "Close Tab" | "Home" | "Inspa Help" | "Keyboard Shortcuts" | "Report a Problem…");
+    let Some(s) = state else { return !page };
+    match item {
+        "Open Recent" => s.recent,
+        "Close Tab" | "Home" => s.tab,
+        "Settings…" | "Inspa Help" | "Report a Problem…" => !s.tab || s.editor,
+        "Keyboard Shortcuts" => s.tab && s.editor,
+        "Undo" => s.text || (s.tab && s.undo),
+        "Redo" => s.text || (s.tab && s.redo),
+        _ => true,
+    }
+}
+
+/// The key an item binds now: ⌘W closes the tab while one is in front, and the window (then ⇧⌘W) when none is.
+pub fn menu_key(item: &MenuKey, state: Option<MenuState>) -> Option<&'static str> {
+    let tab = state.is_some_and(|s| s.tab);
+    match item.item {
+        "Close Tab" => tab.then_some("Cmd+W"),
+        "Close Window" if tab => Some("Shift+Cmd+W"),
+        _ => item.key,
+    }
+}
 
 /// Windows and Linux: no native menu. Tauri sets its default menu on macOS only, and the shell sets none, so no key
 /// is taken before the webview sees it.
@@ -117,11 +177,13 @@ pub const SY1_KEYS: &[(&str, &str)] = &[
     ("Cmd+O", "Open in code editor"),
 ];
 
-/// Menu keys that are also SY-1 keys and stay on purpose, with why. Undo and Redo are the Edit menu's: without them
-/// macOS has no undo in a text field (WebKit's text undo is the responder chain's `undo:`, sent by this item). They
-/// forward to the editor by AppKit's order: a key equivalent goes to the key window's views first, and WKWebView hands
-/// it to the page, so the editor's ⌘Z handler runs first and, when it takes the key, the menu item never fires.
+/// Menu keys that are also SY-1 keys and stay on purpose, with why. All are the editor's own keys on an item that does
+/// the same thing. They forward to the editor by AppKit's order: a key equivalent goes to the key window's views first,
+/// and WKWebView hands it to the page, so the editor's handler runs first and, when it takes the key, the menu item
+/// never fires. ⌘W (Close Tab) is the window page's own in the same way.
 pub const FORWARDED: &[(&str, &str)] = &[
+    ("Cmd+,", "Settings…: the page's own ⌘, comes first, and on Home the menu opens Settings"),
+    ("Shift+Cmd+H", "View › Home: the editor's own ⇧⌘H comes first"),
     ("Cmd+Z", "Edit › Undo: the page gets the key first (AppKit sends key equivalents to the web view before the menu)"),
     ("Shift+Cmd+Z", "Edit › Redo: as Undo"),
 ];
@@ -202,7 +264,7 @@ mod tests {
         for (key, why) in FORWARDED {
             assert!(found.iter().any(|(_, k)| k == key), "FORWARDED lists {key} ({why}), which no menu item binds any more");
         }
-        assert_eq!(found, vec![("Undo", "Cmd+Z"), ("Redo", "Shift+Cmd+Z")]);
+        assert_eq!(found, vec![("Settings…", "Cmd+,"), ("Undo", "Cmd+Z"), ("Redo", "Shift+Cmd+Z"), ("Home", "Shift+Cmd+H")]);
         assert!(collisions(OTHER_MENU).is_empty());
     }
 
@@ -224,27 +286,53 @@ mod tests {
         assert!(lock.contains("name = \"muda\"\nversion = \"0.22.3\"\n"), "muda moved: re-read PredefinedMenuItemType::accelerator and update MACOS_MENU");
     }
 
-    /// The shell's own menu code adds only keyless items to the default menu: "Check for Updates…" (updater.rs) and
-    /// "Install / Remove the inspa command" after a separator (lib.rs, #1670). A new item, or a key on one, has to come
-    /// through MACOS_MENU.
+    /// mac_menu.rs builds the menu from MACOS_MENU alone: nothing else in the shell makes an item or binds a key.
     #[test]
-    fn the_shell_adds_no_menu_key_of_its_own() {
+    fn the_menu_is_built_from_the_table_alone() {
         for (name, src) in [("lib.rs", include_str!("lib.rs")), ("updater.rs", include_str!("updater.rs"))] {
-            // A separator binds no key; any other predefined item (Copy, Quit, ...) would.
-            for (at, _) in src.match_indices("PredefinedMenuItem::") {
-                assert!(src[at..].starts_with("PredefinedMenuItem::separator("), "{name} adds a predefined menu item: list it in MACOS_MENU");
-            }
-            assert!(!src.contains(".accelerator("), "{name} sets a menu key: list it in MACOS_MENU");
-            for line in src.lines().filter(|l| l.contains("MenuItem::with_id(") || l.contains("MenuItem::new(")) {
-                assert!(line.contains("None::<&str>"), "{name} adds a menu item with a key: list it in MACOS_MENU\n{line}");
-                let label = line.split('"').nth(1).unwrap_or_else(|| panic!("{name}: a menu item's label is a literal\n{line}"));
-                assert!(MACOS_MENU.iter().any(|m| m.item == label && m.key.is_none()), "{name} adds \"{label}\": list it in MACOS_MENU");
+            for what in ["MenuItem", ".accelerator(", "set_accelerator", "Submenu"] {
+                assert!(!src.contains(what), "{name} has {what}: menu items belong in MACOS_MENU and mac_menu.rs");
             }
         }
-        assert_eq!(include_str!("updater.rs").matches("MenuItem::with_id(").count(), 1);
-        assert_eq!(include_str!("lib.rs").matches("MenuItem::with_id(").count(), 2);
-        for item in ["Check for Updates…", "Install the inspa command", "Remove the inspa command"] {
-            assert!(MACOS_MENU.iter().any(|m| m.item == item && m.key.is_none()), "{item}");
+        let builder = include_str!("mac_menu.rs");
+        assert!(builder.contains("system::MACOS_MENU"));
+        assert!(!builder.contains("Some(\"Cmd") && !builder.contains("+Cmd"), "mac_menu.rs takes its keys from the table");
+        for m in MACOS_MENU.iter().filter(|m| m.item != SEPARATOR) {
+            assert!(builder.contains(&format!("\"{}\"", m.item)), "mac_menu.rs says nothing of {}", m.item);
+        }
+    }
+
+    const HOME: MenuState = MenuState { tab: false, editor: false, undo: false, redo: false, text: false, recent: true };
+    const TAB: MenuState = MenuState { tab: true, editor: true, undo: true, redo: true, text: false, recent: true };
+
+    #[test]
+    fn no_key_does_two_things() {
+        for state in [None, Some(HOME), Some(TAB)] {
+            let mut keys: Vec<&str> = MACOS_MENU.iter().filter_map(|m| menu_key(m, state)).collect();
+            let all = keys.len();
+            keys.sort_unstable();
+            keys.dedup();
+            assert_eq!(keys.len(), all, "{state:?}");
+        }
+        let key = |item: &str, state| menu_key(MACOS_MENU.iter().find(|m| m.item == item).unwrap(), state);
+        assert_eq!((key("Close Tab", Some(HOME)), key("Close Window", Some(HOME))), (None, Some("Cmd+W")));
+        assert_eq!((key("Close Tab", Some(TAB)), key("Close Window", Some(TAB))), (Some("Cmd+W"), Some("Shift+Cmd+W")));
+        assert_eq!(key("Close Window", None), Some("Cmd+W"));
+    }
+
+    #[test]
+    fn what_cannot_be_used_is_gray() {
+        let gray = |state| MACOS_MENU.iter().filter(|m| m.item != SEPARATOR && !enabled(m.item, state)).map(|m| m.item).collect::<Vec<_>>();
+        assert_eq!(gray(None), ["Settings…", "Open…", "Open Recent", "Close Tab", "Home", "Inspa Help", "Keyboard Shortcuts", "Report a Problem…"]);
+        assert_eq!(gray(Some(HOME)), ["Close Tab", "Undo", "Redo", "Home", "Keyboard Shortcuts"]);
+        assert_eq!(gray(Some(TAB)), Vec::<&str>::new());
+        assert_eq!(gray(Some(MenuState { editor: false, undo: false, redo: false, ..TAB })), ["Settings…", "Undo", "Redo", "Inspa Help", "Keyboard Shortcuts", "Report a Problem…"]);
+        assert_eq!(gray(Some(MenuState { recent: false, ..TAB })), ["Open Recent"]);
+        // A text field has Undo and Redo of its own, wherever it is.
+        assert!(enabled("Undo", Some(MenuState { text: true, ..HOME })) && enabled("Redo", Some(MenuState { text: true, ..HOME })));
+        // Every name enabled() and menu_key() know is in the table.
+        for item in ["Settings…", "Open…", "Open Recent", "Close Tab", "Close Window", "Home", "Inspa Help", "Keyboard Shortcuts", "Report a Problem…", "Undo", "Redo"] {
+            assert!(MACOS_MENU.iter().any(|m| m.item == item), "{item}");
         }
     }
 

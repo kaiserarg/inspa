@@ -1,5 +1,5 @@
 /**
- * Fixtures in the proxy (#242, master doc › PANEL-Actions › P0-1 "Run without a local backend").
+ * Fixtures in the proxy (#242).
  *
  * - `record`: every API response that passes through (JSON, or a text answer to a fetch; never pages,
  *   scripts, styles or images) is turned into a fixture by `@inspa/core`'s rules (`responseToFixture`: only

@@ -3,9 +3,10 @@ import { useState } from "react";
 import type { PrototypeDoc } from "@inspa/protocol";
 import { compose } from "../composer/compose.js";
 import { useDeletes } from "../deletes/deletes.js";
+import { namedAgent } from "../history/turns.js";
 import { can } from "../people/roles.js";
 import { useRole } from "../people/useRole.js";
-import { useCommands, useDoc, useViewApi } from "../stores.js";
+import { useCommands, useDoc, useSession, useViewApi } from "../stores.js";
 import { RowMenu } from "../surfaces/RowMenu.js";
 import { toast } from "../surfaces/toasts.js";
 import { addToApp, useAdding } from "./adding.js";
@@ -75,6 +76,7 @@ export function PrototypeMenu({ proto, quiet = false }: { proto: Prototype; quie
 }
 
 export function PrototypePanel({ proto: { slug, doc } }: { proto: Prototype }) {
+  const agent = useSession((s) => s.facts.agent);
   const look = useLookAt();
   const { prototypes: cmd } = useCommands();
   const pages = appPages(useDoc((s) => s.frames));
@@ -135,7 +137,7 @@ export function PrototypePanel({ proto: { slug, doc } }: { proto: Prototype }) {
               compose({ text: "Add a step where ", where: "prototype" });
             }}
           >
-            <span>A new page, made by Claude</span>
+            <span>A new page, made by {namedAgent(agent)}</span>
             <StepTag ours />
           </button>
           {pages.map((f) => (

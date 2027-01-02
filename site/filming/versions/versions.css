@@ -1,0 +1,110 @@
+.grid-people {
+  display: grid;
+  grid-template-columns: 148px repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.grid-lane {
+  padding: 0 4px;
+  font-size: 16px;
+}
+.person-row {
+  display: contents;
+}
+.person-name {
+  display: grid;
+  align-content: center;
+  gap: 6px;
+}
+.cell {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-height: 112px;
+  padding: 8px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--line) 50%, var(--paper));
+}
+.cell-doing { background: color-mix(in srgb, var(--coral) 14%, var(--white)); }
+.cell-review { background: color-mix(in srgb, var(--pine) 10%, var(--white)); }
+.cell-done { background: color-mix(in srgb, var(--pine) 22%, var(--white)); }
+.mini {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  padding: 9px 10px;
+  border-radius: var(--radius);
+  background: var(--white);
+  font-size: 15px;
+  line-height: 1.25;
+}
+.mini b {
+  font-weight: 600;
+}
+.stage {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr);
+  margin-bottom: 14px;
+  padding: 10px 24px;
+  border-radius: calc(var(--radius) * 1.75);
+  background: color-mix(in srgb, var(--line) 50%, var(--paper));
+}
+.stage-name {
+  padding-top: 14px;
+  font-size: 22px;
+  letter-spacing: -0.02em;
+}
+.stage-list {
+  list-style: none;
+}
+.stage-task {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 110px 70px var(--space);
+  align-items: center;
+  min-height: 60px;
+  font-size: 18px;
+}
+.stage-task + .stage-task {
+  border-top: 1px solid var(--line);
+}
+.stage-doing { background: color-mix(in srgb, var(--coral) 14%, var(--white)); }
+.stage-review { background: color-mix(in srgb, var(--pine) 10%, var(--white)); }
+.next-up {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.next-first {
+  display: grid;
+  grid-column: 1 / -1;
+  align-content: space-between;
+  min-height: 330px;
+  padding: 30px;
+  border-radius: calc(var(--radius) * 2.5);
+  background: var(--coral);
+  font-size: 20px;
+  font-weight: 600;
+}
+.next-first h1 {
+  max-width: 9em;
+  font-size: 76px;
+  line-height: 0.98;
+  letter-spacing: -0.045em;
+}
+.next-first p {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.next-card {
+  display: grid;
+  align-content: space-between;
+  padding: 22px;
+  border-radius: calc(var(--radius) * 2.5);
+  background: color-mix(in srgb, var(--coral) 18%, var(--white));
+}
+.next-card h2 {
+  margin: 6px 0 14px;
+  font-size: 26px;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+}

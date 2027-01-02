@@ -1,6 +1,5 @@
 /**
- * OV-9 text editing's state (master doc › E06 Overlay: "Double-click text to type in the live app. No handles while
- * typing."): which element's text is being typed into, or none. The overlay layer reads it to hide the selection's
+ * OV-9 text editing's state: which element's text is being typed into, or none. The overlay layer reads it to hide the selection's
  * handles and show the "Editing text" chip; `useDirectEdit` drives it from the frame's `inspa:text-*` messages.
  *
  * idle → begin(frameId, src) → idle again on commit, cancel or revert from that frame, or when the selection moves to

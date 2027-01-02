@@ -1,5 +1,5 @@
 /**
- * The size and theme chips' host half (FR-5, FR-6, #560; master doc › E04 Frames): the `FrameCommands` slots the v2
+ * The size and theme chips' host half (FR-5, FR-6, #560): the `FrameCommands` slots the v2
  * editor's size and theme chips call, added on top of `useHostFrames`'s (which already feeds `app.viewports` and
  * saves `resize`).
  *
@@ -79,7 +79,7 @@ export function viewportCommands(api: InspaApi, doc: DocStore, frames: FramesPro
         try {
           const { workspace } = await api.getWorkspace!();
           const next = withTheme(workspace, id, theme);
-          if (!next) throw new Error(`no screen ${id}`);
+          if (!next) throw new Error(`no page ${id}`);
           await api.saveWorkspace!(next);
         } catch {
           // Not saved: the chip and the frame go back to what they were (docs/polish.md: a failed write shows).

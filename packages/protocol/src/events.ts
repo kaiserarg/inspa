@@ -1,6 +1,6 @@
 /**
- * Daemon events (#12, docs/architecture.md › Processes and wires: "editor ⇄ daemon = commands (RPC) + events on one
- * WebSocket"; master doc › ARCH-Target). What the daemon tells the editor happened, on one socket
+ * Daemon events (#12): editor ⇄ daemon is commands (RPC) plus events on one
+ * WebSocket. What the daemon tells the editor happened, on one socket
  * (`GET /api/events`, upgraded), so the editor's session store is fed by events and changed only by commands.
  *
  * ## Events ({@link DaemonEventSchema}), each a `type` and its fields

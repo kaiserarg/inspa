@@ -1,11 +1,15 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createApi } from "./client.js";
 import {
   bindBody,
   bindUrl,
   ignoreFrameWindow,
   noteFrameMessage,
+  noteFollowed,
+  noteHandEdit,
+  noteFoundAgain,
   notePicked,
+  onPlaceLost,
   noteTextAt,
   noteOwnEdit,
   noteTyping,
@@ -44,6 +48,8 @@ const NO_TOKEN = {
   error: "…",
 };
 
+// Before too: test files share their modules, and another one can leave something picked.
+beforeEach(() => resetSelection());
 afterEach(() => resetSelection());
 
 describe("a selection made without inspa:select is proven again before its request goes (editor 2)", () => {
@@ -1030,6 +1036,261 @@ describe("a pick without the build plugin: only what was picked is selected in t
       noteFrameMessage(proof(R2), frame);
       expect(tokenFor(SITE)).toBe(token(SITE, R2));
     });
+  });
+
+  describe("a place an edit gave to another element", () => {
+    /** The element picked at THREE is used at SITE; an edit of SITE's file is written, and the page never proves SITE again. */
+    const moved = async (run: (page: { kept: string[] }, send: typeof fetch, sent: string[]) => Promise<void>) =>
+      withPage(async (page) => {
+        const sent: string[] = [];
+        const server = async (input: unknown, init?: { body?: string }) => {
+          const all = `${decodeURIComponent(String(input))} ${init?.body ?? ""}`;
+          sent.push(all);
+          return all.includes(SITE) && !all.includes(`${SITE}#`) ? json(409, NO_TOKEN) : json(200, { ok: true, files: ["src/main.tsx"] });
+        };
+        const send = withSelection(server as unknown as typeof fetch, 20, 20);
+        noteFrameMessage({ type: "inspa:ready", version: 1, source: "runtime" });
+        notePicked(THREE);
+        noteFrameMessage(select(THREE, R1));
+        await run(page, send, sent);
+      });
+    const remove = (send: typeof fetch) => send("/api/structure", { method: "POST", body: JSON.stringify({ op: "delete", srcs: [SITE] }) });
+
+    it("is refused to an edit made before it, whether or not a read of it came first, and the page isn't asked", async () => {
+      for (const reads of [false, true]) {
+        resetSelection();
+        await moved(async (page, send) => {
+          expect((await remove(send)).status).toBe(200);
+          expect(page.kept).toEqual([SITE]);
+          if (reads) expect((await send(`/api/usages?src=${encodeURIComponent(SITE)}`)).status).toBe(409);
+          expect((await remove(send)).status).toBe(409);
+          expect(page.kept).toEqual([SITE]);
+        });
+      }
+    });
+
+    it("is proven for what is picked there next", async () => {
+      await moved(async (page, send) => {
+        await remove(send);
+        expect((await remove(send)).status).toBe(409);
+        notePicked(THREE); // the same component, used at another place
+        expect((await remove(send)).status).toBe(200);
+        expect(page.kept).toEqual([SITE, SITE]);
+      });
+    });
+
+    it("is still refused after that pick to an edit made before it, until that edit is over", async () => {
+      await moved(async (_page, send) => {
+        await remove(send);
+        let over = () => {};
+        noteHandEdit(new Promise<void>((done) => (over = done)));
+        notePicked(THREE);
+        expect((await remove(send)).status).toBe(409);
+        over();
+        await Promise.resolve();
+        expect((await remove(send)).status).toBe(200);
+      });
+    });
+
+    it("is told to the editor once, and nothing being picked then does not let the page be asked", async () => {
+      await moved(async (page, send) => {
+        const told: string[] = [];
+        const off = onPlaceLost((src) => (told.push(src), notePicked(null)));
+        await remove(send);
+        // Two at once: the one that waits is refused too, though the editor hears of it while it does.
+        expect((await Promise.all([remove(send), send(`/api/usages?src=${encodeURIComponent(SITE)}`)])).map((r) => r.status)).toEqual([409, 409]);
+        expect((await remove(send)).status).toBe(409);
+        expect(page.kept).toEqual([SITE]);
+        expect(told).toEqual([SITE]);
+        off();
+      });
+    });
+
+    it("is not told when something was picked after the edit", async () => {
+      await moved(async (_page, send) => {
+        const told: string[] = [];
+        const off = onPlaceLost((src) => told.push(src));
+        await remove(send);
+        notePicked(THREE);
+        expect((await remove(send)).status).toBe(200);
+        expect(told).toEqual([]);
+        off();
+      });
+    });
+
+    it("an edit whose place the page proves again goes", async () => {
+      await moved(async (_page, send, sent) => {
+        await remove(send);
+        noteFrameMessage({ type: "inspa:location-proof", version: 1, src: SITE, tokens: { [SITE]: token(SITE, R2) } });
+        expect((await remove(send)).status).toBe(200);
+        expect(sent.at(-1)).toContain(token(SITE, R2));
+      });
+    });
+  });
+
+  describe("a delete of the picked element", () => {
+    const ABOVE = `${FILE}:2:3`;
+    /** TWO was picked and is deleted; THREE, below it, moves. The page answers whatever it is asked, and waits are as long as they are. */
+    const deleted = async (run: (page: { selected: string[]; kept: string[] }, send: typeof fetch, sent: string[]) => Promise<void>) =>
+      withPage(async (page) => {
+        const sent: string[] = [];
+        const server = async (input: unknown, init?: { body?: string }) => {
+          const body = init?.body ?? "";
+          sent.push(body);
+          if (/:\d+:\d+"/.test(body)) return json(409, NO_TOKEN);
+          return json(200, { ok: true, files: [FILE], ...(String(input) === "/api/structure" ? { op: "delete" } : {}) });
+        };
+        const send = withSelection(server as unknown as typeof fetch);
+        noteFrameMessage({ type: "inspa:ready", version: 1, source: "runtime" });
+        notePicked(TWO);
+        noteFrameMessage(select(TWO, R1));
+        await run(page, send, sent);
+      });
+    const remove = (send: typeof fetch, src = TWO) => send("/api/structure", { method: "POST", body: JSON.stringify({ op: "delete", srcs: [src] }) });
+    const style = (send: typeof fetch, src: string) => send("/api/style-edit", { method: "POST", body: JSON.stringify({ src }) });
+
+    it("its place is refused at once until something is picked, and then goes at once", async () => {
+      await deleted(async (page, send) => {
+        await remove(send);
+        notePicked(null);
+        expect((await style(send, TWO)).status).toBe(409);
+        // The page found its selection again there: that is the next element.
+        noteFrameMessage(select(TWO, R2, { restored: "kept" }));
+        expect((await style(send, TWO)).status).toBe(409);
+        expect(page.selected).toEqual([]);
+        notePicked(TWO);
+        expect((await style(send, TWO)).status).toBe(200);
+        expect(page.selected).toEqual([TWO]);
+      });
+    }, 2000);
+
+    it("an edit of an element below it, made before the delete was written, is refused; one above it goes", async () => {
+      await deleted(async (page, send) => {
+        let over = () => {};
+        const removing = remove(send);
+        noteHandEdit(new Promise<void>((done) => (over = done)));
+        const [below, above] = [style(send, THREE), style(send, ABOVE)];
+        await removing;
+        notePicked(null);
+        expect((await below).status).toBe(409);
+        expect((await above).status).toBe(200);
+        expect([...page.selected, ...page.kept]).toEqual([ABOVE]);
+        over();
+        await Promise.resolve();
+        notePicked(THREE);
+        expect((await style(send, THREE)).status).toBe(200);
+      });
+    }, 2000);
+
+    it("one picked below while it was being written is refused until it is picked again", async () => {
+      await deleted(async (page, send) => {
+        const removing = remove(send);
+        notePicked(THREE);
+        await removing;
+        expect((await style(send, THREE)).status).toBe(409);
+        expect(page.selected).toEqual([]);
+        notePicked(THREE);
+        expect((await style(send, THREE)).status).toBe(200);
+      });
+    }, 2000);
+
+    describe("one picked below while it was being written, that the editor followed to its new place", () => {
+      /** FOUR is at THREE's place once TWO is gone. */
+      const FOUR = `${FILE}:9:7`;
+      const follow = (told = true) => {
+        noteFoundAgain(THREE, [THREE]);
+        if (told) noteFollowed([THREE]);
+      };
+
+      it("is edited at once there, and nothing else is", async () => {
+        await deleted(async (page, send) => {
+          const removing = remove(send);
+          notePicked(FOUR);
+          await removing;
+          follow();
+          expect((await style(send, THREE)).status).toBe(200);
+          expect(page.selected).toEqual([THREE]);
+          // Where it was before is another element's.
+          expect((await style(send, FOUR)).status).toBe(409);
+          expect((await style(send, TWO)).status).toBe(409);
+        });
+      }, 2000);
+
+      it("isn't known there until the delete is written, when the page draws that first", async () => {
+        await deleted(async (_page, send) => {
+          const removing = remove(send);
+          notePicked(FOUR);
+          follow(false);
+          await removing;
+          expect((await style(send, THREE)).status).toBe(409);
+          noteFollowed([THREE]);
+          expect((await style(send, THREE)).status).toBe(200);
+        });
+      }, 2000);
+
+      it("doesn't let an edit through that was made before, for what was at either place then", async () => {
+        await deleted(async (page, send) => {
+          let over = () => {};
+          const removing = remove(send);
+          noteHandEdit(new Promise<void>((done) => (over = done)));
+          notePicked(FOUR);
+          const early = [style(send, FOUR), style(send, THREE)];
+          await removing;
+          follow();
+          expect((await Promise.all(early)).map((r) => r.status)).toEqual([409, 409]);
+          expect([...page.selected, ...page.kept]).toEqual([]);
+          over();
+          await Promise.resolve();
+          expect((await style(send, FOUR)).status).toBe(409);
+          expect((await style(send, THREE)).status).toBe(200);
+        });
+      }, 2000);
+
+      it("stays known when a later edit moves it on", async () => {
+        await deleted(async (_page, send) => {
+          const removing = remove(send);
+          notePicked(FOUR);
+          await removing;
+          follow();
+          noteFoundAgain(`${FILE}:12:7`, [`${FILE}:12:7`]);
+          expect((await style(send, `${FILE}:12:7`)).status).toBe(200);
+          expect((await style(send, THREE)).status).toBe(409);
+        });
+      }, 2000);
+    });
+
+    it("being found again at the same place is no pick", async () => {
+      await deleted(async (_page, send) => {
+        const removing = remove(send);
+        notePicked(THREE);
+        await removing;
+        noteFoundAgain(THREE, [THREE]);
+        expect((await style(send, THREE)).status).toBe(409);
+      });
+    }, 2000);
+
+    it("one picked above waits for the page's proof, as after any edit", async () => {
+      await deleted(async (_page, send, sent) => {
+        notePicked(ABOVE);
+        noteFrameMessage(select(ABOVE, R1, { tokens: { [ABOVE]: token(ABOVE, R1), [TWO]: token(TWO, R1) } }));
+        await remove(send);
+        expect([tokenFor(ABOVE), tokenFor(TWO)]).toEqual([token(ABOVE, R1), undefined]);
+        const edit = style(send, ABOVE);
+        noteFrameMessage({ type: "inspa:selection-proof", version: 1, element: describeElement(ABOVE, R2), extras: [] });
+        expect((await edit).status).toBe(200);
+        expect(sent.at(-1)).toContain(token(ABOVE, R2));
+      });
+    }, 2000);
+
+    it("with nothing picked, a place read from the page now goes, such as the page itself to paste on", async () => {
+      await deleted(async (_page, send) => {
+        await remove(send);
+        notePicked(null);
+        expect((await send("/api/paste", { method: "POST", body: JSON.stringify({ target: `${FILE}:30:5` }) })).status).toBe(200);
+        // That lets nobody at the deleted one's place.
+        expect((await style(send, TWO)).status).toBe(409);
+      });
+    }, 2000);
   });
 
   it("a proof nobody asked for is not taken", () => {

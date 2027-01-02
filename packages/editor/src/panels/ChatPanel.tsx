@@ -39,6 +39,7 @@ import { Agents } from "./Agents.js";
 import { OutsideQuestions } from "./OutsideQuestions.js";
 import { useArrivals } from "./arrivals.js";
 import { ChatEntry } from "./ChatMessages.js";
+import { ChatPullLine } from "./PullLine.js";
 import { ReviewsLine, ReviewsList } from "./Reviews.js";
 import { useLibraryTopic } from "../system/libraryView.js";
 import { useDrawnScreens } from "../scene/alone.js";
@@ -205,6 +206,7 @@ export const ChatPanel = memo(function ChatPanel({ runs = NO_RUNS, snapshots }: 
       </header>
       {chats && <Agents runs={runs} chats={chats} />}
       <ReviewsLine onOpen={() => setReviewing(true)} />
+      <ChatPullLine />
       <OutsideQuestions />
       <div
         className="ed-chat"
@@ -262,8 +264,12 @@ function useChatDraft(composer: ComposerStore, chats: RunsHost["chats"], data: C
   }, [composer, keeper]);
   // Before paint, and inside the flush that opens a new chat for words from elsewhere.
   useLayoutEffect(() => {
-    // Until the design is known, a new chat has no name to keep its draft under.
-    if (!box.current || data.loading || (data.openId === null && design === undefined)) return;
+    if (!box.current || data.loading) return;
+    // Until the design is known, a new chat has no name to keep its draft under. The chat that was open keeps its own.
+    if (data.openId === null && design === undefined) {
+      was.current = null;
+      return box.current.unnamed();
+    }
     const key = data.openId ?? `new:${design ?? ""}`;
     const before = was.current;
     // A new chat gets its id with its first message, and the first change makes its design: the same chat still.
@@ -370,7 +376,7 @@ function AboutNote({ composer }: { composer: ComposerStore }) {
           </>
         ) : page || inMessage ? (
           <>
-            While <b>{name}</b> is expanded, the chat {prototype ? "is about" : "only edits"} this {page ? "page" : "screen"}.
+            While <b>{name}</b> is expanded, the chat {prototype ? "is about" : "only edits"} this page.
           </>
         ) : (
           <>

@@ -1,5 +1,5 @@
 /**
- * The local API as commands: one schema per request and response, one file per area (docs/architecture.md, Local
+ * The local API as commands: one schema per request and response, one file per area (the local
  * API). `COMMANDS` is every command described so far; `commands.test.ts` walks the CLI's routes and fails on a
  * route that has neither a command here nor a place on its not-yet-described list.
  */
@@ -7,6 +7,7 @@
 import { matchCommandPath, type Command, type HttpMethod } from "./command.js";
 import { agentEditCommands } from "./agent-edit.js";
 import { handoffApiCommands } from "./handoff.js";
+import { pullGetCommand, pullNewsCommand } from "./pull-news.js";
 import { reviewsCommand } from "./reviews.js";
 import { canvasCommands } from "./canvas.js";
 import { compareMainCommands } from "./compare-main.js";
@@ -53,6 +54,7 @@ import { prototypeDocCommands } from "./prototype-doc.js";
 import { exploreDraftsCommands } from "./explore-drafts.js";
 import { exportCommands } from "./export.js";
 import { shareCommands } from "./share.js";
+import { githubShareCommands } from "./share-github.js";
 import { viewStateCommands } from "./view-state.js";
 import { draftSceneCommands } from "./draft-scene.js";
 
@@ -63,6 +65,7 @@ export * from "./tokens.js";
 export * from "./launcher.js";
 export * from "./session.js";
 export * from "./handoff.js";
+export * from "./pull-news.js";
 export * from "./reviews.js";
 export * from "./shapes.js";
 export * from "./components.js";
@@ -99,6 +102,7 @@ export * from "./prototype-doc.js";
 export * from "./explore-drafts.js";
 export * from "./export.js";
 export * from "./share.js";
+export * from "./share-github.js";
 export * from "./view-state.js";
 export * from "./draft-scene.js";
 export * from "./decisions.js";
@@ -118,6 +122,8 @@ export const COMMANDS: readonly Command[] = [
   ...sessionCommands,
   ...handoffApiCommands,
   reviewsCommand,
+  pullNewsCommand,
+  pullGetCommand,
   ...componentsCommands,
   ...canvasCommands,
   ...variantsCommands,
@@ -159,6 +165,7 @@ export const COMMANDS: readonly Command[] = [
   ...exploreDraftsCommands,
   ...exportCommands,
   ...shareCommands,
+  ...githubShareCommands,
   ...draftSceneCommands,
   ...decisionsCommands,
   ...fixturesCommands,

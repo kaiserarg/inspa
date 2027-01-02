@@ -1,5 +1,5 @@
 /**
- * The composer's selection chip (master doc › V3-08 Composer, Anatomy › Selection chip, CM-3; T-CM-03): a sel-blue chip
+ * The composer's selection chip: a sel-blue chip
  * naming what the prompt targets: a component and its count ("StatusPill · 3"), a plain element in words, as the tab on
  * the page calls it ("Table cell"), or a frame ("Invoices"). An element that is its frame's root reads as the frame. The glyph (◇ ▢) is the chip's
  * kind, drawn by CSS, so the chip's words are only the name. Pure; Composer.tsx draws it.
@@ -52,7 +52,7 @@ export function chipFor(targets: readonly PromptTarget[], frames: readonly Frame
   if (chips.length === 1) return first;
   if (chips.every((c) => c.kind === first.kind && c.label === first.label)) return { label: `${first.label} · ${chips.length}`, kind: first.kind };
   return {
-    label: `${chips.length} ${targets.every((t) => t.element) ? "elements" : "screens"}`,
+    label: `${chips.length} ${targets.every((t) => t.element) ? "elements" : "pages"}`,
     kind: targets.every((t) => t.element) ? "component" : "frame",
   };
 }

@@ -1,5 +1,5 @@
 /**
- * State thumbnails (FR-3 state menu, #1456; master doc › E04 Frames): a picture of each fixture state and each pinned
+ * State thumbnails (FR-3 state menu, #1456): a picture of each fixture state and each pinned
  * state (FR-10) of a screen, so the state menu shows the state, not a loading placeholder. The editor half is #1450.
  *
  * - Each picture is rendered once, off-screen, through the canvas shots (`canvas-shot-api.ts` `frames.thumb`: the same

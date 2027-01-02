@@ -3,7 +3,7 @@
  * agent outside Inspa: the MCP tool `get_selection` answers from it. The server also gets its own agent ready on it.
  */
 import type { DocStore, OverlayCommands } from "@inspa/editor";
-import { notePicked, withSelection } from "../api/source-rev.js";
+import { noteFollowed, noteFoundAgain, notePicked, onPlaceLost, withSelection } from "../api/source-rev.js";
 
 type ElementRef = Parameters<NonNullable<OverlayCommands["selected"]>>[0][number];
 
@@ -23,25 +23,40 @@ export function selectionBody(elements: readonly ElementRef[], page?: string) {
   };
 }
 
+/** Every place in the code `elements` are known by. */
+const placesOf = (elements: readonly ElementRef[]) => elements.flatMap((e) => [e.src, ...(e.usage ? [e.usage] : []), ...(e.sites ?? [])]);
+
 export function createHostSelection(
   doc: DocStore,
   fetchImpl: typeof fetch = withSelection((...a) => fetch(...a)),
-): Required<Pick<OverlayCommands, "selected">> {
+): Required<Pick<OverlayCommands, "selected" | "followed" | "onLost">> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let sent = "null";
+  const tell = (elements: readonly ElementRef[]) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      const page = doc.getState().frames.find((f) => f.id === elements[0]?.frameId)?.route;
+      const body = JSON.stringify(selectionBody(elements, page));
+      if (body === sent) return;
+      sent = body;
+      void fetchImpl("/api/selection", { method: "PUT", headers: { "content-type": "application/json" }, body }).catch(() => {
+        sent = ""; // not told: the next selection is sent whatever it is
+      });
+    }, SETTLE_MS);
+  };
   return {
-    selected(elements) {
-      notePicked(elements[0]?.src ?? null);
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        const page = doc.getState().frames.find((f) => f.id === elements[0]?.frameId)?.route;
-        const body = JSON.stringify(selectionBody(elements, page));
-        if (body === sent) return;
-        sent = body;
-        void fetchImpl("/api/selection", { method: "PUT", headers: { "content-type": "application/json" }, body }).catch(() => {
-          sent = ""; // not told: the next selection is sent whatever it is
-        });
-      }, SETTLE_MS);
+    onLost: onPlaceLost,
+    selected(elements, picked = true) {
+      const src = elements[0]?.src ?? null;
+      if (picked) notePicked(src, placesOf(elements));
+      else noteFoundAgain(src, placesOf(elements));
+      tell(elements);
+    },
+    followed(elements) {
+      noteFollowed(placesOf(elements));
+      // Told before the delete was written, its place was refused.
+      sent = "";
+      tell(elements);
     },
   };
 }

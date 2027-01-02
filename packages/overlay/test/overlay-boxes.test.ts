@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { collectMarkBoxes } from "../src/boxes.js";
 import { installOverlay, type OverlayHandle } from "../src/client.js";
+import { NO_REACT_AFTER_MS } from "../src/features/runtime-source.js";
 import { PROTOCOL_VERSION, type BoxesMessage, type OverlayToUiMessage } from "../src/protocol.js";
 
 const PAGE = `
@@ -135,5 +136,55 @@ describe("inspa:get-boxes (#734)", () => {
     } finally {
       if (parent) Object.defineProperty(window, "parent", parent);
     }
+  });
+});
+
+describe("boxes of a page that has drawn nothing yet", () => {
+  let overlay: OverlayHandle | undefined;
+  let boxes: BoxesMessage[];
+  const meta = window as unknown as { __INSPA__?: object };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    document.body.innerHTML = `<div id="root"></div>`;
+    boxes = [];
+  });
+  afterEach(() => {
+    overlay?.destroy();
+    delete meta.__INSPA__;
+    vi.useRealTimers();
+  });
+
+  const start = () => {
+    overlay = installOverlay({ post: (msg) => msg.type === "inspa:boxes" && boxes.push(msg), storage: null });
+    const data = { type: "inspa:get-boxes", version: PROTOCOL_VERSION, requestId: "r1" };
+    window.dispatchEvent(new MessageEvent("message", { data, source: window.parent, origin: "http://127.0.0.1:4400" }));
+  };
+
+  it.each([
+    ["with the build plugin", {}],
+    ["without it", { runtimeSource: true, root: "/app" }],
+  ])("say that more follow, until it draws: %s", async (_name, info) => {
+    meta.__INSPA__ = info;
+    start();
+    expect(boxes.at(-1)).toMatchObject({ boxes: [], pending: true });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(boxes.at(-1)!.pending).toBe(true);
+    document.body.innerHTML = PAGE;
+    fakeRects();
+    await vi.advanceTimersByTimeAsync(400);
+    expect(boxes.at(-1)!.boxes.length).toBeGreaterThan(0);
+    expect(boxes.at(-1)!.pending).toBeUndefined();
+  });
+
+  it.each([
+    ["with the build plugin", {}],
+    ["without it", { runtimeSource: true, root: "/app" }],
+  ])("stop saying so when it never does: %s", async (_name, info) => {
+    meta.__INSPA__ = info;
+    start();
+    await vi.advanceTimersByTimeAsync(NO_REACT_AFTER_MS + 500);
+    expect(boxes.at(-1)).toMatchObject({ requestId: "", boxes: [] });
+    expect(boxes.at(-1)!.pending).toBeUndefined();
   });
 });

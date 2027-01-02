@@ -10,6 +10,7 @@ import { credentialsPath, readCredentials, type CloudDeps } from "./cloud-auth.j
 import { changeSignIn, signInState } from "./cloud-sign-in.js";
 import type { createContextStore } from "./context-store.js";
 import { projectKey } from "./project-key.js";
+import { githubOnly, mayUseCloud } from "./share-policy.js";
 import { asPerson, NOT_ANSWERING, sendFile, ShareError, SIGNED_OUT } from "./share.js";
 
 type Store = ReturnType<typeof createContextStore>;
@@ -80,13 +81,15 @@ export function createContextCloud(root: string, store: Store, deps: CloudDeps =
   async function send(name: string, title: string, kind: string, data: Buffer): Promise<void> {
     const { key: project } = await projectKey(root);
     const sha = shaOf(data);
+    mayUseCloud(root);
     const { missing } = await asPerson<{ missing: boolean }>(deps, "POST", "/api/context", { project, name, title, kind, sha, size: data.length });
-    if (missing) await sendFile(deps, sha, data);
+    if (missing) await sendFile(deps, root, sha, data);
   }
 
   return {
     async state(): Promise<ContextCloud> {
-      const state: ContextCloud = { ...(await signInState(deps)), items: [], used: 0, limits: null };
+      const only = githubOnly(root);
+      const state: ContextCloud = { ...(only ? { githubOnly: only.why } : {}), ...(await signInState(deps)), items: [], used: 0, limits: null };
       if (!state.account) return state;
       try {
         const { items, used, limits } = await read();
@@ -108,6 +111,7 @@ export function createContextCloud(root: string, store: Store, deps: CloudDeps =
     signIn: (action: "start" | "cancel" | "sign-out") => changeSignIn(deps, action),
 
     async keep(name: string): Promise<void> {
+      mayUseCloud(root);
       const file = await store.fileOf("project", name);
       const { limits } = await read();
       const { size } = statSync(file);

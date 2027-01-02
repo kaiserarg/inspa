@@ -1,4 +1,4 @@
-// V3-04 Focus and keyboard (master doc › Canvas screens › V3-04), the e2e half on the ledgerly demo with the fake
+// V3-04 Focus and keyboard, the e2e half on the ledgerly demo with the fake
 // agent, one Invoices frame: T-FO-04 (F6 walks the five labelled regions with one region glow on each), T-FO-06 (the
 // Esc ladder: one rung per press, the composer's draft never lost), T-FO-07 (keys follow focus: a letter typed in the
 // composer is text, the same letter on the canvas is a tool), T-FO-09 (the shortcut sheet: the focused region's group
@@ -83,7 +83,7 @@ const REGIONS = [
   { region: "composer", role: "region", name: "Composer" },
   { region: "banner", role: "banner", name: "Project" },
   { region: "panels", role: "navigation", name: "Panels" },
-  { region: "canvas", role: "region", name: /^Canvas, 1 screen$/ },
+  { region: "canvas", role: "region", name: /^Canvas, 1 page$/ },
 ] as const;
 
 test("T-FO-04: F6 enters the canvas (selecting the frame), then walks inspector, composer, banner, panels, canvas, with one glow on each", async ({ page }) => {

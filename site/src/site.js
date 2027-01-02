@@ -41,11 +41,12 @@ const seen = new IntersectionObserver(
   (entries) => {
     for (const entry of entries) {
       const film = films.find((f) => f.box === entry.target);
-      film.visible = entry.isIntersecting;
+      // In a row of films only the one in front plays.
+      film.visible = entry.isIntersecting && (entry.intersectionRatio >= 0.6 || !entry.target.closest(".row"));
       sync(film);
     }
   },
-  { threshold: 0.25 },
+  { threshold: [0.25, 0.6] },
 );
 for (const film of films) {
   const show = () => {

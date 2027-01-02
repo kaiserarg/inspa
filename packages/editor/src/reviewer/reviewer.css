@@ -11,8 +11,72 @@
 .rv-title > span { overflow: hidden; min-width: 0; max-width: 240px; flex-shrink: 100; text-overflow: ellipsis; }
 .rv-title > select { flex: none; }
 
+.rv-newer { bottom: 12px; left: calc((100% - var(--rv-list)) / 2); max-width: min(520px, calc(100% - 24px - var(--rv-list))); padding-left: 12px; gap: 12px; translate: -50% 0; white-space: normal; }
+.rv-newer > button { flex: none; }
+
 .rv-note { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 8px; padding: 24px; background: var(--canvas); color: var(--ink-2); font: var(--fw-regular) var(--fs-ui) / var(--lh-ui) var(--sans); text-align: center; }
 .rv-note > h1 { margin: 0; color: var(--ink); font-size: var(--fs-title, 18px); font-weight: var(--fw-semibold); }
+.rv-note a { color: inherit; }
 .rv-note > p { max-width: 44ch; margin: 0; text-wrap: balance; }
 /* The editor needs room for its panels. This fits any window. */
 .ed.rv { min-width: 0; min-height: 0; }
+
+/* Comments (comments/). Their list is beside the canvas, which fits itself to the room that is left. */
+.rv { --rv-list: 0px; }
+.rv[data-comments] { --rv-list: 320px; --ed-insp-cur: 320px; }
+.rv > .ed-canvas { right: var(--rv-list); }
+.rv > .e-tr { right: calc(12px + var(--rv-list)); }
+.rv > .e-tr .ed-tool { width: auto; padding: 0 10px; }
+.rv-title:has(~ .e-tr [data-testid="reviewer-pick-on"]) { max-width: calc(100% - var(--rv-list) - 300px); }
+.rv > .e-tr .ed-tool svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
+.rv-panel { position: absolute; z-index: 4; inset: 0 0 0 auto; box-sizing: border-box; display: flex; flex-direction: column; width: 320px; background: var(--paper); box-shadow: inset 1px 0 0 var(--line); color: var(--ink); font: var(--fw-regular) var(--fs-ui) / var(--lh-ui) var(--sans); }
+.rv-panel > header { display: flex; flex: none; align-items: center; justify-content: space-between; padding: 10px 8px 6px 16px; }
+.rv-panel h2 { margin: 0; font-size: var(--fs-ui); font-weight: var(--fw-semibold); }
+.rv-panel header svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+.rv-panel p { margin: 0; overflow-wrap: anywhere; }
+.rv-panel-list { display: flex; flex: 1; flex-direction: column; gap: 12px; min-height: 0; padding: 6px 16px 16px; overflow-y: auto; }
+.rv-panel ol { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.rv-panel li { display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: var(--r-4); box-shadow: inset 0 0 0 1px var(--line); }
+.rv-panel li[data-current] { box-shadow: inset 0 0 0 1.5px var(--sel); }
+.rv-panel small { display: flex; flex-wrap: wrap; gap: 2px 8px; color: var(--muted); font-size: var(--fs-small); line-height: 18px; overflow-wrap: anywhere; }
+.rv-panel a:not(.st-btn) { color: inherit; }
+.rv-panel-list > .st-btn { align-self: flex-start; }
+.rv-panel small > button { margin: 0 0 0 auto; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+.rv-panel .rv-words { max-height: 240px; overflow-y: auto; white-space: pre-wrap; }
+.rv-panel .rv-where { display: flex; align-items: flex-start; justify-content: flex-start; gap: 8px; margin: 0; padding: 0; border: 0; border-radius: var(--r-1); background: none; color: var(--ink); font: var(--fw-medium) var(--fs-small) / 20px var(--sans); text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.rv-panel .rv-where:disabled { cursor: default; }
+.rv-where > .v-pin { position: static; flex: none; }
+.rv-where > span:last-child { min-width: 0; }
+.rv-panel textarea { box-sizing: border-box; width: 100%; field-sizing: content; min-height: 64px; max-height: 240px; margin: 0; padding: 8px; resize: none; border: 0; border-radius: var(--r-2); background: var(--fill); color: var(--ink); font: inherit; }
+.rv-panel textarea::placeholder { color: var(--muted); opacity: 1; }
+.rv-panel :is(a, small > button, .rv-where, textarea):focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.rv-said time, .rv-panel small time { margin-left: 6px; color: var(--muted); }
+.rv-panel footer { display: flex; flex: none; flex-direction: column; gap: 10px; padding: 12px 16px; box-shadow: inset 0 1px 0 var(--line); }
+.rv-panel footer > p:empty { display: none; }
+.rv-panel fieldset { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; border: 0; }
+.rv-panel legend { padding: 0 0 6px; color: var(--muted); font-size: var(--fs-small); }
+.rv-panel fieldset > button { flex: 1; }
+.rv-panel fieldset > button[aria-pressed="true"] { background: var(--sel-soft); box-shadow: inset 0 0 0 1.5px var(--sel); }
+.rv-panel .rv-bad { color: var(--danger); }
+.rv-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rv-row > .st-btn--primary { margin-left: auto; }
+
+/* A pin points with its lower left corner, and is as large at any zoom. */
+.rv .rv-pin { z-index: 2; margin: 0; padding: 0; border: 0; cursor: pointer; transform: scale(calc(1 / max(var(--k-zoom, 1), 0.01))) translate(0, -100%); transform-origin: 0 0; }
+.rv .rv-pin[data-gone] { opacity: 0.85; outline: 1.5px dashed var(--note); outline-offset: 2px; transform: scale(calc(1 / max(var(--k-zoom, 1), 0.01))) translate(calc(4px + var(--rv-row, 0) * 30px), 4px); }
+.rv .rv-pin[data-current] { z-index: 3; box-shadow: var(--sh-1), 0 0 0 2px var(--white), 0 0 0 4px var(--sel); }
+.rv .rv-pin:focus-visible { outline: none; box-shadow: var(--sh-1), var(--focus-ring); }
+.rv .v-pin[data-draft] { background: var(--sel); color: var(--on-sel); }
+.rv .rv-pick { position: absolute; inset: 0; z-index: 1; margin: 0; padding: 0; border: 0; background: transparent; cursor: crosshair; }
+.rv .rv-pick:focus-visible { outline: none; box-shadow: 0 0 0 calc(2 * var(--ed-px, 1px)) var(--sel); }
+.rv-part { position: absolute; z-index: 1; border-radius: var(--r-1); background: var(--sel-soft); box-shadow: 0 0 0 calc(1.5 * var(--ed-px, 1px)) var(--sel); pointer-events: none; }
+
+/* A small window has the list under the canvas. */
+@media (max-width: 720px) {
+  .rv[data-comments] { --rv-list: 0px; --ed-insp-cur: 0px; }
+  .rv[data-comments] > .ed-canvas { bottom: 45%; }
+  .rv-title:has(~ .e-tr [data-testid="reviewer-pick-on"]) { max-width: calc(100% - 190px); }
+  .rv > .e-tr .rv-wide { display: none; }
+  .rv[data-comments] > .rv-newer { bottom: calc(45% + 12px); }
+  .rv-panel { inset: auto 0 0; width: auto; height: 45%; box-shadow: inset 0 1px 0 var(--line); }
+}

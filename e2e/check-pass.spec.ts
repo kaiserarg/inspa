@@ -1,4 +1,4 @@
-// Playwright project `check-pass` (derived from this file, see e2e/projects.mjs): the check pass on a real `inspa` (#444, master doc › E15 › RN-11, RN-12); starts `inspa` itself with INSPA_CHECK_PASS=1
+// Playwright project `check-pass` (derived from this file, see e2e/projects.mjs): the check pass on a real `inspa` (#444); starts `inspa` itself with INSPA_CHECK_PASS=1
 //
 // On a copy of Ledgerly, with the fake agent:
 //  1. A prompt that writes a raw hex on the empty state's title is checked, sent back once with the finding, and lands

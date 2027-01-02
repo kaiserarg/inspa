@@ -22,7 +22,7 @@ describe("the canvas kit's sheet in the overlay (#63)", () => {
     expect(() => execFileSync(process.execPath, [join(pkg, "scripts", "kit-css.mjs"), "--check"], { stdio: "pipe" })).not.toThrow();
   });
 
-  it("carries every k-* rule, and defines every token they read on the layer with the master doc's values", () => {
+  it("carries every k-* rule, and defines every token they read on the layer with the design system's values", () => {
     for (const cls of [".k-sel", ".k-sel > i", ".k-selchip", ".k-hover", ".k-measure", ".k-agent", ".k-agentchip", ".k-cursor", ".k-pin"]) {
       expect(KIT_CSS, cls).toContain(`${cls} {`);
     }
@@ -101,7 +101,7 @@ describe("the overlay draws the kit (#63)", () => {
     expect(overlay.selected).toBe($("pay"));
     expect(chip.style.display).toBe("");
     expect(chip.textContent).toBe("Button");
-    // On the box's top-left handle (its top 24 px above the box: the master doc's 20 px chip, 4 px clear), placed with
+    // On the box's top-left handle (its top 24 px above the box), placed with
     // a transform so it rides with the box.
     expect(SELCHIP_ABOVE).toBe(24);
     expect(chip.style.transform).toBe("translate(40px, 76px)");

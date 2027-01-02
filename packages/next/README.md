@@ -1,9 +1,6 @@
 # @inspa/next
 
-Copyright (c) 2026 Bradley Huang.
-All rights reserved.
-Proprietary and confidential.
-Use is governed by the licence in [LICENSE](LICENSE).
+Copyright 2026 Bradley Huang. Open source under the [Apache License 2.0](LICENSE).
 
 Stamps every JSX element in a Next.js app with its source location (`data-inspa-src="app/page.tsx:5:5"`) and loads the Inspa overlay in development, so a click in the app maps back to code and reaches the Inspa UI.
 Same attributes and overlay as [`@inspa/vite-plugin`](../vite-plugin/README.md).
@@ -82,7 +79,7 @@ that package's `vite` peer dependency is optional, so nothing asks for Vite in a
   `npm pack <checkout>/packages/vite-plugin <checkout>/packages/next`, then `npm install -D ./inspa-vite-plugin-0.0.0.tgz ./inspa-next-0.0.0.tgz`.
   The packed copies are real folders in `node_modules`. pnpm, yarn and bun resolve `@inspa/next`'s own dependency from the registry, so there `init` also names the override to add to `package.json` first.
 
-`node scripts/compat/follow-init.mjs <fixture> [--bundler turbopack]` runs exactly what `init` prints against a Next fixture and measures the result (the [Testing and CI](https://inspa.app/docs/testing.html) docs page).
+`node scripts/compat/follow-init.mjs <fixture> [--bundler turbopack]` runs exactly what `init` prints against a Next fixture and measures the result.
 
 ### Why a client component
 

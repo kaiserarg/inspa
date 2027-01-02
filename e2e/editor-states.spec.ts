@@ -5,7 +5,7 @@ import type { ChildProcess } from "node:child_process";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { designDir, killTree, makeDemoCopy, removeDir, seedWorkspace, startInspa } from "./helpers";
 
 const MODULE_CSS = "src/states/ModuleButton.module.css";
@@ -52,13 +52,15 @@ const look = (page: Page, demo: string) =>
     return { fill: cs.backgroundColor, radius: cs.borderTopLeftRadius, opacity: cs.opacity, width: cs.borderTopWidth, shadow: cs.boxShadow };
   });
 
-async function select(page: Page, demo: "module" | "tailwind", name: RegExp) {
+const select = (page: Page, demo: "module" | "tailwind", name: RegExp) => selectElement(page, frameEl(page, demo), name);
+
+async function selectElement(page: Page, element: Locator, name: RegExp) {
   await expect(async () => {
     const f = await page.locator(IFRAME).evaluate((el: HTMLIFrameElement) => {
       const r = el.getBoundingClientRect();
       return { x: r.left, y: r.top, k: r.width / el.offsetWidth };
     });
-    const r = await frameEl(page, demo).evaluate((el) => {
+    const r = await element.evaluate((el) => {
       const b = el.getBoundingClientRect();
       return { x: b.left + 6, y: b.top + 6 };
     });
@@ -122,6 +124,11 @@ for (const plugin of [true, false]) {
         await expect(page.getByTestId("editor-design-states")).toBeVisible({ timeout: 60_000 });
         const rest = await look(page, demo);
 
+        // The first change is shown by an app of its own. Its page can take long to draw, and the state stays picked.
+        await page.route("**/src/main.tsx*", async (route) => {
+          await new Promise((r) => setTimeout(r, 1500));
+          await route.continue();
+        });
         await pick(page, "hover");
         await expect(page.getByTestId("editor-design-state-note")).toContainText("hover only");
         await expect(page.locator(".ed-state-off > [inert]").filter({ hasText: "Layout" }).first()).toBeVisible();
@@ -155,6 +162,41 @@ for (const plugin of [true, false]) {
       });
     }
 
+    test("the fill of a button with variants is changed where its variant sets it, and shows", async ({ page }) => {
+      test.setTimeout(420_000);
+      await open(page);
+      const button = page.frameLocator(IFRAME).getByRole("button", { name: "New invoice" });
+      const fill = () => button.evaluate((el) => getComputedStyle(el).backgroundColor);
+      const css = read("src/components/Button.css");
+      const before = css();
+      const secondary = /\.btn--secondary:hover \{[^}]*\}/.exec(before)![0];
+      await selectElement(page, button, /^(Button|button)$/);
+      await expect(page.getByTestId("editor-design-states")).toBeVisible({ timeout: 60_000 });
+      const rest = await fill();
+
+      await pick(page, "hover");
+      await type(page, "fill", "#112233");
+      await expect.poll(css, { timeout: 60_000 }).toMatch(/\.btn--primary:hover \{[^}]*background: #112233;/);
+      await expect.poll(fill, { timeout: 60_000 }).toBe("rgb(17, 34, 51)");
+      expect(css()).toContain(secondary);
+      const hovered = css();
+
+      // Pressed shows its own over the hover look, and taking it back leaves that.
+      await pick(page, "active");
+      await type(page, "fill", "#445566");
+      await expect.poll(fill, { timeout: 60_000 }).toBe("rgb(68, 85, 102)");
+      await page.getByTestId("editor-state-own-background-color").first().click({ timeout: 30_000 });
+      await expect.poll(css, { timeout: 60_000 }).toBe(hovered);
+
+      await pick(page, "default");
+      await expect.poll(fill, { timeout: 30_000 }).toBe(rest);
+      await page.mouse.move(5, 5);
+      for (const step of [(t: string) => t !== hovered, (t: string) => t === hovered, (t: string) => t === before]) {
+        await page.keyboard.press("ControlOrMeta+z");
+        await expect.poll(() => step(css()), { timeout: 60_000 }).toBe(true);
+      }
+    });
+
     test("a border only in a state is offered as an inside line, and leaving the element lets the state go", async ({ page }) => {
       test.setTimeout(420_000);
       await open(page);
@@ -166,7 +208,10 @@ for (const plugin of [true, false]) {
       await expect(page.getByTestId("editor-design-state-border")).toContainText("moves what is around it");
       await page.getByTestId("editor-design-inside-line").click();
       await expect.poll(css, { timeout: 60_000 }).toMatch(/\.cta:focus-visible \{[^}]*box-shadow: inset 0 0 0 1px/);
-      expect((await look(page, "module")).width).toBe("0px");
+      // A hot update gives the class another name, and the button has no style until it is drawn with that one.
+      await expect
+        .poll(async () => (({ width, shadow }) => ({ width, inside: /inset/.test(shadow) }))(await look(page, "module")), { timeout: 60_000 })
+        .toEqual({ width: "0px", inside: true });
 
       // Another element: the first is let go.
       await select(page, "tailwind", /^(TailwindButton|button)$/);

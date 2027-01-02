@@ -43,7 +43,7 @@ import { applyRules, checkRulesFor } from "./guardrails/rules.js";
 import { classifyChanges, type BehaviourChange, type FileChange } from "./guardrails/visual-only.js";
 import { MAX_DIFF_FILE_BYTES } from "./edit/diff.js";
 import { handoffTitle } from "./naming.js";
-import { capPrBody, clipText, safeText } from "./pr-body.js";
+import { capPrBody, clipText, safeText, withoutMentions } from "./pr-body.js";
 import { applyHouseRules, readHouseRules } from "./rules.js";
 import { sharedScreenshotBrowser, shortError, ScreenshotsUnavailableError } from "./screenshot-browser.js";
 import { docsLink } from "./docs-url.js";
@@ -230,9 +230,12 @@ export type HandoffProblem =
   | "not-opened"
   | "failed";
 
+/** Git wouldn't put the changes on a branch with newer commits; the last two are for a commit that landed during the push itself. */
+const MOVED_ON = /non-fast-forward|fetch first|stale info|is at [0-9a-f]{7,} but expected|incorrect old value/i;
+
 /** The {@link HandoffProblem} behind what git or `gh` printed. */
 export function handoffProblem(output: string): HandoffProblem {
-  if (/non-fast-forward|fetch first|stale info/i.test(output)) return "behind";
+  if (MOVED_ON.test(output)) return "behind";
   if (
     /Could not resolve host|Failed to connect|Couldn't connect|Connection (timed out|refused|reset)|Network is unreachable|error connecting to|no such host/i.test(
       output,
@@ -412,9 +415,10 @@ export function handoffSlug(branch: string): string {
 /**
  * PR title from the designer's prompt: first line without the "give me 3 options" ask,
  * capitalized, at most 72 chars, cut at a word; `option` adds `(Inspa handoff, option B)` (#193).
+ * It mentions nobody: a pull request merged by squashing has its title as the commit message.
  */
 export function prTitle(prompt: string, option?: string): string {
-  return handoffTitle(prompt, option);
+  return withoutMentions(handoffTitle(prompt, option));
 }
 
 /** Where receiving engineers read how to review a handoff PR (linked from every PR body footer); "" while there is no public docs site. */
@@ -1017,9 +1021,14 @@ export async function deliver(d: Delivery): Promise<HandoffResult> {
     // 4-pr. A session opened from a pull request (#1668): add to that PR. git alone does it; nothing new is opened.
     if (d.existingPr) {
       const target = d.existingPr;
+      d.onProgress?.({ step: "push" });
       const pushed = await run("git", ["push", "--porcelain", target.pushTo, `${branch}:refs/heads/${target.branch}`], { cwd: root });
       if (pushed.code !== 0) {
-        const behind = /non-fast-forward|fetch first|rejected/i.test(out(pushed));
+        // --porcelain says on stdout why a branch wasn't taken, and git's hints go to stderr.
+        const said = `${pushed.stderr}\n${pushed.stdout}`.trim();
+        // "[remote rejected]" is a rule of the repository, not a newer commit.
+        const behind = MOVED_ON.test(said) || /\[rejected\]/i.test(said);
+        const problem = behind ? "behind" : handoffProblem(said);
         const steps = [
           `1. Push the changes onto the pull request's branch:  git push ${target.pushTo} ${branch}:${target.branch}`,
           `2. They then show on ${target.url}`,
@@ -1032,10 +1041,11 @@ export async function deliver(d: Delivery): Promise<HandoffResult> {
           designCheck,
           manualSteps: steps,
           manualReason: behind
-            ? `The pull request's branch ${target.branch} has new commits since this session started, so nothing was pushed. Your changes are on the branch ${branch} on this computer: open the pull request again in Inspa to start from its newest commit, or hand off as a new branch.`
+            ? `The pull request's branch ${target.branch} has new commits since this session started, so nothing was pushed. Your changes are on the branch ${branch} on this computer: bring the new commits into the design first, or hand off as a new branch.`
             : `Inspa could not push to the pull request's branch ${target.branch}, so nothing was pushed. Your changes are on the branch ${branch} on this computer.`,
-          manualDetails: out(pushed),
-          problem: behind ? "behind" : handoffProblem(out(pushed)),
+          manualDetails: said,
+          problem,
+          ...(problem === "sign-in" && repoUrl ? { needsGithub: "sign-in" as const } : {}),
         };
       }
       if (sideRef) shotsPushed = (await run("git", ["push", "--quiet", target.pushTo, `+${ref}:${ref}`], { cwd: root })).code === 0;
@@ -1050,7 +1060,7 @@ export async function deliver(d: Delivery): Promise<HandoffResult> {
     if (d.push) {
       const push = await pushBranch();
       if (push.code !== 0) {
-        const behind = /non-fast-forward|fetch first/i.test(out(push));
+        const behind = MOVED_ON.test(out(push));
         return manual(
           behind
             ? `The branch ${branch} on ${remote} has commits Inspa didn't make since it last pushed it, so nothing was pushed.`

@@ -1,5 +1,5 @@
 /**
- * @inspa/protocol: the contracts between inspa's processes, as zod schemas (docs/architecture.md, Packages).
+ * @inspa/protocol: the contracts between inspa's processes, as zod schemas.
  * One schema gives the TypeScript type (`z.infer`), the runtime check and the MCP tool schema.
  *
  * Today: the editor ⇄ overlay postMessage messages (`./overlay`), the local API's commands (`./commands`, in part),
@@ -16,6 +16,7 @@ export * from "./run.js";
 export * from "./run-events.js";
 export * from "./check.js";
 export * from "./base64.js";
+export * from "./docs.js";
 export * from "./mcp/index.js";
 export * from "./fixtures.js";
 export * from "./data-fixtures.js";
@@ -33,6 +34,7 @@ export * from "./published.js";
 export * from "./token-usage.js";
 export * from "./draft-motion-preview.js";
 export * from "./said.js";
+export * from "./pinned-comments.js";
 export * from "./drawing.js";
 export * from "./model-services.js";
 export * from "./figma.js";

@@ -82,6 +82,20 @@ describe("unsent messages", () => {
     expect(Object.fromEntries(Object.entries(h.kept).map(([k, d]) => [k, d.text]))).toEqual({ "chat-b": "two", "chat-c": "one" });
   });
 
+  it("typed in a new chat that has no name yet is that chat's, not the one's that was open", async () => {
+    const h = host();
+    const { box, drafts, keeper } = await page(h.io, "chat-a");
+    box.getState().setText("of a");
+    drafts.unnamed();
+    expect(box.getState().text).toBe("");
+    box.getState().setText("of the new one");
+    drafts.unnamed();
+    drafts.show("new:blue", false);
+    expect(box.getState().text).toBe("of the new one");
+    await keeper.flush();
+    expect(Object.fromEntries(Object.entries(h.kept).map(([k, d]) => [k, d.text]))).toEqual({ "chat-a": "of a", "new:blue": "of the new one" });
+  });
+
   it("doesn't lose what is kept when a design gets its name", async () => {
     const h = host({
       "new:blue": { text: "kept", mentions: [], skill: null, comments: null, target: null, targetCleared: false, attachments: [] },

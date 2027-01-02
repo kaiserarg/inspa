@@ -113,13 +113,13 @@ describe("SF-8 drop target and words", () => {
     expect(dropTarget(el({ "[data-frame]": { "aria-label": "Invoices, /invoices" } }))).toEqual({ kind: "element", name: "Invoices" });
   });
   it("over a frame named only by its route: this screen, not a slash", () => {
-    expect(dropTarget(el({ "[data-frame]": { "data-frame-name": "/" } }))).toEqual({ kind: "element", name: "this screen" });
-    expect(dropTarget(el({ "[data-frame]": { "data-frame-name": "" } }))).toEqual({ kind: "element", name: "this screen" });
+    expect(dropTarget(el({ "[data-frame]": { "data-frame-name": "/" } }))).toEqual({ kind: "element", name: "this page" });
+    expect(dropTarget(el({ "[data-frame]": { "data-frame-name": "" } }))).toEqual({ kind: "element", name: "this page" });
   });
   it("over empty canvas, or nothing: the canvas, and says A folder opens as a project", () => {
     expect(dropTarget(el({}))).toEqual({ kind: "canvas" });
     expect(dropTarget(null)).toEqual({ kind: "canvas" });
-    expect(dropText({ kind: "canvas" }).does).toContain("A folder opens as a project");
+    expect(dropText({ kind: "canvas" }).does).toContain("A folder opens as a project, a patch as a new design");
   });
   it("no git words in any of its lines (Decisions, 29 Nov)", () => {
     const words = [dropText({ kind: "composer" }), dropText({ kind: "canvas" }), dropText({ kind: "element", name: "X" })]

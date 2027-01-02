@@ -99,7 +99,9 @@ describe("the server", () => {
         title: "Calmer checkout",
         by: "Dana",
         version: 1,
-        pages: [{ name: "Shop", width: 1280, height: 800, url: `${r.designOrigin}${ROOT}app/index.html` }],
+        updates: false,
+        comments: false,
+        pages: [{ name: "Shop", width: 1280, height: 800, src: "app/index.html", url: `${r.designOrigin}${ROOT}app/index.html` }],
       });
 
       const shop = await ask(r.port, theirs, `${ROOT}app/index.html`);
@@ -120,6 +122,12 @@ describe("the server", () => {
         [mine, "/..%2fsecret.txt", "GET", 404],
         [mine, "//evil.example/design.json", "GET", 404],
         [mine, "/", "POST", 405],
+        // Only a design that came from somewhere has a newest version.
+        [mine, "/newest", "GET", 404],
+        [mine, "/newest", "POST", 405],
+        // And only one with a pull request has comments.
+        [mine, "/comments", "GET", 404],
+        [mine, "/comments/send", "POST", 405],
         [theirs, "/design.json", "GET", 404],
         [theirs, "/assets/a.js", "GET", 404],
         [`evil.example:${r.port}`, "/", "GET", 403],
@@ -127,6 +135,52 @@ describe("the server", () => {
         ["127.0.0.1:1", "/", "GET", 403],
       ] as const)
         expect([host, at, (await ask(r.port, host, at, method)).status]).toEqual([host, at, status]);
+    } finally {
+      await r.close();
+    }
+  });
+
+  it("has comments for its own page alone", async () => {
+    const heard: unknown[] = [];
+    const comments = {
+      read: async () => ({ drafts: [] }),
+      acts: {
+        draft: (body: unknown) => void heard.push(body),
+        send: () => Promise.reject(Object.assign(new Error("A sentence."), { status: 409 })),
+        remove: () => {
+          throw new Error("/home/ana/.config is full");
+        },
+      },
+      signIn: async (method: string) => ({ status: 503, body: { method } }),
+    };
+    const r = await startReviewer({ design: design("pages", { "app/index.html": "" }), uiDir, port: 0, comments });
+    try {
+      const mine = `127.0.0.1:${r.port}`;
+      const theirs = new URL(r.designOrigin).host;
+      const post = (at: string, body: string, more: Record<string, string> = {}, host = mine) =>
+        new Promise<[number, string]>((ok, fail) => {
+          const headers = { host, origin: `http://${mine}`, "content-type": "application/json", ...more };
+          const req = request({ host: "127.0.0.1", port: r.port, path: at, method: "POST", headers }, (res) => {
+            let text = "";
+            res.on("data", (d) => (text += d));
+            res.on("end", () => ok([res.statusCode!, text]));
+          });
+          req.on("error", fail).end(body);
+        });
+      expect((await ask(r.port, mine, "/comments")).body).toBe('{"drafts":[]}');
+      expect(await post("/comments/draft", '{"a":1}')).toEqual([200, "{}"]);
+      expect(await post("/comments/send", "{}")).toEqual([409, '{"error":"A sentence."}']);
+      // What went wrong inside is not for the page.
+      expect(await post("/comments/remove", "{}")).toEqual([500, `{"error":"That didn't work. Try again."}`]);
+      expect(await post("/sign-in", "{}")).toEqual([503, '{"method":"POST"}']);
+      // The design's pages, another site, a form, too much, and what isn't there.
+      expect((await post("/comments/draft", "{}", {}, theirs))[0]).toBe(405);
+      expect((await ask(r.port, theirs, "/comments")).status).toBe(404);
+      for (const origin of [r.designOrigin, "https://evil.example", "null"]) expect((await post("/comments/draft", "{}", { origin }))[0]).toBe(403);
+      expect((await post("/comments/draft", "{}", { "content-type": "text/plain" }))[0]).toBe(415);
+      expect((await post("/comments/draft", `"${"x".repeat(70_000)}"`))[0]).toBe(413);
+      for (const at of ["/comments/constructor", "/comments/", "/comments/other"]) expect((await post(at, "{}"))[0]).toBe(404);
+      expect(heard).toEqual([{ a: 1 }]);
     } finally {
       await r.close();
     }
@@ -155,6 +209,69 @@ describe("the server", () => {
         const script = await ask(r.port, theirs, `${ROOT}app/sw.js`, "GET", { "sec-fetch-dest": dest });
         expect([dest, script.status, script.body, script.headers.vary]).toEqual([dest, 200, "theirs", "Service-Worker, Sec-Fetch-Dest"]);
       }
+    } finally {
+      await r.close();
+    }
+  });
+
+  it("shows a newer version on a press, to its own page alone, and keeps the old one when that fails", async () => {
+    const files = { "app/index.html": "<head></head>Shop" };
+    const second = design("pages", files);
+    second.manifest.version = 2;
+    let there: ReviewPackage | Error | undefined;
+    const r = await startReviewer({
+      design: design("pages", files),
+      uiDir,
+      port: 0,
+      framedBy: 4400,
+      source: {
+        newer: async () => !!there,
+        get: async () => {
+          const got = there;
+          if (!got || got instanceof Error) throw got;
+          there = undefined;
+          return got;
+        },
+      },
+    });
+    try {
+      const mine = `127.0.0.1:${r.port}`;
+      const first = new URL(r.designOrigin).host;
+      const json = { "content-type": "application/json" };
+      const own = { ...json, origin: `http://${mine}` };
+      const newer = async (shown: string) => JSON.parse((await ask(r.port, mine, `/newest?shown=${shown}`)).body).newer;
+      const shown = async () => JSON.parse((await ask(r.port, mine, "/design.json")).body);
+      expect(await shown()).toMatchObject({ version: 1, updates: true });
+      expect(await newer(first)).toBe(false);
+
+      there = new Error("Can't reach GitHub.");
+      expect(await newer(first)).toBe(true);
+      const failed = await ask(r.port, mine, "/newest", "POST", own);
+      expect([failed.status, JSON.parse(failed.body)]).toEqual([502, { error: "Can't reach GitHub." }]);
+      expect((await shown()).version).toBe(1);
+
+      there = second;
+      // Another site, the design itself, and a request no page is behind.
+      for (const from of [{ ...json, origin: "https://evil.example" }, { ...json, origin: r.designOrigin }, json])
+        expect((await ask(r.port, mine, "/newest", "POST", from)).status).toBe(403);
+      expect((await ask(r.port, first, "/newest", "POST", own)).status).toBe(405);
+      expect((await shown()).version).toBe(1);
+
+      const both = await Promise.all([1, 2].map(() => ask(r.port, mine, "/newest", "POST", own)));
+      expect(both.map((a) => a.status)).toEqual([200, 200]);
+      expect((await shown()).version).toBe(2);
+      // It is on a new name, and a window that still has the old one is told.
+      expect(new URL(r.designOrigin).host).not.toBe(first);
+      expect((await ask(r.port, first, `${ROOT}app/index.html`)).status).toBe(403);
+      expect(await newer(first)).toBe(true);
+      expect(await newer(new URL(r.designOrigin).host)).toBe(false);
+
+      // Inspa's window may have both in a frame, and nobody else.
+      const csp = async (host: string, at: string) =>
+        /frame-ancestors [^;]*/.exec(String((await ask(r.port, host, at)).headers["content-security-policy"]))![0];
+      const window = "http://127.0.0.1:4400 http://localhost:4400";
+      expect(await csp(mine, "/")).toBe(`frame-ancestors ${window}`);
+      expect(await csp(new URL(r.designOrigin).host, "/")).toBe(`frame-ancestors 'self' http://127.0.0.1:${r.port} http://localhost:${r.port} ${window}`);
     } finally {
       await r.close();
     }

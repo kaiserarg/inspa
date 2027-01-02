@@ -1,5 +1,5 @@
 /**
- * The shell's commands in the composer's `/` list (master doc › E14 SY-1, E10 CM-3b): Settings, Home, History, Undo,
+ * The shell's commands in the composer's `/` list: Settings, Home, History, Undo,
  * Redo, Create PR, Share, Keyboard shortcuts, Hide chrome. Only the palette registry is touched
  * (composer/commands.ts `registerCommand`); a command whose host command is missing is left out, so there is never a
  * row that does nothing.
@@ -7,6 +7,7 @@
 import { useEffect } from "react";
 import { SHOW_LINKS } from "./alpha.js";
 import { registerCommand } from "./composer/commands.js";
+import { pickPatch } from "./designs/patchFile.js";
 import type { SessionStore } from "./session.js";
 import type { EditorCommands } from "./stores.js";
 import type { ViewStore } from "./view.js";
@@ -24,6 +25,7 @@ export function useShellCommands(view: ViewStore, session: SessionStore, command
       ...(SHOW_LINKS ? [{ name: "connectors", description: "show or hide the arrows between pages", key: "⇧C", run: () => v().toggleConnectors() }] : []),
       { name: "minimap", description: "the map of the canvas", key: "M", run: () => v().toggleMinimap() },
       ...(commands.designs ? [{ name: "designs", description: "the designs of this project", run: () => v().open("designs") }] : []),
+      ...(commands.designs ? [{ name: "open-patch", description: "someone else's changes, as a new design", run: () => pickPatch(view) }] : []),
       ...(commands.undo ? [{ name: "undo", description: "the last step", key: "⌘Z", run: () => commands.undo!() }] : []),
       ...(commands.redo ? [{ name: "redo", description: "the step you undid", key: "⌘⇧Z", run: () => commands.redo!() }] : []),
       ...(commands.exports

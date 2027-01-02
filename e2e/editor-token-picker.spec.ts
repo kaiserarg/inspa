@@ -1,5 +1,5 @@
 // Playwright project `editor-token-picker` (derived from this file, see e2e/projects.mjs): the new editor's IN-14 token
-// picker (#312, master doc › E09 Inspector) on examples/ledgerly. Picking the token a field already uses ("the current
+// picker (#312) on examples/ledgerly. Picking the token a field already uses ("the current
 // one checked", highlighted when the picker opens) only closes the picker: nothing is written to the source and no
 // agent run starts (#312 known bug: it used to spawn a run). With a palette as long as Tailwind v4's, the swatches scroll
 // inside the picker, and the rows under them stay in reach.
@@ -138,6 +138,14 @@ test("IN-14: a long palette scrolls inside the picker, and the rows under it sta
   const picker = page.getByTestId("editor-tokpick");
   await expect(picker).toBeVisible();
   expect(await picker.getByTestId("editor-tokpick-token").count()).toBeGreaterThan(242);
+
+  // The raw row says all of its words and its value, however long the value is written.
+  const raw = picker.getByTestId("editor-tokpick-raw");
+  await expect(raw).toContainText("rgb(255, 51, 102) · flagged");
+  await raw.screenshot({ path: test.info().outputPath("raw-row.png") });
+  for (const part of [".n", ".r"]) {
+    expect(await raw.locator(part).evaluate((el) => el.scrollWidth - el.clientWidth), `${part} is cut off`).toBeLessThanOrEqual(0);
+  }
 
   // Everything under the swatches is inside the picker, which is inside the window.
   const inside = async () => {

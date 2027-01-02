@@ -1,5 +1,5 @@
 /**
- * The rail's Library, Checks and Comments panels, host side (#741, #548; master doc › E08 Panels, PN-4 to PN-9): the
+ * The rail's Library, Checks and Comments panels, host side (#741, #548): the
  * daemon's own routes through the API client the classic editor uses, in the shapes `@inspa/editor`'s PanelsApi names.
  * A route the client lacks leaves its command out, and the panel shows that part disabled.
  */
@@ -44,7 +44,7 @@ export function panelsCommands(api: InspaApi): Pick<EditorCommands, "panels"> {
         ? {
             setTokenValue: async (name, value, mode) => {
               const r = await api.setTokenValue!(name, value, mode);
-              return r.notice ? { notice: r.notice } : undefined;
+              return { ...(r.notice && { notice: r.notice }), ...(r.step !== undefined && { step: r.step }) };
             },
           }
         : {}),

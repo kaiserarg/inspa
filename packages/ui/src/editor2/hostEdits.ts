@@ -20,7 +20,7 @@ import { useMemo } from "react";
 import { ApiError, type InspaApi } from "../api.js";
 import type { TextInfo } from "../api/text.js";
 import { fillSampleData } from "./dataCommands.js";
-import { handEdit, inTurn } from "./hostInspector.js";
+import { atPlaces, handEdit, inTurn } from "./hostInspector.js";
 import { createHostSelection } from "./hostSelection.js";
 import { hereNote } from "./hostRuns.js";
 
@@ -162,44 +162,51 @@ export function withEdits<T extends OverlayCommands>(api: InspaApi, doc: DocStor
     };
   }
   if (api.structureEdit)
-    out.structure = async (frameId, op, srcs) => {
-      const asked = srcs[0] ? await reachOf(api, srcs[0]) : null;
-      if (asked?.to === "here")
-        return editHere(
-          asked.part,
-          srcs[0]!,
-          `${partName(asked.part.name)} · ${op === "delete" ? "Removed part of it" : "Copied part of it"}`,
-          `${op === "delete" ? "Remove" : "Duplicate"} the elements at ${srcs.join(", ")}.`,
-          route(frameId).route,
-        );
-      return (await inTurn(() => api.structureEdit!({ op, srcs: [...srcs], ...route(frameId) }))).message;
-    };
+    out.structure = (frameId, op, srcs) =>
+      atPlaces(srcs, async (check) => {
+        const asked = srcs[0] ? await reachOf(api, srcs[0]) : null;
+        if (asked?.to === "here")
+          return editHere(
+            asked.part,
+            srcs[0]!,
+            `${partName(asked.part.name)} · ${op === "delete" ? "Removed part of it" : "Copied part of it"}`,
+            `${op === "delete" ? "Remove" : "Duplicate"} the elements at ${srcs.join(", ")}.`,
+            route(frameId).route,
+          );
+        const write = () => (check(), api.structureEdit!({ op, srcs: [...srcs], ...route(frameId) }));
+        return (await inTurn(write)).message;
+      });
   if (api.copyElements) out.copy = (_frameId, srcs, drawn, cut) => api.copyElements!({ srcs: [...srcs], drawn: [...drawn], ...(cut ? { cut } : {}) });
   if (api.pasteElements) {
     /** What was pasted last into a part they said to change everywhere: the next paste beside it isn't asked about again. */
     let everywhere: readonly string[] = [];
-    out.paste = async (frameId, target, clip, hints) => {
-      const asked = everywhere.includes(target) ? null : await reachOf(api, target);
-      if (asked?.to === "here")
-        throw new Error(`${partName(asked.part.name)} is drawn from one place in the code, so what is pasted in it shows everywhere it is used.`);
-      const { message, srcs } = await inTurn(() => api.pasteElements!({ target, clip, hints, ...route(frameId) }));
-      everywhere = asked || everywhere.includes(target) ? srcs : [];
-      return { message, srcs };
-    };
+    out.paste = (frameId, target, clip, hints) =>
+      atPlaces([target], async (check) => {
+        const onPage = await hints;
+        const asked = everywhere.includes(target) ? null : await reachOf(api, target);
+        if (asked?.to === "here")
+          throw new Error(`${partName(asked.part.name)} is drawn from one place in the code, so what is pasted in it shows everywhere it is used.`);
+        const write = () => (check(), api.pasteElements!({ target, clip, hints: onPage, ...route(frameId) }));
+        const { message, srcs } = await inTurn(write);
+        everywhere = asked || everywhere.includes(target) ? srcs : [];
+        return { message, srcs };
+      });
   }
   if (api.moveElement)
-    out.reorder = async (frameId, src, target, where) => {
-      const asked = await reachOf(api, src);
-      if (asked?.to === "here")
-        return editHere(
-          asked.part,
-          src,
-          `${partName(asked.part.name)} · Moved a part of it`,
-          `Move the element at ${src} ${where} the one at ${target}.`,
-          route(frameId).route,
-        );
-      return (await inTurn(() => api.moveElement!({ src, target, where, ...route(frameId) }))).message;
-    };
+    out.reorder = (frameId, src, target, where) =>
+      atPlaces([src, target], async (check) => {
+        const asked = await reachOf(api, src);
+        if (asked?.to === "here")
+          return editHere(
+            asked.part,
+            src,
+            `${partName(asked.part.name)} · Moved a part of it`,
+            `Move the element at ${src} ${where} the one at ${target}.`,
+            route(frameId).route,
+          );
+        const write = () => (check(), api.moveElement!({ src, target, where, ...route(frameId) }));
+        return (await inTurn(write)).message;
+      });
   const { editText, structure, paste, reorder } = out;
   if (editText) out.editText = (...a) => handEdit(() => editText(...a));
   if (structure) out.structure = (...a) => handEdit(() => structure(...a));

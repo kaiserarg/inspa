@@ -1,6 +1,6 @@
 /**
- * History credit (#141, master doc › Agentic features › "Credit on every step"): who asked for a step and which agent
- * made it. The same `author { person, agent, model }` the run record carries (docs/architecture.md › Agents), so a
+ * History credit (#141): who asked for a step and which agent
+ * made it. The same `author { person, agent, model }` the run record carries, so a
  * step that came from a run and a step written directly read alike in History and in the hand-off PR.
  */
 
@@ -19,7 +19,7 @@ export const StepAuthorSchema = z.object({
 export type StepAuthor = z.infer<typeof StepAuthorSchema>;
 
 /**
- * The vote behind a picked option (master doc › "Vote, then land"): the pick got `votes` of the `of` votes cast.
+ * The vote behind a picked option: the pick got `votes` of the `of` votes cast.
  * Filled by the Cloud vote once it exists; optional everywhere until then.
  */
 export const StepVoteSchema = z.object({
@@ -31,7 +31,7 @@ export const StepVoteSchema = z.object({
 export type StepVote = z.infer<typeof StepVoteSchema>;
 
 /**
- * Visual only (#239, master doc › PANEL-Actions › P0-3): the step changed logic, not only classNames, styles, tokens
+ * Visual only (#239): the step changed logic, not only classNames, styles, tokens
  * and JSX structure. Each reason names its file and what kind of logic (`src/InvoiceTable.tsx: sorting/logic: "…"`).
  * Carried by the edit's done event and the step; the hand-off PR prints "**Behaviour change**" under the step.
  * Absent on a visual step.

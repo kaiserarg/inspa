@@ -1,5 +1,5 @@
 /**
- * What the rail's Library, Checks and Comments panels ask of the host (master doc › E08 Panels, PN-5 to PN-9), added to
+ * What the rail's Library, Checks and Comments panels ask of the host, added to
  * `EditorCommands` from here as the inspector's commands are (inspector/commands.ts), so stores.tsx stays as it is. The
  * types are the shapes of the daemon's answers (`/api/components`, `/api/tokens*`, `/api/system/*`,
  * `/api/session/notes*`), kept structural: @inspa/editor does not import @inspa/ui. A command the host leaves out is
@@ -168,8 +168,8 @@ export interface PanelsApi {
   /** Library › Tokens. */
   loadTokens?: () => Promise<{ tokens: LibToken[]; files: string[] }>;
   tokenRefs?: (name: string) => Promise<{ refs: LibTokenRef[]; truncated: boolean }>;
-  /** `notice`: said once after the write, e.g. "Saved to tokens/tokens.json. src/tokens.css is generated; …" (TK-4). */
-  setTokenValue?: (name: string, value: string, mode?: string) => Promise<void | { notice?: string }>;
+  /** `notice`: said once after the write, e.g. "Saved to tokens/tokens.json. src/tokens.css is generated; …" (TK-4). `step`: the one it made in the session. */
+  setTokenValue?: (name: string, value: string, mode?: string) => Promise<void | { notice?: string; step?: number }>;
   /** Every token's definitions by name, for "Edits go to <file>" and refused tokens (TK-2 line 7, TK-4 #1693). */
   loadTokenModel?: () => Promise<Record<string, LibTokenDefinition[]>>;
   addToken?: (token: { name: string; value: string }) => Promise<void>;

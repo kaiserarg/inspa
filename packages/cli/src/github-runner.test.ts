@@ -176,7 +176,16 @@ describe("gh answered by GitHub's API", () => {
 
   it("pr view: reads as gh's own answer does", async () => {
     const commits = { nodes: [{ commit: { statusCheckRollup: { contexts: { nodes: [{ name: "check", status: "COMPLETED", conclusion: "FAILURE" }] } } } }] };
-    const pr = { number: 7, url: "https://github.com/acme/app/pull/7", state: "OPEN", reviewDecision: "APPROVED", title: "Calmer", isDraft: true, commits };
+    const pr = {
+      number: 7,
+      url: "https://github.com/acme/app/pull/7",
+      state: "OPEN",
+      reviewDecision: "APPROVED",
+      title: "Calmer",
+      isDraft: true,
+      headRefOid: "a".repeat(40),
+      commits,
+    };
     github = () => [200, { data: { repository: { pullRequest: pr, pullRequests: { nodes: [pr] } } } }];
     for (const ref of [pr.url, "7", "inspa/x"]) {
       expect(parsePrView((await run("gh", "pr", "view", ref, "--json", "x")).stdout)).toEqual({

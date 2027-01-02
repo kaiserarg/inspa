@@ -598,3 +598,48 @@ it("keeps the same context for every design, without starting a design or touchi
   expect((await api("POST", "/api/designs/delete", { slug: "one" })).status).toBe(200);
   expect(await titles()).toEqual(["Brief", "Call"]);
 }, 60_000);
+
+it("opens a patch from someone else as a design: what it changes is said first, and the open design and the folder stay", { timeout: 120_000 }, async () => {
+  await launch();
+  await api("POST", "/api/designs", { name: "One" });
+  await api("POST", "/api/designs/open", { slug: "one" });
+  await retitle("From one");
+  const made = Buffer.from(
+    await (
+      await fetch(new URL("/api/export/patch", inspa!.url), {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-inspa-token": inspa!.inspa.token },
+        body: "{}",
+      })
+    ).arrayBuffer(),
+  );
+  await retitle("Still one");
+  const before = users();
+  const send = <T>(action: string, file: string, patch: Buffer) => api<T>("POST", `/api/designs/${action}`, { file, patch: patch.toString("base64") });
+
+  expect(await send("plan-patch", "site-one.patch", made)).toEqual({
+    status: 200,
+    body: { ok: true, files: [{ file: "index.html", change: "changed" }], older: false },
+    design: null,
+  });
+  expect((await list()).designs).toHaveLength(1);
+  // The name is taken.
+  expect((await send("open-patch", "site-one.patch", made)).body).toMatchObject({ ok: true, design: { slug: "one-2", name: "One 2", changes: 1 } });
+  expect(await list()).toMatchObject({ open: "one" });
+  const { url } = (await api<{ url: string }>("POST", "/api/designs/open", { slug: "one-2" })).body;
+  expect(await shown(url)).toBe("From one");
+  expect(await retitle("And on")).toMatchObject({ status: 200 });
+  expect((await list()).designs.find((d) => d.slug === "one-2")).toMatchObject({ changes: 2 });
+  expect(readFileSync(join(root, ".inspa/worktrees/designs/one/site/index.html"), "utf8")).toBe(page("Still one"));
+  expect(users()).toEqual(before);
+
+  const outside = Buffer.from("diff --git a/other.txt b/other.txt\nnew file mode 100644\n--- /dev/null\n+++ b/other.txt\n@@ -0,0 +1 @@\n+x\n");
+  expect((await send("plan-patch", "x.patch", outside)).body).toMatchObject({
+    files: [],
+    problem: { error: expect.stringMatching(/outside this project/), files: ["other.txt"] },
+  });
+  expect(await send("open-patch", "x.patch", outside)).toMatchObject({ status: 409, body: { ok: false, reason: "refused", files: ["other.txt"] } });
+  // As large as a patch may be.
+  expect((await send("plan-patch", "x.patch", Buffer.alloc(30_000_000, "a"))).body).toMatchObject({ problem: { error: expect.stringMatching(/can't read/) } });
+  expect((await list()).designs).toHaveLength(2);
+});

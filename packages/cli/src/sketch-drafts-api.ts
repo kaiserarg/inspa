@@ -1,5 +1,5 @@
 /**
- * "Make this" on the canvas (#449, master doc › Product features › Explore without Figma, P0-12; E06 › OV-12):
+ * "Make this" on the canvas (#449):
  * the designer selects sketch marks and notes and asks for a lo-fi draft built from the project's own components.
  *
  *   GET  /api/sketch-drafts/library                 → { components: [{ name, importPath, textProp? }] }
@@ -262,7 +262,7 @@ export function createSketchDraftsApi(opts: EditApiOptions) {
   async function overScreen(res: ServerResponse, request: SketchDraftRequest, name: string, parent: ExploreParent & { file: string }): Promise<void> {
     const ask = screenSketchAsk(request.marks);
     const s = await currentSession();
-    if (!s) return sendJson(res, 409, { ok: false, error: "Open a design first to make this over a screen.", reason: "no-design" });
+    if (!s) return sendJson(res, 409, { ok: false, error: "Open a design first to make this over a page.", reason: "no-design" });
     const agent = typeof opts.agent === "function" ? opts.agent() : (opts.agent ?? getAgentFor(opts.root, "edit"));
     const takes = request.takes ?? 1;
     const explore = await exploreFromPrompt(opts.root, s.id, { prompt: ask.prompt, asked: ask.asked, name, takes, parent, fidelity: "lo-fi" }, agent);

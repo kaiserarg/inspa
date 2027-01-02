@@ -14,8 +14,10 @@ import { PROMPT_EVENT, type PromptDetail } from "./hostRuns.js";
 export const REVIEWS_POLL_MS = 30_000;
 
 /** Whether what is fixed goes to the pull request without being asked again. */
-export function sendsItself(r: Pick<Reviews, "comments" | "others">, asked: ReadonlySet<string>): boolean {
+export function sendsItself(r: Pick<Reviews, "comments" | "others" | "from">, asked: ReadonlySet<string>): boolean {
   const fixed = r.comments.filter((c) => c.fix === "changed");
+  // Not in that pull request yet: the person says first where the design goes.
+  if (r.from) return false;
   return fixed.length > 0 && r.others === 0 && fixed.every((c) => c.team && asked.has(c.id));
 }
 
@@ -52,7 +54,7 @@ export function createReviewsHost(
   const load = async () => {
     const next = await read().catch(() => null);
     if (!next) return;
-    reviews.setState({ error: undefined, ...next });
+    reviews.setState({ error: undefined, from: undefined, ...next });
     const fresh = seen ? next.comments.filter((c) => !seen!.has(key(c))) : [];
     if (fresh.length && next.pr) toast(`${fresh.length === 1 ? "A new comment" : `${fresh.length} new comments`} on pull request ${next.pr.number}`);
     seen = next.pr ? new Set(next.comments.map(key)) : undefined;

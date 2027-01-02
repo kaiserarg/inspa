@@ -13,6 +13,7 @@ import type { ViewStore } from "../view.js";
 import type { Bridge } from "./bridge.js";
 import { copiedElements, holdElements } from "./clipboard.js";
 import type { OverlayCommands } from "./commands.js";
+import { deleteSelection, isGoing } from "./deleting.js";
 import type { ElementRef, OverlayStore } from "./selection.js";
 
 export interface CopyPasteDeps {
@@ -57,6 +58,10 @@ export function useCopyPaste(deps: CopyPasteDeps): CopyPaste {
   d.current = deps;
   /** Pastes take their turn: each goes after the one before it, once that is on the page. */
   const turn = useRef<Promise<void>>(Promise.resolve());
+  /** How many pastes were asked for. */
+  const asked = useRef(0);
+  /** The last paste that failed: where it was to go, and how many were asked for by then. */
+  const failed = useRef({ pick: "", asked: 0 });
 
   const drawn = async (els: readonly ElementRef[]): Promise<(DrawnElement | null)[]> => {
     const items = els.map(({ src, usage, nth }) => ({ src, nth, ...(usage ? { usage } : {}) }));
@@ -64,9 +69,8 @@ export function useCopyPaste(deps: CopyPasteDeps): CopyPaste {
     return els.map((_, i) => m?.items[i] ?? null);
   };
 
-  const take = async (cut: boolean): Promise<readonly ElementRef[] | null> => {
-    const { store, commands, notify } = d.current;
-    const els = store.getState().selection;
+  const take = async (els: readonly ElementRef[], cut: boolean): Promise<readonly ElementRef[] | null> => {
+    const { commands, notify } = d.current;
     if (!els.length || !commands.copy) return null;
     try {
       const as = (await drawn(els)).map((one) => one && one.as);
@@ -78,16 +82,25 @@ export function useCopyPaste(deps: CopyPasteDeps): CopyPaste {
     }
   };
 
-  const copy = () => void take(false).then((els) => els && d.current.notify(`Copied ${nameOf(els)}`));
-  const cut = () =>
-    void take(true).then(async (els) => {
-      const { commands, notify } = d.current;
-      if (!els || !commands.structure) return;
-      await commands.structure(els[0]!.frameId, "delete", els.map(siteOf)).then(
-        () => notify(`Cut ${nameOf(els)}`),
-        (e) => notify(`Copied ${nameOf(els)}, but couldn't remove it: ${reason(e)}`, true),
+  /** What is picked, unless it is being deleted: its place in the code can be another element's by now. */
+  const picked = () => {
+    const els = d.current.store.getState().selection;
+    return isGoing(els) ? [] : els;
+  };
+  const copy = () => void take(picked(), false).then((els) => els && d.current.notify(`Copied ${nameOf(els)}`));
+  const cut = () => {
+    const els = picked();
+    if (!els.length) return;
+    void deleteSelection(d.current.store, els, async () => {
+      const { structure } = d.current.commands;
+      if (!(await take(els, true)) || !structure) return null;
+      const { notify } = d.current;
+      return structure(els[0]!.frameId, "delete", els.map(siteOf)).then(
+        (message) => (notify(`Cut ${nameOf(els)}`), message),
+        (e) => (notify(`Copied ${nameOf(els)}, but couldn't remove it: ${reason(e)}`, true), null),
       );
     });
+  };
 
   /** What a page has, by where it is written: another list once it draws the change. Null while it doesn't know them all. */
   const drawnSites = async (frameId: string): Promise<string | null> => {
@@ -110,26 +123,33 @@ export function useCopyPaste(deps: CopyPasteDeps): CopyPaste {
     }
   };
 
-  const pasteNow = async () => {
+  const pasteNow = async (nth: number) => {
     const { view, store, commands, notify, pageRoot } = d.current;
     const clip = copiedElements();
     if (!clip || !commands.paste) return;
-    const els = store.getState().selection;
+    const els = picked();
     const page = view.getState().selected;
+    const pick = `${store.getState().picks} ${page}`;
+    // It waited for one that failed, and nothing was picked since: it was to go to the same place.
+    if (nth <= failed.current.asked && pick === failed.current.pick) return;
     const target = els.length ? lastOf(els) : page && pageRoot(page);
     if (!target) return notify("Pick a page, or something on it, to paste into.", true);
     const { frameId } = target;
     try {
-      const [[hints], before] = await Promise.all([drawn([target]), drawnSites(frameId)]);
-      const where = els.length ? siteOf(target) : target.src;
-      const done = await commands.paste(frameId, where, clip, hints ? { leaf: hints.leaf, inline: hints.inline, inlineInside: hints.inlineInside } : {});
+      const onPage = Promise.all([drawn([target]), drawnSites(frameId)]);
+      const hints = onPage.then(([[is]]) => (is ? { leaf: is.leaf, inline: is.inline, inlineInside: is.inlineInside } : {}));
+      const done = await commands.paste(frameId, els.length ? siteOf(target) : target.src, clip, hints);
       notify(done.message);
-      await show(frameId, done.srcs, before);
+      await show(frameId, done.srcs, (await onPage)[1]);
     } catch (e) {
+      failed.current = { pick, asked: asked.current };
       notify(`Couldn't paste: ${reason(e)}`, true);
     }
   };
-  const paste = () => void (turn.current = turn.current.then(pasteNow));
+  const paste = () => {
+    const nth = ++asked.current;
+    turn.current = turn.current.then(() => pasteNow(nth));
+  };
 
   const items = (layers?: MenuItem): MenuItem[] => {
     const { store, commands, structure } = d.current;

@@ -1,6 +1,6 @@
 // Rail and panels (#461, #313): @inspa/kit/rail.css draws the v2 rail and the panel it opens as one island (E08
 // PN-1, PN-2), the panels' search, filters, list, thumbnails, tree parts and designed states (no Decisions rows: there
-// is no Decisions panel), with the master doc's sizes (project/editor2.css), on the inspa tokens only. The buttons, badges and
+// is no Decisions panel), with the design's sizes (project/editor2.css), on the inspa tokens only. The buttons, badges and
 // rows are shell.css's and menu.css's, reused, not forked. Only the panel's open and close move, on @inspa/kit/motion's liquid recipes (V3-01), not
 // CSS. Parses the stylesheet: vitest stubs CSS imports.
 import { readFileSync } from "node:fs";
@@ -110,7 +110,7 @@ describe("@inspa/kit rail and panels (#461)", () => {
     expect(decl(rule('.v-list[aria-busy="true"] > .v-li--skel'), "animation")).toBe("v-skel-in var(--dur-fade) linear 300ms backwards");
   });
 
-  it('no Decisions row: there is no Decisions panel (master doc › Decisions log, "Picks in History")', () => {
+  it("no Decisions row: there is no Decisions panel (picks are in History)", () => {
     expect(rules(css).has(".v-dec")).toBe(false);
     // A search hit in a panel's list.
     expect(decl(rule(".v-pan mark"), "background")).toBe("var(--note-soft)");

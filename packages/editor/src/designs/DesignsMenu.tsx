@@ -4,11 +4,13 @@
  */
 import { useEffect, useState, type FormEvent } from "react";
 import { ORIGINAL_APP, type Design, type DesignUpdates } from "@inspa/protocol";
+import { namedAgent } from "../history/turns.js";
 import { useCommands, useDoc, useSession, useSessionApi, useViewApi } from "../stores.js";
 import { confirm } from "../surfaces/Overlays.js";
 import { RowMenu } from "../surfaces/RowMenu.js";
 import { toast } from "../surfaces/toasts.js";
 import { capital, deleteWords, designLine, inApp, originalName, pagesOf, plural, when, why } from "./model.js";
+import { pickPatch } from "./patchFile.js";
 import "./designs.css";
 
 const crumb = () => document.querySelector<HTMLElement>('[data-testid="editor-session"]');
@@ -16,6 +18,7 @@ const crumb = () => document.querySelector<HTMLElement>('[data-testid="editor-se
 export function DesignsMenu() {
   const project = useSession((s) => s.project);
   const list = useSession((s) => s.designs);
+  const agent = useSession((s) => s.facts.agent);
   const frames = useDoc((s) => s.frames);
   const { designs: cmd } = useCommands();
   const view = useViewApi();
@@ -54,7 +57,7 @@ export function DesignsMenu() {
     const done = () => toast(`Deleted ${d.name}`);
     await cmd.remove(d.slug).then(done, async (e: unknown) => {
       if ((e as { reason?: string }).reason !== "busy") return failed(e);
-      const body = "Claude is still working in this design and will stop.";
+      const body = `${namedAgent(agent, "start")} is still working in this design and will stop.`;
       if (await confirm({ ...ask, title: `Stop and delete ${d.name}?`, body, action: "Stop and delete" })) await cmd.remove(d.slug, true).then(done, failed);
     });
   };
@@ -65,9 +68,14 @@ export function DesignsMenu() {
       <div className="ds-head">
         <b>{project ? `Designs in ${project}` : "Designs"}</b>
         {unavailable ? null : (
-          <button type="button" className="ip-kit-btn ip-kit-btn--sm" onClick={() => view.getState().openSheet("new-design")} data-testid="designs-new">
-            New design
-          </button>
+          <span className="ds-acts">
+            <button type="button" className="ds-ghost" onClick={() => pickPatch(view)} data-testid="designs-open-patch">
+              Open a patch
+            </button>
+            <button type="button" className="ip-kit-btn ip-kit-btn--sm" onClick={() => view.getState().openSheet("new-design")} data-testid="designs-new">
+              New design
+            </button>
+          </span>
         )}
       </div>
       {unavailable ? <p className="ds-quiet">{unavailable.error}</p> : null}

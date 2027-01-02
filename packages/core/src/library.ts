@@ -80,6 +80,8 @@ export interface LibrarySettings {
   registries?: Record<string, LinkedRegistry>;
   /** Where files copied in from somebody else's library came from, by their path. */
   copied?: Record<string, CopiedFrom>;
+  /** The packages that came with them, whose install scripts never run, also on another computer; `*` when there may be more (the CLI's part-packages.ts). */
+  partPackages?: string[];
   /** When to use a part, by its id (`file#Name`). */
   notes: Record<string, string>;
   /** Repeats the designer said are not a component, by their shape. */
@@ -143,6 +145,7 @@ export function readLibrarySettings(root: string): LibrarySettings {
     ...(added.length ? { added } : {}),
     ...(registries.length ? { registries: Object.fromEntries(registries) } : {}),
     ...(copied.length ? { copied: Object.fromEntries(copied) as Record<string, CopiedFrom> } : {}),
+    ...(Array.isArray(raw.partPackages) ? { partPackages: raw.partPackages.filter((x): x is string => typeof x === "string") } : {}),
     ...(raw.custom === true ? { custom: true as const } : {}),
     notes,
     notComponents: Array.isArray(raw.notComponents) ? raw.notComponents.filter((x): x is string => typeof x === "string") : [],

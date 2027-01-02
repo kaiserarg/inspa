@@ -1,5 +1,5 @@
 /**
- * IN-14 Token picker (master doc › V3-07 Inspector › Token picker; MO-INS-11 to MO-INS-13; was E09): the kit's
+ * IN-14 Token picker: the kit's
  * `.v-tokpick`, 272 px wide, opened from a field (a click on its token chip, ⌥-click, ⌘⇧T, or a double-click on its
  * token). Its logic is ./tokenPickerModel.ts.
  *
@@ -223,7 +223,9 @@ export function TokenPicker({
         key={`${r.kind}-${n}`}
         id={`${id}-o${n}`}
         role="option"
-        className={["o", extra.dim && "dim", r.kind === "token" && r.token.name === current && !r.suggested && "on"].filter(Boolean).join(" ")}
+        className={["o", extra.dim && "dim", r.kind === "raw" && "ed-tokpick-raw", r.kind === "token" && r.token.name === current && !r.suggested && "on"]
+          .filter(Boolean)
+          .join(" ")}
         aria-selected={on}
         aria-disabled={disabled || undefined}
         data-highlighted={on ? "" : undefined}
@@ -261,6 +263,7 @@ export function TokenPicker({
       aria-label={`Tokens for ${name}`}
       data-testid="editor-tokpick"
       data-above={pos?.above ? "" : undefined}
+      data-swatches={sw && !(editable && change === "token") ? "" : undefined}
       style={pos ? { left: pos.left, top: pos.top, width: WIDTH } : { visibility: "hidden", width: WIDTH }}
       inert={closing}
       onKeyDown={onKey}

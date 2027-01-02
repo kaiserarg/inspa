@@ -153,17 +153,28 @@ test("the progress line opens what it thought and changed so far, and folds when
 });
 
 test("+ starts another chat; the list finds one by its words and opens it", async ({ page }) => {
-  await page.getByTestId("chat-new").click();
-  await expect(page.getByTestId("chat-title")).toHaveText("New chat");
-  await say(page, "Tidy the settings page");
+  const ask = async (said: string) => {
+    await page.getByTestId("chat-new").click();
+    await expect(page.getByTestId("chat-title")).toHaveText("New chat");
+    await say(page, said);
+    // Sent: words that stay in the box, or go from it unsent, never show here.
+    await expect(entry(page, said)).toBeVisible({ timeout: 15_000 });
+  };
+  // Both chats are its own, so that a second try, which starts with none, has them too.
+  await ask("Wider totals");
+  await expect(entry(page, "Wider totals")).toHaveAttribute("data-status", /landed|done/, { timeout: 90_000 });
+  await open(page);
+  await ask("Tidy the settings page");
   await expect(entry(page, "Tidy the settings page").getByTestId("chat-changes")).toBeVisible({ timeout: 90_000 });
   await page.getByTestId("chat-list-open").click();
-  await expect(page.getByTestId("chat-row")).toHaveCount(2);
-  await page.getByTestId("chat-search").fill("louder");
-  await expect(page.getByTestId("chat-row")).toHaveCount(1);
-  await page.getByTestId("chat-row").click();
-  await expect(page.getByTestId("chat-title")).toHaveText("Make this louder");
-  await expect(entry(page, "Make this louder")).toBeVisible();
+  const rows = page.getByTestId("chat-row");
+  await expect(rows.filter({ hasText: "Wider totals" })).toHaveCount(1);
+  await expect(rows.filter({ hasText: "Tidy the settings page" })).toHaveCount(1);
+  await page.getByTestId("chat-search").fill("totals");
+  await expect(rows).toHaveCount(1);
+  await rows.click();
+  await expect(page.getByTestId("chat-title")).toHaveText("Wider totals");
+  await expect(entry(page, "Wider totals")).toBeVisible();
 });
 
 test("Stop ends the message; one sent meanwhile waits its turn and can be cancelled; Resume runs it again", async ({ page }) => {
@@ -280,7 +291,8 @@ test("a question waits in the chat, also after a reload; the answer lets it go o
   await expect(q.getByTestId("run-question-text")).toHaveText("Bold or caps?", { timeout: 60_000 });
   await open(page);
   await expect(q).toBeVisible({ timeout: 30_000 });
-  await q.getByTestId("run-quick-answer").filter({ hasText: "Yes" }).click();
+  // Playwright's click also waits for the frames that the reload is still loading, which takes long on a busy machine.
+  await q.getByTestId("run-quick-answer").filter({ hasText: "Yes" }).click({ timeout: 90_000 });
   await expect(q).toHaveCount(0, { timeout: 15_000 });
   const e = entry(page, "Bolder header ask: Bold or caps?");
   // The fake agent makes the same edit each time, so it may change nothing after the tests above.

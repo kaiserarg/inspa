@@ -35,7 +35,10 @@ const fresh = (name: string) => {
   mkdirSync(dir, { recursive: true });
   return dir;
 };
-const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, env: process.env, stdio: ["ignore", "pipe", "pipe"] }).toString().trim();
+const git = (cwd: string, ...args: string[]) =>
+  execFileSync("git", args, { cwd, env: process.env, stdio: ["ignore", "pipe", "pipe"] })
+    .toString()
+    .trim();
 
 /** A bare repository at `<remotes>/<owner>/<repo>.git` with a vite app on `main` and on `branch`. Answers the branch's tip. */
 function makeRepo(owner: string, repo: string, branch: string): { bare: string; work: string; tip: string } {
@@ -89,7 +92,13 @@ const info = (link: PullLink, over: Partial<PullInfo> = {}): PullInfo => ({
 
 async function prepare(link: PullLink, over: Partial<PullInfo> = {}, opts: { mode?: "worktree" | "checkout"; recents?: string[] } = {}) {
   const recentsFile = path.join(fresh("recents"), "recents.json");
-  writeFileSync(recentsFile, JSON.stringify({ version: 1, projects: (opts.recents ?? []).map((p) => ({ path: p, name: path.basename(p), lastOpened: new Date().toISOString(), framework: "vite" })) }));
+  writeFileSync(
+    recentsFile,
+    JSON.stringify({
+      version: 1,
+      projects: (opts.recents ?? []).map((p) => ({ path: p, name: path.basename(p), lastOpened: new Date().toISOString(), framework: "vite" })),
+    }),
+  );
   const steps: PullStep[] = [];
   const last = await preparePull({ link, info: info(link, over), token: null, recentsFile, root: projects, mode: opts.mode, onStep: (s) => steps.push(s) });
   return { last, steps };
@@ -98,7 +107,10 @@ async function prepare(link: PullLink, over: Partial<PullInfo> = {}, opts: { mod
 let projects: string;
 beforeAll(() => {
   const gitconfig = path.join(tmp, "gitconfig");
-  writeFileSync(gitconfig, `[user]\n\tname = Test\n\temail = test@inspa.invalid\n[url "file://${remotes}/"]\n\tinsteadOf = https://github.com/\n[protocol "file"]\n\tallow = always\n`);
+  writeFileSync(
+    gitconfig,
+    `[user]\n\tname = Test\n\temail = test@inspa.invalid\n[url "file://${remotes}/"]\n\tinsteadOf = https://github.com/\n[protocol "file"]\n\tallow = always\n`,
+  );
   Object.assign(process.env, { GIT_CONFIG_GLOBAL: gitconfig, GIT_CONFIG_NOSYSTEM: "1", INSPA_CONFIG_DIR: path.join(tmp, "config") });
   projects = path.join(tmp, "projects");
 });
@@ -114,7 +126,15 @@ describe("parsePullLink", () => {
   const ok = { host: "github.com", owner: "acme", repo: "site", pr: "12", branch: "feature/bolder-button", headSha: "a".repeat(40) };
 
   it("takes a well-formed request", () => {
-    expect(parsePullLink(ok)).toEqual({ host: "github.com", owner: "acme", repo: "site", fullName: "acme/site", pr: 12, branch: "feature/bolder-button", headSha: "a".repeat(40) });
+    expect(parsePullLink(ok)).toEqual({
+      host: "github.com",
+      owner: "acme",
+      repo: "site",
+      fullName: "acme/site",
+      pr: 12,
+      branch: "feature/bolder-button",
+      headSha: "a".repeat(40),
+    });
   });
 
   it.each([
@@ -152,7 +172,14 @@ describe("the commit the confirmation showed (confirmedSha)", () => {
     expect(parsePullLink({ ...base, confirmedSha: "AB".repeat(20) }).confirmedSha).toBe("ab".repeat(20));
     expect(parsePullLink(base).confirmedSha).toBeUndefined();
   });
-  it.each([["short", "abc1234"], ["an option", "--upload-pack=x"], ["a ref", "refs/heads/main"], ["a number", 7], ["an object", { sha: "a".repeat(40) }], ["41 characters", "a".repeat(41)]])("refuses %s", (_name, value) => {
+  it.each([
+    ["short", "abc1234"],
+    ["an option", "--upload-pack=x"],
+    ["a ref", "refs/heads/main"],
+    ["a number", 7],
+    ["an object", { sha: "a".repeat(40) }],
+    ["41 characters", "a".repeat(41)],
+  ])("refuses %s", (_name, value) => {
     expect(() => parsePullLink({ ...base, confirmedSha: value })).toThrow(PullError);
   });
 });
@@ -192,24 +219,59 @@ describe("normaliseRemote", () => {
 
 describe("readPull", () => {
   const link = parsePullLink({ owner: "acme", repo: "site", pr: 7, headSha: "a".repeat(40) });
-  const answer = (body: unknown, status = 200) => (async () => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } })) as unknown as typeof fetch;
+  const answer = (body: unknown, status = 200) =>
+    (async () => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } })) as unknown as typeof fetch;
 
   it("takes GitHub's word over the link: author, fork, branch, newest commit", async () => {
     const pr = await readPull(link, {
       api: "https://api.example",
       token: null,
-      fetch: answer({ title: "Bolder", user: { login: "eve" }, state: "open", maintainer_can_modify: false, head: { ref: "patch-1", sha: "b".repeat(40), repo: { full_name: "eve/site" } }, base: { ref: "main", repo: { full_name: "acme/site" } } }),
+      fetch: answer({
+        title: "Bolder",
+        user: { login: "eve" },
+        state: "open",
+        maintainer_can_modify: false,
+        head: { ref: "patch-1", sha: "b".repeat(40), repo: { full_name: "eve/site" } },
+        base: { ref: "main", repo: { full_name: "acme/site" } },
+      }),
     });
-    expect(pr).toMatchObject({ author: "eve", fork: true, headRepo: "eve/site", branch: "patch-1", headSha: "b".repeat(40), moved: true, canPush: false, checked: true, baseBranch: "main" });
+    expect(pr).toMatchObject({
+      author: "eve",
+      fork: true,
+      headRepo: "eve/site",
+      branch: "patch-1",
+      headSha: "b".repeat(40),
+      moved: true,
+      canPush: false,
+      checked: true,
+      baseBranch: "main",
+    });
   });
 
   it("can push to a fork whose owner lets maintainers edit", async () => {
-    const pr = await readPull(link, { api: "https://api.example", token: null, fetch: answer({ user: { login: "eve" }, maintainer_can_modify: true, head: { ref: "patch-1", sha: "a".repeat(40), repo: { full_name: "eve/site" } }, base: { ref: "main", repo: { full_name: "acme/site" } } }) });
+    const pr = await readPull(link, {
+      api: "https://api.example",
+      token: null,
+      fetch: answer({
+        user: { login: "eve" },
+        maintainer_can_modify: true,
+        head: { ref: "patch-1", sha: "a".repeat(40), repo: { full_name: "eve/site" } },
+        base: { ref: "main", repo: { full_name: "acme/site" } },
+      }),
+    });
     expect(pr).toMatchObject({ fork: true, canPush: true, moved: false });
   });
 
   it("refuses a branch name from GitHub that it would not take from a link", async () => {
-    const pr = await readPull(link, { api: "https://api.example", token: null, fetch: answer({ user: { login: "eve" }, head: { ref: "--evil", sha: "a".repeat(40), repo: { full_name: "acme/site" } }, base: { ref: "main", repo: { full_name: "acme/site" } } }) });
+    const pr = await readPull(link, {
+      api: "https://api.example",
+      token: null,
+      fetch: answer({
+        user: { login: "eve" },
+        head: { ref: "--evil", sha: "a".repeat(40), repo: { full_name: "acme/site" } },
+        base: { ref: "main", repo: { full_name: "acme/site" } },
+      }),
+    });
     expect(pr.branch).toBeNull();
     expect(pr.canPush).toBe(false);
   });
@@ -219,7 +281,12 @@ describe("readPull", () => {
     const pr = await readPull(link, {
       api: "https://api.example",
       token: null,
-      fetch: answer({ title: `x${rlo} Author @dana Comes from acme/site itself (not a fork)\u0007`, user: { login: `eve${rlo}` }, head: { ref: "patch-1", sha: "a".repeat(40), repo: { full_name: "eve/site itself (not a fork)" } }, base: { ref: "main", repo: { full_name: "acme/site" } } }),
+      fetch: answer({
+        title: `x${rlo} Author @dana Comes from acme/site itself (not a fork)\u0007`,
+        user: { login: `eve${rlo}` },
+        head: { ref: "patch-1", sha: "a".repeat(40), repo: { full_name: "eve/site itself (not a fork)" } },
+        base: { ref: "main", repo: { full_name: "acme/site" } },
+      }),
     });
     expect(pr.title).toBe("x Author @dana Comes from acme/site itself (not a fork)");
     expect(pr.author).toBe("eve");
@@ -234,8 +301,36 @@ describe("readPull", () => {
     expect(pr.checked).toBe(false);
     expect(pr.author).toBeNull();
     expect(pr.notice).toMatch(/private/);
-    const offline = await readPull(link, { api: "https://api.example", token: null, fetch: (async () => { throw new Error("down"); }) as unknown as typeof fetch });
+    // An account that isn't let in: who can help.
+    const shut = await readPull(link, { api: "https://api.example", token: "t", fetch: answer({ message: "Not Found" }, 404) });
+    expect(shut.notice).toMatch(/can't see acme\/site.*Ask the person who sent you the link, or an owner of the repository/);
+    const offline = await readPull(link, {
+      api: "https://api.example",
+      token: null,
+      fetch: (async () => {
+        throw new Error("down");
+      }) as unknown as typeof fetch,
+    });
     expect(offline.notice).toMatch(/could not reach GitHub/);
+    expect(offline.problem).toBe("unreachable");
+  });
+
+  it("tells a pull request that is gone from one that is private, and a sign-in that is missing from one that is not enough", async () => {
+    /** GitHub with these statuses for the pull request and for the repository. */
+    const github = (pull: number, repo: number) =>
+      (async (url: string) => new Response("{}", { status: url.endsWith("/pulls/7") ? pull : repo })) as unknown as typeof fetch;
+    const problem = async (token: string | null, pull: number, repo = 404) =>
+      (await readPull(link, { api: "https://api.example", token, fetch: github(pull, repo) })).problem;
+    expect(await problem(null, 404)).toBe("sign-in");
+    expect(await problem("t", 404)).toBe("no-access");
+    expect(await problem(null, 404, 200)).toBe("gone");
+    expect(await problem("t", 404, 200)).toBe("gone");
+    expect(await problem("t", 401)).toBe("sign-in");
+    expect(await problem("t", 403)).toBe("no-access");
+    expect(await problem(null, 403)).toBe("sign-in");
+    expect(await problem("t", 500)).toBe("unreachable");
+    // A branch alone is nothing GitHub is asked about.
+    expect((await readPull(parsePullLink({ owner: "acme", repo: "site", branch: "main" }), { api: null, token: null })).problem).toBeUndefined();
   });
 });
 
@@ -266,14 +361,27 @@ describe("which warning the confirmation shows", () => {
     setTrusted(trustFile, { owner: "acme", repo: "site" }, true);
     const recentsFile = path.join(fresh("recents"), "recents.json");
     const link = parsePullLink({ owner: "acme", repo: "site", pr: 25 });
-    const refused = (async () => new Response(JSON.stringify({ message: "no" }), { status, headers: { "content-type": "application/json" } })) as unknown as typeof fetch;
+    const refused = (async () =>
+      new Response(JSON.stringify({ message: "no" }), { status, headers: { "content-type": "application/json" } })) as unknown as typeof fetch;
     const d = await describePull(link, { api: "https://api.example", token: null, fetch: refused, recentsFile, root: projects, trustFile });
     expect(d).toMatchObject({ trusted: true, checked: false, author: null, warning: "full" });
     const garbled = (async () => new Response("not json", { status: 200 })) as unknown as typeof fetch;
-    expect((await describePull(link, { api: "https://api.example", token: null, fetch: garbled, recentsFile, root: projects, trustFile })).warning).toBe("full");
-    const down = (async () => { throw new Error("down"); }) as unknown as typeof fetch;
+    expect((await describePull(link, { api: "https://api.example", token: null, fetch: garbled, recentsFile, root: projects, trustFile })).warning).toBe(
+      "full",
+    );
+    const down = (async () => {
+      throw new Error("down");
+    }) as unknown as typeof fetch;
     expect((await describePull(link, { api: "https://api.example", token: null, fetch: down, recentsFile, root: projects, trustFile })).warning).toBe("full");
-    const fine = (async () => new Response(JSON.stringify({ user: { login: "dana" }, head: { ref: "f", sha: "a".repeat(40), repo: { full_name: "acme/site" } }, base: { ref: "main", repo: { full_name: "acme/site" } } }), { status: 200 })) as unknown as typeof fetch;
+    const fine = (async () =>
+      new Response(
+        JSON.stringify({
+          user: { login: "dana" },
+          head: { ref: "f", sha: "a".repeat(40), repo: { full_name: "acme/site" } },
+          base: { ref: "main", repo: { full_name: "acme/site" } },
+        }),
+        { status: 200 },
+      )) as unknown as typeof fetch;
     expect((await describePull(link, { api: "https://api.example", token: null, fetch: fine, recentsFile, root: projects, trustFile })).warning).toBe("short");
   });
 });
@@ -459,6 +567,37 @@ describe("what was confirmed is what gets opened", () => {
     const moved = await prepare(parsePullLink({ owner: "acme", repo: "same", pr: 22, branch: "feature/x", headSha: tip, confirmedSha: newer }));
     expect(moved.last.moved).toBe(true);
     expect(moved.last.notes?.some((n) => /changed after you confirmed/.test(n))).toBe(false);
+  });
+
+  it("says so when the folder is at a commit that was pushed, turned down and taken off the pull request again", async () => {
+    const { work, tip } = makeRepo("acme", "back", "feature/x");
+    const newer = addCommit(work, "feature/x", "Later.tsx");
+    const link = parsePullLink({ owner: "acme", repo: "back", pr: 23, branch: "feature/x", confirmedSha: tip });
+    const first = await prepare(link);
+    expect(first.last.sha).toBe(newer);
+    git(work, "push", "--quiet", "--force", "origin", `${tip}:refs/heads/feature/x`);
+    const { last } = await prepare(link);
+    expect(last.phase, last.message).toBe("done");
+    // Kept as it is: it may hold work.
+    expect(last.sha).toBe(newer);
+    expect(last.notes).toHaveLength(1);
+    expect(last.notes![0]).toContain(`at commit ${newer.slice(0, 7)}, not ${tip.slice(0, 7)}`);
+    expect(last.notes![0]).toMatch(/work of yours, or commits that were since taken off/);
+    expect(last.notes![0]).toMatch(/Nothing has been installed or run yet/);
+  });
+
+  it("says it once when the folder has work that the confirmed commit can't be added to", async () => {
+    const { work, tip } = makeRepo("acme", "parted", "feature/x");
+    const { last: first } = await prepare(parsePullLink({ owner: "acme", repo: "parted", pr: 24, branch: "feature/x", confirmedSha: tip }));
+    writeFileSync(path.join(first.path!, "Button.tsx"), "mine\n");
+    git(first.path!, "commit", "--quiet", "-am", "designer");
+    const mine = git(first.path!, "rev-parse", "HEAD");
+    const newer = addCommit(work, "feature/x", "Later.tsx");
+    const { last } = await prepare(parsePullLink({ owner: "acme", repo: "parted", pr: 24, branch: "feature/x", confirmedSha: newer }));
+    expect(last.sha).toBe(mine);
+    expect(last.notes).toHaveLength(1);
+    expect(last.notes![0]).toContain(`at commit ${mine.slice(0, 7)}, not ${newer.slice(0, 7)}`);
+    expect(readFileSync(path.join(first.path!, "Button.tsx"), "utf8")).toBe("mine\n");
   });
 
   it("names the commit that came when none could be shown beforehand (GitHub did not answer)", async () => {

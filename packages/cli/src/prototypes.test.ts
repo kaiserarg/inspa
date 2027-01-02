@@ -226,7 +226,7 @@ describe("+ New screen writes the draft's intent.md (#564)", () => {
   });
 });
 
-describe("the wireframe kit in blank drafts (#639, master doc › Decisions › Wireframe kit)", () => {
+describe("the wireframe kit in blank drafts (#639)", () => {
   const ledgerly = fileURLToPath(new URL("../../../examples/ledgerly/", import.meta.url));
   const wf = (component: string, x: number) => ({ id: component, component, importPath: WIREFRAME_IMPORT, x, y: 0, width: 96, height: 32 });
 

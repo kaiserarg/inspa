@@ -219,7 +219,7 @@ export function withFileRoute(code: string, route: string): string {
       out = out.slice(0, named.index) + out.slice(named.index + named[0].length);
     }
   }
-  if (!component) throw new PrototypePromotionError(`This screen has no default export to serve at ${route}, so it can't be a TanStack route`);
+  if (!component) throw new PrototypePromotionError(`This page has no default export to serve at ${route}, so it can't be a TanStack route`);
   const tanstackImport = /^import\s*\{([^}]*)\}\s*from\s*["']@tanstack\/react-router["'];?/m.exec(out);
   if (tanstackImport) {
     if (!/\bcreateFileRoute\b/.test(tanstackImport[1]!)) out = out.replace(tanstackImport[0], tanstackImport[0].replace("{", "{ createFileRoute,"));
@@ -457,8 +457,7 @@ export const MAX_INTENT_ASKED_CHARS = 500;
 const MAX_INTENT_ITEM_CHARS = 200;
 
 /**
- * The hand-off PR body's intent section (#564, master doc › MODE-Drafts › the ladder: "the draft's intent record
- * goes into the PR summary"): for each draft in `names` that has an `intent.md`, what was asked, by whom, the
+ * The hand-off PR body's intent section (#564): for each draft in `names` that has an `intent.md`, what was asked, by whom, the
  * picked take and why, the other takes and their verdicts, the references and the proposed tokens. Markdown
  * lines, every piece of designer text made safe with {@link safeText} and clipped; `[]` when none has a record.
  * Reading only, and it never throws: a record that can't be read is left out.
@@ -507,8 +506,7 @@ export function handoffIntentSection(root: string, names: readonly string[]): st
 }
 
 /**
- * Mark each draft a hand-off carried as `handed-off` in its `intent.md` (#564; master doc › MODE-Drafts: "the draft
- * folder is marked handed-off, not deleted"). Call it once the hand-off was delivered, never before: a hand-off
+ * Mark each draft a hand-off carried as `handed-off` in its `intent.md` (#564). Call it once the hand-off was delivered, never before: a hand-off
  * that failed leaves the drafts where they were. Never throws: a record that can't be written is logged and the
  * others are still marked. Returns the names that were marked.
  */
@@ -576,7 +574,7 @@ export function prototypeHref(slug: string): string {
 export const EXPLORE_STARTER_KIT = "kit";
 
 /**
- * What an explore project starts from (#448, master doc › PF-Explore, P0-12): the repo's design system, before any
+ * What an explore project starts from (#448): the repo's design system, before any
  * route exists for the new product area.
  *
  * - `source: "repo"`: the repo has a component library (at least one shared component, `discoverComponents`), so
@@ -595,7 +593,7 @@ export interface ExploreDesignSystem {
 
 /**
  * Reads the design system an explore project starts from (#448). Read-only: it writes nothing to the working tree,
- * the index or any ref, so starting an explore project never shows in `git status` (master doc › E15, FR-19). It
+ * the index or any ref, so starting an explore project never shows in `git status`. It
  * needs no routes: it never looks at the app's pages.
  */
 export function exploreDesignSystem(root: string, config: InspaConfig = loadConfig(root)): ExploreDesignSystem {
@@ -615,7 +613,7 @@ export function exploreDesignSystem(root: string, config: InspaConfig = loadConf
 }
 
 /**
- * Screens are routes, SR-6 (#1142; master doc › PM-Specs-SR, Terms › Make it real): the route a new screen proposes
+ * Screens are routes, SR-6 (#1142): the route a new screen proposes
  * from its name, `Pricing` → `/pricing`, `New screen` → `/new-screen`. Empty when the name has no letters or digits.
  */
 export function proposedRoute(name: string): string {
@@ -707,7 +705,7 @@ export const takesNewPages = (root: string): boolean => reactRouterFileRoutes(ro
 export function makeDraftPage(root: string, input: DraftPageInput): DraftPage {
   const name = String(input.name ?? "").trim();
   const route = input.route?.trim() || proposedRoute(name);
-  if (!route) throw new DraftPageError("Name the screen first: its route comes from its name", "invalid");
+  if (!route) throw new DraftPageError("Name the page first: its route comes from its name", "invalid");
   if (input.existing && !input.route?.trim()) throw new DraftPageError("Say which route gets the page, e.g. /settings", "invalid");
   try {
     checkRoutePath(route);
@@ -1047,7 +1045,7 @@ export function makeHtmlPage(root: string, input: HtmlPageInput): DraftPage {
   if (input.existing) throw new DraftPageError("This project has no router to point at a new page: each page here is its own file", "no-router");
   const name = String(input.name ?? "").trim();
   const asked = input.route?.trim() || proposedRoute(name);
-  if (!asked) throw new DraftPageError("Name the screen first: its page comes from its name", "invalid");
+  if (!asked) throw new DraftPageError("Name the page first: its page comes from its name", "invalid");
   const last = (asked.split("/").filter(Boolean).pop() ?? "").replace(/\.html?$/i, "");
   const slug = proposedRoute(last).slice(1) || proposedRoute(name).slice(1);
   if (!slug || slug === "index") throw new DraftPageError(`Not a page name for a new page: ${JSON.stringify(asked)}`, "invalid");

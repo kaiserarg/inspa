@@ -1,5 +1,5 @@
 /**
- * `inspa:hot-update` in proxy mode (FR-8, #950; master doc › E04 Frames › FR-8 Frame status).
+ * `inspa:hot-update` in proxy mode (FR-8, #950).
  *
  * The overlay forgets the errors it posted when the window hears `inspa:hot-update`
  * (packages/overlay/src/features/frame-error.ts): the updated code may throw the same error again, and the daemon

@@ -1,5 +1,5 @@
 /**
- * IN-15 Frame rows (master doc > E09 Inspector): Size, Theme, Height and Links out, read from the
+ * IN-15 Frame rows: Size, Theme, Height and Links out, read from the
  * frame facts and written through FrameCommands (the same commands the header chips call). A row whose command the host
  * leaves out is disabled.
  */
@@ -112,7 +112,7 @@ function HeightRow({ height, resize }: { height: number; resize: ((h: number) =>
     const typed = parseTyped(draft, [], { raw: `${height}px` }, "px");
     if (!typed || typeof typed !== "object" || !("raw" in typed)) return setWrong("Can't read that as a height.");
     const h = Math.round(parseFloat(typed.raw));
-    if (!(h >= 120)) return setWrong("A screen is at least 120 px high.");
+    if (!(h >= 120)) return setWrong("A page is at least 120 px high.");
     back();
     if (h !== height) resize?.(h);
   };

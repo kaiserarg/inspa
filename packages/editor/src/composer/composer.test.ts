@@ -1,4 +1,4 @@
-// The composer's pure parts (#609, master doc › E10 Composer): the store (what the agent may do, where it goes, drafts and
+// The composer's pure parts (#609): the store (what the agent may do, where it goes, drafts and
 // the last prompt), the command list (CM-3b) and the suggestions (CM-11, SY-6 under 50 ms), and no git words.
 import { describe, expect, it } from "vitest";
 import type { Frame } from "../doc.js";
@@ -228,7 +228,7 @@ describe("the target chip (CM-4)", () => {
     const t = targetsFor(["inv"], FRAMES, [el("inv", "StatusPill", "a.tsx:1:1"), el("inv", "td", "a.tsx:2:1"), el("inv", "td", "a.tsx:3:1")]);
     expect(t).toHaveLength(3);
     expect(chipLabel(t)).toBe("3 elements");
-    expect(chipLabel(targetsFor(["inv", "set"], FRAMES))).toBe("2 screens");
+    expect(chipLabel(targetsFor(["inv", "set"], FRAMES))).toBe("2 pages");
   });
 
   it("with the element chip taken off, the prompt goes to the element's screen", () => {

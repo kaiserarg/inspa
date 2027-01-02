@@ -4,7 +4,7 @@
  * module, and api.ts imports command-check.ts's neighbours.
  *
  * The route reads the body only once it knows there is a session with a step and no edit running (501, 409). Then it
- * reads, in this order: `exclude`, `commitPerStep`, `push`, `draft`, `pictures`, `shareLink`, `title`, `notes`, `flowReports`, `prototypes` and `excludeNotes`
+ * reads, in this order: `exclude`, `leave`, `rest`, `commitPerStep`, `push`, `draft`, `pictures`, `shareLink`, `pullRequest`, `title`, `notes`, `flowReports`, `prototypes` and `excludeNotes`
  * ({@link readSessionHandoffBody}), and only then whether each excluded step is one of the session's. The check runs the
  * same rules, so a body the schema refuses gets the route's own 400 `{ error }`. A body the schema refuses but the
  * route takes (a `null` note, a flow report's `summary` that is no object, a malformed report past the ones the route
@@ -20,6 +20,8 @@ export const SESSION_HANDOFF_BODY_MAX = 1_000_000;
 
 /** The route's refusal of an `exclude` that is no list of step numbers. */
 export const SESSION_HANDOFF_BAD_EXCLUDE = `"exclude" must be a list of step numbers`;
+export const SESSION_HANDOFF_BAD_LEAVE = `"leave" must be a list of pages, like /settings`;
+export const SESSION_HANDOFF_BAD_REST = `"rest" must be true or false`;
 /** The route's refusal of a `commitPerStep` that is no boolean. */
 export const SESSION_HANDOFF_BAD_COMMIT_PER_STEP = `"commitPerStep" must be true or false`;
 /** The route's refusal of an `onPurpose` that is no list of value ids. */
@@ -30,6 +32,7 @@ export const SESSION_HANDOFF_BAD_PUSH = `"push" must be true or false`;
 export const SESSION_HANDOFF_BAD_DRAFT = `"draft" must be true or false`;
 export const SESSION_HANDOFF_BAD_PICTURES = `"pictures" must be true or false`;
 export const SESSION_HANDOFF_BAD_SHARE_LINK = `"shareLink" must be true or false`;
+export const SESSION_HANDOFF_BAD_PULL_REQUEST = `"pullRequest" must be "add" or "new"`;
 export const SESSION_HANDOFF_BAD_TITLE = `"title" must be a string`;
 /** The route's refusal of `notes` that are no string (`null` and `""` are no notes). */
 export const SESSION_HANDOFF_BAD_NOTES = `"notes" must be a string`;
@@ -53,6 +56,10 @@ export class SessionHandoffBodyError extends Error {
 /** The session hand-off's body as the route reads it. */
 export interface SessionHandoffBody {
   exclude: number[];
+  /** Pages left out; undefined: as the last hand-off to this branch did. */
+  leave: string[] | undefined;
+  /** A new pull request for the pages no earlier one has. */
+  rest: boolean;
   commitPerStep: boolean;
   /** Push the branch and open no PR (#1067). */
   push: boolean;
@@ -62,6 +69,8 @@ export interface SessionHandoffBody {
   pictures: boolean;
   /** Put the design's share link into the PR's text (default not). */
   shareLink: boolean;
+  /** Opened from a pull request: add to that one, or make a new one. */
+  pullRequest: "add" | "new" | undefined;
   /** The PR's title; none: the session's name. */
   title: string | undefined;
   notes: string | undefined;
@@ -146,6 +155,11 @@ function promotionList(v: unknown): core.PrototypePromotion[] {
 /** Read the body in the route's order; throws {@link SessionHandoffBodyError} at the first rule it breaks. */
 export function readSessionHandoffBody(body: Record<string, unknown>): SessionHandoffBody {
   const exclude = excludeList(body.exclude);
+  const leave = body.leave ?? undefined;
+  if (leave !== undefined && (!Array.isArray(leave) || leave.length > 500 || leave.some((r) => typeof r !== "string" || !r.startsWith("/")))) {
+    throw new SessionHandoffBodyError(SESSION_HANDOFF_BAD_LEAVE);
+  }
+  if (body.rest !== undefined && typeof body.rest !== "boolean") throw new SessionHandoffBodyError(SESSION_HANDOFF_BAD_REST);
   if (body.commitPerStep !== undefined && typeof body.commitPerStep !== "boolean") {
     throw new SessionHandoffBodyError(SESSION_HANDOFF_BAD_COMMIT_PER_STEP);
   }
@@ -153,6 +167,8 @@ export function readSessionHandoffBody(body: Record<string, unknown>): SessionHa
   if (body.draft !== undefined && typeof body.draft !== "boolean") throw new SessionHandoffBodyError(SESSION_HANDOFF_BAD_DRAFT);
   if (body.pictures !== undefined && typeof body.pictures !== "boolean") throw new SessionHandoffBodyError(SESSION_HANDOFF_BAD_PICTURES);
   if (body.shareLink !== undefined && typeof body.shareLink !== "boolean") throw new SessionHandoffBodyError(SESSION_HANDOFF_BAD_SHARE_LINK);
+  if (body.pullRequest !== undefined && body.pullRequest !== "add" && body.pullRequest !== "new")
+    throw new SessionHandoffBodyError(SESSION_HANDOFF_BAD_PULL_REQUEST);
   if (body.title !== undefined && typeof body.title !== "string") throw new SessionHandoffBodyError(SESSION_HANDOFF_BAD_TITLE);
   const rawNotes = body.notes;
   if (rawNotes !== undefined && rawNotes !== null && rawNotes !== "" && typeof rawNotes !== "string") {
@@ -172,11 +188,14 @@ export function readSessionHandoffBody(body: Record<string, unknown>): SessionHa
   }
   return {
     exclude,
+    leave: leave as string[] | undefined,
+    rest: body.rest === true,
     commitPerStep: body.commitPerStep === true,
     push: body.push === true,
     draft: body.draft !== false,
     pictures: body.pictures !== false,
     shareLink: body.shareLink === true,
+    pullRequest: body.pullRequest as SessionHandoffBody["pullRequest"],
     title: body.title?.trim() || undefined,
     notes,
     flowReports,

@@ -9,8 +9,7 @@
  * workspaces answers 404 and nothing is drawn.
  *
  * It also feeds the editor's doc store from the canvas layout (`/api/workspace`): each screen becomes a free frame and
- * each flow's consecutive screens an arrow, and the layout's sections are left out (master doc › E00: no screen groups
- * on the canvas). Scratch drafts are frames with a Draft badge. The new editor only reads the layout in this slice:
+ * each flow's consecutive screens an arrow, and the layout's sections are left out. Scratch drafts are frames with a Draft badge. The new editor only reads the layout in this slice:
  * the classic shell still owns the file and its sections, so nothing here writes it.
  *
  * Styles: the classic sheet (styles.css) is loaded too, because main.tsx imports Home statically, so the new editor
@@ -201,7 +200,7 @@ export function docOf(file: WorkspaceDoc, appUrl: string | null, mainUrl: string
   frames.splice(0, frames.length, ...withBoxes(withRows));
   for (const d of ws.scratch ?? []) {
     if (d.kind !== "draft") continue;
-    frames.push({ id: d.id, name: d.name?.trim() || "New screen", route: "", x: d.x, y: d.y, w: d.w, h: d.h, src: null, draft: true });
+    frames.push({ id: d.id, name: d.name?.trim() || "New page", route: "", x: d.x, y: d.y, w: d.w, h: d.h, src: null, draft: true });
   }
   // Components placed from the Design system sheet: one live render of the component, through the app's harness page.
   for (const c of ws.components ?? []) {

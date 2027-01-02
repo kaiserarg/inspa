@@ -27,6 +27,7 @@ import { screenScope } from "../screen-scope.js";
 import { removeWorktree } from "../worktree.js";
 import {
   applyStep,
+  changedFiles,
   copyDesign,
   createSession,
   fileAtCheckpoint,
@@ -40,6 +41,7 @@ import {
   type Session,
 } from "./session.js";
 import { routePath, sessionScreens } from "./status.js";
+import { updateTaken } from "./pull-news.js";
 import { revertedBy } from "./turns.js";
 
 export class DesignError extends Error {
@@ -104,8 +106,12 @@ async function commitWork(root: string, name: string): Promise<void> {
   await must(root, [...who, "commit", "-q", "--no-verify", "--no-gpg-sign", "-m", `Save the project before ${name}`, "--", "."]);
 }
 
-/** The branch a new design's pull request goes into. */
-export const branchBase = async (root: string): Promise<string> => (await configuredBaseBranch(root)) ?? (await originalApp(root)).baseRef;
+/** The branch a new design's pull request goes into. A branch that was opened from a pull request says itself where its changes go. */
+export async function branchBase(root: string): Promise<string> {
+  const { baseRef } = await originalApp(root);
+  if ((await git(root, ["config", "--get", `branch.${baseRef}.inspaPushTo`])).out.trim()) return baseRef;
+  return (await configuredBaseBranch(root)) ?? baseRef;
+}
 
 /** Files in the user's folder with work no design has, because it is not committed: `git status` paths, relative to the root. */
 export async function uncommittedWork(root: string): Promise<string[]> {
@@ -162,16 +168,19 @@ export function designWorktree(root: string, design: Session): string {
   return path.join(designsDir(root), design.design!.slug);
 }
 
-/** `from`: the design to copy, with its changes; none: the original app, at the last commit. `spare`: made ahead ({@link DesignInfo.spare}). */
+/**
+ * `from`: the design to copy, with its changes; none: the original app, at the last commit. `at`: that commit instead, with
+ * the user's folder left alone. `spare`: made ahead ({@link DesignInfo.spare}).
+ */
 export async function createDesign(
   root: string,
-  opts: { name: string; from?: Session; pages?: string[]; spare?: boolean; library?: boolean },
+  opts: { name: string; from?: Session; at?: string; pages?: string[]; spare?: boolean; library?: boolean },
 ): Promise<Session> {
   const unavailable = await designsUnavailable(root);
   if (unavailable) throw unavailable;
   const name = opts.name.replace(/\s+/g, " ").trim().slice(0, 120);
   if (!name) throw new DesignError("failed", "Give the design a name.");
-  if (!opts.from && (await startedHere(root))) await commitWork(root, name);
+  if (!opts.from && !opts.at && (await startedHere(root))) await commitWork(root, name);
   const { prefix } = await repoPaths(root);
   const [{ commit }, baseRef] = await Promise.all([originalApp(root), branchBase(root)]);
   const taken = lines(await must(root, ["for-each-ref", "--format=%(refname)", "refs/heads/inspa", "refs/remotes"])).map((r) => r.toLowerCase());
@@ -182,18 +191,20 @@ export async function createDesign(
   await ensureScratchDir(root);
   await mkdir(designsDir(root), { recursive: true });
   const worktree = path.join(designsDir(root), slug);
+  const took = opts.from?.design?.took;
   const design: DesignInfo = {
     slug,
     branch: `inspa/${slug}`,
     baseRef: opts.from?.design?.baseRef ?? baseRef,
     ...(opts.spare ? { spare: true as const } : {}),
     ...(opts.library ? { library: true as const } : {}),
+    ...(took ? { took: took.opened ? took : { ...took, copied: true as const } } : {}),
     ...(opts.pages?.length ? { pages: opts.pages } : opts.from?.design?.pages ? { pages: opts.from.design.pages } : {}),
   };
   try {
     // The user's hooks (an install after a checkout, say) are for their own folder.
     const quiet = ["-c", "core.hooksPath=/dev/null", "-c", "core.longpaths=true"];
-    await must(root, [...quiet, "worktree", "add", "--quiet", "--detach", worktree, opts.from?.base ?? commit]);
+    await must(root, [...quiet, "worktree", "add", "--quiet", "--detach", worktree, opts.from?.base ?? opts.at ?? commit]);
     const appDir = path.join(worktree, prefix);
     await prepareDesign(root, appDir, worktree);
     await copyLayout(opts.from?.root ?? root, appDir);
@@ -267,6 +278,32 @@ export async function removeDesign(root: string, s: Session): Promise<void> {
     throw new DesignError("failed", `The design is deleted, but another program still uses its folder, so delete ${worktree} yourself: ${left.message}`);
 }
 
+/** The design's pages that the files, relative to the app, are for. `any`: the app's other pages, when none of the design's are. */
+export function pagesWith(s: Session, files: ReadonlySet<string>, any = false): string[] {
+  const routes = discoverRoutes(s.root);
+  const shows = (route: string) => {
+    const scope = screenScope(s.root, { route }, routes);
+    return !!scope && [scope.page.file, ...scope.own, ...scope.shared.map((f) => f.file)].some((f) => files.has(f));
+  };
+  const own = pagesOf(s).filter(shows);
+  return own.length || !any ? own : routes.routes.map((r) => r.path).filter(shows);
+}
+
+/** The pages to name when the files changed twice: the design's own, else the ones its changes to them show on, else any. */
+export async function clashPages(s: Session, files: readonly string[]): Promise<string[]> {
+  const wanted = new Set(files);
+  const own = pagesWith(s, wanted);
+  if (own.length) return own;
+  const pages = new Set<string>();
+  for (let n = 1; n <= s.cur; n++) {
+    const { route, pages: shown } = s.checkpoints[n]!;
+    const on = routePath(route);
+    if ((on || shown?.length) && (await changedFiles(s, n - 1, n)).some((f) => wanted.has(f)))
+      for (const p of [...(on ? [on] : []), ...(shown ?? [])]) pages.add(p);
+  }
+  return pages.size ? [...pages] : pagesWith(s, wanted, true);
+}
+
 /** The pages a design is about: the ones picked for it and the ones its steps were made on. */
 const pagesOf = (s: Session) => [...new Set([...(s.design?.pages ?? []), ...sessionScreens(s)])];
 
@@ -304,21 +341,18 @@ export async function designUpdates(s: Session): Promise<DesignUpdates> {
   const { baseRef } = s.design!;
   const commits = Number(await must(s.root, ["rev-list", "--count", `${s.base}..${tip}`]));
   if (!commits) return { baseRef, commits, pages: [], files: [] };
-  const changed = async (to: string) => new Set(lines(await must(s.root, ["-c", "core.quotepath=off", "diff", "--name-only", "--relative", s.base, to])));
-  const [theirs, ours] = await Promise.all([changed(tip), changed(s.checkpoints[s.cur]!.sha)]);
-  const routes = discoverRoutes(s.root);
-  const touched = (route: string) => {
-    const scope = screenScope(s.root, { route }, routes);
-    return !!scope && [scope.page.file, ...scope.own, ...scope.shared.map((f) => f.file)].some((f) => theirs.has(f));
-  };
-  return { baseRef, commits, pages: pagesOf(s).filter(touched), files: [...ours].filter((f) => theirs.has(f)) };
+  const changed = async (from: string, to: string) =>
+    new Set(lines(await must(s.root, ["-c", "core.quotepath=off", "diff", "--name-only", "--relative", from, to])));
+  const [theirs, ours] = await Promise.all([changed(s.design!.took?.local ?? s.base, tip), changed(s.base, s.checkpoints[s.cur]!.sha)]);
+  return { baseRef, commits, pages: pagesWith(s, theirs), files: [...ours].filter((f) => theirs.has(f)) };
 }
 
 /** Bring the base branch's new commits into the design ({@link rebaseDesign}): the files that changed. A conflict changes nothing. */
 export async function updateDesign(s: Session): Promise<string[]> {
   const tip = await baseTip(s);
   const isOlder = (await git(s.root, ["merge-base", "--is-ancestor", tip, s.base])).code === 0;
-  return isOlder ? [] : rebaseDesign(s, tip);
+  if (isOlder) return [];
+  return s.design!.took ? updateTaken(s, tip) : rebaseDesign(s, tip);
 }
 
 /** One side's changes to one thing. */

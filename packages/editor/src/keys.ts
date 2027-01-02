@@ -1,5 +1,5 @@
 /**
- * The shell's keys (master doc › E14 System, SY-1, "Chrome"): ⌘\ hides all chrome, ⇧H toggles History, ⌘⇧↵ hands off. ⌘ is Ctrl on Windows and Linux. Keys are matched on `code`, so a layout or a held
+ * The shell's keys: ⌘\ hides all chrome, ⇧H toggles History, ⌘⇧↵ hands off. ⌘ is Ctrl on Windows and Linux. Keys are matched on `code`, so a layout or a held
  * Shift doesn't change them. Everything but ⌘\ stays quiet while a text field has focus, so typing never fires a
  * command; ⌘\ works everywhere, it changes nothing in the project.
  */
@@ -24,6 +24,9 @@ export function isTextField(t: EventTarget | null): boolean {
   const type = (el as HTMLInputElement).type;
   return !["button", "checkbox", "radio", "range", "submit", "reset", "color", "file", "image"].includes(type);
 }
+
+/** An inspector field that isn't mid-edit (focus came back after a pick or Enter): ⌘Z there is the session's. */
+export const idleField = (t: EventTarget | null): boolean => !!(t as Element | null)?.matches?.(".ed-f-wrap input:not([data-dirty])");
 
 /** Whether Hand off can fire: wired, available and something ready. */
 export function canHandOff(session: SessionReader, commands: EditorCommands): boolean {
@@ -106,7 +109,7 @@ export const SHORTCUT_GROUPS: ReadonlyArray<{
     title: "Drawing",
     region: "canvas",
     rows: [
-      { label: "Screen · rectangle · circle", keys: ["F", "R", "O"] },
+      { label: "Page · rectangle · circle", keys: ["F", "R", "O"] },
       { label: "Arrow · line", keys: ["L", "⇧L"] },
       { label: "Pencil · highlighter · eraser", keys: ["P", "⇧P", "⇧E"] },
       { label: "Text", keys: ["T"] },
@@ -177,9 +180,8 @@ export function useEditorKeys(view: ViewStore, session: SessionReader, commands:
         if (hiding && document.activeElement instanceof HTMLElement && document.activeElement.closest(".ed-isl, .ed-pop")) document.activeElement.blur();
         return;
       }
-      // An inspector field that isn't mid-edit (focus came back after a pick or Enter) leaves ⌘Z to the session.
-      const idleField = cmd && e.code === "KeyZ" && (e.target as HTMLElement).matches?.(".ed-f-wrap input:not([data-dirty])");
-      if (isTextField(e.target) && !idleField) return;
+      const sessionUndo = cmd && e.code === "KeyZ" && idleField(e.target);
+      if (isTextField(e.target) && !sessionUndo) return;
       // ?: the shortcuts sheet.
       if (!cmd && !e.altKey && e.key === "?") {
         e.preventDefault();

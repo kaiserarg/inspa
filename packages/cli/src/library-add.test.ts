@@ -3,7 +3,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { readLibrarySettings } from "@inspa/core";
-import { addLibrary, addParts, installPackages, type Runner, withShadcnStyles } from "./library-add.js";
+import { addLibrary, addParts, installPackages, noScriptsEnv, type Runner, withShadcnStyles } from "./library-add.js";
+import { notePartPackages } from "./part-packages.js";
 
 let dir: string;
 const at = (f: string) => path.join(dir, f);
@@ -102,6 +103,41 @@ describe("adding more of shadcn/ui", () => {
     expect(existsSync(at("src/components/ui/pagination.tsx"))).toBe(false);
     expect(read("src/components/ui/button.tsx")).toBe(own);
     expect(read("package.json")).toBe(JSON.stringify(PKG));
+  });
+});
+
+describe("in a project that lists a package of a part", () => {
+  /** What each command was told about install scripts. */
+  const told = (then: Runner) => {
+    const off: unknown[] = [];
+    const run: Runner = async (cmd) => {
+      off.push("bin" in cmd ? cmd.env?.npm_config_ignore_scripts === "true" : !!cmd.noScripts);
+      return then(cmd);
+    };
+    return { off, run };
+  };
+
+  it.each([true, false])("runs no install scripts, and does in another one (%s)", async (lists) => {
+    if (lists) await notePartPackages(dir, ["tailwindcss"]);
+    const mui = told(fake().run);
+    await addLibrary(dir, "mui", mui.run);
+    expect(mui.off).toEqual([lists]);
+    const shadcn = told(fake().run);
+    await addLibrary(dir, "shadcn", shadcn.run);
+    expect(shadcn.off).toEqual([lists, lists]);
+    writeFileSync(at("tsconfig.json"), JSON.stringify({ compilerOptions: { paths: { "@/*": ["./src/*"] } } }));
+    const part = told(async () => (writeFileSync(at("src/components/ui/pagination.tsx"), ""), null));
+    await addParts(dir, ["pagination"], part.run);
+    expect(part.off).toEqual([lists]);
+  });
+
+  it("says it to a tool in the words of the package manager that the tool starts", () => {
+    const env = (name: string, version: string | null) => noScriptsEnv({ name, version: null } as Parameters<typeof noScriptsEnv>[0], version);
+    const all = { npm_config_ignore_scripts: "true" };
+    for (const name of ["npm", "pnpm", "bun"]) expect(env(name, "10.0.0")).toEqual(all);
+    for (const old of ["1.22.22", null]) expect(env("yarn", old)).toEqual({ ...all, YARN_IGNORE_SCRIPTS: "true" });
+    // Yarn 2 and newer stop at a setting they don't know.
+    expect(env("yarn", "4.6.0")).toEqual({ ...all, YARN_ENABLE_SCRIPTS: "false" });
   });
 });
 

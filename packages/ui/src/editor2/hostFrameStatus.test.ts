@@ -1,4 +1,4 @@
-// The new editor's frame status, host side (FR-8, master doc › E04 Frames): the daemon's `GET /api/frames/status`
+// The new editor's frame status, host side (FR-8): the daemon's `GET /api/frames/status`
 // answer as frame facts (a snapshot's `takenAt` is the fact's `at`, unreadable entries stay live), and the feed that
 // keeps the facts store's statuses and build in step, also after the layout feed rewrites every frame as live.
 import { renderHook, waitFor } from "@testing-library/react";

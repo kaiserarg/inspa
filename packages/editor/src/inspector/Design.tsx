@@ -71,7 +71,7 @@ import { hasOwn, instanceOf } from "./reach.js";
 import { useInspector, useInspectorApi } from "./store.js";
 import { scopeFor, useWriteScope } from "./writeScope.js";
 import { MotionSection } from "./Motion.js";
-import { FORCED, hasNoBorder, insideLine, STATE_CHOICES, stateGroup, takeBack, useElementState } from "./elementState.js";
+import { FORCED, hasNoBorder, insideLine, onPage, STATE_CHOICES, stateGroup, takeBack, useElementState } from "./elementState.js";
 import { Seg } from "./Seg.js";
 import { editTitle, unsaved } from "./edits.js";
 import { tip } from "../surfaces/tips.js";
@@ -422,11 +422,15 @@ export function DesignSections({
   const target = useDesignTarget(frame, els, onlyHere && els.length > 1);
   const single = els.length === 1 ? els[0]! : null;
   // A state is written where Motion writes: on this use, on every use, or on the element.
+  const page = single ? onPage(target.styles?.[0], frame?.w) : undefined;
   const stated: MotionTarget | null = !single
     ? null
-    : onlyHere && single.isComponent && single.usage
-      ? { src: single.usage, definition: single.src }
-      : { src: single.src, ...(single.isComponent ? { all: true } : {}) };
+    : {
+        ...(onlyHere && single.isComponent && single.usage
+          ? { src: single.usage, definition: single.src }
+          : { src: single.src, ...(single.isComponent ? { all: true } : {}) }),
+        ...(page ? { on: page } : {}),
+      };
   const elementState = useElementState(stated, single ? `${frame?.id}|${single.src}|${single.usage ?? ""}|${single.nth}` : "", target);
   const inState = elementState.state !== "default";
   const stateName = STATE_CHOICES.find((c) => c.id === elementState.state)!.label;

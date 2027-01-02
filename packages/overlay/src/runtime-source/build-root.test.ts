@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // #851: a deployed preview's locations are read against the folder it was built in, once the proxy has said which.
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { findBuildRoot, forgetNotedOutside, noteOutside, recordedOutside, sourceRoot } from "./build-root.js";
 
 /** An element with a React 18 fiber whose parent fiber's `_debugSource` names `fileName`. */
@@ -18,10 +18,25 @@ const setMeta = (meta: Record<string, unknown> | undefined) => {
   (window as unknown as { __INSPA__?: unknown }).__INSPA__ = meta;
 };
 
+/** A fetch of this test's own: `vi.spyOn` would hand back a mock an earlier file left on the window, calls and all. */
+function stubFetch(buildRoot: string | null) {
+  const fetch = vi.fn<typeof window.fetch>(async () => new Response(JSON.stringify({ buildRoot })));
+  vi.stubGlobal("fetch", fetch);
+  return fetch;
+}
+
+// The worker's other files share the window and build-root.ts's noted names (`isolate: false`).
+beforeEach(() => {
+  document.body.innerHTML = "";
+  setMeta(undefined);
+  forgetNotedOutside();
+});
+
 afterEach(() => {
   document.body.innerHTML = "";
   setMeta(undefined);
-  vi.restoreAllMocks();
+  forgetNotedOutside();
+  vi.unstubAllGlobals();
 });
 
 describe("sourceRoot", () => {
@@ -44,7 +59,6 @@ describe("recordedOutside", () => {
 
 describe("noteOutside (React 19: names the reader read)", () => {
   it("keeps the first absolute name outside the root per root; skips the root, node_modules and names that are not absolute", () => {
-    forgetNotedOutside();
     noteOutside("/clone/src/Inside.tsx", "/clone");
     noteOutside("/vercel/path0/node_modules/lib/x.js", "/clone");
     noteOutside("[project]/src/A.tsx", "/clone");
@@ -58,19 +72,16 @@ describe("noteOutside (React 19: names the reader read)", () => {
     // A React 18 fiber's name comes first.
     rendered("/build/src/Old.tsx");
     expect(recordedOutside(document, "/clone")).toBe("/build/src/Old.tsx");
-    forgetNotedOutside();
   });
 
   it("findBuildRoot asks the proxy with a noted name when no fiber records one", async () => {
-    forgetNotedOutside();
     noteOutside("/vercel/path0/src/app/page.tsx", "/clone");
     const meta: Record<string, unknown> = { root: "/clone", sourceRev: "/__inspa/rev", buildRootPath: "/__inspa/build-root" };
     setMeta(meta);
-    const fetch = vi.spyOn(window, "fetch").mockImplementation(async () => new Response(JSON.stringify({ buildRoot: "/vercel/path0" })));
+    const fetch = stubFetch("/vercel/path0");
     expect(await findBuildRoot(window, document)).toBe(true);
     expect(fetch.mock.calls[0]![0]).toBe(`/__inspa/build-root?f=${encodeURIComponent("/vercel/path0/src/app/page.tsx")}`);
     expect(meta.buildRoot).toBe("/vercel/path0");
-    forgetNotedOutside();
   });
 });
 
@@ -79,7 +90,7 @@ describe("findBuildRoot", () => {
     rendered("/vercel/path0/src/App.tsx");
     const meta: Record<string, unknown> = { root: "/clone", sourceRev: "/__inspa/rev", buildRootPath: "/__inspa/build-root" };
     setMeta(meta);
-    const fetch = vi.spyOn(window, "fetch").mockImplementation(async () => new Response(JSON.stringify({ buildRoot: "/vercel/path0" })));
+    const fetch = stubFetch("/vercel/path0");
     expect(await findBuildRoot(window, document)).toBe(true);
     expect(fetch.mock.calls[0]![0]).toBe(`/__inspa/build-root?f=${encodeURIComponent("/vercel/path0/src/App.tsx")}`);
     expect(meta.buildRoot).toBe("/vercel/path0");
@@ -90,7 +101,7 @@ describe("findBuildRoot", () => {
 
   it("does nothing on a page the proxy does not serve, and sets nothing when the proxy finds no folder", async () => {
     rendered("/vercel/path0/src/App.tsx");
-    const fetch = vi.spyOn(window, "fetch").mockImplementation(async () => new Response(JSON.stringify({ buildRoot: null })));
+    const fetch = stubFetch(null);
     setMeta({ root: "/clone" });
     expect(await findBuildRoot(window, document)).toBe(false);
     expect(fetch).not.toHaveBeenCalled();

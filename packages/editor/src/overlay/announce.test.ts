@@ -67,7 +67,7 @@ describe("announceText with the frame's words", () => {
     isComponent: true,
   };
 
-  it("reads the master doc's line", () => {
+  it("reads the element, its screen, its variants and the count", () => {
     expect(announceText([pill], "Invoices", 3, ["md", "light"])).toBe("StatusPill, component, on Invoices, md, light. 3 like this.");
   });
 

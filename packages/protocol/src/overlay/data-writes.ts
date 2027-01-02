@@ -1,4 +1,4 @@
-/** Overlay protocol: edited data, Reset data and Slow (DA-7, master doc › Architecture 3 · Data without a backend). */
+/** Overlay protocol: edited data, Reset data and Slow (DA-7). */
 
 import { z } from "zod";
 import { VersionSchema } from "./version.js";

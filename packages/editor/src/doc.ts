@@ -1,7 +1,6 @@
 /**
- * The doc store (docs/architecture.md, "The editor's three stores"): the canvas document as the editor draws it. In
- * this slice (#312, part 2) it is the frames and the flow arrows between them, and nothing else: **no screen groups**
- * (master doc › E00: "Frames are free on the infinite canvas"; no sections, no Section tool).
+ * The doc store (one of the editor's three stores): the canvas document as the editor draws it. In
+ * this slice (#312, part 2) it is the frames and the flow arrows between them, and nothing else: **no screen groups**.
  * Drafts are frames with a Draft badge.
  *
  * Like the session store it is a mirror the host feeds (`mirror`), from the workspace file until the canvas document
@@ -54,7 +53,7 @@ export interface Arrow {
 }
 
 /**
- * A shared section of an HTML/CSS project (#1413, master doc › C07-HtmlCss): a partial every page that includes it
+ * A shared section of an HTML/CSS project (#1413): a partial every page that includes it
  * shows (`components/site-header.html`), from the host's `GET /api/sections`. `pages` are page files (`index.html`).
  */
 export interface SharedSection {
@@ -147,7 +146,7 @@ export interface Box {
   h: number;
 }
 
-/** The camera's range (master doc › E03, SH-2): 4% to 400%, camera.ts's. */
+/** The camera's range: 4% to 400%, camera.ts's. */
 export const MIN_ZOOM = CAMERA_MIN_ZOOM;
 export const MAX_ZOOM = CAMERA_MAX_ZOOM;
 /** Fit never zooms in past 100%: a small project opens at its real size. */

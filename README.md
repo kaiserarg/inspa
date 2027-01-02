@@ -1,57 +1,86 @@
-<p>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="brand/inspa-logo-on-dark.svg">
-    <img src="brand/inspa-logo.svg" alt="Inspa" width="220">
-  </picture>
+<p align="center">
+  <a href="https://inspa.app"><img src="docs/readme.webp" alt="Inspa: design on the real app. Below the heading, a task board app is open in Inspa, with its pages side by side on the canvas and the chat on the left."></a>
 </p>
 
-**Design on the real product.**
+<p align="center">
+  <b><a href="https://github.com/kaiserarg/inspa/releases/latest">Download for Windows and Mac</a></b>
+  &nbsp;·&nbsp; <a href="https://inspa.app">Website</a>
+  &nbsp;·&nbsp; <a href="https://inspa.app/docs/index.html">Docs</a>
+  &nbsp;·&nbsp; <a href="https://inspa.app/docs/quickstart.html">Quickstart</a>
+</p>
 
-Inspa is a design tool where your running app is the canvas. Every page is on it, live.
-You change a page by hand or by asking your own AI, each change goes into the app's own code, and you hand over a pull request.
-There is no design file to keep in step with the product.
+# Inspa: a visual editor for your real app
 
-It's made for product designers and design engineers.
-It is free and source-available, and you run it from its source, in your browser or as a desktop app.
+Inspa is a visual editor and AI design tool for React, Next.js, Vite and Tailwind CSS apps.
+It runs on Windows and Mac. Open your project and every page of the running app is on a canvas, live.
+Change a page by hand or ask your own AI, such as Claude Code or Codex. Each change goes into the app's own code, and you send it as a pull request.
 
-![The Inspa canvas with the four pages of a demo app side by side, the chat on the left and the tools at the bottom](docs/readme-canvas.webp)
+It's made for product designers and design engineers. It's free and open source, and it works without an account.
 
-[Quickstart](site/docs/quickstart.md) · [Install](#install) · [Docs](#docs)
+## What you can do
 
-## How it works
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="site/media/app-sizes.webp" alt="A heading picked on a page at phone size, with its layout, corners and text settings in the Design panel">
+      <p><b>Edit by hand.</b> Click anything and change its words, layout, type, color or motion. No AI needed. <a href="https://inspa.app/docs/edit-by-hand.html">How it works</a></p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="site/media/app-versions.webp" alt="The chat after asking for three versions of a task board, with the three new pages on the canvas">
+      <p><b>Ask for a change, or for three.</b> Your AI works with the components your app already has. Each version is a real page next to the others. <a href="https://inspa.app/docs/chat.html">How it works</a></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="site/media/app-states.webp" alt="The My tasks page with its state menu open: Default state, Loading, Error and New state">
+      <p><b>Check the parts people forget.</b> See a page while it loads, when it fails, on a phone or in dark mode. <a href="https://inspa.app/docs/states-and-data.html">How it works</a></p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="site/media/app-export.webp" alt="The Export menu: Your app, Pull request, Image, Patch file, Zip file and Folder">
+      <p><b>Hand over code.</b> Export makes a draft pull request with pictures from before and after. Inspa never merges it. <a href="https://inspa.app/docs/export.html">How it works</a></p>
+    </td>
+  </tr>
+</table>
 
-1. **Open** your app. Inspa starts it with its own start command and lays its pages out on the canvas. Opening a project changes none of its files, and your first change starts a design, a copy to work in.
-2. **Change it by hand.** Choose **Edit**, click anything and change its words, layout, spacing, type, color or motion. The change goes into the code the way your app already writes it, with no AI. [Edit by hand](site/docs/edit-by-hand.md)
-3. **Ask in the chat.** Say what you want, about what you picked, drew around or commented on. Ask for several versions and each one is a new page next to the others. [Ask in the chat](site/docs/chat.md) · [Several versions](site/docs/versions.md)
-4. **Try it for real.** The pages are the real app, so links and forms work. See them at phone size or in their loading, empty and error states, or build a [prototype](site/docs/prototypes.md) on top of the app.
-5. **Get it out.** **Export** makes a draft pull request with before and after pictures of each page, images, a patch or the code. **Share** makes a link that people click through and comment on in a browser. Inspa never merges a pull request. [Export](site/docs/export.md) · [Share](site/docs/share.md)
+## Install
 
-Undo takes back your changes and the AI's, and History lists them all.
+1. Download Inspa from the [newest release](https://github.com/kaiserarg/inspa/releases/latest). There is a file for Windows, one for Macs with an Apple chip and one for Macs with an Intel chip.
+2. Open it. Inspa isn't signed with a Microsoft or Apple certificate yet, so your computer warns you the first time. [Install and update](https://inspa.app/docs/install.html) shows how to go on.
+3. Choose **Open a project** and pick your app's folder. No app at hand? **New project** starts one.
+
+You need [Git](https://git-scm.com), and Inspa helps you get it when it's missing. For pull requests you also need [gh](https://cli.github.com), signed in, and your project on GitHub.
 
 ## Your agent
 
-Inspa has no AI of its own. The chat uses yours: Claude Code or Codex on the plan you already have, or a key of your own for another service ([set up your AI](site/docs/agents.md)). Editing by hand needs neither.
-In the chat the AI can read and edit files in your project and look at your pages. It can't run commands or browse the web, and it reaches other apps only through the MCP servers you add.
+Inspa has no AI of its own. The chat uses yours: Claude Code or Codex on the plan you already have, or a key for another service. [Set up your AI](https://inspa.app/docs/agents.html)
 
-Inspa is also an MCP server, so the agent you already have open in Claude Code, Cursor or Codex can see and change the same canvas ([connect your own agent](site/docs/mcp.md)). From your app's folder:
+- **Your key:** A key you paste is kept on your computer, outside your projects, and is sent only to the service it is for.
+- **What it can do:** The AI can read and edit files in your project and look at your pages. Claude, and the services that run through Claude Code, can't run commands or browse the web. Codex and Cursor can run commands, inside their own sandbox, and Codex's commands can read files outside your project. [What each AI can do](https://inspa.app/docs/security.html#what-the-ai-can-do)
+- **The agent you already have open:** Inspa is also an MCP server, so Claude Code, Cursor or Codex can see and change the same canvas. [Connect your own agent](https://inspa.app/docs/mcp.html)
 
-```sh
-node /path/to/inspa/packages/cli/bin/inspa.js init --agent claude   # or cursor, codex
-```
+## Inspa Cloud is coming
 
-Inspa sends no analytics and no crash reports. [SECURITY.md](SECURITY.md) lists what leaves your computer, and when.
+Inspa Cloud will let you send a design as a link that opens in any browser, for people to click through and comment on. It isn't open to everyone yet, and everything else here works without it. [How sharing works](https://inspa.app/docs/share.html)
+
+## Privacy
+
+Inspa runs on your computer and sends no analytics and no crash reports. When you use the chat, your AI gets your message and the code it reads. [SECURITY.md](SECURITY.md) lists everything that leaves your computer, and when.
 
 ## What it works with
 
-- React apps on Vite, Next.js or webpack, including React Router 7, Remix 2, TanStack Start and Astro with React parts.
-- A folder of HTML and CSS.
-- Styles written as Tailwind classes, CSS files, CSS Modules or inline styles, with your app's own tokens and components.
+- **React** on Vite, Next.js or webpack, including React Router 7, Remix 2, TanStack Start and Astro with React parts
+- **HTML and CSS** in a plain folder
+- **Styles** in Tailwind classes, CSS files, CSS Modules or inline styles
 
-Vue, Svelte and Angular apps and native mobile apps don't work yet. [Supported apps](site/docs/supported-apps.md) has the versions and limits.
+Vue, Svelte, Angular and native mobile apps don't work yet. [Supported apps](https://inspa.app/docs/supported-apps.html) has the versions and limits.
 
-Inspa is also checked against these open-source apps, at least one per framework.
-Each is pinned to a commit in [`scripts/compat/real-world.json`](scripts/compat/real-world.json), and none is copied into this repo.
-Every night a test installs and starts each app, opens it on the canvas, checks that it can be edited and that every page shows something (excalidraw is only started).
+<details>
+<summary>The open-source apps Inspa is tested with every night</summary>
+
+<br>
+
+Each night a test installs and starts each app, opens it on the canvas, and checks that it can be edited and that every page shows something. Excalidraw is only started.
+The exact versions are in [`scripts/compat/real-world.json`](scripts/compat/real-world.json), and none of the apps is copied into this repository.
 
 | App | Framework | Licence |
 | --- | --- | --- |
@@ -71,89 +100,51 @@ Every night a test installs and starts each app, opens it on the canvas, checks 
 | [horizon-ui-chakra](https://github.com/horizon-ui/horizon-ui-chakra) | webpack + React | MIT |
 | [saas-starter](https://github.com/nextjs/saas-starter) | Next.js app router | MIT |
 
-## Install
+</details>
 
-There is no release to download yet, so you build Inspa from its source. You need [Git](https://git-scm.com) and [Node 22](https://nodejs.org).
+## Questions
 
-```sh
-git clone https://github.com/kaiserarg/inspa.git
-cd inspa
-npm ci
-npm run build
-```
+**How is it different from Figma?**
+In Figma you draw a picture of the app, and someone builds it again in code. In Inspa you change the app itself, so there is no design file to keep in step with the product. [Coming from Figma](https://inspa.app/docs/from-figma.html)
 
-Then go to your app's folder and start it:
+**Do I need to know how to code?**
+No. You click on the page and change it, or say what you want in the chat. You do need the app's code on your computer or on GitHub.
 
-```sh
-node /path/to/inspa/packages/cli/bin/inspa.js
-```
+**Do I need AI?**
+No. Editing by hand works without any. The chat uses your own Claude Code or Codex plan, or your own key.
 
-It opens in your browser. For a pull request you also need [gh](https://cli.github.com), signed in, and your project on GitHub.
-[Install and update](site/docs/install.md) covers the desktop app, updating and removing.
+**Does it change my project?**
+Opening a project changes none of its files. Your changes stay in a separate copy until you export them, and Inspa never merges a pull request.
 
-## Docs
+**Is it free?**
+Yes, and it's open source under the Apache License 2.0. You only pay for the AI you choose to use, on your own plan or key.
 
-The docs are in [`site/docs`](site/docs).
+## Help
 
-- Start: [welcome](site/docs/index.md), [quickstart](site/docs/quickstart.md), [coming from Figma](site/docs/from-figma.md)
-- Design: [the canvas and pages](site/docs/canvas.md), [draw and comment](site/docs/draw-and-comment.md), [your library](site/docs/library.md)
-- Help: [troubleshooting](site/docs/troubleshooting.md), [shortcuts](site/docs/shortcuts.md), [report a problem](https://github.com/kaiserarg/inspa/issues)
+- Something broke, or something is missing? [Open an issue](https://github.com/kaiserarg/inspa/issues).
+- Stuck? Try [troubleshooting](https://inspa.app/docs/troubleshooting.html).
+- Found a security problem? [Report it privately](SECURITY.md#reporting-a-vulnerability).
+- Want to run the newest code or work on Inspa itself? See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## License and Inspa Cloud
+## Credits
 
-The desktop app, the canvas, the MCP server and the CLI are free and public under the [Functional Source License](LICENSE) (FSL-1.1-ALv2).
-You can use, read, change and run them for any purpose except building a product that competes with Inspa, and each release becomes Apache 2.0 two years after it ships.
+Inspa is built on other people's open-source work. Thank you to everyone behind these projects.
 
-Inspa Cloud is a separate, optional service for two things:
-share links that anybody can open in a browser and comment on, and a copy of the context you choose to keep.
-Accounts are by invitation for now. Nothing local needs one.
-
-## For contributors
-
-The rest of this page is about working on Inspa itself.
-
-### Build and test
-
-After `npm ci` and `npm run build`:
-
-```sh
-npx vitest run           # unit tests
-npx playwright test      # end-to-end tests (installs browsers on first run: npx playwright install)
-```
-
-Run the editor against the demo app:
-
-```sh
-cd examples/ledgerly && node ../../packages/cli/bin/inspa.js
-```
-
-The desktop app (Rust and the Tauri CLI 2.12.4: `cargo install tauri-cli --version 2.12.4 --locked`):
-
-```sh
-cd apps/desktop/src-tauri && cargo run      # uses the repo's build and the node on PATH
-```
-
-### Layout
-
-| Path | What |
+| What it does in Inspa | Projects |
 | --- | --- |
-| `packages/cli` | the local server, launcher, MCP server and agent bridge |
-| `packages/ui`, `packages/editor` | the editor: canvas, inspector, panels |
-| `packages/overlay` | what Inspa puts into the running app: hover, select and text edit |
-| `packages/kit` | the Inspa design system: tokens, fonts and components |
-| `packages/protocol` | the messages and commands between the editor, the overlay and the server, as schemas |
-| `packages/core` | code reading and editing, sessions, tokens |
-| `packages/agents` | the adapters for the AI |
-| `packages/data` | sample data for apps without a backend |
-| `packages/vite-plugin`, `packages/next` | click-to-source for Vite and Next.js |
-| `apps/desktop` | the desktop app (Tauri) |
-| `templates/html-css` | the starter for HTML and CSS projects |
-| `examples/ledgerly` | the demo app and end-to-end test target |
-| `e2e` | Playwright tests |
-| `brand` | the logo files and how to use them |
-| `site` | the website and docs |
-| `docs` | the changelog and notes for contributors |
+| The editor | [React](https://github.com/facebook/react), [Base UI](https://github.com/mui/base-ui), [Zustand](https://github.com/pmndrs/zustand) and [Yjs](https://github.com/yjs/yjs) (MIT), [Lucide](https://github.com/lucide-icons/lucide) icons (ISC) |
+| Reading and changing your code | [TypeScript](https://github.com/microsoft/TypeScript) (Apache 2.0), [Babel](https://github.com/babel/babel)'s parser and [magic-string](https://github.com/Rich-Harris/magic-string) (MIT) |
+| The local server | [Hono](https://github.com/honojs/hono), [ws](https://github.com/websockets/ws) and [Zod](https://github.com/colinhacks/zod) (MIT) |
+| Talking to your AI | [Model Context Protocol SDK](https://github.com/modelcontextprotocol/typescript-sdk) (MIT), [Codex SDK](https://github.com/openai/codex) (Apache 2.0) |
+| Pictures of pages | [Playwright](https://github.com/microsoft/playwright) (Apache 2.0) |
+| The desktop app | [Tauri](https://github.com/tauri-apps/tauri) (MIT or Apache 2.0) |
+| Building and testing | [Vite](https://github.com/vitejs/vite) and [Vitest](https://github.com/vitest-dev/vitest) (MIT) |
+| Type | [Instrument Sans](https://github.com/Instrument/instrument-sans), [Instrument Serif](https://github.com/Instrument/instrument-serif), [IBM Plex Mono](https://github.com/IBM/plex) and [Geist Pixel](https://github.com/vercel/geist-font) (OFL 1.1) |
+| Logos on the website | [Simple Icons](https://github.com/simple-icons/simple-icons) (CC0) and [LobeHub Icons](https://github.com/lobehub/lobe-icons) (MIT) |
 
-### Security
+Each keeps its own license. When code or an idea in Inspa comes from another project, that project is named here, and copied code keeps its license notice.
 
-See [SECURITY.md](SECURITY.md) for what Inspa can touch, what leaves your machine, and how to report a vulnerability.
+## License
+
+Inspa is open source under the [Apache License 2.0](LICENSE). You can use it, change it and build on it, also for work.
+The names and logos of Inspa aren't part of that license. The sample apps in [`site/samples`](site/samples) and [`examples`](examples) are under it too.

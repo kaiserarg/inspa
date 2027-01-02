@@ -1,6 +1,5 @@
 /**
- * Hit-testing on a frame's cached box tree (master doc › E06 Overlay, OV-1: "hit-tested from a cached box tree, never
- * a DOM walk per move"). The in-frame overlay answers `inspa:get-boxes` with every visible stamped element in
+ * Hit-testing on a frame's cached box tree. The in-frame overlay answers `inspa:get-boxes` with every visible stamped element in
  * document order, outer before inner; `buildTree` turns that pre-order list into a tree by containment, once per
  * answer, and every pointer move after that is arithmetic on it. Pure, so it is unit tested directly.
  */
@@ -294,6 +293,50 @@ export function movedSource(was: BoxTree, now: BoxTree, src: string): string {
     );
   const [before, after] = [kind(was), kind(now)];
   return before.length === after.length ? after[before.indexOf(src)]! : src;
+}
+
+/** Where an edit of `b` is made: where its component is used, else where it is written. */
+export const siteOf = (b: Pick<MarkBox, "src" | "usage">): string => b.usage ?? b.src;
+
+const placeOf = (src: string) => src.split(":").slice(-2).map(Number) as [number, number];
+
+/** Whether `src` is written after `other`, in the same file. */
+export function writtenAfter(src: string, other: string): boolean {
+  const [a, b] = [placeOf(src), placeOf(other)];
+  return fileOf(src) === fileOf(other) && (a[0] - b[0] || a[1] - b[1]) > 0;
+}
+
+/**
+ * Where each element of `was` is in `now`, by its index, once the page has drawn the delete of what is written or used at
+ * `sites`: null for what went with it, and for what can't be seen any more. "same" when the page still has all it had,
+ * so nothing was deleted yet; null when neither can be told (a page between two renders, or other changes with it).
+ */
+export function afterDelete(was: BoxTree, now: BoxTree, sites: readonly string[]): ((i: number) => number | null) | "same" | null {
+  const gone = new Set<number>();
+  for (const n of was.nodes) if (sites.includes(siteOf(n.box)) || (n.parent !== null && gone.has(n.parent))) gone.add(n.i);
+  const has = new Map<string, number>();
+  const key = ({ box: b }: BoxNode) => `${b.src} ${b.usage ?? ""} ${b.tag} ${b.component ?? ""}`;
+  for (const n of now.nodes) has.set(key(n), (has.get(key(n)) ?? 0) + 1);
+  const all = was.nodes.every((n) => {
+    const left = has.get(key(n)) ?? 0;
+    has.set(key(n), left - 1);
+    return left > 0;
+  });
+  if (!gone.size || all) return "same";
+
+  const left = was.nodes.filter((n) => !gone.has(n.i));
+  const more = now.nodes.length - left.length;
+  const fits = left.every((n, k) => {
+    const [a, b] = [n.box, now.nodes[k]?.box];
+    if (!b || a.tag !== b.tag || a.component !== b.component || fileOf(a.src) !== fileOf(b.src) || fileOf(a.usage ?? "") !== fileOf(b.usage ?? ""))
+      return false;
+    // More than were left: what came into view at the end. Then the lines have to agree: only those under a deleted one moved, up.
+    const [from, to] = [siteOf(a), siteOf(b)];
+    return !more || (sites.some((s) => writtenAfter(from, s)) ? !writtenAfter(to, from) : from === to);
+  });
+  if (more < 0 || !fits) return null;
+  const at = new Map(left.map((n, k) => [n.i, k]));
+  return (i) => at.get(i) ?? null;
 }
 
 /** Where the component `n` is written in is used, then where the one written around that is, and so on: {@link ElementRef.sites}. */

@@ -1,5 +1,5 @@
 /**
- * What a frame shows inside its edge (master doc › E03 Canvas, SH-3), at the detail lod.ts gives it:
+ * What a frame shows inside its edge, at the detail lod.ts gives it:
  *
  * - block: nothing to show yet: a skeleton while its first tile is on its way, or a line saying why there is none (the
  *   page needs an example URL, or its picture could not be made);
@@ -598,7 +598,7 @@ function LiveApp({
         className={held ? "ed-held" : "ed-app"}
         aria-hidden={held || undefined}
         src={src}
-        title={`Screen ${f.name}`}
+        title={`Page ${f.name}`}
         tabIndex={-1}
         width={f.w}
         height={f.h}

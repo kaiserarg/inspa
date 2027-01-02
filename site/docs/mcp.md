@@ -1,6 +1,8 @@
 ---
 title: Connect your own agent
 description: Let Claude Code, Cursor or Codex see your canvas and work on it.
+search: Connect Claude Code, Cursor or Codex to Inspa with MCP
+about: Let your own coding agent see Inspa's canvas and work on it, through Inspa's MCP server.
 section: Your AI
 order: 40
 ---
@@ -24,7 +26,7 @@ For any other agent, the server is `inspa mcp`. In Claude Code by hand that is:
 claude mcp add inspa -- inspa mcp
 ```
 
-If `inspa` isn't a command on your computer yet, write `node /path/to/inspa/packages/cli/bin/inspa.js` in its place. An alias isn't enough here.
+If `inspa` isn't [a command on your computer](install.html#the-inspa-command) yet, run Inspa from its source and write `node /path/to/inspa/packages/cli/bin/inspa.js` in its place. An alias isn't enough here.
 
 ## Try it
 

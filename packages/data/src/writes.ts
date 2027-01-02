@@ -1,5 +1,5 @@
 /**
- * Writes (DA-7, master doc › Architecture 3 · Data without a backend): POST, PUT, PATCH and DELETE change an in-memory
+ * Writes (DA-7): POST, PUT, PATCH and DELETE change an in-memory
  * copy of the fixtures, so "Create invoice" adds a row and the list shows it. Pure (no fs, no clock): the service worker
  * keeps one `WriteStore` per page load (a reload starts clean) and the Node preload one per process; nothing is written to
  * files (`Save as state` does that, from `dirtyFiles`).

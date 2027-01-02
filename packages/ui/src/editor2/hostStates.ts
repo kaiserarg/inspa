@@ -1,5 +1,5 @@
 /**
- * The state chip's host half (FR-3, #560; master doc › E04 Frames): which states each route frame can show, and
+ * The state chip's host half (FR-3, #560): which states each route frame can show, and
  * `FrameCommands.switchState`.
  *
  * - The states are the app's fixture states: what its overlay declares in `inspa:ready` (`dataStates`, #291: a query
@@ -255,7 +255,7 @@ export function stateCommands(api: InspaApi, doc: DocStore, frames: FramesProp, 
         try {
           const { workspace } = await api.getWorkspace!();
           const next = withDataState(workspace, id, state);
-          if (!next) throw new Error(`no screen ${id}`);
+          if (!next) throw new Error(`no page ${id}`);
           await api.saveWorkspace!(next);
         } catch {
           // Not saved: the chip and the frame go back to what they were (docs/polish.md: a failed write shows).

@@ -26,7 +26,7 @@ import { ensureScratchDir, SCRATCH_DIR } from "../scratch.js";
 import { routeMatches } from "../screen-scope.js";
 
 const marksFile = (root: string) => path.join(root, SCRATCH_DIR, "prototype-pages.json");
-const plain = (route: string) => route.split(/[?#]/)[0]!.replace(/(?<=.)\/+$/, "");
+export const plainRoute = (route: string) => route.split(/[?#]/)[0]!.replace(/(?<=.)\/+$/, "");
 
 /** The routes marked as prototypes, in order. */
 export function readPrototypePages(root: string): string[] {
@@ -43,7 +43,7 @@ export class PrototypePageError extends Error {
 }
 
 /** The file page `at` is written in, or undefined when the app doesn't say. */
-function pageFile(root: string, found: RouteDiscovery, at: string): string | undefined {
+export function pageFile(root: string, found: RouteDiscovery, at: string): string | undefined {
   const own = found.routes.filter((r) => r.source !== "link");
   const route = own.find((r) => r.path === at) ?? own.find((r) => routeMatches(r.path, at));
   return route?.page?.file ?? (route?.source === "file" ? route.file : undefined) ?? (own.length ? undefined : switchedPage(root, found, at));
@@ -84,7 +84,7 @@ function switchedPage(root: string, found: RouteDiscovery, at: string): string |
 
 /** Marks page `route` as a prototype, or takes the mark off. The marks after it. */
 export async function setPrototypePage(root: string, route: string, on: boolean): Promise<string[]> {
-  const page = plain(route);
+  const page = plainRoute(route);
   const before = readPrototypePages(root);
   const next = before.filter((r) => r !== page);
   if (on) {

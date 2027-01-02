@@ -1,6 +1,5 @@
 /**
- * Frame states over the local API (FR-3 State chip and menu, FR-10 Pinned state, #440; master doc › Canvas screens ›
- * E04 Frames): `@inspa/protocol`'s `FRAME_STATE_COMMANDS` (routes in `commands/frames.ts`).
+ * Frame states over the local API (FR-3 State chip and menu, FR-10 Pinned state, #440): `@inspa/protocol`'s `FRAME_STATE_COMMANDS` (routes in `commands/frames.ts`).
  *
  *   GET  /api/frames/states?frameId=                          →  the frame's whole report (FrameStatesSchema)
  *   POST /api/frames/states/show  { frameId, stateId }        →  the report, `current` = that state
@@ -271,7 +270,7 @@ export function createFrameStatesApi(opts: FrameStatesApiOptions): FrameStatesAp
     if (!FrameIdSchema.safeParse(frameId).success || !FrameStateIdSchema.safeParse(stateId).success)
       return refuse(res, 400, "invalid-request", "frames.state.thumb: not a frame or state id");
     const screen = await screenOf(frameId);
-    if (!screen) return refuse(res, 404, "unknown-frame", "No screen on the canvas has that id.");
+    if (!screen) return refuse(res, 404, "unknown-frame", "No page on the canvas has that id.");
     const state = (await statesOf(screen, false)).states.find((s) => s.id === stateId);
     if (!state) return refuse(res, 404, "unknown-state", "The frame has no state with that id.");
     let png: Buffer | null;
@@ -316,7 +315,7 @@ export function createFrameStatesApi(opts: FrameStatesApiOptions): FrameStatesAp
     const parsed = FRAME_STATE_COMMANDS[name].request.safeParse(body);
     if (!parsed.success) return refuse(res, 400, "invalid-request", `${name}: ${describeIssues(parsed.error)}`);
     const { frameId } = parsed.data;
-    const noFrame = () => refuse(res, 404, "unknown-frame", "No screen on the canvas has that id.");
+    const noFrame = () => refuse(res, 404, "unknown-frame", "No page on the canvas has that id.");
 
     if (name === "frames.states" || name === "frames.state.show") {
       const screen = await screenOf(frameId);
@@ -335,7 +334,7 @@ export function createFrameStatesApi(opts: FrameStatesApiOptions): FrameStatesAp
     const outcome = await serial(async (): Promise<{ status: number; reason?: string; error?: string; report?: FrameStates }> => {
       const { workspace } = await loadWorkspace(opts.root);
       const screen = workspace.screens.find((s) => s.id === frameId);
-      if (!screen) return { status: 404, reason: "unknown-frame", error: "No screen on the canvas has that id." };
+      if (!screen) return { status: 404, reason: "unknown-frame", error: "No page on the canvas has that id." };
       const pins = screen.pinned ?? [];
       if (name === "frames.state.pin") {
         const req = FRAME_STATE_COMMANDS["frames.state.pin"].request.parse(body);

@@ -129,7 +129,7 @@ describe("recordDraftAsked", () => {
 });
 
 describe("recordDraftTakes / recordDraftPick", () => {
-  it("builds the master doc's takes, notes lined up two spaces after the longest summary", () => {
+  it("builds the takes, notes lined up two spaces after the longest summary", () => {
     recordDraftAsked(root, "welcome", { prompt: "First screen after sign-up.", takes: [{ letter: "A", summary: "stat-first, two cards" }] });
     recordDraftTakes(root, "welcome", [
       { letter: "B", summary: "big preview, one button" },
@@ -138,7 +138,13 @@ describe("recordDraftTakes / recordDraftPick", () => {
     const r = recordDraftPick(root, "welcome", "B", { why: "3 votes to 1", rejected: { A: '"too busy"', C: "weak on phone" } });
     expect(r.status).toBe("picked B");
     expect(text("welcome")).toContain(
-      ["## Takes", 'A  stat-first, two cards    # rejected: "too busy"', "B  big preview, one button  # picked, 3 votes to 1", "C  split layout             # rejected: weak on phone", ""].join("\n"),
+      [
+        "## Takes",
+        'A  stat-first, two cards    # rejected: "too busy"',
+        "B  big preview, one button  # picked, 3 votes to 1",
+        "C  split layout             # rejected: weak on phone",
+        "",
+      ].join("\n"),
     );
   });
 
@@ -271,7 +277,18 @@ describe("hand edits", () => {
 describe("public API", () => {
   it("is exported from @inspa/core", async () => {
     const core = (await import("./index.js")) as Record<string, unknown>;
-    for (const fn of ["recordDraftAsked", "recordDraftTakes", "recordDraftPick", "recordDraftStage", "recordOffSystem", "takeSummary", "draftBy", "gitUserName", "promptReferences", "withOffSystem"]) {
+    for (const fn of [
+      "recordDraftAsked",
+      "recordDraftTakes",
+      "recordDraftPick",
+      "recordDraftStage",
+      "recordOffSystem",
+      "takeSummary",
+      "draftBy",
+      "gitUserName",
+      "promptReferences",
+      "withOffSystem",
+    ]) {
       expect(typeof core[fn], fn).toBe("function");
     }
   });

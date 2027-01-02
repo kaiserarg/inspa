@@ -7,12 +7,12 @@
  * it builds on is gone, a style name is taken), and the person has to look again.
  */
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { LIBRARY_FILE, readLibrarySettings, type RunWriter, writeLibrarySettings } from "@inspa/core";
 import { LibraryAddError, restartBundler, type Runner, runTool } from "./library-add.js";
 import { detectPackageManager } from "./launcher/package-manager.js";
-import { notePartPackages } from "./part-packages.js";
+import { knownPartPackages, notePartPackages } from "./part-packages.js";
 import { filesInTheWay, getPublic, planPart, type RegistryAnswer, type RegistryGet, registryLink, type RegistryPlan } from "./registry.js";
 import type { RegistryKeys } from "./registry-keys.js";
 
@@ -146,9 +146,15 @@ export async function addFrom(root: string, { plan, site, again }: SeenPlan, run
       const file = path.join(root, rel);
       run?.before(rel);
       folderOf(file);
-      // `wx` fails when the file is there, and then it isn't ours to take away again.
-      writeFileSync(file, content, { flag: "wx" });
+      // `wx` fails when the file is there, and then it isn't ours to take away again. Once it is open it is ours, also
+      // when the disk has no room for the rest.
+      const fd = openSync(file, "wx");
       before.set(file, null);
+      try {
+        writeFileSync(fd, content);
+      } finally {
+        closeSync(fd);
+      }
       changed.push(rel);
     }
     if (styles) {
@@ -164,13 +170,17 @@ export async function addFrom(root: string, { plan, site, again }: SeenPlan, run
       const from = origins[f.path];
       return from ? [[f.path, { part: f.part, from: from.replace(/\?.*$/s, "") }] as const] : [];
     });
-    if (sources.length) {
+    if (sources.length || installs.length) {
       const settings = path.join(root, LIBRARY_FILE);
       run?.before(LIBRARY_FILE);
       keep(settings);
       folderOf(settings);
       const now = readLibrarySettings(root);
-      writeLibrarySettings(root, { ...now, copied: { ...now.copied, ...Object.fromEntries(sources) } });
+      writeLibrarySettings(root, {
+        ...now,
+        ...(sources.length ? { copied: { ...now.copied, ...Object.fromEntries(sources) } } : {}),
+        partPackages: knownPartPackages(root, [...packages, ...devPackages].map(packageName)),
+      });
       changed.push(LIBRARY_FILE);
     }
     if (more) changed.push(...(await more(keep)));

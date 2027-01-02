@@ -1,5 +1,5 @@
 /**
- * The composer's @ list and its agents (master doc › E10 Composer, CM-3c, CM-5, CM-8). Pure, so it is tested without a
+ * The composer's @ list and its agents. Pure, so it is tested without a
  * DOM. An @ anywhere in the text opens the list: saved context, tokens, components, screens, files, agents and MCP resources, best
  * matches first with the kind on the right; a kind prefix (@file:, @token:, @mcp:) narrows it. A pick becomes a grey
  * chip that travels with the prompt as context; @Codex (or another agent) runs the prompt with that agent.

@@ -18,6 +18,7 @@ import { ContextError, createContextStore, MAX_CONTEXT_FILE_BYTES, type ContextE
 import { MAX_BODY, readBody, sendJson } from "./edit-routes/shared.js";
 import { allowHostsFromEnv } from "./link-fetch.js";
 import { ShareError } from "./share.js";
+import { SharePolicyError } from "./share-policy.js";
 import { ChatError, type Thread } from "./thread.js";
 
 export const CONTEXT_API_PATH = "/api/context";
@@ -161,6 +162,7 @@ export function createContextApi(
       const no = (status: number, reason: string, error: string) => sendJson(res, status, { ok: false, error, reason });
       if (e instanceof ContextError) no(STATUS[e.code], e.code, e.message);
       else if (e instanceof ShareError) no(e.status, e.status === 401 ? "signed-out" : "cloud", e.message);
+      else if (e instanceof SharePolicyError) no(e.status, "github-only", e.message);
       else if (e instanceof ChatError) no(404, "not-found", e.message);
       else if (e instanceof SyntaxError) no(400, "invalid-request", "Body must be JSON");
       else if (e instanceof Error && e.message === "Request body is too large") no(413, "too-large", "That file is too big to save as context.");

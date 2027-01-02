@@ -29,6 +29,9 @@
  * A new project on shadcn/ui gets its components in the same step (`libraryToAdd`, ../starter.ts): the packages, then the
  * components, then a commit. Until that has worked, the project needs this step.
  *
+ * The project's packages run their install scripts, as in a terminal, unless one came with a part of somebody else's
+ * library (../../part-packages.ts).
+ *
  * Every install still running when the launcher closes is stopped with it.
  */
 import { existsSync, readdirSync, readFileSync, statSync, utimesSync } from "node:fs";
@@ -36,7 +39,8 @@ import path from "node:path";
 import { isStaticProject } from "../../static/project.js";
 import { editAgentOf } from "../../data-api.js";
 import { askForFix, saveInstallFix, type InstallFix, type TriedInstall } from "../install-fix.js";
-import { addLibrary, LibraryAddError, type Runner } from "../../library-add.js";
+import { addLibrary, installFlags, LibraryAddError, type Runner } from "../../library-add.js";
+import { runsNoScripts } from "../../part-packages.js";
 import { runInstall, scrubSecrets, type InstallPhase, type InstallRun } from "../install.js";
 import {
   detectPackageManager,
@@ -277,9 +281,11 @@ function begin(dir: string, { after = Promise.resolve(), failed }: { after?: Pro
     if (chain.note) job.prelude.push(`# ${chain.note}`);
     job.prelude.push(`# Installing with ${[name, tool.version, ...pm.flags].filter(Boolean).join(" ")} (${tool.bin}) in ${pm.root}`);
     job.text = "Getting ready";
+    const noScripts = runsNoScripts(dir);
+    if (noScripts) job.prelude.push("# Install scripts are off, because a package here came with a part of an added library");
     const library = libraryToAdd(dir);
-    if (library) return withLibrary(library, { ...env, ...tool.env }, tool.bin);
-    const run = runInstall({ dir: pm.root, pm: pm.name, bin: tool.bin, env: tool.env, flags: pm.flags });
+    if (library) return withLibrary(library, { ...env, ...tool.env }, tool.bin, tool.version);
+    const run = runInstall({ dir: pm.root, pm: pm.name, bin: tool.bin, env: tool.env, flags: [...pm.flags, ...installFlags({ pm, noScripts }, tool.version)] });
     job.run = run;
     const result = await run.result;
     if (!result.ok) return { kind: result.cause.kind, what: result.cause.what, fix: result.cause.fix };
@@ -288,7 +294,7 @@ function begin(dir: string, { after = Promise.resolve(), failed }: { after?: Pro
     return null;
   };
   /** The packages of a new project and its library's in one install, then the library's components. */
-  const withLibrary = async (id: string, env: NodeJS.ProcessEnv, bin: string): Promise<Job["failure"]> => {
+  const withLibrary = async (id: string, env: NodeJS.ProcessEnv, bin: string, version: string | null): Promise<Job["failure"]> => {
     let failure: Job["failure"] = null;
     const runner: Runner = async (cmd) => {
       if (job.cancelled) return CANCELLED.what;
@@ -296,7 +302,12 @@ function begin(dir: string, { after = Promise.resolve(), failed }: { after?: Pro
         job.text = "Adding shadcn/ui components";
         job.phase = "building";
         const timeouts = { timeoutMs: 5 * 60_000, idleTimeoutMs: 2 * 60_000 };
-        const child = spawnLines(cmd.bin, cmd.args, { cwd: cmd.cwd, env, ...timeouts, onLine: (l) => void job.prelude.push(scrubSecrets(l)) });
+        const child = spawnLines(cmd.bin, cmd.args, {
+          cwd: cmd.cwd,
+          env: { ...env, ...cmd.env },
+          ...timeouts,
+          onLine: (l) => void job.prelude.push(scrubSecrets(l)),
+        });
         job.tool = child;
         const { code } = await child.done;
         job.tool = null;
@@ -304,7 +315,7 @@ function begin(dir: string, { after = Promise.resolve(), failed }: { after?: Pro
         failure = { kind: "library", what: "Couldn't add the shadcn/ui components.", fix: "Check your internet connection, then try again." };
         return failure.what;
       }
-      const args = [cmd.pm.name === "npm" || !cmd.packages.length ? "install" : "add", ...cmd.packages];
+      const args = [cmd.pm.name === "npm" || !cmd.packages.length ? "install" : "add", ...cmd.packages, ...installFlags(cmd, version)];
       const run = runInstall({ dir: cmd.cwd, pm: cmd.pm.name, bin, env: env as Record<string, string>, args, flags: cmd.pm.flags });
       job.run = run;
       const result = await run.result;
@@ -335,7 +346,7 @@ function begin(dir: string, { after = Promise.resolve(), failed }: { after?: Pro
   /** Install the way the AI says, until it works or it has no more to try. */
   const fixed = async (last: TriedInstall): Promise<Job["failure"]> => {
     const agent = editAgentOf(first.root);
-    if (!agent?.planOpen) return { kind: "no-ai", what: "No AI is ready to fix this.", fix: "Connect one on the Agents page, then try again." };
+    if (!agent?.planOpen) return { kind: "no-ai", what: "No AI is ready to fix this.", fix: "Connect one in Settings, under LLM connectors, then try again." };
     const tried: TriedInstall[] = [last];
     let keep: InstallFix | null = last.fix;
     const say = (line: string) => job.prelude.push(scrubSecrets(`# ${line}`));
@@ -379,7 +390,7 @@ function begin(dir: string, { after = Promise.resolve(), failed }: { after?: Pro
     job.prelude.push(`error: ${scrubSecrets(why)}`);
     fail(
       failed
-        ? { kind: "no-ai", what: `The AI couldn't answer: ${scrubSecrets(why)}`, fix: "Try again, or choose another one on the Agents page." }
+        ? { kind: "no-ai", what: `The AI couldn't answer: ${scrubSecrets(why)}`, fix: "Try again, or choose another one in Settings, under LLM connectors." }
         : { kind: "unknown", what: "Couldn't start the install.", fix: "Show the details to a developer on the team." },
     );
   });

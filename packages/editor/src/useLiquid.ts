@@ -1,4 +1,4 @@
-// A surface that enters and exits on the kit's liquid recipes (master doc › V3-01 Motion › Five recipes): enter on
+// A surface that enters and exits on the kit's liquid recipes: enter on
 // mount, exit while `closing`, enter again (reversing from where it is) when it reopens mid-exit. liquid owns
 // data-state and data-motion, so the surface's JSX never sets them. The exit leaves the element in the DOM
 // (`remove: false`): React unmounts it once the caller's closing window (at least the 120 ms fade) is over. `y` is the

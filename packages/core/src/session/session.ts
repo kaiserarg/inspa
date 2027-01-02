@@ -180,6 +180,10 @@ export interface SessionHandoffRecord {
   sha: string;
   /** ISO timestamp. */
   at: string;
+  /** Pages (routes) left out of this branch: they stay in the design. */
+  left?: string[];
+  /** Pages that an earlier pull request of this design has. */
+  others?: string[];
 }
 
 export interface Session {
@@ -227,6 +231,20 @@ export interface DesignInfo {
   spare?: true;
   /** The project's library: its components and styles are changed here, apart from every design. One per project. */
   library?: true;
+  /** Its pull request's newer commits were brought in (pull-news.ts). */
+  took?: TookIn;
+}
+
+/** What a design has of its pull request besides its own changes. Its `base` has these commits as a parent. */
+export interface TookIn {
+  /** The pull request's newest commit that was brought in. */
+  tip: string;
+  /** The commit of the user's own branch the design is on, as its `base` was without the pull request's. */
+  local: string;
+  /** From the pull request the project was opened from, not from one the design made. */
+  opened?: true;
+  /** A copy of the design that took them in: that pull request isn't the copy's, so they stay out of what it sends. */
+  copied?: true;
 }
 
 /** A held run the designer skipped (#879), as History lists it. */
@@ -728,18 +746,26 @@ export async function copyDesign(src: Session, root: string, opts: { name: strin
   return s;
 }
 
+/** {@link rebaseDesign} when the new commits are not simply newer ones of the design's base. */
+export interface RebaseHow {
+  /** Step `n`, at commit `sha`, with the new commits; default the merge of it and `tip` from the base. */
+  merge?: (n: number, sha: string) => Promise<{ tree: string } | { conflict: string[] }>;
+  /** What else changes on the design, saved with it; `s` still has its old steps. */
+  saving?: (rebuilt: readonly Checkpoint[]) => void;
+}
+
 /**
  * Put a design's steps on `tip`, a newer commit of its base branch: every step is merged with it, and the design's files
  * and HEAD follow. Returns the files that changed. When a step and the new commits changed the same lines it throws
  * {@link SessionConflictError} naming the files, and nothing changes.
  */
-export async function rebaseDesign(s: Session, tip: string): Promise<string[]> {
+export async function rebaseDesign(s: Session, tip: string, how: RebaseHow = {}): Promise<string[]> {
   if (isEditRunning(s.root)) throw new SessionBusyError();
   const { top, prefix } = await repoOf(s.root);
   const rebuilt: Checkpoint[] = [];
   const live = new Set(liveSteps(s));
   for (const [n, c] of s.checkpoints.entries()) {
-    const merged = await threeWay(top, s.base, c.sha, tip);
+    const merged = await (how.merge ? how.merge(n, c.sha) : threeWay(top, s.base, c.sha, tip));
     if ("conflict" in merged) {
       if (n > s.cur) break; // undone: it is not in the design
       if (n && !live.has(n)) {
@@ -762,6 +788,7 @@ export async function rebaseDesign(s: Session, tip: string): Promise<string[]> {
   await git(top, ["read-tree", tip]); // the worktree's own index
   await git(top, ["update-ref", s.ref, shaOf(rebuilt, rebuilt.length - 1)]);
   s.base = tip;
+  how.saving?.(rebuilt);
   s.checkpoints = rebuilt;
   await save(s);
   return files.sort();
@@ -823,12 +850,17 @@ export function prNumberOf(url: string): number | undefined {
  * Remember that the session was handed off at its current step (#1378): the branch, and the
  * draft PR when one was opened. A later handoff replaces the record. Metadata only.
  */
-export async function recordHandoff(s: Session, input: { branch: string; prUrl?: string | null }): Promise<SessionHandoffRecord> {
+export async function recordHandoff(
+  s: Session,
+  input: { branch: string; prUrl?: string | null; left?: readonly string[]; others?: readonly string[] },
+): Promise<SessionHandoffRecord> {
   const n = input.prUrl ? prNumberOf(input.prUrl) : undefined;
   const record: SessionHandoffRecord = {
     branch: input.branch,
     ...(input.prUrl ? { prUrl: input.prUrl } : {}),
     ...(n !== undefined ? { prNumber: n } : {}),
+    ...(input.left?.length ? { left: [...input.left] } : {}),
+    ...(input.others?.length ? { others: [...input.others] } : {}),
     step: s.cur,
     sha: shaOf(s.checkpoints, s.cur),
     at: new Date().toISOString(),
@@ -1506,7 +1538,9 @@ export async function applyStep(s: Session, patch: Buffer | Buffer[], step: Chec
   // The working tree equals `parent` now (it was just checkpointed), so this writes only the patched files.
   await moveWorktree(s, repo, parent, sha);
   await git(repo.top, ["update-ref", s.ref, sha]);
-  const cp: Checkpoint = { ...input, sha, at: new Date().toISOString() };
+  // Made on no page (a patch from someone else): the pages it shows on are all there is to go by.
+  const pages = input.route ? [] : await stepPages(s.root, parent, sha);
+  const cp: Checkpoint = { ...input, ...(pages.length ? { pages } : {}), sha, at: new Date().toISOString() };
   s.checkpoints = [...list, cp];
   s.cur = n;
   await save(s);
@@ -1691,5 +1725,6 @@ export async function filesBetween(from: Session, to: Session): Promise<{ restor
 /** Delete a session's metadata and private ref (#493: a fork whose switch was refused). */
 export async function deleteSession(s: Session): Promise<void> {
   await git(s.root, ["update-ref", "-d", s.ref], { ok: [0, 1] });
+  await git(s.root, ["update-ref", "-d", `refs/inspa/pull-sent/${s.id}`], { ok: [0, 1] });
   await rm(join(sessionsDir(s.root), `${s.id}.json`), { force: true });
 }

@@ -1,5 +1,5 @@
 /**
- * SF-8 drop (master doc › E12 Surfaces): what a drop on the window does, decided from where it lands (while dragging,
+ * SF-8 drop: what a drop on the window does, decided from where it lands (while dragging,
  * the browser only says "Files"; whether one is a folder is known at the drop). Free of React so it is tested alone.
  */
 
@@ -18,10 +18,10 @@ export function dropTarget(el: Element | null): DropTarget {
   const frame = el.closest<HTMLElement>("[data-frame]");
   if (frame) {
     const name = frame.getAttribute("data-frame-name") ?? frame.getAttribute("aria-label")?.split(",")[0] ?? "";
-    // A frame named only by its route ("/") reads as a screen, not a slash.
+    // A frame named only by its route ("/") reads as a page, not a slash.
     const named = name.trim().replace(/^\/+$/, "");
     const id = frame.getAttribute("data-frame");
-    return id ? { kind: "element", name: named || "this screen", frame: id } : { kind: "element", name: named || "this screen" };
+    return id ? { kind: "element", name: named || "this page", frame: id } : { kind: "element", name: named || "this page" };
   }
   return { kind: "canvas" };
 }
@@ -52,7 +52,7 @@ export function dropText(target: DropTarget, images = false, link = false): { wh
   // isn't shown, since an address can carry any word.
   if (link) return { where: "Drop on the canvas", does: "to add the link to your message" };
   if (images) return { where: "Drop on the canvas", does: "to add an image note" };
-  return { where: "Drop on the canvas", does: "to add it to your message. A folder opens as a project" };
+  return { where: "Drop on the canvas", does: "to add it to your message. A folder opens as a project, a patch as a new design" };
 }
 
 /**

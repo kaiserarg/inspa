@@ -1,5 +1,5 @@
 // Motion tokens (#139): @inspa/kit/motion is the JS spelling of the --dur-* and --ease-* tokens in
-// @inspa/kit/tokens.css (#220), plus the Motion springs (master doc › Polish › POL-Motion "Motion tokens, in @inspa/kit").
+// @inspa/kit/tokens.css (#220), plus the Motion springs.
 // One source of truth, two spellings: this test parses tokens.css and fails when either side drifts.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -74,7 +74,7 @@ describe("@inspa/kit/motion (#139)", () => {
     expect([...css.keys()].filter((name) => !known.has(name))).toEqual([]);
   });
 
-  it("names the master doc's three Motion springs", () => {
+  it("names the three Motion springs", () => {
     expect(spring).toEqual({
       camera: { stiffness: 260, damping: 32 },
       cursor: { stiffness: 500, damping: 40 },
@@ -229,7 +229,7 @@ describe("@inspa/kit/motion (#139)", () => {
   });
 });
 
-// V3 motion law (master doc › Canvas screens › V3-01 Motion): four springs, the fade, generated linear() curves.
+// V3 motion law: four springs, the fade, generated linear() curves.
 describe("V3 springs and the fade (V3-01)", () => {
   const css = literals(motionCss);
   const reduce = tokensCss.slice(tokensCss.indexOf("@media (prefers-reduced-motion: reduce)"));

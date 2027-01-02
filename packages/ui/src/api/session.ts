@@ -32,10 +32,16 @@ export interface SessionHandoffRequest {
   draft?: boolean;
   /** Put the design's share link into its text. */
   shareLink?: boolean;
+  /** Opened from a pull request: add to that one, or make a new one. */
+  pullRequest?: "add" | "new";
   /** Push the branch and open no pull request; one that is open gets the changes. */
   push?: boolean;
   /** Hard-coded values the designer kept as they are: its text says they are on purpose. */
   onPurpose?: string[];
+  /** Unticked pages: they stay in the design. */
+  leave?: string[];
+  /** A new pull request for the pages no earlier one has. */
+  rest?: boolean;
 }
 
 /**

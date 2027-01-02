@@ -5,8 +5,12 @@ import { createRequire } from "node:module";
 import { dirname, join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Marked } from "marked";
-import { build as buildShop } from "vite";
+import { build as buildSample } from "vite";
+import { SAMPLES } from "./embed/rules.js";
+import { embed } from "./embed/vite.config.mjs";
+import { ABOUT, docData, homeData, llms, plainMarkdown, robots } from "./machines.mjs";
 import { menuOf } from "./menu.mjs";
+import { forVersion, VERSION, withDownloads } from "./release.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const BRAND = join(HERE, "../brand");
@@ -15,11 +19,11 @@ const at = (...parts) => join(HERE, ...parts);
 const read = (...parts) => readFileSync(at(...parts), "utf8");
 const require = createRequire(import.meta.url);
 
-/** Where the site is served. The deploy passes the real address, so a custom domain needs no change here. */
-const SITE_URL = `${(process.env.SITE_URL || "https://kaiserarg.github.io/inspa").replace(/\/+$/, "")}/`;
+/** Where the site is served. The deploy passes the real address, which GitHub gives as http until its certificate is there. */
+const SITE_URL = `${(process.env.SITE_URL || "https://inspa.app").replace(/^http:/, "https:").replace(/\/+$/, "")}/`;
 const REPO = "https://github.com/kaiserarg/inspa";
-/** Opens sign-in, or your shared links when you are signed in. Accounts are by invitation. */
-const CLOUD = "https://inspa-cloud.grumpygame.workers.dev/";
+/** Opens sign-in, or your shared links when you are signed in. Accounts are by invitation. Only the docs link to it. */
+const CLOUD = "https://cloud.inspa.app/";
 
 /** The docs' sections, in reading order. Each file names its own and its place in it, above its title. */
 const SECTIONS = ["Start here", "Design", "Your design system", "Work with your team", "Your AI", "Reference"];
@@ -70,7 +74,10 @@ function shot(name, label, root) {
 }
 
 function renderDoc(file) {
-  const [, head, body] = read("docs", `${file}.md`).match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/) ?? [];
+  const [, head, body] =
+    withDownloads(forVersion(read("docs", `${file}.md`), VERSION, file))
+      .replaceAll("{{cloud}}", CLOUD)
+      .match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/) ?? [];
   if (!head) throw new Error(`docs/${file}.md needs a title, a description, a section and an order at the top`);
   const meta = Object.fromEntries(head.split("\n").map((line) => [line.slice(0, line.indexOf(":")), line.slice(line.indexOf(":") + 1).trim()]));
   const headings = [];
@@ -104,7 +111,7 @@ function renderDoc(file) {
   });
   // [[⌘K]] is a key.
   const html = marked.parse(body.replace(/\[\[(.+?)\]\](?!\])/g, "<kbd>$1</kbd>"));
-  return { file, ...meta, html, headings };
+  return { file, ...meta, body, html, headings };
 }
 
 /** The logo as parts the home page can move and recolor: the ink, the blue frame, its handles, the spiral and the name. */
@@ -162,7 +169,6 @@ function page({ path, title, description, body, bodyClass, root, head = "" }) {
     url: SITE_URL + path.replace(/index\.html$/, ""),
     site: SITE_URL,
     repo: REPO,
-    cloud: CLOUD,
     body: body.replaceAll("{{repo}}", REPO).replaceAll("{{root}}", root),
     bodyClass,
     root,
@@ -174,7 +180,8 @@ rmSync(OUT, { recursive: true, force: true });
 mkdirSync(join(OUT, "docs"), { recursive: true });
 mkdirSync(join(OUT, "fonts"));
 cpSync(at("media"), join(OUT, "media"), { recursive: true });
-for (const file of ["site.css", "site.js", "home.css", "home.js", "docs.js", "search.js", "open.js", "open-link.js"]) cpSync(at("src", file), join(OUT, file));
+for (const file of ["site.css", "site.js", "home.css", "home.js", "sky.js", "download.js", "docs.js", "search.js", "open.js", "open-link.js"])
+  cpSync(at("src", file), join(OUT, file));
 for (const file of ["inspa-logo.svg", "inspa-logo-on-dark.svg", "favicon.svg"]) cpSync(join(BRAND, file), join(OUT, file));
 for (const font of [
   "instrument-sans-latin-400-normal",
@@ -190,9 +197,9 @@ for (const font of [
 // GitHub Pages would otherwise run the files through Jekyll.
 writeFileSync(join(OUT, ".nojekyll"), "");
 
-await buildShop({ configFile: at("shop/vite.config.js") });
+for (const sample of Object.keys(SAMPLES)) await buildSample(embed(sample));
 const home = read("src/home.html")
-  .replaceAll("{{downloads}}", read("src/downloads.html").trim())
+  .replaceAll("{{downloads}}", withDownloads(read("src/downloads.html").trim()))
   .replace("{{lockup}}", lockup())
   .replace(/\{\{film:(\S+) (.+?)\}\}/g, (_, name, label) => film(name, label, ""))
   .replace(/\{\{logos:(\w+)\}\}/g, (_, kind) => logos(kind));
@@ -201,11 +208,26 @@ writeFileSync(
   // It has its own colors, so it is the same page in the dark.
   page({
     path: "index.html",
-    title: "Inspa: design on the real app",
-    description:
-      "Superpowers for design that isn't slop. Inspa puts your running app on a canvas: change it by hand or with your own AI, and what you change is the code.",
+    title: "Inspa: visual editor and AI design tool for React apps",
+    description: ABOUT,
     body: home,
     bodyClass: "home",
+    head: `\n<link rel="stylesheet" href="home.css">${homeData({ site: SITE_URL, repo: REPO, version: VERSION })}`,
+    root: "",
+  })
+    .replace("<html ", '<html data-theme="light" ')
+    .replace(/<script>try.*<\/script>\n/, ""),
+);
+
+// Where every Download button leads: the files, and how to get past the warnings. Its colors are the home page's.
+writeFileSync(
+  join(OUT, "download.html"),
+  page({
+    path: "download.html",
+    title: "Download Inspa for Mac and Windows",
+    description: "Download Inspa for Mac or Windows, for free, and see how to install it.",
+    body: withDownloads(read("src/download.html")),
+    bodyClass: "download",
     head: '\n<link rel="stylesheet" href="home.css">',
     root: "",
   })
@@ -250,6 +272,7 @@ const docs = new Map(
 const sections = menuOf(SECTIONS, [...docs.values()]);
 const order = sections.flatMap((s) => s.pages);
 
+const markdownOf = (file) => plainMarkdown({ ...docs.get(file), site: SITE_URL });
 const docShell = read("src/doc.html");
 const search = [];
 for (const [file, doc] of docs) {
@@ -279,8 +302,18 @@ for (const [file, doc] of docs) {
   });
   writeFileSync(
     join(OUT, "docs", `${file}.html`),
-    page({ path: `docs/${file}.html`, title: `${doc.title} · Inspa docs`, description: doc.description, body, bodyClass: "docs", root: "../" }),
+    page({
+      path: `docs/${file}.html`,
+      // `search` and `about` are for search results, where a page is read without the rest of the docs around it.
+      title: `${doc.search ?? doc.title} · Inspa docs`,
+      description: doc.about ?? doc.description,
+      body,
+      bodyClass: "docs",
+      root: "../",
+      head: `\n<link rel="alternate" type="text/markdown" href="${file}.md">${docData({ site: SITE_URL, file, title: doc.title, description: doc.about ?? doc.description })}`,
+    }),
   );
+  writeFileSync(join(OUT, "docs", `${file}.md`), markdownOf(file));
   if (i < 0) continue;
   // One entry for the page, one for each part of it.
   const parts = doc.html.split(/(?=<h[23] id=")/);
@@ -298,14 +331,22 @@ writeFileSync(
   join(OUT, "sitemap.xml"),
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[
     "",
+    "download.html",
     ...order.map((f) => (f === "index" ? "docs/" : `docs/${f}.html`)),
   ]
     .map((u) => `  <url><loc>${SITE_URL}${u}</loc></url>`)
     .join("\n")}\n</urlset>\n`,
 );
 
+writeFileSync(join(OUT, "robots.txt"), robots(SITE_URL));
+writeFileSync(
+  join(OUT, "llms.txt"),
+  llms({ site: SITE_URL, repo: REPO, version: VERSION, sections: sections.map((s) => ({ title: s.title, pages: s.pages.map((p) => docs.get(p)) })) }),
+);
+writeFileSync(join(OUT, "llms-full.txt"), order.map(markdownOf).join("\n---\n\n"));
+
 // The check: every relative link, picture and film exists, and so does the part of the page it points at.
-const pages = ["index.html", "404.html", "open.html", ...[...docs.keys()].map((f) => `docs/${f}.html`)];
+const pages = ["index.html", "download.html", "404.html", "open.html", ...[...docs.keys()].map((f) => `docs/${f}.html`)];
 const ids = new Map(pages.map((p) => [p, new Set([...readFileSync(join(OUT, p), "utf8").matchAll(/ id="([^"]+)"/g)].map((m) => m[1]))]));
 const broken = [];
 for (const p of pages) {

@@ -40,6 +40,10 @@ export const SessionHandoffResultSchema = HandoffResultSchema.extend({
   steps: z.array(z.looseObject({})),
   /** The step numbers left out, sorted. */
   excluded: z.array(z.number()),
+  /** Pages (routes) left out of the branch. */
+  left: z.array(z.string()).optional(),
+  /** Pages earlier pull requests of this design have. */
+  others: z.array(z.string()).optional(),
   /** The commits the branch was built from, oldest first; the last is its tip. */
   commits: z.array(z.string()),
   /** Prototype screens promoted to real pages. */
@@ -64,6 +68,10 @@ export const handOffSessionCommand = defineCommand({
   request: z.object({
     /** Unticked steps. */
     exclude: z.array(z.number().int().positive()).nullish(),
+    /** Unticked pages: they stay in the design. Default: the ones the last hand-off to this branch left out. */
+    leave: z.array(z.string()).nullish(),
+    /** A new branch and pull request for the pages no earlier one of this design has. */
+    rest: z.boolean().optional(),
     notes: z.string().optional(),
     /** Unticked designer notes, by id. */
     excludeNotes: z.array(z.string()).optional(),
@@ -79,6 +87,12 @@ export const handOffSessionCommand = defineCommand({
     pictures: z.boolean().optional(),
     /** Put the design's live share link into the pull request's text; default false. */
     shareLink: z.boolean().optional(),
+    /**
+     * Opened from a pull request (`handoff.status` `from`): `add` puts the changes on that one's branch, `new` opens one
+     * of their own. A design's first hand-off has to say which. A design that has a pull request goes to that one; with
+     * `new` all of it goes into another one.
+     */
+    pullRequest: z.enum(["add", "new"]).optional(),
     flowReports: z.array(HandoffFlowReportSchema).nullish(),
     /** Prototype screens to promote to real pages. */
     prototypes: z.array(z.object({ slug: z.string(), file: z.string(), route: z.string() })).optional(),
@@ -89,8 +103,14 @@ export const handOffSessionCommand = defineCommand({
 });
 
 export const HandoffStatusSchema = z.object({
-  /** The branch the pull request goes into. */
+  /** The branch a new pull request goes into. */
   into: z.string(),
+  /**
+   * The open pull request the project was opened from, until the design is sent: sending asks whether to add to it or to
+   * make a new one. `canAdd`: its branch takes the changes. `fork`: its branch is in another repository, so a new one
+   * has its changes too.
+   */
+  from: z.object({ number: z.number(), url: z.string(), canAdd: z.boolean(), fork: z.boolean() }).optional(),
   /** `owner/name` on GitHub; null for another host or no remote. */
   repo: z.string().nullable(),
   /** Whether the project is on GitHub or another host at all: without one there is nowhere to send a pull request. */
@@ -105,6 +125,8 @@ export const HandoffStatusSchema = z.object({
       state: z.enum(["running", "done", "failed"]),
       step: z.enum(["check", "pictures", "push", "open"]),
       branch: z.string(),
+      /** What was chosen for a design opened from a pull request. */
+      pullRequest: z.enum(["add", "new"]).optional(),
       /** It is opened as a draft. */
       draft: z.boolean(),
       /** How many lines it changes, once counted. */
@@ -157,6 +179,38 @@ export const handoffStatusCommand = defineCommand({
   response: HandoffStatusSchema,
 });
 
+export const handoffPagesCommand = defineCommand({
+  name: "handoff.pages",
+  group: "handoff",
+  method: "GET",
+  path: "/api/session/handoff/pages",
+  summary:
+    "The pages this design changes, which share files or can't be split, and how many files and lines go with `leave` (a query, once per page) left out. `rest=1`: for a new pull request of the others.",
+  request: NoRequestSchema,
+  response: z.object({
+    pages: z.array(
+      z.object({
+        route: z.string(),
+        /** Pages it changed the same lines as: they go together. */
+        with: z.array(z.string()),
+        /** Another change builds on it, so it can't stay out. */
+        fixed: z.boolean(),
+        /** Pages that share a changed file with it. */
+        also: z.array(z.string()),
+        /** An earlier pull request has it. */
+        sent: z.boolean(),
+      }),
+    ),
+    left: z.array(z.string()),
+    /** Pages no pull request has yet, after one that left some out. */
+    waiting: z.array(z.string()),
+    /** The steps whose changes go. */
+    steps: z.array(z.number().int().positive()),
+    files: z.number().int().nonnegative(),
+    lines: z.number().int().nonnegative(),
+  }),
+});
+
 export const handoffValuesCommand = defineCommand({
   name: "handoff.values",
   group: "handoff",
@@ -180,6 +234,102 @@ export const handoffValuesCommand = defineCommand({
       }),
     ),
   }),
+});
+
+/** One error of a project check that wasn't there before the design's changes. */
+export const ProjectCheckErrorSchema = z.object({
+  /** From the app's folder; absent for an error about no file. */
+  file: z.string().optional(),
+  line: z.number().int().positive().optional(),
+  message: z.string(),
+  rule: z.string().optional(),
+});
+export type ProjectCheckError = z.infer<typeof ProjectCheckErrorSchema>;
+
+/** One of the project's own check scripts and how it ended. `passed` also when every error was there before. */
+export const ProjectCheckSchema = z.object({
+  /** The script's name in package.json. */
+  name: z.string(),
+  /** What runs: the script's text. */
+  command: z.string(),
+  outcome: z.enum(["passed", "failed", "could-not-run", "timed-out", "skipped"]),
+  /** Errors that were there before the changes, which don't count. */
+  before: z.number().optional(),
+  /** The new ones, the first of them. */
+  errors: z.array(ProjectCheckErrorSchema),
+  /** How many new ones `errors` leaves out. */
+  more: z.number().optional(),
+  /** Why, in words, when there is no list of errors to say it. */
+  note: z.string().optional(),
+});
+export type ProjectCheck = z.infer<typeof ProjectCheckSchema>;
+
+/** "lint: 2 new errors", the same words in the pop-up and the pull request. */
+export function checkEnding(c: ProjectCheck): string {
+  const were = c.before ? ` (${c.before} ${c.before === 1 ? "error" : "errors"} from before these changes)` : "";
+  if (c.outcome === "passed") return c.before ? `no new errors${were}` : "passed";
+  if (c.outcome === "skipped") return "skipped, not run";
+  if (c.outcome === "failed" && c.errors.length) {
+    const n = c.errors.length + (c.more ?? 0);
+    return `${n} new ${n === 1 ? "error" : "errors"}${were}`;
+  }
+  return c.note ?? "failed";
+}
+
+export const ProjectChecksStatusSchema = z.object({
+  /** The check scripts the design has; none: nothing is offered. */
+  commands: z.array(z.object({ name: z.string(), command: z.string() })),
+  /** "Run your project's checks first", as it was left for this project; off the first time. */
+  on: z.boolean(),
+  /** The run on the design as it is now; null when there is none, or it was cancelled. */
+  run: z
+    .discriminatedUnion("state", [
+      z.object({ state: z.literal("running"), current: z.string() }),
+      z.object({ state: z.literal("done"), checks: z.array(ProjectCheckSchema) }),
+      z.object({ state: z.literal("failed"), error: z.string() }),
+    ])
+    .nullable(),
+});
+export type ProjectChecksStatus = z.infer<typeof ProjectChecksStatusSchema>;
+
+export const projectChecksCommand = defineCommand({
+  name: "handoff.checks",
+  group: "handoff",
+  method: "GET",
+  path: "/api/session/handoff/checks",
+  summary: "The project's lint and type check scripts, whether they run before a pull request, and how the last run ended.",
+  request: NoRequestSchema,
+  response: ProjectChecksStatusSchema,
+});
+
+export const setProjectChecksCommand = defineCommand({
+  name: "handoff.setChecks",
+  group: "handoff",
+  method: "POST",
+  path: "/api/session/handoff/checks",
+  summary: "Remember for this project whether its checks run before a pull request.",
+  request: z.object({ on: z.boolean() }),
+  response: z.object({ ok: z.literal(true) }),
+});
+
+export const runProjectChecksCommand = defineCommand({
+  name: "handoff.runChecks",
+  group: "handoff",
+  method: "POST",
+  path: "/api/session/handoff/checks/run",
+  summary: "Start the project's check scripts on a copy of the design; `handoff.checks` has how far they are. Installs nothing.",
+  request: NoRequestSchema,
+  response: z.object({ ok: z.literal(true) }),
+});
+
+export const cancelProjectChecksCommand = defineCommand({
+  name: "handoff.cancelChecks",
+  group: "handoff",
+  method: "POST",
+  path: "/api/session/handoff/checks/cancel",
+  summary: "Stop the project's checks.",
+  request: NoRequestSchema,
+  response: z.object({ ok: z.literal(true) }),
 });
 
 export const handoffPictureCommand = defineCommand({
@@ -286,7 +436,12 @@ export const sendStaticHandoffCommand = defineCommand({
 export const handoffApiCommands = [
   handOffSessionCommand,
   handoffStatusCommand,
+  handoffPagesCommand,
   handoffValuesCommand,
+  projectChecksCommand,
+  setProjectChecksCommand,
+  runProjectChecksCommand,
+  cancelProjectChecksCommand,
   handoffPictureCommand,
   connectGithubCommand,
   handOffVariantCommand,

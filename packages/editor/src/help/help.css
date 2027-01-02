@@ -7,6 +7,8 @@
 .hp-topic[open] > summary::after { rotate: 225deg; }
 .hp-topic > summary:focus-visible { outline: 0; border-radius: var(--r-2); box-shadow: inset 0 0 0 2px var(--sel); }
 .hp-topic > p { padding: 0 32px 12px 2px; }
+.hp-more { color: inherit; font-weight: var(--fw-semibold); }
+.hp-all { border-top: 1px solid var(--line); padding: 10px 2px; }
 .hp-form { display: flex; flex-direction: column; gap: 10px; padding: 3px; }
 .hp-form > .st-lab { margin-bottom: -5px; }
 .st-in.hp-message { flex: none; height: auto; padding: 9px 10px; resize: vertical; }

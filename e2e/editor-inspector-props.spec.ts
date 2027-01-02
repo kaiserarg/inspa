@@ -1,5 +1,5 @@
 // Playwright project `editor-inspector-props` (derived from this file, see e2e/projects.mjs): the new editor's IN-5
-// Props (#547, master doc › E09 Inspector) on examples/ledgerly:
+// Props (#547) on examples/ledgerly:
 // and the Variants section at the top of Design, which holds every prop that picks a look:
 //   1. StatusPill: its one call site writes `status={inv.status}`, so the row reads "set in code" and can't be picked.
 //   2. Button ("Export"): `variant` is a menu of the type's options; picking one writes the call site's attribute in
@@ -167,15 +167,12 @@ test("polish: Props in light and dark", async ({ page }) => {
     // Each from a fresh load: once the inspector is open it covers the right of the frame, where the pills are.
     await open(page);
     await pick(page, "s1", ".pill", "StatusPill");
-    await page.locator("[data-testid=editor-design-more]:not([open]) > summary").click();
-    await expect(variants(page)).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId("editor-design-layout")).toBeVisible({ timeout: 15_000 });
+    await expect(variants(page)).toBeInViewport({ timeout: 15_000 });
     await page.waitForTimeout(300);
     await inspector(page).screenshot({ path: `${out}/inspector-props-pill-${theme}.png` });
     await open(page);
     await pick(page, "s1", ".btn", "Button");
-    await expect(variants(page)).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId("editor-design-layout")).toBeVisible({ timeout: 15_000 });
+    await expect(variants(page)).toBeInViewport({ timeout: 15_000 });
     await page.waitForTimeout(300);
     await inspector(page).screenshot({ path: `${out}/inspector-props-button-${theme}.png` });
     await page.screenshot({ path: `${out}/editor-props-button-${theme}.png` });

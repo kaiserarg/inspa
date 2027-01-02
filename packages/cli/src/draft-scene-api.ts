@@ -1,5 +1,5 @@
 /**
- * A draft's drawing, read and saved where the master doc says drafts live (#1150; E16 › DR-1, DR-7 "Stored"):
+ * A draft's drawing, read and saved where drafts live (#1150):
  *
  *   GET /api/draft-scene[?frame=<id>]   → { scene: SceneJson | null, where: "folder" | "explore", warning? }
  *   PUT /api/draft-scene  { scene, frame? } → { ok: true, where }
@@ -171,7 +171,7 @@ export function createDraftSceneApi(opts: EditApiOptions) {
     const root = path.resolve(opts.root);
     const targets = out.files.map((f) => ({ ...f, abs: path.resolve(root, f.path) }));
     for (const f of targets) {
-      if (!f.abs.startsWith(root + path.sep)) return sendJson(res, 400, { ok: false, error: "That screen can't be written there." });
+      if (!f.abs.startsWith(root + path.sep)) return sendJson(res, 400, { ok: false, error: "That page can't be written there." });
     }
     const taken = targets.filter((f) => existsSync(f.abs));
     if (taken.length && body.replace !== true) {

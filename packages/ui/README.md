@@ -1,9 +1,6 @@
 # @inspa/ui
 
-Copyright (c) 2026 Bradley Huang.
-All rights reserved.
-Proprietary and confidential.
-Use is governed by the licence in [LICENSE](LICENSE).
+Copyright 2026 Bradley Huang. Open source under the [Apache License 2.0](LICENSE).
 
 The prebuilt Inspa browser UI (canvas, prompt panel, variant board).
 The `inspa` CLI serves it; you don't install or import it yourself.

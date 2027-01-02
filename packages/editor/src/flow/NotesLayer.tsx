@@ -1,5 +1,5 @@
 /**
- * Canvas notes (master doc › E05 Flow, FR-16): stickies in the shared doc, never in the code. Each is drawn in the
+ * Canvas notes: stickies in the shared doc, never in the code. Each is drawn in the
  * world layer at `notePosition`, so a note anchored to a frame moves with it (a drag included: the frame's place is
  * the doc store's). Text only, 240 px wide by default. A note left empty goes when it loses focus, so N never leaves
  * an accidental blank on the canvas.

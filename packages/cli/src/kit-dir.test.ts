@@ -86,7 +86,7 @@ describe("the zero-config proxy and drafts (#713)", () => {
     try {
       const res = await fetch(`${proxy.url}/__inspa/proto/signup`);
       expect(res.status).toBe(404);
-      expect(await res.text()).toContain("There is no such prototype screen.");
+      expect(await res.text()).toContain("There is no such prototype page.");
       // It may read the app's own page to build a screen from, never the draft's address.
       expect(reached.filter((u) => u.startsWith("/__inspa"))).toEqual([]);
     } finally {

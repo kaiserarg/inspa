@@ -1,9 +1,6 @@
 # @inspa/vite-plugin
 
-Copyright (c) 2026 Bradley Huang.
-All rights reserved.
-Proprietary and confidential.
-Use is governed by the licence in [LICENSE](LICENSE).
+Copyright 2026 Bradley Huang. Open source under the [Apache License 2.0](LICENSE).
 
 Stamps every JSX element with its source location so the Inspa overlay can map a click back to code.
 

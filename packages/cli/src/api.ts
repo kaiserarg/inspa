@@ -33,7 +33,7 @@
  * removes the old one; `more` keeps option `id` and replaces every other option with a close
  * variation that starts from its code. Retries of different options run at the same time and
  * don't hold the board lock; while any runs, Pick / Hand off / a new set / More like this answer 409.
- *   POST /api/session/handoff { exclude?: number[], notes?, excludeNotes?: noteId[], commitPerStep?, push?, flowReports? }
+ *   POST /api/session/handoff { exclude?: number[], leave?: route[], rest?, notes?, excludeNotes?: noteId[], commitPerStep?, push?, flowReports? }
  *                                                            → { handoff, kept }   (#221)
  *
  * The session handoff (#221) builds one `inspa/<session>` branch and draft PR from the
@@ -103,7 +103,11 @@ import { handoffIdProblem } from "./handoff-body.js";
 import type { GithubAccount } from "./github-account.js";
 import { githubPrReader, githubReviewReader, githubRunner } from "./github-runner.js";
 import { createReviews } from "./reviews-api.js";
+import { createGithubShare } from "./share-github.js";
 import { createHandoffStatus } from "./handoff-status.js";
+import { openedFrom, type OpenedFrom } from "./opened-from.js";
+import { createPullNews } from "./pull-news-api.js";
+import { createProjectChecks } from "./project-checks.js";
 import type { CloudDeps } from "./cloud-auth.js";
 import { designLink } from "./design-link.js";
 import { readSessionHandoffBody, SessionHandoffBodyError, type SessionHandoffBody } from "./session-handoff-body.js";
@@ -338,6 +342,9 @@ function contextFromSelection(root: string, raw: unknown): EditContext {
   }
 }
 
+/** How long what GitHub said of the pull request a project was opened from stands. */
+const PULL_STATE_MS = 20_000;
+
 function gitOut(cwd: string, args: string[]): Promise<{ code: number; out: string }> {
   return new Promise((ok) => execFile("git", args, { cwd, windowsHide: true }, (err, stdout) => ok({ code: err ? 1 : 0, out: String(stdout ?? "").trim() })));
 }
@@ -558,6 +565,7 @@ export function createVariantsApi(options: VariantsApiOptions): VariantsApi {
     await closePreview();
     compareState = "off";
     await compareBase.stop();
+    await projectChecks.cancel();
   };
 
   /**
@@ -1208,7 +1216,13 @@ export function createVariantsApi(options: VariantsApiOptions): VariantsApi {
     // Pinned designer notes (#290): all ticked by default; `excludeNotes` lists unticked note ids.
     const skipNotes = new Set(read.excludeNotes);
     const pinnedNotes = (await core.listNotes(session)).filter((x) => !skipNotes.has(x.id));
-    const { fromPr, baseRef } = await handoffTarget();
+    const target = await handoffTarget(true);
+    const sent = session.handoff;
+    // Pushed onto the branch of a pull request that is over, the changes would be in none.
+    const prState = read.push && sent?.prUrl ? await pullState(sent.prUrl, sent.prUrl !== target.pr?.url) : "open";
+    if (prState !== "open")
+      throw new HttpError(409, `${sent?.prNumber ? `Pull request ${sent.prNumber}` : "The pull request"} was ${prState}, so nothing was sent. Make a new one.`);
+    const existingPr = addsTo(target, read);
     const preview = opts.basePreview ?? worktreePreview(opts.startDevServer);
     let before: BasePreview | undefined;
     // No "before" preview: the handoff goes ahead and the PR says screenshots were skipped.
@@ -1224,6 +1238,9 @@ export function createVariantsApi(options: VariantsApiOptions): VariantsApi {
     if (handoffStatus.running(session)) throw new HttpError(409, "This design is already being sent.");
     const status = handoffStatus.begin(session, read);
     try {
+      // Read here, never taken from the request. With steps or pages left out, what was checked isn't what is sent.
+      const pagesOut = read.rest || (read.leave ?? session.handoff?.left ?? []).length > 0;
+      const checks = projectChecks.forPullRequest(exclude.length > 0 || pagesOut);
       // Read here, never taken from the request: only the design's own live link goes in.
       let noLink = false;
       const shareLink = read.shareLink
@@ -1233,26 +1250,30 @@ export function createVariantsApi(options: VariantsApiOptions): VariantsApi {
           })
         : null;
       const result = await handoff(session, {
-        baseRef,
+        baseRef: target.into,
+        ...(target.pr?.head ? { head: target.pr.head } : {}),
         run: githubRunner,
         onProgress: status.progress,
         ...(read.title ? { title: read.title } : {}),
         ...(read.draft ? {} : { draft: false }),
         ...(read.pictures ? {} : { pictures: false }),
         ...(shareLink ? { shareLink } : {}),
+        ...(checks.length ? { checks } : {}),
         ...(notes ? { notes } : {}),
         ...(pinnedNotes.length ? { pinnedNotes } : {}),
         ...(flowReports.length ? { flowReports } : {}),
         exclude,
+        ...(read.leave ? { leave: read.leave } : {}),
+        ...(read.rest ? { rest: true } : sent?.prUrl && read.pullRequest === "new" ? { apart: true } : {}),
         ...(read.commitPerStep ? { commitPerStep: true } : {}),
         ...(read.push ? { push: true } : {}),
         ...(read.onPurpose.length ? { onPurpose: read.onPurpose } : {}),
         ...(prototypes.length ? { prototypes } : {}),
         ...(afterUrl ? { beforeUrl, afterUrl } : {}),
-        ...(fromPr?.existingPr ? { existingPr: fromPr.existingPr } : {}),
+        ...(existingPr ? { existingPr } : {}),
       });
       if (noLink && !result.warning) result.warning = "Inspa Cloud didn't answer, so the share link isn't in the pull request.";
-      if (fromPr && !fromPr.existingPr && !result.warning) {
+      if (target.pr?.url && !target.pr.existingPr && !target.closed && !read.pullRequest && !result.warning) {
         result.warning = "This pull request comes from a fork Inspa can't push to, so your changes went on a new branch of the repository instead.";
       }
       if (read.push && result.pushed) {
@@ -1266,7 +1287,8 @@ export function createVariantsApi(options: VariantsApiOptions): VariantsApi {
       // Sessions view (#1378): the session remembers its handoff (branch, PR, step), so its status
       // is read from that and the PR, never typed. A failed write only leaves the card on "Draft".
       // Only a hand-off that reached the remote is one: a failed one leaves the card as it was.
-      if (core.reachedRemote(result)) await core.recordHandoff(session, { branch: result.branch, prUrl: result.prUrl }).catch(() => undefined);
+      if (core.reachedRemote(result))
+        await core.recordHandoff(session, { branch: result.branch, prUrl: result.prUrl, left: result.left, others: result.others }).catch(() => undefined);
       await status.done(result);
       return { handoff: result, kept: result.branch, ...(designSystem ? { designSystem } : {}) };
     } catch (e) {
@@ -1279,46 +1301,92 @@ export function createVariantsApi(options: VariantsApiOptions): VariantsApi {
     }
   }
 
-  /**
-   * The pull request this checkout was opened for (#1668): launcher/pull-request.ts writes it in the branch's git
-   * config. `existingPr` when Inspa can push onto the PR's branch; else only the branch the PR is against.
-   */
-  async function pullRequestOfBranch(): Promise<{ existingPr?: core.ExistingPr; baseBranch?: string } | null> {
-    if (opts.baseRef) return null;
-    const head = await gitOut(opts.root, ["symbolic-ref", "--quiet", "--short", "HEAD"]);
-    if (head.code !== 0 || !head.out) return null;
-    const get = async (key: string) => {
-      const r = await gitOut(opts.root, ["config", "--get", `branch.${head.out}.${key}`]);
-      return r.code === 0 && r.out ? r.out : undefined;
+  /** The pull request this checkout, or the one a design started from, was opened for (#1668). */
+  async function pullRequestHere(): Promise<OpenedFrom | null> {
+    const head = opts.baseRef ? undefined : await gitOut(opts.root, ["symbolic-ref", "--quiet", "--short", "HEAD"]);
+    const branch = opts.baseRef ?? (head?.code === 0 ? head.out : "");
+    return branch ? openedFrom(opts.root, branch) : null;
+  }
+
+  let stateBefore: { url: string; at: number; state: Promise<core.PullRequestState["state"]> } | undefined;
+  /** Whether GitHub says it is closed or merged; when GitHub can't be asked, it is open. The status asks often, so an answer stands a while. */
+  function pullState(url: string, now = false): Promise<core.PullRequestState["state"]> {
+    if (now || stateBefore?.url !== url || Date.now() - stateBefore.at > PULL_STATE_MS) {
+      const read = prReader ? prReader(opts.root, url).catch(() => undefined) : Promise.resolve(undefined);
+      stateBefore = { url, at: Date.now(), state: read.then((pr) => pr?.state ?? "open") };
+    }
+    return stateBefore.state;
+  }
+
+  /** Where a session handoff goes: into the project's branch, or to do with the pull request it was opened from (opened-from.ts). */
+  async function handoffTarget(now = false) {
+    const pr = await pullRequestHere();
+    const closed = !!pr?.url && (await pullState(pr.url, now)) !== "open";
+    const sent = opts.session?.current()?.handoff;
+    return {
+      pr,
+      closed,
+      into: (closed ? pr.baseBranch : pr?.into) ?? (await sessionBaseRef()),
+      ...(pr?.url && pr.number && !closed && !sent ? { from: { number: pr.number, url: pr.url, canAdd: !!pr.existingPr, fork: pr.fork } } : {}),
     };
-    const url = await get("inspaPullRequest");
-    const pushTo = await get("inspaPushTo");
-    if (!url || !pushTo) return null;
-    const branch = await get("inspaPushBranch");
-    const baseBranch = await get("inspaBaseBranch");
-    const pushable = pushTo === "origin" || /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\.git$/.test(pushTo);
-    if (pushable && branch && !branch.startsWith("-")) return { existingPr: { url, pushTo, branch }, ...(baseBranch ? { baseBranch } : {}) };
-    return baseBranch ? { baseBranch } : {};
   }
 
-  /** Where a session handoff goes: a session opened from a pull request (#1668, launcher/pull-request.ts) adds to that PR's branch. */
-  async function handoffTarget() {
-    const fromPr = await pullRequestOfBranch();
-    return { fromPr, baseRef: fromPr?.baseBranch && !fromPr.existingPr ? fromPr.baseBranch : await sessionBaseRef() };
+  /** The pull request this hand-off adds to; none: it gets one of its own. Once sent, a design stays with the one it is in. */
+  function addsTo({ pr, closed }: Awaited<ReturnType<typeof handoffTarget>>, asked: SessionHandoffBody): core.ExistingPr | undefined {
+    if (!pr?.url || asked.rest) return undefined;
+    const open = closed ? undefined : pr.existingPr;
+    const sent = opts.session?.current()?.handoff;
+    if (sent) return sent.prUrl === pr.url && asked.pullRequest !== "new" ? open : undefined;
+    const name = pr.number ? `pull request ${pr.number}` : "the pull request";
+    if (asked.pullRequest === "add" && !open)
+      throw new HttpError(409, closed ? `You can't add to ${name}: it is closed. Make a new one.` : `Inspa can't add to ${name}. Make a new one.`);
+    // A design never goes onto someone's pull request without being told to.
+    if (!asked.pullRequest && !closed && opts.baseRef)
+      throw new HttpError(409, `This design started from ${name}. Choose whether to add to it or make a new one.`);
+    return asked.pullRequest === "new" ? undefined : open;
   }
 
+  const prReader = opts.prReader === undefined ? githubPrReader() : opts.prReader;
   const handoffStatus = createHandoffStatus({
     root: opts.root,
     session: () => opts.session?.current() ?? undefined,
-    into: async () => (await handoffTarget()).baseRef,
-    prReader: opts.prReader === undefined ? githubPrReader() : opts.prReader,
+    target: async () => {
+      const { into, from } = await handoffTarget();
+      return { into, ...(from ? { from } : {}) };
+    },
+    prReader,
     ...(opts.github ? { github: opts.github } : {}),
+  });
+
+  const projectChecks = createProjectChecks({
+    root: opts.root,
+    session: () => opts.session?.current() ?? undefined,
+    busy: () => !!opts.session?.isBusy() || core.isEditRunning(opts.root),
   });
 
   const reviews = createReviews({
     session: () => opts.session?.current() ?? undefined,
-    openedFrom: async () => (await pullRequestOfBranch())?.existingPr?.url,
+    openedFrom: async () => (await pullRequestHere())?.url,
     read: opts.reviewReader ?? (opts.prReader === null ? null : githubReviewReader()),
+  });
+
+  const pullNews = createPullNews({
+    session: () => opts.session?.current() ?? undefined,
+    opened: pullRequestHere,
+    state: (url) => pullState(url, true),
+    act: (take) => opts.session!.act("take", { take }),
+    sending: handoffStatus.running,
+    run: githubRunner,
+  });
+
+  const githubShare = createGithubShare({
+    root: opts.root,
+    env: opts.cloud?.env,
+    run: githubRunner,
+    session: () => opts.session?.current() ?? undefined,
+    // A design isn't in that pull request until it is sent there; then it is the design's own.
+    openedFrom: async () => (opts.baseRef ? undefined : (await pullRequestHere())?.existingPr?.url),
+    prReader,
   });
 
   /** The base branch a session handoff targets: `opts.baseRef`, else the checked-out branch, else `main`. */
@@ -1488,7 +1556,7 @@ export function createVariantsApi(options: VariantsApiOptions): VariantsApi {
       await sendShot(path, res);
       return true;
     }
-    if ((await handoffStatus.handle(req, res, path)) || (await reviews.handle(req, res, path))) return true;
+    for (const part of [handoffStatus, projectChecks, reviews, pullNews, githubShare]) if (await part.handle(req, res, path)) return true;
     const handlers: Record<string, (body: Record<string, unknown>) => Promise<unknown>> = {
       "/api/session/handoff": postSessionHandoff,
       "/api/variants": postVariants,

@@ -69,7 +69,7 @@ function refusal({ status, body }: Answer): string {
   return [text(body.message), ...errors, `HTTP ${status}`].filter(Boolean).join("\n");
 }
 
-const PR_QUERY = `fragment P on PullRequest { number url state reviewDecision title isDraft
+const PR_QUERY = `fragment P on PullRequest { number url state reviewDecision title isDraft headRefOid
   commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100) { nodes {
     ... on CheckRun { name status conclusion } ... on StatusContext { context state } } } } } } } }`;
 
@@ -136,6 +136,7 @@ export function createGithubRunner(deps: GithubRunnerDeps = {}): core.CommandRun
       if (what === "repo view") {
         const repo = await ask("GET", `/repos/${rest[0]}`);
         if (!worked(repo)) return bad(refusal(repo));
+        if (flags.get("json") === "visibility") return ok(text(repo.body.visibility).toUpperCase());
         const can = (repo.body.permissions ?? {}) as Record<string, unknown>;
         return ok(can.admin ? "ADMIN" : can.maintain ? "MAINTAIN" : can.push ? "WRITE" : "READ");
       }

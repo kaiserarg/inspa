@@ -86,10 +86,10 @@ describe("rewriteJsxDuplicate", () => {
     const out = rewriteJsxDuplicate(PAGE, "Page.tsx", [at(PAGE, "<hr"), at(PAGE, "<Button")]);
     expect(out.tags).toEqual(["Button", "hr"]);
     expect(out.code).toBe(
-      PAGE.replace(`      <Button variant="secondary">Export</Button>\n`, `      <Button variant="secondary">Export</Button>\n      <Button variant="secondary">Export</Button>\n`).replace(
-        `      <hr />\n`,
-        `      <hr />\n      <hr />\n`,
-      ),
+      PAGE.replace(
+        `      <Button variant="secondary">Export</Button>\n`,
+        `      <Button variant="secondary">Export</Button>\n      <Button variant="secondary">Export</Button>\n`,
+      ).replace(`      <hr />\n`, `      <hr />\n      <hr />\n`),
     );
     // The copies' positions in the new text.
     expect(out.copies).toEqual([

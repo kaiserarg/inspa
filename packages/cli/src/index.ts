@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { docsUrl } from "@inspa/protocol";
 import { openNote, renderOpenNote } from "./support-note.js";
 import { acquireProjectLock, EditHistory, getFreePort, ProjectLockedError, type DesignInfo, type ProjectLock } from "@inspa/core";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
@@ -213,6 +214,8 @@ Options:
                      (PEM or DER), trusted besides the system's CAs (instead of NODE_EXTRA_CA_CERTS)
   -v, --version      Print the Inspa version
   -h, --help         Show this help
+
+Docs: ${docsUrl()}
 `;
 
 export const DOCTOR_HELP = `Usage: inspa doctor [--app <name|path>] [--json] [--deep] [--fail-on error|warn|never]
@@ -229,7 +232,7 @@ Exits 1 when a line is a problem (✗); warnings (!) do not fail it.
 
 Options:
   --app <name|path>  In a monorepo, the app to check (as \`inspa --app\`)
-  --json             Print the checks as JSON (see https://inspa.app/docs/cli.html) instead of the checklist
+  --json             Print the checks as JSON (see ${docsUrl("cli")}) instead of the checklist
   --deep             Also start the screenshot browser (downloading it once if needed) and your
                      dev server, then stop them, to prove they work. Slower.
   --fail-on error|warn|never

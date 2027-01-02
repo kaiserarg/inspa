@@ -3,11 +3,12 @@
  * and gets back a link. Only files Cloud doesn't have yet are sent, so an update of a link is quick.
  */
 import { createHash } from "node:crypto";
-import { buildSnapshot, SnapshotBuildError, SnapshotRefusedError } from "@inspa/core";
+import { buildSnapshot, SnapshotBuildError, type SnapshotFrame, SnapshotRefusedError } from "@inspa/core";
 import type { SharedLink, SharedLinkDetail, SharePage } from "@inspa/protocol";
 import { api, CloudError, credentialsPath, readCredentials, type ApiReply, type CloudDeps } from "./cloud-auth.js";
 import { projectKey, type ProjectKey, projectName } from "./project-key.js";
 import { shareData } from "./share-data.js";
+import { mayUseCloud } from "./share-policy.js";
 import { keepMade, treeOf } from "./design-link.js";
 import { forgetPages, keepPages, withPages } from "./share-pages.js";
 
@@ -44,7 +45,9 @@ export async function asPerson<T>(deps: CloudDeps, method: string, at: string, b
   return r.body as T;
 }
 
-export async function sendFile(deps: CloudDeps, sha: string, data: Buffer): Promise<void> {
+/** One file of the project at `root`. */
+export async function sendFile(deps: CloudDeps, root: string, sha: string, data: Buffer): Promise<void> {
+  mayUseCloud(root);
   const who = readCredentials(credentialsPath(deps.env));
   if (!who) throw new ShareError(SIGNED_OUT, 401);
   let said: string | undefined;
@@ -81,8 +84,13 @@ export async function readLinks(deps: CloudDeps, root: string): Promise<SharedLi
   return [...links.values()].sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
+/** What may still be done to a link once the project allows GitHub only: read it, turn it off, delete it. */
+const takesBack = (method: string, link: string, body: unknown) =>
+  method === "GET" || (!link.includes("/") && (method === "DELETE" || (method === "PATCH" && JSON.stringify(body) === '{"off":true}')));
+
 /** One link, or its comments (`/comments`, `/comments/<id>`). */
 export async function onLink(deps: CloudDeps, root: string, method: string, link: string, body?: unknown): Promise<SharedLinkDetail> {
+  if (!takesBack(method, link, body)) mayUseCloud(root);
   const got = await asPerson<SharedLinkDetail>(deps, method, `/api/shares/${link}`, body);
   if (method === "DELETE" && !link.includes("/")) forgetPages(deps.env, link);
   return got?.id ? marked(withPages(deps.env, got), await projectKey(root)) : got;
@@ -101,7 +109,15 @@ export interface CreateLink {
   about?: string;
 }
 
+/** The pages the person picked, as a build takes them. */
+export const framesOf = (pages: readonly SharePage[]): SnapshotFrame[] =>
+  pages.map(({ route, ...page }) => {
+    const url = new URL(route, "http://app");
+    return { ...page, route: url.pathname, search: url.search };
+  });
+
 export async function createLink(deps: CloudDeps, root: string, opts: CreateLink): Promise<{ link: SharedLinkDetail; leftOut: string[] }> {
+  mayUseCloud(root);
   // First: a build takes a while, and is for nothing without a sign-in.
   const { filesOrigin } = await asPerson<{ filesOrigin: string }>(deps, "GET", "/api/me");
   // What the build is made from, for the design's pull request (design-link.ts).
@@ -109,10 +125,7 @@ export async function createLink(deps: CloudDeps, root: string, opts: CreateLink
   const made = await buildSnapshot({
     root,
     siteUrl: filesOrigin,
-    frames: opts.pages.map(({ route, ...page }) => {
-      const url = new URL(route, "http://app");
-      return { ...page, route: url.pathname, search: url.search };
-    }),
+    frames: framesOf(opts.pages),
     data: shareData(root),
   }).catch((e: unknown) => {
     if (e instanceof SnapshotBuildError || e instanceof SnapshotRefusedError) throw new ShareError(e.message);
@@ -125,6 +138,8 @@ export async function createLink(deps: CloudDeps, root: string, opts: CreateLink
     const data = typeof f.data === "string" ? Buffer.from(f.data) : f.data;
     return { path: f.path, data, sha: createHash("sha256").update(data).digest("hex") };
   });
+  // The build took a while: the project may have changed its mind.
+  mayUseCloud(root);
   const { missing } = await asPerson<{ missing: string[] }>(deps, "POST", "/api/versions", {
     id: made.id,
     kind: made.kind,
@@ -137,9 +152,10 @@ export async function createLink(deps: CloudDeps, root: string, opts: CreateLink
   const left = [...missing];
   await Promise.all(
     Array.from({ length: SENDING }, async () => {
-      for (let sha = left.pop(); sha; sha = left.pop()) await sendFile(deps, sha, bySha.get(sha)!);
+      for (let sha = left.pop(); sha; sha = left.pop()) await sendFile(deps, root, sha, bySha.get(sha)!);
     }),
   );
+  mayUseCloud(root);
   const link = await asPerson<SharedLinkDetail>(deps, "POST", `/api/versions/${made.id}/publish`, {
     share: opts.link,
     title: opts.title,

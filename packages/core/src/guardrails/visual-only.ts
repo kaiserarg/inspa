@@ -1,5 +1,5 @@
 /**
- * Visual only (#239, master doc › PANEL-Actions › P0-3, Decisions › Visual only): is an agent's change
+ * Visual only (#239): is an agent's change
  * to one file only about how things look, or does it change how the app behaves?
  *
  *   classifyChange("src/InvoiceTable.tsx", before, after) // → { kind: "behaviour", reasons: ["sorting/logic: \"const rows = sortBy(…)\""] }
@@ -78,7 +78,7 @@ const HTML_EXT = /\.html?$/i;
 const ASTRO_EXT = /\.astro$/i;
 const LOCKFILES = new Set(["package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock", "bun.lockb", "bun.lock"]);
 
-/** Inspa's own scratch and drafts: never imported by the app (docs/architecture.md › drafts). */
+/** Inspa's own scratch and drafts: never imported by the app. */
 function isScratch(file: string): boolean {
   return file.startsWith(".inspa/") || file.startsWith("inspa/drafts/");
 }

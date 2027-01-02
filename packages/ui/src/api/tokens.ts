@@ -46,6 +46,8 @@ export interface TokenValueResult {
   generated?: string[];
   /** TK-4: e.g. "Saved to tokens/tokens.json. src/tokens.css is generated; run your token build to regenerate it." */
   notice?: string;
+  /** The step it made; none when it couldn't be recorded as one. */
+  step?: number;
 }
 
 /** One mode's declaration of a token (`GET /api/tokens/modes`). */
@@ -164,20 +166,26 @@ export function tokensApi({ call }: Http): TokensApi {
       return { tokensFile: body.tokensFile };
     },
     async setTokenValue(name, value, mode) {
-      const body = await call<{ tokensFile?: unknown; previous?: unknown; mode?: unknown; files?: unknown; generated?: unknown; notice?: unknown }>(
-        "/api/tokens/value",
-        {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(mode ? { name, value, mode } : { name, value }),
-        },
-      );
+      const body = await call<{
+        tokensFile?: unknown;
+        previous?: unknown;
+        mode?: unknown;
+        files?: unknown;
+        generated?: unknown;
+        notice?: unknown;
+        step?: unknown;
+      }>("/api/tokens/value", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(mode ? { name, value, mode } : { name, value }),
+      });
       if (typeof body.tokensFile !== "string") throw new ApiError("The server didn't say which tokens file it changed", 500);
       const out: TokenValueResult = { tokensFile: body.tokensFile, previous: typeof body.previous === "string" ? body.previous : "" };
       if (typeof body.mode === "string") out.mode = body.mode;
       if (Array.isArray(body.files)) out.files = body.files.filter((f): f is string => typeof f === "string");
       if (Array.isArray(body.generated)) out.generated = body.generated.filter((f): f is string => typeof f === "string");
       if (typeof body.notice === "string" && body.notice) out.notice = body.notice;
+      if (typeof body.step === "number") out.step = body.step;
       return out;
     },
     async getTokenModel() {

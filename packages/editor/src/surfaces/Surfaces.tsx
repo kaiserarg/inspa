@@ -1,5 +1,5 @@
 /**
- * The transient surfaces of the new editor (master doc › E12 Surfaces), drawn with the kit's classes
+ * The transient surfaces of the new editor, drawn with the kit's classes
  * (@inspa/kit/surfaces.css, menu.css):
  *
  * - **Banner** (SF-6): the one banner that is true right now, top centre between the islands, from the session's
@@ -10,7 +10,7 @@
  * - **Context menu** (SF-3): opened by `openMenu` at the pointer with a registered target's items; type to filter,
  *   arrows walk, ↵ runs, Esc closes it alone (it stops there, so an open island popover stays) and focus goes back.
  *
- * Motion (master doc › V3-01 Motion): a toast and the banner arrive on their own, so they enter on liquid's soft spring
+ * Motion: a toast and the banner arrive on their own, so they enter on liquid's soft spring
  * (`useLiquid`, data-state/data-motion), except the Viewing banner, which comes down from the top edge on glide
  * (V3-10 MO-HI-5); reduced motion makes that the 120 ms fade. Both leave on the 120 ms fade
  * (useLeaving), reduced motion included. The menu scales .97 → 1 and fades
@@ -24,7 +24,7 @@ import { flipTo, liquid, springs } from "@inspa/kit/motion";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { useCommands, useDoc, useSession, useView, useViewApi } from "../stores.js";
 import { useLiquid } from "../useLiquid.js";
-import { useGlidePill } from "./useGlidePill.js";
+import { useGlideHighlighted } from "./useGlidePill.js";
 import { useLeaving } from "./useLeaving.js";
 import { useGoBack } from "../history/goBack.js";
 import { keyText } from "../keyText.js";
@@ -486,7 +486,7 @@ function useClearOfTools(ref: { current: HTMLDivElement | null }, shown: boolean
 
 const MENU_LABEL: Record<string, string> = {
   canvas: "Canvas menu",
-  "rail-row": "Screen menu",
+  "rail-row": "Page menu",
   "layers-row": "Layer menu",
   "flows-row": "Flow menu",
   "decision-row": "Decision menu",
@@ -531,7 +531,7 @@ function MenuBody({ open }: { open: OpenMenu; animate: boolean }) {
     spring: "glide",
     origin: `${press.x + MENU_W > view.width - 8 ? "right" : "left"} ${press.y + all.length * MENU_ROW + 48 > view.height - 8 ? "bottom" : "top"}`,
   });
-  useGlidePill(ref, pill, ".ed-ctx-row");
+  useGlideHighlighted(ref, pill, ".ed-ctx-row");
 
   // Inside the window: flip left or up from the pointer when it would run off.
   const h = all.length * MENU_ROW + 48;

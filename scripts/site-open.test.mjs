@@ -75,10 +75,11 @@ describe("open.html", () => {
     await import("../site/src/open.js");
   };
   beforeEach(() => {
-    globalThis.fetch = vi.fn();
+    vi.stubGlobal("fetch", vi.fn());
   });
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   it("offers to open the pull request, to get Inspa, and says what to do after installing", async () => {

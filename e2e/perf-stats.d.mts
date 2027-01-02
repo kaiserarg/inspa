@@ -22,6 +22,8 @@ export interface Fitness {
   fit: boolean;
   why: string[];
 }
+export function settledBench(run: () => Promise<number>, slow: (ms: number) => boolean, tries: number, pause: () => Promise<void>): Promise<number>;
+export function benchSlow(benchMs: number, limits: FitnessLimits): boolean;
 export function fitness(reading: Reading, limits: FitnessLimits): Fitness;
 export function finalVerdict(verdict: "ok" | "over", readings: Fitness[]): "ok" | "over" | "unmeasured";
 export const NOT_MEASURED: string;

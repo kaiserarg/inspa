@@ -1,5 +1,5 @@
 /**
- * Blank-canvas drafts, part 1 (#217, master doc › PANEL-Actions P0-7, gate test 5): a designer drops
+ * Blank-canvas drafts, part 1 (#217): a designer drops
  * library components anywhere in an empty draft, and {@link inferDraftLayout} turns that free
  * arrangement into a tree of flex rows/columns and grids whose gaps and padding are the project's
  * own spacing tokens. Pure: no files, no DOM. Writing the draft's code from the tree is part 2.
@@ -252,10 +252,7 @@ function groupGrids(bandsInOrder: DraftPlacement[][]): DraftPlacement[][] {
  * file). `spacingTokens` is the project's token list (`discoverTokens(root).tokens`, plus
  * `tailwindTokens(theme)` for a Tailwind project); only its spacing tokens are used.
  */
-export function inferDraftLayout(
-  placements: readonly DraftPlacement[],
-  spacingTokens: ReadonlyArray<{ name: string; value: string }>,
-): DraftLayout {
+export function inferDraftLayout(placements: readonly DraftPlacement[], spacingTokens: ReadonlyArray<{ name: string; value: string }>): DraftLayout {
   const builder = new Builder(spacingTokens);
   if (placements.length === 0) {
     return { root: { kind: "flex", direction: "column", gap: null, align: "start", justify: "start", children: [] }, offToken: [] };

@@ -8,8 +8,11 @@ import { ORIGINAL_APP, type DesignLinkState, type HandoffStatus } from "@inspa/p
 import { usePrototypes } from "../drafts/prototypes.js";
 import { Swirl } from "../icons.js";
 import { DesignValues, keptValues } from "./DesignValues.js";
+import { ChecksBox, ChecksFound, ChecksRunning, useProjectChecks } from "./ProjectChecks.js";
+import { PullLine } from "../panels/PullLine.js";
+import { checkPull, pullNews, usePullNews } from "../panels/pull-store.js";
 import { keep, linkPicks, sharePages } from "../share/store.js";
-import { useCommands, useDoc, useSession, useViewApi, type HandoffInfo, type HandoffRequest, type StaticHandoffSent } from "../stores.js";
+import { useCommands, useDoc, useSession, useViewApi, type HandoffInfo, type HandoffPages, type HandoffRequest, type StaticHandoffSent } from "../stores.js";
 import { browserNotify, inBackground, prNote, type NotifyCommand } from "../surfaces/notify.js";
 import { toast } from "../surfaces/toasts.js";
 import "@inspa/kit/handoff.css";
@@ -39,7 +42,22 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
   const [notes, setNotes] = useState("");
   const [pictures, setPictures] = useState(true);
   const [draft, setDraft] = useState(true);
+  /** The pages unticked here; null: as the last send left them. */
+  const [leave, setLeave] = useState<string[] | null>(null);
+  /** A new pull request for the pages the earlier one doesn't have. */
+  const [rest, setRest] = useState(false);
+  /** Opened from a pull request: what was chosen here. */
+  const [where, setWhere] = useState<"add" | "new" | null>(null);
+  /** The design has a pull request, and this makes another one: its changes don't fit on that one any more. */
+  const [instead, setInstead] = useState(false);
+  /** Counts up when the pull request's newer changes came into the design. */
+  const [got, setGot] = useState(0);
+  /** Back at the form after a send that didn't work. */
+  const [back, setBack] = useState(false);
+  /** What is going; "no": it can't be worked out, and everything goes as before. */
+  const [split, setSplit] = useState<HandoffPages | "no" | null>(null);
   const link = useDesignLink();
+  const checks = useProjectChecks(cur, setError);
   const inDesign = useSession((s) => !!s.designs?.open && s.designs.open !== ORIGINAL_APP);
   const design = useSession((s) => s.designs?.open ?? "");
   /** The project's page, once it was put on GitHub from the project itself. */
@@ -78,9 +96,40 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
     return () => {
       live = open.current = false;
     };
-  }, [c, cur, read]);
+  }, [c, cur, read, got]);
+
+  const news = usePullNews((s) => s.pull);
+  useEffect(() => {
+    if (c.pull) void checkPull(c.pull);
+  }, [c]);
+  const makeNew = () => {
+    setWhere("new");
+    setInstead(true);
+    setBack(true);
+  };
+  // Asked for in Chat, which may be while this is open or still closing.
+  const wanted = usePullNews((s) => s.instead);
+  useEffect(() => {
+    if (!wanted) return;
+    pullNews.setState({ instead: false });
+    makeNew();
+  }, [wanted]);
 
   const busy = sending || status?.progress?.state === "running";
+  const sentState = status?.progress?.state;
+  useEffect(() => {
+    if (!c.handoffPages) return setSplit("no");
+    if (busy) return;
+    let live = true;
+    c.handoffPages({ ...(leave ? { leave } : {}), rest }).then(
+      (p) => live && setSplit(p),
+      () => live && setSplit("no"),
+    );
+    return () => {
+      live = false;
+    };
+  }, [c, cur, leave, rest, busy, sentState, got]);
+  const going = split === "no" ? null : split;
   const waiting = status?.connect?.state === "waiting";
   useEffect(() => {
     if (!busy && !waiting) return;
@@ -89,27 +138,53 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
   }, [busy, waiting, read]);
 
   // The button that was pressed is gone once the next screen shows: focus stays in the pop-up, so Esc and Tab go on.
-  const screen = !info ? "loading" : busy ? "sending" : (status?.progress?.state ?? "form");
+  const screen = !info || !checks.loaded ? "loading" : busy ? "sending" : (checks.gate?.state ?? status?.progress?.state ?? "form");
   const keepFocus = useCallback(() => {
     if (!closing && !box.current?.contains(document.activeElement)) box.current?.focus();
   }, [closing]);
   useEffect(keepFocus, [screen, keepFocus]);
 
+  const from = rest ? undefined : status?.from;
+  // A send that failed keeps its choice, also when this was closed in between.
+  const to = from && (from.canAdd ? (where ?? status?.progress?.pullRequest ?? null) : "new");
+  // Sent before, and now all of it goes into another one.
+  const apart = !from && !rest && !!status?.pr?.open && (instead || (!status.progress?.result?.pushed && status.progress?.pullRequest === "new"));
+  /** It goes onto a pull request that has changes the design doesn't: it would be refused. */
+  const blocked = !rest && !apart && to !== "new" && (news?.state === "newer" || news?.state === "apart");
   const pages = info ? [...new Set(info.routes)] : [];
-  const suggested = info ? (pages.length === 1 ? `${info.name} on ${page(pages[0]!)}` : info.name) : "";
+  const sentPages = going && going.pages.length > 1 ? going.pages.map((p) => p.route).filter((r) => !going.left.includes(r)) : pages;
+  const suggested = info ? (sentPages.length === 1 ? `${info.name} on ${page(sentPages[0]!)}` : info.name) : "";
+  /** Unticking a page unticks the ones it can't be split from. */
+  const tick = (p: HandoffPages["pages"][number], on: boolean) => {
+    const group = [p.route, ...p.with];
+    const now = going!.left.filter((r) => !group.includes(r));
+    const next = on ? now : [...now, ...group];
+    setTitle(null);
+    // Said at once, so a second click builds on the first.
+    setSplit({ ...going!, left: next });
+    setLeave(next);
+  };
   const send = async (over: Partial<HandoffRequest> = {}) => {
     if (sending) return;
+    // The project's checks go first, when asked for; passing or "Send anyway" comes back here.
+    if (checks.due()) return void checks.run(() => send(over));
     setSending(true);
+    setBack(false);
     setError(null);
     let failed: string | null = null;
     try {
       const ask = {
         title: (title ?? suggested).trim() || suggested,
         notes: notes.trim(),
-        pictures,
+        // They go into a pull request's text, and one that is there keeps its own.
+        pictures: pictures && to !== "add",
         draft,
+        ...(to ? { pullRequest: to } : apart ? { pullRequest: "new" as const } : {}),
         ...(link.link && link.add ? { shareLink: true } : {}),
         ...(keptValues.getState()[design]?.length ? { onPurpose: [...keptValues.getState()[design]!] } : {}),
+        // A push onto the open pull request keeps its pages; anything else says what is ticked.
+        ...(going && (rest || apart || !status?.pr?.open) ? { leave: going.left } : {}),
+        ...(rest ? { rest } : {}),
         ...over,
       };
       // An edit still being saved goes in too: it is waited for.
@@ -126,6 +201,13 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
       failed = words(e, "Couldn't create the pull request");
     }
     const done = (await read().catch(() => null))?.progress;
+    if (!failed && done?.result?.pushed) {
+      setRest(false);
+      setLeave(null);
+      setInstead(false);
+      setWhere(null);
+    }
+    if (c.pull) void checkPull(c.pull);
     // The steps say why it stopped; this is for what never got that far.
     if (failed && !done && open.current) setError(failed);
     setSending(false);
@@ -136,6 +218,14 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
 
   // What was made so far is not a list of changes any more: the page is read again once this is closed.
   useEffect(() => (published ? () => window.location.reload() : undefined), [published]);
+
+  // The pull request that left pages out is over: what is left to send is those pages.
+  const over = !!status?.pr && !status.pr.open && !!going?.waiting.length;
+  useEffect(() => {
+    if (!over) return;
+    setSplit(null);
+    setRest(true);
+  }, [over]);
 
   const connected = status?.connect?.state === "connected";
   useEffect(() => {
@@ -156,7 +246,7 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
   };
 
   const into = status && [status.into, status.repo].filter(Boolean).join(" on ");
-  const where = status && [status.repo, `into ${status.into}`].filter(Boolean).join(", ");
+  const target = status && [status.repo, `into ${status.into}`].filter(Boolean).join(", ");
   const p = status?.progress;
   const changes = info?.changes.length ?? 0;
   const frame = (heading: string, sub: ReactNode, body: ReactNode) => (
@@ -174,7 +264,7 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
         onClose();
       }}
     >
-      <header className="v-pr-h">
+      <div className="v-pr-h">
         <div role="status">
           <h2>{heading}</h2>
           {sub && <p>{sub}</p>}
@@ -182,7 +272,7 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
         <button type="button" className="v-pr-x" aria-label="Close" onClick={onClose} data-testid="handoff-close">
           <Icon d="M4 4l8 8M12 4l-8 8" />
         </button>
-      </header>
+      </div>
       {body}
       {error && (
         <p className="v-pr-error" role="alert">
@@ -192,21 +282,33 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
     </section>
   );
 
-  if (!info || (!status && !info.engineers)) return frame("Create a pull request", error ? null : "Loading your changes…", null);
+  if (!info || (!info.engineers && (!status || !checks.loaded))) return frame("Create a pull request", error ? null : "Loading your changes…", null);
   if (info.engineers) return <ToEngineers info={info} repo={info.engineers.repo} pages={pages.length} frame={frame} onError={setError} />;
 
   if (busy) {
     const now: Progress =
-      p?.state === "running" ? p : { state: "running", step: "check", branch: "", draft, ...(pictures ? { pictures: { done: 0, total: 0 } } : {}) };
+      p?.state === "running"
+        ? p
+        : {
+            state: "running",
+            step: "check",
+            branch: "",
+            draft,
+            ...(to ? { pullRequest: to } : {}),
+            ...(pictures && to !== "add" ? { pictures: { done: 0, total: 0 } } : {}),
+          };
     return frame(
-      "Creating your pull request",
-      where,
+      now.pullRequest === "add" && from ? `Adding to pull request ${from.number}` : "Creating your pull request",
+      now.pullRequest === "add" ? status?.repo : target,
       <>
         <Steps p={now} />
         <p>You can close this while it works.</p>
       </>,
     );
   }
+
+  if (checks.gate?.state === "running") return frame("Running your project's checks", "Nothing is sent yet.", <ChecksRunning checks={checks} />);
+  if (checks.gate?.state === "found") return frame("Your project's checks didn't pass", "Nothing was sent.", <ChecksFound checks={checks} onAsked={onClose} />);
 
   if (published || (status && !status.hosted && status.publishAs && c.publishProject))
     return (
@@ -240,20 +342,43 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
       </>,
     );
 
-  if (p?.state === "failed" || (p?.result && !p.result.pushed)) {
+  /** Its newer changes, or that it is over. */
+  const pullLine = (own = true) =>
+    !rest &&
+    !apart && (
+      <PullLine
+        // Merged or closed, what is below makes a new one already.
+        {...(own && blocked ? { onNew: makeNew } : {})}
+        onGot={() => {
+          // The choice stays: the send that was refused is not there any more to remember it.
+          setWhere(to ?? null);
+          setBack(true);
+          setGot((n) => n + 1);
+        }}
+      />
+    );
+
+  if (!back && (p?.state === "failed" || (p?.result && !p.result.pushed))) {
     const r = p.result;
     const github = r?.needsGithub;
     const code = status!.connect;
     return frame(
-      github ? "GitHub isn't connected" : "Couldn't create the pull request",
+      github ? "GitHub isn't connected" : p.pullRequest === "add" && from ? `Couldn't add to pull request ${from.number}` : "Couldn't create the pull request",
       "Nothing was sent.",
       <>
         <Steps p={p} bad={github ? "Connect GitHub to continue." : (p.error ?? r?.reason ?? "It stopped before it was sent.")} />
         {github ? (
-          <ConnectGithub how={github} code={code} go="Create PR" onConnect={() => void connect()} onGo={() => void send()} />
+          <ConnectGithub how={github} code={code} go={to === "add" ? "Send" : "Create PR"} onConnect={() => void connect()} onGo={() => void send()} />
+        ) : blocked ? (
+          pullLine(false)
         ) : (
           <button type="button" className="ip-kit-btn ip-kit-btn--primary v-pr-go" onClick={() => void send()} data-testid="handoff-again">
             Try again
+          </button>
+        )}
+        {((from && p.pullRequest === "add") || blocked) && (
+          <button type="button" className="ip-kit-btn" onClick={makeNew} data-testid="handoff-new-instead">
+            Make a new pull request
           </button>
         )}
         {(r?.patch || github) && (
@@ -281,7 +406,7 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
                 </button>
               </div>
             )}
-            {github && (
+            {github && p.pullRequest !== "add" && (
               <div className="r">
                 <span>Only push the branch</span>
                 <button type="button" className="ip-kit-btn v-pr-sm" onClick={() => void send({ push: true })} data-testid="handoff-push">
@@ -296,7 +421,29 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
   }
 
   const pr = status!.pr;
-  const url = p?.result?.prUrl ?? (pr?.open && !pr.changed ? pr.url : null);
+  const url = rest || apart ? null : (p?.result?.prUrl ?? (pr?.open && !pr.changed ? pr.url : null));
+  const waitingPages = !rest && going?.waiting.length ? going.waiting : null;
+  const theRest = waitingPages && (
+    <>
+      <p className="v-pr-note" data-testid="handoff-waiting">
+        Not in it: {waitingPages.map(page).join(", ")}.
+      </p>
+      <button
+        type="button"
+        className="ip-kit-btn"
+        onClick={() => {
+          setSplit(null);
+          setRest(true);
+          setLeave(null);
+          setTitle(null);
+          setNotes("");
+        }}
+        data-testid="handoff-rest"
+      >
+        Send the other pages
+      </button>
+    </>
+  );
   if (url) {
     const r = p?.result;
     const shots = !!(r?.before && r.after);
@@ -319,6 +466,7 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
           <p>{r.picturesSkipped ? "Couldn't take the before and after pictures." : "Couldn't take some of the before and after pictures."}</p>
         )}
         {r?.warning && <p>{r.warning}</p>}
+        {pr?.open && pullLine()}
         <label className="v-pr-lab">
           Link
           <span className="v-pr-row">
@@ -330,11 +478,12 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
           Open on GitHub
         </LinkButton>
         <p>You can keep editing and send new changes to this pull request. Inspa never merges it for you.</p>
+        {theRest}
       </>,
     );
   }
 
-  if (p?.result) {
+  if (p?.result && !rest && !back) {
     const r = p.result;
     return frame(
       "Your branch is pushed",
@@ -346,11 +495,15 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
             Open the pull request page
           </LinkButton>
         )}
+        {theRest}
       </>,
     );
   }
 
-  const update = pr?.open ? pr : null;
+  const update = pr?.open && !rest && !apart ? pr : null;
+  const several = going && going.pages.length > 1 ? going.pages : null;
+  const none = !!several && going!.left.length === several.length;
+  const rows = going ? info.changes.filter((x) => x.n === undefined || going.steps.includes(x.n)) : info.changes;
   if (!changes)
     return frame(
       update ? `${prName(update.url)} is open` : "Nothing to send yet",
@@ -373,11 +526,54 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
     e.preventDefault();
     void send(update ? { push: true } : {});
   };
+  /** A new pull request, with its own title and text. */
+  const own = !update && (!from || to === "new");
+  const newOne =
+    from &&
+    `${to === "new" && !from.canAdd ? "It goes" : "Goes"} into ${status!.into}, ${
+      from.fork ? `with the changes of pull request ${from.number} too, as that one comes from a fork.` : "with only your changes."
+    }`;
   return frame(
-    update ? `${prName(update.url)} is open` : "Create a pull request",
-    update ? "This design has changed since it was created." : `${info.name}, into ${into}`,
+    update ? `${prName(update.url)} is open` : rest ? "Send the other pages" : from?.canAdd ? "Send your changes" : "Create a pull request",
+    update
+      ? "This design has changed since it was created."
+      : from?.canAdd
+        ? `${info.name}, started from pull request ${from.number}`
+        : `${info.name}, into ${into}`,
     <form className="v-pr-form" onSubmit={submit}>
-      {!update && (
+      {pullLine()}
+      {apart && (
+        <p className="v-pr-note" data-testid="handoff-apart">
+          This makes a new pull request with all of this design's changes. Pull request {pr!.number} stays as it is.
+        </p>
+      )}
+      {from?.canAdd && (
+        <div className="v-pr-card" role="radiogroup" aria-label="Where your changes go">
+          <div className="h">Where your changes go</div>
+          {(
+            [
+              ["add", `Add to pull request ${from.number}`, "Your changes go onto its branch."],
+              ["new", "Make a new pull request", newOne],
+            ] as const
+          ).map(([value, label, hint]) => (
+            <div key={value} className="r">
+              <label className="v-pr-ck v-pr-page">
+                <input type="radio" name="where" checked={to === value} onChange={() => setWhere(value)} data-testid={`handoff-where-${value}`} />
+                <span>
+                  {label}
+                  <small>{hint}</small>
+                </span>
+              </label>
+            </div>
+          ))}
+        </div>
+      )}
+      {from && !from.canAdd && (
+        <p className="v-pr-note" data-testid="handoff-cant-add">
+          Inspa can't add to pull request {from.number}, so this makes a new one. {newOne}
+        </p>
+      )}
+      {own && (
         <>
           <label className="v-pr-lab">
             Title
@@ -396,9 +592,46 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
           </label>
         </>
       )}
-      <Changes info={info} pages={pages.length} />
+      {several && !update && (
+        <div className="v-pr-card" role="group" aria-label="Pages">
+          <div className="h">Pages</div>
+          <ul>
+            {several.map((q) => {
+              const on = !going!.left.includes(q.route);
+              const also = q.also.filter((r) => !q.with.includes(r));
+              const why = [
+                rest && q.sent && !on ? "In the earlier pull request." : "",
+                q.fixed ? "Another change builds on it, so it goes too." : "",
+                q.with.length ? `Same lines as ${q.with.map(page).join(", ")}, so they go together.` : "",
+                on && also.length ? `Also changes ${also.map(page).join(", ")}.` : "",
+              ]
+                .filter(Boolean)
+                .join(" ");
+              return (
+                <li key={q.route} className="r">
+                  <label className="v-pr-ck v-pr-page">
+                    <input
+                      type="checkbox"
+                      checked={on}
+                      disabled={q.fixed || (rest && q.sent)}
+                      onChange={(e) => tick(q, e.target.checked)}
+                      data-testid="handoff-page"
+                    />
+                    <span>
+                      {page(q.route)}
+                      {why && <small>{why}</small>}
+                    </span>
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+      <Changes changes={rows} pages={going?.pages.length ? going.pages.length - going.left.length : pages.length} size={going} />
       {staysOut}
-      {!update && (
+      {theRest}
+      {own && (
         <>
           <label className="v-pr-ck">
             <input type="checkbox" checked={pictures} onChange={(e) => setPictures(e.target.checked)} data-testid="handoff-pictures" />
@@ -411,13 +644,19 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
           <ShareLinkBox share={link} />
         </>
       )}
+      <ChecksBox checks={checks} />
       {overlap && (
         <p className="v-pr-note" data-testid="handoff-overlap">
           {overlap.design} also changes {page(overlap.route)}. The second one to merge may need a small fix.
         </p>
       )}
-      <button type="submit" className="ip-kit-btn ip-kit-btn--primary v-pr-go" disabled={!update && link.updating} data-testid="handoff-send">
-        {update ? "Send the new changes" : "Create PR"}
+      <button
+        type="submit"
+        className="ip-kit-btn ip-kit-btn--primary v-pr-go"
+        disabled={blocked || (!update && (link.updating || none || to === null))}
+        data-testid="handoff-send"
+      >
+        {update ? "Send the new changes" : to === "add" ? `Add to pull request ${from!.number}` : to === null ? "Send" : "Create PR"}
       </button>
       {update && <LinkButton href={update.url}>Open on GitHub</LinkButton>}
       <DesignValues design={design} onShown={onClose} />
@@ -763,28 +1002,35 @@ function Steps({ p, bad }: { p: Progress; bad?: string }) {
         "push",
         "Pushing the branch",
         undefined,
-        at === 2 && (
+        at === 2 && (p.pullRequest !== "add" || p.output) && (
           <div className="v-pr-term">
-            <b>git push origin {p.branch}</b>
+            {p.pullRequest !== "add" && <b>git push origin {p.branch}</b>}
             {p.output && <div>{p.output}</div>}
           </div>
         ),
       )}
-      {row("open", "Opening the pull request")}
+      {p.pullRequest !== "add" && row("open", "Opening the pull request")}
     </ol>
   );
 }
 
-function Changes({ info, pages }: { info: HandoffInfo; pages: number }) {
+function Changes({ changes, pages, size }: { changes: HandoffInfo["changes"]; pages: number; size?: { files: number; lines: number } | null }) {
+  const much = [pages > 0 ? count(pages, "page") : "", size?.files ? count(size.files, "file") : "", size?.files ? count(size.lines, "line") : ""].filter(
+    Boolean,
+  );
   return (
     <div className="v-pr-card" role="group" aria-label="What's included">
       <div className="h">
-        {count(info.changes.length, "change")}
-        {pages > 0 && <span className="m">{count(pages, "page")}</span>}
+        {count(changes.length, "change")}
+        {much.length > 0 && (
+          <span className="m" data-testid="handoff-size">
+            {much.join(", ")}
+          </span>
+        )}
       </div>
       {/* A list longer than the card scrolls, so it is a Tab stop. */}
-      <ul tabIndex={info.changes.length > 5 ? 0 : undefined} aria-label="Changes">
-        {info.changes.map((x, i) => (
+      <ul tabIndex={changes.length > 5 ? 0 : undefined} aria-label="Changes">
+        {changes.map((x, i) => (
           <li key={i} className="r" title={x.value ? `${x.label}: ${x.value}` : x.label} data-testid="handoff-change">
             <span>{x.label}</span>
             {x.value && <span className="v-pr-mono">{x.value}</span>}
@@ -862,7 +1108,7 @@ function ToEngineers({
           data-testid="handoff-to"
         />
       </label>
-      <Changes info={info} pages={pages} />
+      <Changes changes={info.changes} pages={pages} />
       <button type="submit" className="ip-kit-btn ip-kit-btn--primary v-pr-go" aria-disabled={busy || undefined} data-testid="handoff-send">
         {busy ? "Sending…" : "Send"}
       </button>

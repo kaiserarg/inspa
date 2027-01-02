@@ -1,10 +1,12 @@
 ---
 title: Ask in the chat
 description: Say what you want, and your own AI changes the real code.
+search: Change your app with AI in the chat
+about: Say what you want in Inspa's chat, and your own AI changes the real code of your React app.
 section: Design
 order: 30
 ---
-![The chat is asked to show the flowers next to each order, and the Orders page changes](film:ask)
+![The chat is asked to show who owns each deal, and every card of the sales pipeline gets its owner](film:ask)
 
 Write in the message box on the left, or press [[⌘K]] from anywhere, and send with [[↵]]. You need [an AI set up](agents.html).
 
@@ -56,9 +58,13 @@ An earlier chat can be context as well: in the list of chats, open its menu and 
 
 ### Keep it in Inspa Cloud
 
-Context stays on your computer, out of your code, your pull requests and your shared links. To have a piece on your other computers too, open its menu and choose **Keep in Inspa Cloud**. Only that piece is copied, to your own account, and only you can see it.
+Inspa Cloud is coming, and accounts are by invitation for now. This is optional. Context stays on your computer, out of your code, your pull requests and your shared links. To have a piece on your other computers too, open its menu and choose **Keep in Inspa Cloud**. Only that piece is copied, to your own account, and only you can see it.
 
 Inspa Cloud takes up to 25 MB a file, and 100 MB and 200 files a project. Take a piece out from the same menu, or on the **Context** page of your account.
+
+<!-- from 0.2.30 -->
+If your project [allows GitHub only](share.html#allow-github-only), **Keep in Inspa Cloud** isn't there.
+<!-- end -->
 
 ## App, Prototype or Background
 
@@ -78,7 +84,9 @@ The same menu says what the AI may do.
 - **Visual only** changes looks and layout, never logic.
 - **Auto** edits without asking.
 
-In every mode the AI can read and edit files in your project and look at your pages. It can't run commands on your computer or browse the web. To let it reach another app, like Notion, add an [MCP server](mcp-servers.html).
+In every mode the AI can read and edit files in your project and look at your pages. Claude, and the services that run through Claude Code, can't run commands on your computer or browse the web. Codex and Cursor can run commands, inside their own sandbox, and Codex's commands can read files outside your project. [What each AI can do](security.html#what-the-ai-can-do) has the details.
+
+To let the AI reach another app, like Notion, add an [MCP server](mcp-servers.html).
 
 To keep the AI away from one thing, pick it and press [[L]].
 

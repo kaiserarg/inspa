@@ -1,6 +1,8 @@
 ---
 title: Inspa for people who know Figma
 description: Frames, components, auto layout and the rest of your words, and what they are here.
+search: Inspa for Figma users
+about: What frames, components, auto layout and other Figma words are called in Inspa, where you design in the real app instead of a file.
 section: Start here
 order: 50
 ---

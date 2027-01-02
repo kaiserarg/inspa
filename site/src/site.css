@@ -1,4 +1,4 @@
-/* The inspa website. Colors, type and motion come from the brand and Design system pages of the master doc. */
+/* The inspa website. Colors, type and motion come from `brand/README.md` and the design system. */
 @font-face { font-family: "Instrument Sans"; font-weight: 400; font-display: swap; src: url(fonts/instrument-sans-latin-400-normal.woff2) format("woff2"); }
 @font-face { font-family: "Instrument Sans"; font-weight: 500; font-display: swap; src: url(fonts/instrument-sans-latin-500-normal.woff2) format("woff2"); }
 @font-face { font-family: "Instrument Sans"; font-weight: 600; font-display: swap; src: url(fonts/instrument-sans-latin-600-normal.woff2) format("woff2"); }
@@ -82,7 +82,6 @@ code, pre, kbd { font-family: var(--mono); }
 .bar-link:hover, .theme:hover { background: var(--fill); }
 .theme { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 8px; margin-right: 4px; }
 .theme svg { width: 20px; }
-.bar-cloud { margin-right: 6px; padding: 0 16px; }
 
 .lost { background: var(--canvas) radial-gradient(var(--dot) 1px, transparent 1.2px) 0 0 / 20px 20px; }
 .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--fill); border-radius: 8px; padding: 2px; }
@@ -211,7 +210,7 @@ th { font-weight: 600; border-color: var(--line-strong); }
   .logo { padding: 0 12px; }
   .bar-links { padding: 0 6px; gap: 0; }
   .bar-link { padding: 0 10px; }
-  .bar-get, .bar-link + .bar-link { display: none; } .bar-cloud { padding: 0 12px; margin: 0; }
+  .bar-get, .bar-link + .bar-link { display: none; }
   .theme { margin: 0; }
   .foot-in { grid-template-columns: 1fr 1fr; gap: 28px; }
   .foot-brand { grid-column: 1 / -1; }

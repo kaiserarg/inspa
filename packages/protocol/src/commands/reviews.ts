@@ -40,6 +40,8 @@ export type ReviewComment = z.infer<typeof ReviewCommentSchema>;
 export const ReviewsSchema = z.object({
   /** The open design's pull request, while it is open. */
   pr: z.object({ number: z.number().int(), url: z.string() }).nullable(),
+  /** The design started from that pull request and none of it was sent there yet: sending asks where it goes. */
+  from: z.literal(true).optional(),
   /** The comments nobody resolved, newest first. */
   comments: z.array(ReviewCommentSchema),
   /** Changes in the design that the pull request doesn't have and that fix no comment. */

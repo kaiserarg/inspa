@@ -27,7 +27,7 @@ export const REVIEW_PACKAGE_LIMITS = { files: 5_000, bytes: 200_000_000 } as con
 
 const MAX_MANIFEST = 1_000_000;
 /** What a zip adds around its files: names and headers. */
-const MAX_PACKAGE = REVIEW_PACKAGE_LIMITS.bytes + 10_000_000;
+export const MAX_REVIEW_PACKAGE = REVIEW_PACKAGE_LIMITS.bytes + 10_000_000;
 const MAX_LINE = 200;
 const MAX_NOTE = 10_000;
 const MAX_PAGES = 500;
@@ -47,6 +47,12 @@ export interface ReviewManifest {
   note?: string;
   /** When it was made, as an ISO date. */
   at: string;
+  /**
+   * The newest commit of the design's pull request, when that is the code these pages were built from. Only then can a
+   * verdict on them be a review of the code. Any other value is left out when it is read, as an Inspa that doesn't know
+   * this does.
+   */
+  head?: string;
   kind: SnapshotKind;
   /** `src` is relative to {@link reviewPackagePath}, and its file is in the package. */
   pages: SnapshotPage[];
@@ -115,7 +121,7 @@ function problemInText(m: Record<string, unknown>): string | undefined {
 function manifestOf(value: unknown, files: ReadonlySet<string>): ReviewManifest | undefined {
   const m = value as Record<string, unknown>;
   if (problemInText(m)) return undefined;
-  const { id, version, title, by, note, at, kind, pages } = m as unknown as ReviewManifest;
+  const { id, version, title, by, note, at, head, kind, pages } = m as unknown as ReviewManifest;
   if (typeof at !== "string" || Number.isNaN(Date.parse(at)) || new Date(at).toISOString() !== at) return undefined;
   if (typeof kind !== "string" || !Object.hasOwn(KINDS, kind)) return undefined;
   if (!Array.isArray(pages) || !pages.length || pages.length > MAX_PAGES) return undefined;
@@ -132,6 +138,7 @@ function manifestOf(value: unknown, files: ReadonlySet<string>): ReviewManifest 
     by,
     ...(note === undefined ? {} : { note }),
     at,
+    ...(typeof head === "string" && /^[0-9a-f]{40}$/.test(head) ? { head } : {}),
     kind,
     pages: pages.map(({ name, src, width, height }) => ({ name, src, width, height })),
   };
@@ -146,6 +153,8 @@ export interface WriteReviewPackageOptions extends Omit<BuildSnapshotOptions, "s
   note?: string;
   /** Default: now. */
   at?: Date;
+  /** See {@link ReviewManifest.head}. Asked when the pages are built. */
+  head?: () => Promise<string | undefined>;
 }
 
 export type WriteReviewPackageResult =
@@ -172,7 +181,7 @@ function keysInText(opts: WriteReviewPackageOptions, env: ReadonlyMap<string, st
  * {@link buildSnapshot}; everything else that stops it throws an error whose message is for the person.
  */
 export async function writeReviewPackage(opts: WriteReviewPackageOptions): Promise<WriteReviewPackageResult> {
-  const { id, version, title, by, note, at = new Date(), ...build } = opts;
+  const { id, version, title, by, note, at = new Date(), head, ...build } = opts;
   const problem = problemInText({ id, version, title, by, note });
   if (problem) throw new ExportError(problem);
   if (opts.frames.length > MAX_PAGES) throw new ExportError(`Pick up to ${MAX_PAGES} pages.`);
@@ -198,7 +207,8 @@ export async function writeReviewPackage(opts: WriteReviewPackageOptions): Promi
   const files = made.files.map((f) => ({ path: f.path, data: typeof f.data === "string" ? Buffer.from(f.data) : f.data }));
   const outside = files.find((f) => !staysInside(f.path));
   if (outside) throw new ExportError(`A file's name doesn't work on every computer: ${outside.path.slice("app/".length)}. Rename it, then try again.`);
-  const manifest = manifestOf({ id, version, title, by, note, at: at.toISOString(), kind: made.kind, pages: made.pages }, new Set(files.map((f) => f.path)));
+  const value = { id, version, title, by, note, at: at.toISOString(), head: await head?.(), kind: made.kind, pages: made.pages };
+  const manifest = manifestOf(value, new Set(files.map((f) => f.path)));
   if (!manifest) throw new ExportError("A page's size or address doesn't work in a package.");
   files.push({ path: REVIEW_MANIFEST_FILE, data: Buffer.from(JSON.stringify(manifest, null, 2)) });
   if (files.length > REVIEW_PACKAGE_LIMITS.files || files.reduce((n, f) => n + f.data.length, 0) > REVIEW_PACKAGE_LIMITS.bytes)
@@ -227,7 +237,7 @@ async function bytesOf(file: string): Promise<Buffer> {
   try {
     const info = await handle.stat();
     if (!info.isFile()) throw broken();
-    if (info.size > MAX_PACKAGE) throw tooLarge();
+    if (info.size > MAX_REVIEW_PACKAGE) throw tooLarge();
     return await handle.readFile();
   } finally {
     await handle.close();
@@ -250,9 +260,30 @@ async function manifestValue(entry: ZipEntry | undefined): Promise<Record<string
 /** Reads a package from its path or its bytes. Throws {@link ReviewPackageError} for anything that isn't a whole, safe one. */
 export async function readReviewPackage(from: string | Uint8Array): Promise<ReviewPackage> {
   const zip = typeof from === "string" ? await bytesOf(from) : Buffer.from(from.buffer, from.byteOffset, from.byteLength);
-  if (zip.length > MAX_PACKAGE) throw tooLarge();
+  if (zip.length > MAX_REVIEW_PACKAGE) throw tooLarge();
+  return readReviewEntries(() => zipEntries(zip, REVIEW_PACKAGE_LIMITS));
+}
+
+/** The package in the zip GitHub makes of a commit, which has everything in one folder named after the commit. */
+export async function readReviewArchive(zip: Buffer): Promise<ReviewPackage> {
+  if (zip.length > MAX_REVIEW_PACKAGE) throw tooLarge();
+  return readReviewEntries(() => {
+    // Its folders are entries too, and don't count as files.
+    const entries = zipEntries(zip, { ...REVIEW_PACKAGE_LIMITS, files: Number.POSITIVE_INFINITY });
+    if (entries.length > REVIEW_PACKAGE_LIMITS.files) throw new UnzipError("large");
+    const top = `${entries[0]?.path.split("/")[0]}/`;
+    if (!entries.every((e) => e.path.startsWith(top))) throw new UnzipError("broken");
+    return entries.map((e) => ({ ...e, path: e.path.slice(top.length) }));
+  });
+}
+
+/**
+ * The package in a list of files, wherever they are kept. `list` has held the names and sizes to the rules of
+ * `zipEntries`, and throws an `UnzipError` as it does. Throws {@link ReviewPackageError}.
+ */
+export async function readReviewEntries(list: () => ZipEntry[]): Promise<ReviewPackage> {
   try {
-    const entries = zipEntries(zip, REVIEW_PACKAGE_LIMITS);
+    const entries = list();
     const value = await manifestValue(entries.find((e) => e.path === REVIEW_MANIFEST_FILE));
     // First: a newer Inspa may have changed everything else.
     if (!Number.isSafeInteger(value.format) || (value.format as number) < 1) throw broken();

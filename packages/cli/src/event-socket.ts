@@ -1,6 +1,6 @@
 /**
- * The event socket (#12, docs/architecture.md › Processes and wires: "editor ⇄ daemon = commands (RPC) + events on
- * one WebSocket"): `GET /api/events` upgraded to a WebSocket that carries the daemon's {@link EventBus} to the editor.
+ * The event socket (#12; editor ⇄ daemon is commands (RPC) plus events on
+ * one WebSocket): `GET /api/events` upgraded to a WebSocket that carries the daemon's {@link EventBus} to the editor.
  * Frames and their meaning are `@inspa/protocol`'s (`events.ts`): `hello`, then the missed events when the client
  * resumes (`?boot=…&after=<seq>`), then every event as it is published. The daemon only sends; what a client sends is
  * ignored.

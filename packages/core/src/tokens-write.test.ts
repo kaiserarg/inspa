@@ -113,6 +113,22 @@ describe("addTokenToCss: the block that sets the value in every mode", () => {
     expect(addTokenToCss(before, token)).toBe(marked.replace("|", ADDED));
   });
 
+  it.each([
+    ["the same kind", ":root {\n  --color-a: #fff\n}\n", ":root {\n  --color-a: #fff;\n  --color-sale: #ff3366;\n}\n"],
+    ["another kind", ":root {\n  --space-1: 4px\n}\n", ":root {\n  --space-1: 4px;\n  --color-sale: #ff3366;\n}\n"],
+    ["a property that is no token", ":root {\n  color-scheme: light\n}\n", ":root {\n  color-scheme: light;\n  --color-sale: #ff3366;\n}\n"],
+    ["a string", ':root {\n  --font-a: "A;"\n}\n', ':root {\n  --font-a: "A;";\n  --color-sale: #ff3366;\n}\n'],
+    ["a comment after it", ":root {\n  --color-a: #fff /* a; */\n}\n", ":root {\n  --color-a: #fff; /* a; */\n  --color-sale: #ff3366;\n}\n"],
+    ["one line", ":root { --color-a: #fff }\n", ":root { --color-a: #fff;\n  --color-sale: #ff3366;\n}\n"],
+    [
+      "the new token goes above it, so it stays as it was",
+      ":root {\n  --color-a: #fff;\n  --space-1: 4px\n}\n",
+      ":root {\n  --color-a: #fff;\n  --color-sale: #ff3366;\n  --space-1: 4px\n}\n",
+    ],
+  ])("ends a last declaration that has no ; first: %s", (_, before, after) => {
+    expect(addTokenToCss(before, token)).toBe(after);
+  });
+
   it("refuses a file whose :root never ends", () => {
     expect(() => addTokenToCss(":root {\n  --color-bg: #fff;\n", token)).toThrow(/end of a block/);
   });

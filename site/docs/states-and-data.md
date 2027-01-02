@@ -1,6 +1,7 @@
 ---
 title: States and sample data
 description: See a page loading, empty or broken, and fill it when there's no backend.
+search: Design loading, empty and error states
 section: Design
 order: 15
 ---
@@ -8,7 +9,7 @@ order: 15
 
 Click a page and press [[F]] to open it on its own. The button at the top that says **Default state** is the state menu. **Default state** is the page as it is now.
 
-![The Orders page open on its own, with the state menu listing Default state, Loading, Error and New state](app-states)
+![The My tasks page open on its own, with the state menu listing Default state, Loading, Error and New state](app-states)
 
 The menu lists only the states the page really has a look for, such as **Loading**, **Empty** or **Error**. A page that loads nothing has one look. With [sample data](#sample-data) on, a page that shows a list can also have **A little data**, **Lots of data** and **Empty**.
 

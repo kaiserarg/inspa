@@ -1,5 +1,5 @@
 /**
- * @inspa/editor: the editor rebuilt for the overhaul (docs/architecture.md › Packages; master doc › E01 Editor). The
+ * @inspa/editor: the editor rebuilt for the overhaul. The
  * host mounts `<Editor session={store} commands={...} />` and feeds `store` from the daemon.
  */
 export { Editor, type EditorProps } from "./Editor.js";
@@ -9,6 +9,7 @@ export type {
   ShareCommands,
   EditorCommands,
   DesignValue,
+  HandoffPages,
 } from "./stores.js";
 export type { ContextCommands, ContextItem } from "./context/context.js";
 export type { DeleteCommands } from "./deletes/deletes.js";
@@ -16,6 +17,7 @@ export { type OpenAt } from "./home/openAt.js";
 export { Sheet, type SheetProps, type SheetSize } from "./sheets/Sheet.js";
 export { keyText } from "./keyText.js";
 export { SHORTCUTS } from "./keys.js";
+export type { MenuAsk, MenuCan, WindowMenu } from "./windowMenu.js";
 export type { ChatMessage, ChatsData, ChatsHost, ChatSummary } from "./runs/chats.js";
 export { aboutWords, saidText } from "./runs/chats.js";
 export { type RunsHost } from "./runs/cards.js";
@@ -294,4 +296,5 @@ export {
   type PrototypeCommands,
 } from "./drafts/prototypes.js";
 export { addToApp } from "./drafts/adding.js";
+export type { PullCommands, PullGot } from "./panels/pull-store.js";
 export { NO_REVIEWS, reviews, type ReviewCommands } from "./panels/review-store.js";

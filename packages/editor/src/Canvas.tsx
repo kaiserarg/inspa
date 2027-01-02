@@ -1,5 +1,5 @@
 /**
- * The infinite canvas (master doc › E00 Editor overhaul, C03 Canvas): the whole window, under the islands. Each screen
+ * The infinite canvas: the whole window, under the islands. Each screen
  * is a free frame with a header (its name and route; a draft has a Draft badge instead of a route), and flow arrows
  * join a screen to the one a person goes to next. There are no screen groups: no sections, nothing to drag a frame
  * out of.
@@ -9,8 +9,7 @@
  * the selection ring and the headers the same size on screen at any zoom. Only the zoom readout renders on a camera
  * change, and only when its rounded percentage does.
  *
- * Input (master doc › E03 Canvas, SH-1 and SH-2; docs/polish.md, "Wheel/pinch zoom: camera about the pointer,
- * direct"): the wheel pans, ⌘/Ctrl + wheel or a pinch (a ⌘-wheel in Chromium, gesture events in WebKit) zooms about
+ * Input: the wheel pans, ⌘/Ctrl + wheel or a pinch (a ⌘-wheel in Chromium, gesture events in WebKit) zooms about
  * the pointer, 4% to 400%; Space-drag and a
  * middle-button drag pan. ⌘/Ctrl + = and − step through the presets (camera.ts), ⌘/Ctrl + 0 goes to 100%, ⇧1 fits
  * every frame, ⇧2 the selection, and F flies to the selected frame on spring.camera. Past the soft bounds (the
@@ -327,7 +326,7 @@ export function Canvas({ snapshots, runs }: { snapshots?: SnapshotSource; runs?:
       ref={root}
       className="ed-canvas"
       role="region"
-      aria-label={`Canvas, ${frames.length} ${frames.length === 1 ? "screen" : "screens"}`}
+      aria-label={`Canvas, ${frames.length} ${frames.length === 1 ? "page" : "pages"}`}
       // V3-04: the canvas region takes focus itself (F6, Esc out of the composer: regions.tsx focusCanvas, which makes
       // it focusable then); its focus is the selection ring.
       data-region="canvas"
@@ -338,7 +337,7 @@ export function Canvas({ snapshots, runs }: { snapshots?: SnapshotSource; runs?:
       <div ref={marquee} className="ed-marquee" aria-hidden="true" data-testid="editor-marquee" hidden />
       <div ref={world} className="ed-world" data-testid="editor-world" data-world="" data-motion="camera" data-state="still">
         {/* The frames are a list for screen readers (V3-02 › Keys and accessibility); the world also holds connectors and notes. */}
-        <div className="ed-frames" role="list" aria-label="Screens">
+        <div className="ed-frames" role="list" aria-label="Pages">
           <LodProvider value={lod}>
             {frames.map((f) => (
               <FrameView key={f.id} frame={f} step={nums.get(f.id)} dim={nums.size > 0 && !nums.has(f.id)} />
@@ -745,7 +744,7 @@ function FrameAura({ frame: f }: { frame: Frame }) {
             // "Claude Code editing this page". A teammate's run names them; your own says nothing more.
             const parts: string[] = t.who && t.who !== "You" ? [t.who] : [];
             if (t.simple) {
-              const label = t.target && !/\.\w+$/.test(t.target) ? t.target : "this screen";
+              const label = t.target && !/\.\w+$/.test(t.target) ? t.target : "this page";
               parts.push(`Working on ${label}`);
             } else parts.push(t.state === "waiting" ? "waiting for you" : "editing this page");
             const rest = parts.join(" · ");

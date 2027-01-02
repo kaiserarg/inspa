@@ -1,5 +1,5 @@
 // Playwright project `drafts-tokens` (derived from this file, see e2e/projects.mjs): drafts speak the repo's tokens
-// (#1538; master doc › PM-Specs-DX DX-10, PM-Specs-TK). On a Ledgerly demo copy under the fake agent:
+// (#1538). On a Ledgerly demo copy under the fake agent:
 //   1. A sketched draft carrying near-token values (a colour within ΔE 2 of --color-accent, a padding 1 px off
 //      --space-4) and one far colour is made real: `POST /api/explore-drafts/<id>/make-real` reports each snapped
 //      value with its token and lists the far one, file and line; the written take uses the tokens.

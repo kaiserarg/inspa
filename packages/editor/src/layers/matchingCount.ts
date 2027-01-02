@@ -1,7 +1,7 @@
 /**
- * Select matching count (#279; master doc › E08 Panels › PN-4 Layers, E06 OV-3 chip "3 like this"), moved from
+ * Select matching count (#279), moved from
  * `packages/ui/src/matchingCount.ts` (closed PR #286) with no behaviour change. Select matching card (C04 Layers pane): how far "Select matching" (#445) reaches before you
- * click it, "3 StatusPills on this screen, 11 across the app".
+ * click it, "3 StatusPills on this page, 11 across the app".
  *
  * "On this screen" counts what the first press selects, from the layers tree the panel already has:
  * every node with the selection's source location and call site (the overlay's `line` scope,
@@ -29,9 +29,9 @@ export function plainName(component: string): string {
 }
 
 export interface MatchingCount {
-  /** Nodes on this screen the first press selects (the selection included). */
+  /** Nodes on this page the first press selects (the selection included). */
   onScreen: number;
-  /** Every instance of the component on this screen (any call site); equals `onScreen` for a plain element. */
+  /** Every instance of the component on this page (any call site); equals `onScreen` for a plain element. */
   component: number;
   /** The component's uses across the app, when known. */
   acrossApp?: number;
@@ -90,8 +90,8 @@ export function matchingCount(
 const plural = (n: number, word: string) => (n === 1 ? word : `${word}s`);
 
 /**
- * The card's line: "3 StatusPills on this screen, 11 across the app" (a component), "3 matching <button>s
- * on this screen" (a plain element). `filePaths` false (Simple, #31): the plain name the selection chip
+ * The card's line: "3 StatusPills on this page, 11 across the app" (a component), "3 matching <button>s
+ * on this page" (a plain element). `filePaths` false (Simple, #31): the plain name the selection chip
  * shows, no brackets ("3 Status pills…", "3 matching buttons…").
  */
 export function matchingText(c: MatchingCount, filePaths = true): string {
@@ -99,12 +99,11 @@ export function matchingText(c: MatchingCount, filePaths = true): string {
   const where = `${n} ${c.isComponent ? "" : "matching "}`;
   const name = c.isComponent ? (filePaths ? c.name : plainName(c.name)) : filePaths ? `<${c.name}>` : c.name;
   const app = c.acrossApp !== undefined ? `, ${c.acrossApp} across the app` : "";
-  return `${where}${plural(n, name)} on this screen${app}`;
+  return `${where}${plural(n, name)} on this page${app}`;
 }
 
 /**
- * The one like-this count (#1191, master doc › V3-03 Selection, T-SEL-08; audit #1156 saw 11 in the bar, 12 in the
- * inspector): how many elements a Like this edit changes, so "Like this · n" in the selection bar, the ⌘⇧A tab count,
+ * The one like-this count (#1191, #1156): how many elements a Like this edit changes, so "Like this · n" in the selection bar, the ⌘⇧A tab count,
  * the overlay's announcement and the inspector's Applies to all say the same number.
  *
  * It includes the selected element, and counts every instance on the screen with the selection's source location

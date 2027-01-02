@@ -1,6 +1,5 @@
 /**
- * The blast radius of an agent's run, before it lands (#918; master doc › E09 Inspector IN-11 Used on, PANEL-Actions
- * P0-8, E11 RN-5 and the Run context): "Changes N screens", with a snapshot tile of every canvas screen that renders a
+ * The blast radius of an agent's run, before it lands (#918): "Changes N screens", with a snapshot tile of every canvas screen that renders a
  * file the run would write, plus the screens of the page the prompt was made on (`runScreens`). It shows on
  * the approval card (the held step's files, before it is allowed).
  *
@@ -31,7 +30,7 @@ const TILES = 6;
 
 /** "Changes 2 screens": the strip's caption (P0-8). */
 export function blastWords(n: number): string {
-  return n === 1 ? "Changes 1 screen" : `Changes ${n} screens`;
+  return n === 1 ? "Changes 1 page" : `Changes ${n} pages`;
 }
 
 /** Flies to a page, from anything drawn inside the editor. A menu it is pressed in stays open, and is kept clear too. */

@@ -18,6 +18,7 @@ import path from "node:path";
 import { isBase64 } from "@inspa/protocol";
 import { writeFileAtomic } from "./atomic-write.js";
 import { discoverTokens, loadConfig } from "./context.js";
+import { blocksAround, codeOnly, missingSemicolon, newTokenBlock } from "./css-blocks.js";
 import { assertInDesignerScope } from "./designer-scope.js";
 
 export class FontError extends Error {}
@@ -207,7 +208,7 @@ export interface FontCssInput {
 /**
  * The tokens CSS with a font added: the `@import` (or `@font-face`) near the top and
  * the token at the end of the first `@theme { … }` block (Tailwind 4, which makes its `font-*` class from it), else of
- * the first `:root { … }` block (a new `:root` block when there is none).
+ * the first `:root { … }` block that holds in every mode (a new `:root` block when there is none, see `newTokenBlock`).
  * Throws FontError when the token already exists.
  */
 export function addFontToCss(css: string, font: FontCssInput): string {
@@ -227,20 +228,13 @@ export function addFontToCss(css: string, font: FontCssInput): string {
     out = `${before}${before ? "\n" : ""}${head}\n${out.slice(at).replace(/^\s+/, "")}`;
   }
   const decl = `  ${font.token}: ${font.value};`;
-  // A `@theme` in a comment is not one: comments are blanked, so places stay the same.
-  const code = out.replace(/\/\*[\s\S]*?\*\//g, (c) => " ".repeat(c.length));
-  const root = /@theme\b[^{;]*\{/.exec(code) ?? /:root\s*\{/.exec(code);
-  if (!root) return `${out.replace(/\s*$/, "\n")}\n:root {\n${decl}\n}\n`;
-  // End of that block: the matching closing brace.
-  let depth = 0;
-  for (let i = root.index + root[0].length - 1; i < out.length; i++) {
-    if (code[i] === "{") depth++;
-    else if (code[i] === "}" && --depth === 0) {
-      const before = out.slice(0, i).replace(/\s*$/, "");
-      return `${before}\n\n  /* Added with Inspa */\n${decl}\n${out.slice(i)}`;
-    }
-  }
-  throw new FontError("Couldn't find the end of the :root block in the tokens file");
+  const code = codeOnly(out);
+  if (blocksAround(code, code.length).length) throw new FontError("Couldn't find the end of a block in the tokens file");
+  const block = newTokenBlock(out, code, "theme");
+  if (!block) return `${out.replace(/\s*$/, "\n")}\n:root {\n${decl}\n}\n`;
+  const semi = missingSemicolon(out, block);
+  const body = semi < 0 ? out.slice(0, block.close) : `${out.slice(0, semi)};${out.slice(semi, block.close)}`;
+  return `${body.replace(/\s*$/, "")}\n\n  /* Added with Inspa */\n${decl}\n${out.slice(block.close)}`;
 }
 
 export interface AddFontResult {

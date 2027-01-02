@@ -1,5 +1,5 @@
 /**
- * The overlay layer (master doc › E06 Overlay; E02 "What sits on top of what": layer 3, its chip layer 4): one layer
+ * The overlay layer: one layer
  * above every frame, in screen space, so its lines are one device pixel whatever the zoom. Frames stay shielded in
  * Select: the pointer reaches the canvas, and the editor hit-tests each frame's cached box tree (hit.ts), which the
  * in-frame overlay sends on `inspa:get-boxes` (bridge.ts) when the frame loads, renders, hot-updates or reloads.
@@ -61,6 +61,7 @@ import { useLockKeys, useLocks } from "./useLockKeys.js";
 import { useCopyPaste } from "./useCopyPaste.js";
 import { layersAt, selectLayerItem } from "./selectLayer.js";
 import { useDirectEdit } from "./useDirectEdit.js";
+import { createDeletes, isGoing, stillGoing, type Followed } from "./deleting.js";
 import { caretPresses } from "./caretPresses.js";
 import { EDITING_TEXT_CHIP, FINDING_TEXT_CHIP, textEditingOf } from "./text-editing.js";
 import { useStore } from "zustand";
@@ -235,7 +236,12 @@ function OverlayDraw({ store }: { store: OverlayStore }) {
   useLockKeys(store, commands, locks, announceLock);
   const { selected } = commands;
   // Before the effects of any panel: what they ask the server about it needs the host to know what is picked.
-  useLayoutEffect(() => selected?.(selection), [selected, selection]);
+  const picks = useRef(store.getState().picks);
+  useLayoutEffect(() => {
+    const now = store.getState().picks;
+    selected?.(selection, now !== picks.current);
+    picks.current = now;
+  }, [store, selected, selection]);
   // Direct edits (↵ / double-click text, ⌘D, Delete, ⌘↑ ⌘↓): written to the code with no agent; the notice says how it went.
   const [notice, setNotice] = useState<{ text: string; failed: boolean; offer?: NoticeOffer } | null>(null);
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -252,9 +258,40 @@ function OverlayDraw({ store }: { store: OverlayStore }) {
     },
     [announceLock, noticeHold],
   );
+  const commandsRef = useRef(commands);
+  commandsRef.current = commands;
+  // What is picked while a delete is on its way is followed to where the delete moves it (deleting.ts).
+  const [deletes] = useState(() =>
+    createDeletes({
+      trees: () => [...trees.current].map(([id, t]) => [id, t.tree] as const),
+      settled: (id) => {
+        const { selection } = store.getState();
+        if (selection[0]?.frameId === id && !isGoing(selection)) commandsRef.current.followed?.(selection);
+      },
+      lost: (id, moved) => {
+        if (restore.current?.frameId === id && moved(restore.current)) restore.current = null;
+        const { selection } = store.getState();
+        if (selection[0]?.frameId !== id || !selection.some(moved)) return;
+        lost.current = true;
+        store.setState({ selection: selection.filter((e) => !moved(e)) });
+      },
+    }),
+  );
+  const edits = useMemo<typeof commands>(() => {
+    const { structure } = commands;
+    if (!structure) return commands;
+    return {
+      ...commands,
+      structure: (frameId, op, srcs) => {
+        const done = structure(frameId, op, srcs);
+        if (op === "delete") deletes.ask(srcs, done);
+        return done;
+      },
+    };
+  }, [commands, deletes]);
   const directEdit = useDirectEdit({
     store,
-    commands,
+    commands: edits,
     bridge: (id) => bridges.current.get(id)?.bridge,
     tree: (id) => trees.current.get(id)?.tree,
     iframe: (id) => {
@@ -270,7 +307,7 @@ function OverlayDraw({ store }: { store: OverlayStore }) {
   const clipboard = useCopyPaste({
     view,
     store,
-    commands,
+    commands: edits,
     bridge: (id) => bridges.current.get(id)?.bridge,
     // What the page itself draws, not the shell round it.
     pageRoot: (id) => {
@@ -321,6 +358,18 @@ function OverlayDraw({ store }: { store: OverlayStore }) {
   const schedule = useRef<() => void>(() => {});
   /** The selection was cleared because its element is gone after a reload (the live region says so). */
   const lost = useRef(false);
+  const { onLost } = commands;
+  // What was picked there is gone or moved, and what stands there now was not picked: nothing is.
+  useEffect(
+    () =>
+      onLost?.((place) => {
+        const { selection } = store.getState();
+        if (!selection.some((e) => [e.src, e.usage, ...(e.sites ?? [])].some((at) => at?.split("#")[0] === place))) return;
+        lost.current = true;
+        store.setState({ selection: [] });
+      }),
+    [onLost, store],
+  );
   /** The boxes the selection was last found in. */
   const foundIn = useRef<{ frameId: string; tree: BoxTree } | null>(null);
   // A reload finds the last selection again by source location, once its frame's boxes arrive (kept in localStorage).
@@ -657,6 +706,37 @@ function OverlayDraw({ store }: { store: OverlayStore }) {
       trees.current.set(id, entry);
       void b.bridge.request({ type: "inspa:get-boxes" }, "inspa:boxes");
     };
+    /** The page drew a delete: what was picked meanwhile is where the delete moved it, or nothing is. */
+    const follow = (id: string, tree: BoxTree, went: Followed) => {
+      const now = (e: Pick<ElementRef, "src" | "nth">) => {
+        const i = went(e);
+        return i === null ? null : refOf(id, tree, i);
+      };
+      const want = restore.current;
+      if (want?.frameId === id) {
+        const at = now(want);
+        restore.current = at && { frameId: id, src: at.src, nth: at.nth };
+      }
+      const { selection } = store.getState();
+      if (selection[0]?.frameId !== id) return;
+      const left = selection.flatMap((e) => {
+        const at = now(e);
+        return at ? [{ ...at, ...(e.shared && { shared: true }), ...(e.section && { section: e.section }) }] : [];
+      });
+      // What is being deleted stays picked until the delete is written (`deleteSelection`).
+      if (!left.length && isGoing(selection)) return;
+      clearTimeout(gone.current);
+      gone.current = undefined;
+      parted.current = null;
+      // What the press hit is known: what is under the pointer now is another element.
+      pressed.current = null;
+      lost.current = !left.length;
+      stillGoing(selection, left);
+      store.setState({ selection: left });
+      foundIn.current = { frameId: id, tree };
+    };
+    /** As `findAgain`; with a delete that may be drawn or not, nothing tells which element is at a place now. */
+    const findNow = (id: string, tree: BoxTree, e: ElementRef, was?: BoxTree) => (deletes.unclear(id) ? null : findAgain(tree, e, was));
     /** The boxes of frame `id` as its page has them now: an answer, or sent by the page because they changed. */
     const onBoxes = (id: string, m: BoxesMessage) => {
       const tree = buildTree(m.boxes);
@@ -664,6 +744,17 @@ function OverlayDraw({ store }: { store: OverlayStore }) {
       const { ground } = m;
       if (ground && ground !== store.getState().grounds[id]) store.setState((s) => ({ grounds: { ...s.grounds, [id]: ground } }));
       el.dataset.boxes = String([...trees.current.values()].reduce((n, t) => n + t.tree.nodes.length, 0));
+      // Being deleted: what is written at its place now can be the next element, so it isn't looked for.
+      const going = isGoing(store.getState().selection);
+      if (going) pressed.current = null;
+      // Elements without their source yet look like deleted ones: the next boxes have it.
+      const went = !deletes.waiting(id) ? "same" : m.pending ? "hold" : deletes.drawn(id, tree);
+      if (typeof went === "function") follow(id, tree, went);
+      if (went === "hold") {
+        schedule.current();
+        rehover.current();
+        return;
+      }
       const press = pressed.current?.frameId === id ? pressed.current : null;
       if (press) {
         // Pressed again if it still holds: the row the person sees, not the loading text (or nothing) that was known.
@@ -687,7 +778,7 @@ function OverlayDraw({ store }: { store: OverlayStore }) {
       const s = store.getState();
       const was = foundIn.current?.frameId === id ? foundIn.current.tree : undefined;
       const want = restore.current;
-      if (want && want.frameId === id && !s.selection.length) {
+      if (want && want.frameId === id && !s.selection.length && !deletes.unclear(id)) {
         const found = findAgain(tree, { ...want, box: { x: 0, y: 0, width: 0, height: 0 }, name: "", isComponent: false }, was);
         if (found) {
           restore.current = null;
@@ -695,8 +786,8 @@ function OverlayDraw({ store }: { store: OverlayStore }) {
         }
       }
       // OV-2: the selection survives a hot reload by source location; if the element stays gone, it clears.
-      if (s.selection.length && s.selection[0]!.frameId === id) {
-        const again = s.selection.map((e) => findAgain(tree, e, was)).filter((e): e is ElementRef => !!e);
+      if (!going && s.selection.length && s.selection[0]!.frameId === id) {
+        const again = s.selection.map((e) => findNow(id, tree, e, was)).filter((e): e is ElementRef => !!e);
         const found = again.length === s.selection.length;
         // While the page's elements still wait for their source, one that is missing may only be waiting too.
         if (found || m.pending) {
@@ -709,8 +800,8 @@ function OverlayDraw({ store }: { store: OverlayStore }) {
             gone.current = undefined;
             const last = trees.current.get(id)?.tree;
             const sel = store.getState().selection;
-            if (!last || sel[0]?.frameId !== id) return;
-            const left = sel.map((e) => findAgain(last, e, foundIn.current?.tree)).filter((e): e is ElementRef => !!e);
+            if (!last || sel[0]?.frameId !== id || isGoing(sel)) return;
+            const left = sel.map((e) => findNow(id, last, e, foundIn.current?.tree)).filter((e): e is ElementRef => !!e);
             if (!left.length) {
               lost.current = true;
               // The whole page may have loaded again and still be drawing: found then, unless the person pressed elsewhere.
@@ -776,6 +867,11 @@ function OverlayDraw({ store }: { store: OverlayStore }) {
           if (path && store.getState().landed[f.id] !== path) store.setState((s) => ({ landed: { ...s.landed, [f.id]: path } }));
         }
         if (m.type === "inspa:ready") askSrcs();
+        if ((m.type === "inspa:ready" || m.type === "inspa:hot-update" || m.type === "inspa:redrawn") && deletes.waiting(f.id)) {
+          deletes.ran(f.id);
+          // Boxes that came before this are not sent again.
+          refresh(f.id);
+        }
         if (m.type === "inspa:ready" || m.type === "inspa:source" || m.type === "inspa:hot-update" || m.type === "inspa:themes") refresh(f.id);
         if (m.type === "inspa:ready" || m.type === "inspa:hot-update") {
           for (const fn of paintListeners.current) fn(f.id);
@@ -823,7 +919,7 @@ function OverlayDraw({ store }: { store: OverlayStore }) {
       if (!t || performance.now() - t.asked > (entered ? ENTER_MS : STALE_MS)) refresh(id);
     };
     return () => root.removeEventListener("load", onLoad, true);
-  }, [frames, store, boundary]);
+  }, [frames, store, boundary, deletes]);
   const retry = useRef<(id: string, entered: boolean) => void>(() => {});
   /**
    * The page's last proof of each thing picked, by where it is written and used: the token bound to that text. Of

@@ -1,5 +1,5 @@
 /**
- * M7 "One highlight that glides" (master doc › V3-01 Motion; V3-05 MO-ISL-10): a list or menu has ONE highlight pill
+ * M7 "One highlight that glides": a list or menu has ONE highlight pill
  * that glides to the row under the pointer or keyboard focus on the snap spring (liquid.glide); rows have no hover
  * background of their own. The pill is the group's `[data-glide=<name>]` marker, absolutely placed in the container
  * (the container is its offsetParent), sized to the rows.
@@ -10,7 +10,7 @@
  * Until the container reaches data-state=open (and under reduced motion) the pill jumps instead of gliding.
  */
 import { liquid } from "@inspa/kit/motion";
-import { type RefObject, useEffect } from "react";
+import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
 
 type Base = { left: number; top: number; width: number; height: number };
 
@@ -81,4 +81,28 @@ export function useGlidePill(container: RefObject<HTMLElement | null>, pill: Ref
       box.removeEventListener("pointerleave", onLeave);
     };
   }, [container, pill, rows]);
+}
+
+/**
+ * The same pill for a menu that keeps focus on itself and marks the picked row with `data-highlighted`, for keys and
+ * pointer alike: the pill is on that row, or hidden when no row is picked. Looked up after every render, as typing in
+ * a menu can put another row, or the same one further down, under the mark.
+ */
+export function useGlideHighlighted(container: RefObject<HTMLElement | null>, pill: RefObject<HTMLElement | null>, rows: string): void {
+  const last = useRef<{ row: HTMLElement; top: number } | null>(null);
+  useLayoutEffect(() => {
+    const box = container.current;
+    const marker = pill.current;
+    if (!box || !marker) return;
+    const row = box.querySelector<HTMLElement>(`${rows}[data-highlighted]`);
+    if (!row) {
+      last.current = null;
+      delete marker.dataset.on;
+      return;
+    }
+    const top = row.offsetTop;
+    if (last.current?.row === row && last.current.top === top) return;
+    last.current = { row, top };
+    glideTo(marker, row, box.dataset.state !== undefined && box.dataset.state !== "open");
+  });
 }
