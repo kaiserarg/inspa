@@ -1,5 +1,8 @@
 // The pull request screen: what it asks before Open, what it does with a download that is not what was confirmed, and
-// leaving it. The launcher's routes are a fake `fetch`.
+// leaving it. The launcher's routes are a fake `fetch`. The desktop app's smoke script reads and presses it too.
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { act, cleanup, fireEvent, render, screen as page, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { OpenPull, pullOf, type PullDescription } from "./index.js";
@@ -177,5 +180,65 @@ describe("the pull request screen", () => {
     draw({ error: "That link does not name a GitHub repository Inspa can open." }, 400);
     expect((await page.findByRole("alert")).textContent).toBe("That link does not name a GitHub repository Inspa can open.");
     expect(page.queryByRole("button", { name: "Edit" })).toBeNull();
+  });
+});
+
+describe("the desktop app's smoke script on this screen", () => {
+  const file = join(dirname(fileURLToPath(import.meta.url)), "../../../../../../apps/desktop/src-tauri/src/smoke_pull.js");
+  type Report = (name: string, data: Record<string, unknown>) => Promise<void>;
+  type Smoke = (pressOpen: boolean, sleep: () => Promise<void>, report: Report) => Promise<void>;
+  const smokePull = new Function(`${readFileSync(file, "utf8")}\nreturn smokePull;`)() as Smoke;
+  const run = async (pressOpen: boolean) => {
+    const said: Array<[string, Record<string, unknown>]> = [];
+    const sleep = () => act(async () => void (await new Promise((r) => setTimeout(r, 1))));
+    await smokePull(pressOpen, sleep, async (name, data) => void said.push([name, data]));
+    return said;
+  };
+
+  it("says what the question says and what has the focus, and presses nothing unasked", async () => {
+    const { asked } = draw(PULL);
+    const said = await run(false);
+    expect(said.map(([name]) => name)).toEqual(["pull-confirm"]);
+    expect(said[0]![1]).toMatchObject({
+      shown: true,
+      title: "Bolder header",
+      facts: { "Made by": "eve", Repository: "acme/site", Branch: "bolder", Fork: "No" },
+      warning: expect.stringContaining("runs its code on your computer"),
+      problem: null,
+      focused: "Cancel",
+    });
+    expect(asked(PREPARE)).toEqual([]);
+  });
+
+  it("presses the button that opens it, and waits for the tab in front", async () => {
+    const { asked, onOpen, line } = draw(PULL);
+    const tab = (src: string) => Object.assign(document.createElement("iframe"), { src });
+    const [behind, front] = [tab("about:blank#behind"), tab("about:blank#front")];
+    for (const t of [behind, front]) t.dataset.testid = "tab-frame";
+    front.dataset.active = "";
+    onOpen.mockImplementation(() => document.body.append(front));
+    document.body.append(behind);
+    try {
+      const running = run(true);
+      await waitFor(() => expect(asked(PREPARE)).toHaveLength(1));
+      await line({ phase: "done", text: "Ready", path: "/data/pr-12", sha: SHA }, true);
+      const said = await running;
+      expect(said.slice(1)).toEqual([
+        ["editor", { href: "about:blank#front", inTab: true }],
+        ["done", {}],
+      ]);
+      expect(onOpen).toHaveBeenCalledWith("/data/pr-12");
+    } finally {
+      behind.remove();
+      front.remove();
+    }
+  });
+
+  it("says the problem, and doesn't take Try again for the way in", async () => {
+    const { asked } = draw({ ...PULL, checked: false, notice: "Here is why.", problem: "unreachable" });
+    const said = await run(true);
+    expect(said).toHaveLength(1);
+    expect(said[0]![1]).toMatchObject({ shown: false, problem: "Here is why." });
+    expect(asked(PREPARE)).toEqual([]);
   });
 });

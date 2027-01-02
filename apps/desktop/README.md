@@ -246,7 +246,8 @@ The scheme is registered by the built app (macOS: when `Inspa.app` is opened or 
 
 Smoke build (`--features smoke`):
 a launcher page opened by a link logs `[smoke] pull-confirm: {...}` (what the confirmation says and which button has focus);
-with `INSPA_SMOKE_PULL=open` it then presses Open, and the editor page logs as usual.
+with `INSPA_SMOKE_PULL=open` it then presses the button that opens the editor, and logs which editor opened in a tab.
+The script is `src-tauri/src/smoke_pull.js`; the screen's test in `packages/ui` runs it too, because CI does not run the smoke build.
 `INSPA_SMOKE_MODE=pull` keeps the plain launcher page idle, so a link can be sent to the running app:
 
 ```sh
