@@ -11,6 +11,7 @@ import "@inspa/kit/canvas.css";
 import "@inspa/kit/islands.css";
 import "@inspa/kit/surfaces.css";
 import "@inspa/kit/frames.css";
+import "@inspa/kit/sheets.css";
 import "../editor.css";
 import "../toolbar.css";
 import "../surfaces/surfaces.css";
@@ -39,6 +40,14 @@ export interface ReviewedDesign {
   pages: readonly { name: string; width: number; height: number; url: string }[];
 }
 
+/** Somebody sent a newer version: it is opened on a press. */
+export interface NewerVersion {
+  getting: boolean;
+  /** Why it didn't open. */
+  problem?: string | undefined;
+  onOpen: () => void;
+}
+
 /** The pages as the canvas has them. A page has no route here: it may be one only its app knows. */
 function framesOf({ pages }: ReviewedDesign): Frame[] {
   const sizes = pages.map((p) => ({ w: p.width, h: p.height }));
@@ -47,7 +56,7 @@ function framesOf({ pages }: ReviewedDesign): Frame[] {
   return pages.map((p, i) => ({ id: `p${i + 1}`, name: p.name, route: "", ...at[i]!, ...sizes[i]!, src: p.url }));
 }
 
-export function Reviewer({ design }: { design: ReviewedDesign }) {
+export function Reviewer({ design, newer }: { design: ReviewedDesign; newer?: NewerVersion | undefined }) {
   const value = useMemo(
     () => ({
       session: createSessionStore(),
@@ -68,6 +77,7 @@ export function Reviewer({ design }: { design: ReviewedDesign }) {
         <ZoomIsland />
         <OpenBar design={design} onRestart={(id) => setStarts((s) => ({ ...s, [id]: (s[id] ?? 0) + 1 }))} />
         <ReviewCanvas starts={starts} />
+        {newer ? <NewerIsland {...newer} /> : null}
         <Tooltips />
       </div>
     </EditorContext.Provider>
@@ -83,6 +93,17 @@ function TitleIsland({ design: { title, by, version } }: { design: ReviewedDesig
       </span>
       <PagePicker />
     </header>
+  );
+}
+
+function NewerIsland({ getting, problem, onOpen }: NewerVersion) {
+  return (
+    <div className="e-isl ed-isl rv-newer" data-testid="reviewer-newer">
+      <span role={problem ? "alert" : "status"}>{problem ?? (getting ? "Getting the newer version" : "There is a newer version of this design")}</span>
+      <button type="button" className="st-btn st-btn--primary st-btn--sm" disabled={getting} onClick={onOpen}>
+        {problem ? "Try again" : "Open it"}
+      </button>
+    </div>
   );
 }
 
