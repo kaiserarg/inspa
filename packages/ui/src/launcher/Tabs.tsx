@@ -9,6 +9,7 @@ import { nativeFolderPicker } from "../shell/launcherLink.js";
 import { DESKTOP_TAB, tabKeyOf, type FromTab, type TabTarget, type ToTab } from "../shell/tabLink.js";
 import { folderName } from "./context.js";
 import { Logo } from "./Logo.js";
+import { useMacMenu, type HomeMenu } from "./macMenu.js";
 import { ORIGINAL } from "./projects.js";
 import { tabTitle, type Tab, type Tabs, type TabsAction } from "./openTabs.js";
 import { SHOW_UPDATE, showUpdate, useUpdate } from "./update.js";
@@ -37,6 +38,7 @@ export function TabsWindow({
   dispatch,
   onGo,
   end,
+  menu,
   children,
 }: {
   state: Tabs;
@@ -45,6 +47,8 @@ export function TabsWindow({
   onGo: (from: Tab, to: TabTarget, tell: (tab: string, message: ToTab) => void) => void;
   /** At the end of the strip, while Home is in front. */
   end: ReactNode;
+  /** What Home does for the Mac app's menu bar. */
+  menu?: HomeMenu;
   /** Home. */
   children: ReactNode;
 }) {
@@ -76,8 +80,15 @@ export function TabsWindow({
     if (key !== "close") return dispatch({ do: "step", by: key === "next" ? 1 : -1 });
     if (now.current.state.active) close(now.current.state.active);
   };
-  const acts = useRef({ gone, press, tell });
-  acts.current = { gone, press, tell };
+  const said = useMacMenu({
+    menu,
+    active,
+    ask: (id, ask) => tell(id, { type: "inspa:window-menu", ask }),
+    home: () => dispatch({ do: "show", id: null }),
+    closeTab: () => press("close"),
+  });
+  const acts = useRef({ gone, press, tell, said });
+  acts.current = { gone, press, tell, said };
 
   useEffect(() => {
     const win = window as DesktopWindow;
@@ -96,6 +107,7 @@ export function TabsWindow({
           void Notification.requestPermission();
       } else if (m?.type === "inspa:tab-go") now.current.onGo(from, m.target, acts.current.tell);
       else if (m?.type === "inspa:tab-updates") showUpdate();
+      else if (m?.type === "inspa:tab-menu") acts.current.said(id, m.can);
       else if (m?.type === "inspa:tab-key") acts.current.press(m.key);
       else if (m?.type === "inspa:tab-ready-to-close") {
         if (leaving.current.has(id)) acts.current.gone(id);
