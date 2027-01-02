@@ -89,6 +89,25 @@ describe("addFontToCss (#341)", () => {
     expect(out).toContain("--color-a: var(--a); /* } */\n\n  /* Added with Inspa */\n  --font-inter: x;\n}");
   });
 
+  it.each([
+    ["the base :root after a dark one", "@media (prefers-color-scheme: dark) {\n  :root {\n    --a: #000;\n  }\n}\n:root {\n  --a: #fff;\n|}\n"],
+    ["a :root that shares its block", ':root,\n[data-theme="light"] {\n  --a: #fff;\n|}\n'],
+    ["after a brace in a string", ':root {\n  --a: "}";\n|}\n'],
+  ])("puts the token in the block that holds in every mode: %s", (_, marked) => {
+    const out = addFontToCss(marked.replace("|", ""), { family: "Inter", token: "--font-inter", value: "x" });
+    expect(out).toBe(marked.replace("|", "\n  /* Added with Inspa */\n  --font-inter: x;\n"));
+  });
+
+  it("adds a :root block when the only one is for dark", () => {
+    const dark = "@media (prefers-color-scheme: dark) {\n  :root {\n    --a: #000;\n  }\n}\n";
+    expect(addFontToCss(dark, { family: "Inter", token: "--font-inter", value: "x" })).toBe(`${dark}\n:root {\n  --font-inter: x;\n}\n`);
+  });
+
+  it("ends a last declaration that has no ; first", () => {
+    const out = addFontToCss(":root {\n  --a: 1px\n}\n", { family: "Inter", token: "--font-inter", value: "x" });
+    expect(out).toBe(":root {\n  --a: 1px;\n\n  /* Added with Inspa */\n  --font-inter: x;\n}\n");
+  });
+
   it("adds a :root block when the file has none", () => {
     const out = addFontToCss("", { family: "Inter", token: "--font-inter", value: "x", importUrl: "u" });
     expect(out).toBe('@import url("u");\n\n:root {\n  --font-inter: x;\n}\n');

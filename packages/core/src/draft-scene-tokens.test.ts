@@ -1,7 +1,7 @@
 /** DX-10 (#1538): the draft scene model offers tokens first, marks raw values, and snaps them on Make it real. */
 import { sceneFromJson, type SceneJson } from "@inspa/protocol";
 import { describe, expect, it } from "vitest";
-import { sceneOffTokens, snapSceneToTokens, tokenChoices, type SceneToken } from "./draft-scene-tokens.js";
+import { sceneOffTokens, snapSceneToTokens, tokenChoices, tokensOfKind, type SceneToken } from "./draft-scene-tokens.js";
 
 const TOKENS: SceneToken[] = [
   { name: "--brand-500", value: "#4f46e5" },
@@ -44,6 +44,21 @@ describe("tokenChoices", () => {
 
   it("does not repeat a current value equal to a token", () => {
     expect(tokenChoices(TOKENS, "spacing", { value: "16px" }).map((x) => x.label)).toEqual(["space-2", "space-4"]);
+  });
+});
+
+describe("tokensOfKind", () => {
+  it("has the design check's font size tokens: own --text-* names, and not what goes with a size", () => {
+    const tokens = [
+      { name: "--text-title", value: "32px" },
+      { name: "--text-title--line-height", value: "40px" },
+      { name: "--text-sm", value: "14px" },
+      { name: "--text-sm--line-height", value: "20px" },
+      { name: "--text-muted", value: "#6b7280" },
+      { name: "--type-body", value: "16px" },
+      { name: "--type-body--line-height", value: "24px" },
+    ];
+    expect(tokensOfKind(tokens, "font-size").map((t) => t.name)).toEqual(["--text-title", "--text-sm", "--type-body"]);
   });
 });
 

@@ -16,7 +16,7 @@
  * Pure: no file or network access, so the editor can run it too.
  */
 import type { Layer, SceneJson, ValueRef } from "@inspa/protocol";
-import { parseColor } from "./guardrails/offSystem.js";
+import { isFontSizeToken, parseColor } from "./guardrails/offSystem.js";
 import { BASE_MODE, deltaE, type ModeToken, type ModelToken, preferToken, SNAP_DELTA_E, SNAP_PX, toPx, tokensForMode } from "./draft-snap.js";
 
 /** What a value slot holds, as the pickers and the check name it. */
@@ -36,13 +36,15 @@ function inMode(tokens: readonly SceneToken[], opts: SceneTokenOptions): ModeTok
   return tokensForMode(tokens, opts.mode ?? BASE_MODE);
 }
 
-/** Token names of each non-colour family (the design check's naming). */
-const FAMILY_NAME: Record<Exclude<ValueKind, "color">, RegExp> = {
+/** Token names of each family that is told by its name alone (the design check's naming). */
+const FAMILY_NAME: Record<Exclude<ValueKind, "color" | "font-size">, RegExp> = {
   spacing: /(^|[^a-z])spac(e|ing)([^a-z]|$)|(^|[^a-z])gap([^a-z]|$)/i,
-  "font-size": /font-?size|(^|[-_.])text-(xs|sm|md|base|lg|xl|\dxl)|(^|[-_.])type-/i,
   radius: /radius|rounded|corner/i,
   shadow: /shadow|elevation/i,
 };
+
+/** `--type-body`: a text style's size, which a draft offers besides the design check's font size tokens. */
+const TYPE_NAME = /(^|[-_.])type-(?!.*--)/i;
 
 /** The project's tokens of one kind, in the order the project lists them, each with its value in `opts.mode`. */
 export function tokensOfKind(tokens: readonly SceneToken[], kind: ValueKind, opts: SceneTokenOptions = {}): ModeToken[] {
@@ -51,6 +53,7 @@ export function tokensOfKind(tokens: readonly SceneToken[], kind: ValueKind, opt
 
 function ofKind(tokens: readonly ModeToken[], kind: ValueKind): ModeToken[] {
   if (kind === "color") return tokens.filter((t) => parseColor(t.value) !== undefined && !FAMILY_NAME.shadow.test(t.name));
+  if (kind === "font-size") return tokens.filter((t) => isFontSizeToken(t) || TYPE_NAME.test(t.name));
   return tokens.filter((t) => FAMILY_NAME[kind].test(t.name.replace(/^--/, "")));
 }
 
