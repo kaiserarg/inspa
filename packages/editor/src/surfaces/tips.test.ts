@@ -1,4 +1,4 @@
-// T-SF-04 (master doc › Canvas screens › V3-11 Surfaces, SF-5): the first tooltip after a 300 ms rest; within 600 ms
+// T-SF-04: the first tooltip after a 300 ms rest; within 600 ms
 // of one hiding the next shows at once (and the same element glides, Tooltips.tsx); keyboard focus shows it at once.
 import { describe, expect, it } from "vitest";
 import { TIP_DELAY, TIP_WARM, tipDelay } from "./tips.js";

@@ -1,4 +1,4 @@
-// The inspector store (#545, master doc › E09 Inspector IN-1, IN-3, IN-12) and the camera geometry it uses (E02 Geometry).
+// The inspector store (#545) and the camera geometry it uses (E02 Geometry).
 import { describe, expect, it } from "vitest";
 import { createViewStore } from "../view.js";
 import { cameraShiftProgress } from "../camera.js";

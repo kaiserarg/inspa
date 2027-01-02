@@ -1,5 +1,5 @@
 // Studio fonts (#21): @inspa/kit bundles Instrument Sans, Instrument Serif and IBM Plex Mono offline from @fontsource,
-// in the weights the master doc sets, each under SIL OFL 1.1. Nothing is fetched from a font CDN at run time.
+// in the weights the design sets, each under SIL OFL 1.1. Nothing is fetched from a font CDN at run time.
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";

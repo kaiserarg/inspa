@@ -1,4 +1,4 @@
-// Neutral light (#463, master doc › Canvas screens › E14 System › SY-4 "Three themes"): @inspa/kit/tokens-neutral.css
+// Neutral light (#463): @inspa/kit/tokens-neutral.css
 // is the light theme with its grounds, fills and lines re-mixed to greys. It must hold every token that differs
 // between themes (the tokens.css dark block, key for key, so it holds on a dark OS and under `.e-dark`), keep ink,
 // signals and shadows at their light values, take E14's drawn greys, keep every text pair at DS-Dark's 5:1 on paper,

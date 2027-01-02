@@ -1,5 +1,4 @@
-// The scheduler's run records are `@inspa/protocol`'s `RunRecordSchema` (#1287, master doc › AG-Runtime › "The run
-// record"; ARCH-Today rule 3): the type is the schema's, and every record the scheduler makes parses with it, with no
+// The scheduler's run records are `@inspa/protocol`'s `RunRecordSchema` (#1287): the type is the schema's, and every record the scheduler makes parses with it, with no
 // field the schema does not know. A field the scheduler adds without adding it to the schema fails here.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";

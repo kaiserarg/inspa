@@ -1,6 +1,6 @@
 /**
- * `GET /api/config` says the app's framework and styling (#165) for the Design tab's Project rows
- * (master doc › C03 Canvas › right pane "Design" › Project): `Vite + React`, `Tailwind v4`, ...
+ * `GET /api/config` says the app's framework and styling (#165) for the Design tab's Project rows:
+ * `Vite + React`, `Tailwind v4`, ...
  */
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -67,7 +67,11 @@ describe("projectFramework / projectStyling", () => {
   });
 
   it("a tailwind.config file is Tailwind v3", () => {
-    const dir = project({ "package.json": pkg({ vite: "^6.0.0", react: "^18.3.0" }), "vite.config.ts": "export default {};\n", "tailwind.config.js": "module.exports = {};\n" });
+    const dir = project({
+      "package.json": pkg({ vite: "^6.0.0", react: "^18.3.0" }),
+      "vite.config.ts": "export default {};\n",
+      "tailwind.config.js": "module.exports = {};\n",
+    });
     expect(projectFramework(dir)).toBe("Vite + React");
     expect(projectStyling(dir)).toBe("Tailwind v3");
   });

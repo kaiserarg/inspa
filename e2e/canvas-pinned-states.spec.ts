@@ -1,5 +1,5 @@
 // Playwright project `canvas-pinned-states` (derived from this file, see e2e/projects.mjs): pinned states, saved
-// (#234; master doc › E04 Frames › FR-10) on examples/ledgerly, INSPA_AGENT=fake, with the real overlay answering
+// (#234) on examples/ledgerly, INSPA_AGENT=fake, with the real overlay answering
 // `inspa:capture-state` / `inspa:restore-state` (@inspa/protocol, #440):
 //   1. ⌘⇧S on Invoices asks for a name, then a frame so named sits beside Invoices;
 //   2. the daemon keeps it: `.inspa/workspace.json` holds it as a `pin-…` pin with a protocol recipe, and it is still

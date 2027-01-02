@@ -25,7 +25,7 @@
  * (`GET /api/proposals`) carries the same `draftImports` on each proposal whose draft crosses the
  * boundary now, so its Design panel can say so after the reply is gone (`proposalsWithImports`).
  *
- * Explore project (#448, master doc › PF-Explore, P0-12), served here so it needs no new line in the
+ * Explore project (#448), served here so it needs no new line in the
  * engine's route registry:
  *
  *   GET  /api/explore                                → { designSystem: ExploreDesignSystem }

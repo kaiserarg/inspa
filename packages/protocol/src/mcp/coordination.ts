@@ -1,10 +1,10 @@
 /**
- * MCP coordination tools (#199, master doc › AG-Runtime "MCP tools agents get for working together"): what an agent
+ * MCP coordination tools (#199): what an agent
  * started outside inspa, in the user's own terminal, calls to take part like a run inspa started. Backed by the run
  * scheduler's write leases (`@inspa/core` `RunScheduler`): `claim_scope` asks for a lease before writing, and the
  * lease is the run (its id is the `leaseId`).
  *
- * Kept apart from {@link MCP_TOOLS} (the master doc's 11-tool set, PF-Integrations): the server only offers these
+ * Kept apart from {@link MCP_TOOLS}: the server only offers these
  * when it has a scheduler to back them.
  */
 import { z } from "zod";
@@ -52,7 +52,7 @@ function spec<I extends z.ZodType>(input: I): McpToolSpec<I> {
   return { kind: "acts", input, output: McpToolResultSchema };
 }
 
-/** The six coordination tools, in the master doc's order. Each returns its structured answer as JSON text. */
+/** The six coordination tools, in the protocol's order. Each returns its structured answer as JSON text. */
 export const MCP_COORDINATION_TOOLS = {
   claim_scope: spec(
     z.strictObject({

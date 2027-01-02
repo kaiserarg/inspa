@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// T-MO-04 (master doc › Canvas screens › V3-01 Motion): the `liquid` recipes of @inspa/kit/motion, frame by frame on a
+// T-MO-04: the `liquid` recipes of @inspa/kit/motion, frame by frame on a
 // fake requestAnimationFrame. enter sets data-state opening then open; exit sets closing then unmounts; an exit
 // interrupted by enter ends open with no snap back to scale .96; morph applies the inverse transform on frame 0 and
 // identity on the last; [data-counter] scale × box scale = 1 on every frame (±0.001); glide keeps one marker.

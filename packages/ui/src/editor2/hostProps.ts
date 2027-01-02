@@ -1,5 +1,5 @@
 /**
- * The new editor's IN-5 Props (#547, master doc › E09 Inspector) on this server's API, as plain data and commands:
+ * The new editor's IN-5 Props (#547) on this server's API, as plain data and commands:
  * - `getProps`: the component's declared props (`GET /api/components/:name`) and what the call site writes
  *   (`GET /api/props`), made into rows by the classic inspector's `propControls` (instancePropsModel.ts, reused as is),
  *   and the slots with how many things each holds (`GET /api/slots`).

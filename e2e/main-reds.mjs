@@ -1,4 +1,4 @@
-// main's reds, skipped on pull requests (#1362, the founder's call of 11 Dec): a PR's e2e shards skip only the tests
+// main's reds, skipped on pull requests (#1362): a PR's e2e shards skip only the tests
 // that failed on main's latest completed main-e2e run, at most MAX_SKIPS of them, and list them in the job summary.
 // main-e2e.yml still runs them and stays red (its P1 ticket) until they are fixed. Nothing else is ever skipped.
 //

@@ -1,5 +1,4 @@
-// Playwright project `editor-inspector-token-edit` (derived from this file, see e2e/projects.mjs): TK-2 (#1534, master
-// doc › PM-Specs-TK, "Inspector colour rows say the token's name and offer Edit token or Just this one") on
+// Playwright project `editor-inspector-token-edit` (derived from this file, see e2e/projects.mjs): TK-2 (#1534) on
 // examples/ledgerly. A colour field on a token opens the picker with "Just this one | Edit token"; Edit token changes
 // the token's own value (one line of tokens.css, its light value only), so every pill that uses it changes, and the
 // component's CSS is untouched. Just this one is the picker as before.
