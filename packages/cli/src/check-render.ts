@@ -44,6 +44,8 @@ const SETTLE_MS = 800;
 const WATCH_MS = 150;
 /** After load: the page's first frames, then this long for late errors (an effect, a lazy chunk) (ms). */
 const QUIET_MS = 100;
+/** A page that has drawn nothing yet (a route whose code loads on its own, a dev server that reloads it) is waited for this long (ms). */
+const DRAW_MS = 8_000;
 /** The browser is closed after this long without a look (ms). */
 const IDLE_MS = 60_000;
 /** The most a look waits for a screenshot browser that is still being resolved; after it, the step says so (ms). */
@@ -293,6 +295,28 @@ export function overlayLine(text: string): string {
   return line.length > 200 ? `${line.slice(0, 199).trimEnd()}…` : line;
 }
 
+/** Whether the page shows anything: words, a picture or a control, somewhere a person could see it. */
+const DRAWN_SCRIPT = `[...document.querySelectorAll("body *")].some((e) => {
+  if (!/^(img|svg|canvas|video|input|button|textarea|select|iframe)$/i.test(e.tagName) && ![...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim())) return false;
+  const r = e.getBoundingClientRect();
+  return r.width > 1 && r.height > 1 && e.checkVisibility();
+})`;
+
+/** Waits for a page that is still blank, so a picture of nothing is never taken for the page. False: it stayed blank. */
+async function drawn(page: Page): Promise<boolean> {
+  const until = Date.now() + DRAW_MS;
+  // A reload takes the page's answer with it: asked again.
+  const blank = async () => (await page.evaluate(DRAWN_SCRIPT).catch(() => false)) === false;
+  if (!(await blank())) return true;
+  do {
+    if (Date.now() > until) return false;
+    await page.waitForTimeout(QUIET_MS);
+  } while (await blank());
+  // It has only just started: let what it loads arrive.
+  await page.waitForLoadState("networkidle", { timeout: PIN_IDLE_MS }).catch(() => undefined);
+  return true;
+}
+
 /** One size of one look: load the page in `page` (already at the view's size), screenshot it, report what it did. */
 async function lookAt(
   page: Page,
@@ -342,6 +366,8 @@ async function lookAt(
     // QH-1 (#1143): the dev server's error overlay (Vite's or Next's) is a build that broke: it blocks, with its first line.
     const overlay = (await page.evaluate(OVERLAY_SCRIPT).catch(() => null)) as string | null;
     if (overlay) findings.push({ kind: "console", message: `Build error: ${overlayLine(overlay)}`, frame, blocking: true });
+    if (!overlay && !(await drawn(page)))
+      findings.push({ kind: "console", message: `The page was still blank after ${DRAW_MS / 1000} s.`, frame, blocking: false });
     if (await page.evaluate("document.documentElement.scrollWidth > window.innerWidth + 1")) {
       findings.push({ kind: "overflow", message: `The page now scrolls sideways at ${view.width} px.`, frame, blocking: false });
     }

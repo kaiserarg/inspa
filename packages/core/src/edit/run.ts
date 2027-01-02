@@ -28,13 +28,15 @@ import type {
 } from "@inspa/agents";
 import type { CheckFinding, CheckResult, DrawingAnswer, StepCheck } from "@inspa/protocol";
 import { CodeWatch } from "./code-watch.js";
+import { readEngine } from "../engine.js";
+import { requestReview, reviewOutcome, reviews } from "./review.js";
 import { checkLine, checkStep, looksOnly, retryNote, stepCheck, type CheckPassOptions, type CheckStepInput } from "./check-pass.js";
 import { writeAsset } from "../assets.js";
 import { bringDesigns, type BroughtDesign } from "../figma/bring.js";
 import type { ApprovedPlan } from "../edit-plan.js";
 import { sessionPrimer } from "../agent/primer.js";
 import { tokenAgentNote, writeToken, type NewToken } from "../tokens-write.js";
-import { buildContext as buildElementContext, countUsages, loadConfig, toEditContext } from "../context.js";
+import { buildContext as buildElementContext, countUsages, discoverTokens, loadConfig, toEditContext } from "../context.js";
 import { buildFileDiff, captureBaseline, fileContents, fileDiffs, headBaseline, type DiffBaseline, type FileDiff } from "./diff.js";
 import { addedDependencies, askFirst, askFirstNote, touchedLocks, type ChangedFile, type StepChangeSet } from "../guardrails/ask-first.js";
 import { changedParts, partsToAsk } from "../guardrails/shared-parts.js";
@@ -1042,8 +1044,23 @@ async function execute(
     // The check pass (#444): on when the caller asks for it, with #455's critics and the type check (#1143, QH-1) unless
     // the caller names its own (`[]`: none).
     const asked: CheckPassOptions | undefined = opts.checkPass === true ? {} : opts.checkPass || undefined;
+    /** The task as it is when the review asks, with the plan's own context. */
+    let reviewTask: (() => EditTask) | undefined;
+    const engine = asked?.review && !asked.critics && !opts.sandbox ? readEngine(root) : undefined;
+    const review =
+      engine && reviews(engine, !!(opts.openRun || opts.seed || opts.screen))
+        ? requestReview({
+            agent: opts.agent,
+            task: () => reviewTask?.() ?? { prompt: opts.prompt, context },
+            request: opts.prompt,
+            engine,
+            onEvent: (event) => {
+              if (!signal.aborted) emit({ type: "agent-output", jobId, event });
+            },
+          })
+        : undefined;
     const checkPass: CheckPassOptions | undefined =
-      asked && !asked.critics ? { ...asked, critics: [typeCheck({ first: target && { root, file: target.file } })] } : asked;
+      asked && !asked.critics ? { ...asked, critics: [typeCheck({ first: target && { root, file: target.file } }), ...(review ? [review] : [])] } : asked;
     /** The check pass's failed first look, when the agent was sent back with it. */
     let firstCheck: CheckResult | undefined;
     /** What the check pass adds to the step's summary. */
@@ -1447,6 +1464,7 @@ async function execute(
         ...(opts.mode === "open" || opts.seed || figma ? { mode: "open" as const } : {}),
         ...(opts.openRun ? { openRun: opts.openRun } : {}),
       };
+      reviewTask = () => task;
       /**
        * RN-6 (#1201): what the designer answered during this run, in the order asked. The check pass's retry and the one
        * fix are fresh agent calls, so they are given these (`task.answers`) and are not to ask the same question again.
@@ -1851,6 +1869,8 @@ async function execute(
         const last = await look({ ...lookInput(firstCheck ? 2 : 1, files, found), options: checkPass });
         check = stepCheck(firstCheck ?? last, firstCheck ? last : undefined);
         if (check.retried || check.marked) checkNotes.unshift(`Check: ${checkLine(check.result)}${check.marked ? ". Landed marked: needs a look." : "."}`);
+        const reviewed = reviewOutcome(last, firstCheck);
+        if (reviewed) checkNotes.push(reviewed);
       }
       // Next App Router: a Server Component given a hook/handler/browser global (#1174).
       if (findings) findings.push(...(await checkNextClientBoundary({ root, files }).catch(() => [])));
@@ -2008,6 +2028,27 @@ async function designFindings(
   } catch {
     return undefined;
   }
+}
+
+/**
+ * The check pass's look at a change that an agent outside Inspa made: `files` as they were at `ref` and as they are now.
+ * Nothing is rendered and no agent is asked. Undefined when the files could not be read.
+ */
+export async function checkChange(root: string, files: string[], ref: string): Promise<CheckResult | undefined> {
+  const { tokens } = discoverTokens(root, loadConfig(root));
+  const found = await designFindings(root, files, await headBaseline(root, files, ref), tokens, readHouseRules(root));
+  if (!found) return undefined;
+  return checkStep({
+    root,
+    attempt: 1,
+    files,
+    before: found.before,
+    after: found.after,
+    findings: found.findings,
+    components: found.components,
+    tokens,
+    options: { critics: [typeCheck()] },
+  });
 }
 
 /** The files written for agents to read. */

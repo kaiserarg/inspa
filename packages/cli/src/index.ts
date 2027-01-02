@@ -128,6 +128,8 @@ export const HELP = `Usage: inspa [options]
        inspa doctor [--app <name|path>] [--json] [--deep] [--fail-on error|warn|never] | doctor --timings
        inspa mcp [--root <dir>] [--tools <a,b> [--work <dir>]]
        inspa where [--json]
+       inspa run "<request>" [--page <route>] [--json]
+       inspa engine [list | use <id> | new "<name>" | init] [--json]
        inspa check [--base <ref>] [--format text|json|markdown] [--fail-on error|warn|never]
        inspa login [--cloud <url>] | logout | whoami
        inspa desktop [--port <port>] [--no-open] [--json]
@@ -173,6 +175,10 @@ Commands:
                  for a project other than this folder)
   where          How the inspa command is reached on this computer: shim (on PATH), npx
                  (this project only) or none, with the line that runs it (--json for scripts)
+  run            Make a change from the terminal, the way a message in the chat does, without
+                 opening the editor (inspa run --help)
+  engine         How your agent works on this project: when it checks its work, and by what. Swap it
+                 for another or make your own (inspa engine --help)
   check          Design Check: flag hard-coded colours/spacing on added lines that bypass your
                  design tokens (inspa check --help for options)
   login          Sign this computer in to Inspa Cloud in your browser (inspa login --help)
@@ -749,6 +755,44 @@ export async function start(opts: StartOptions, io: CliIO): Promise<Session> {
  * Run the CLI. Resolves with the exit code: immediately for --help/--version/errors,
  * or after Ctrl+C (SIGINT/SIGTERM) or the dev server exiting when running.
  */
+/** `inspa run "<request>"` (./request-cli.ts): Inspa's own server with no window, for one request. */
+async function runHeadless(argv: readonly string[], io: CliIO, cwd: string, runOptions: RunOptions): Promise<number> {
+  const { runRequest, askInTerminal } = await import("./request-cli.js");
+  const terminal = process.stdin.isTTY && process.stderr.isTTY;
+  // What starting says goes to stderr, so the answer is all there is on stdout.
+  const quiet: CliIO = { ...io, out: io.err };
+  try {
+    return await runRequest(argv, io, {
+      root: cwd,
+      ask: terminal ? askInTerminal : undefined,
+      start: async ({ app, url }) => {
+        const picked = await pickApp({
+          cwd,
+          app,
+          ask: runOptions.askApp ?? (terminal ? askLine : undefined),
+          out: quiet.out,
+          ...(runOptions.rememberedAppsFile ? { file: runOptions.rememberedAppsFile } : {}),
+        });
+        const devStart = devStartFor(picked);
+        const session = await start(
+          {
+            ...parseArgs(["canvas", "--no-open", ...(url ? ["--url", url] : [])]),
+            port: 0,
+            cwd: picked.dir,
+            ...(devStart.run || devStart.cannotStart ? { devServer: devStart } : {}),
+          },
+          quiet,
+        );
+        return { root: picked.dir, stop: () => session.stop() };
+      },
+    });
+  } catch (e) {
+    if (!(e instanceof CliError || e instanceof PickError || e instanceof UsageError)) throw e;
+    io.err(`inspa: ${e.message}\n`);
+    return 1;
+  }
+}
+
 export async function run(argv: readonly string[], io: CliIO, cwd: string = process.cwd(), runOptions: RunOptions = {}): Promise<number> {
   if (argv[0] === "check") return runCheck(argv.slice(1), io, cwd);
   // HAR → inspa/fixtures/<name>.json (#242). Lazy, like the other one-off commands.
@@ -769,6 +813,9 @@ export async function run(argv: readonly string[], io: CliIO, cwd: string = proc
   if (argv[0] === "login") return runLogin(argv.slice(1), io, { openBrowser, ...runOptions.cloud });
   if (argv[0] === "logout") return runLogout(argv.slice(1), io, runOptions.cloud);
   if (argv[0] === "whoami") return runWhoami(argv.slice(1), io, runOptions.cloud);
+  // What an agent is given on this project, and a request without the editor. Lazy, like the other one-off commands.
+  if (argv[0] === "engine") return (await import("./request-cli.js")).runEngine(argv.slice(1), io, cwd);
+  if (argv[0] === "run") return runHeadless(argv.slice(1), io, cwd, runOptions);
   let opts: CliOptions;
   try {
     opts = parseArgs(argv);

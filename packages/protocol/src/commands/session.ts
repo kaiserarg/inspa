@@ -194,6 +194,8 @@ export const checkpointSessionCommand = sessionPost(
     /** The outside agent that made the edits (its MCP client), and its model when it said (#141). */
     agent: z.string().nullish(),
     model: z.string().nullish(),
+    /** Answer with the check pass's findings on those files too. */
+    check: z.boolean().optional(),
   }),
 );
 export const discardSessionCommand = sessionPost(

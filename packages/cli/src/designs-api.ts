@@ -85,13 +85,13 @@ const STOP_TRIES = 75;
 
 /** On the original app: writes that leave the project's files alone. Any other write makes a design, so a new route is safe by default. */
 const KEEPS_FILES =
-  /^\/api\/(agents|agent-provider|app|chats|cloud|compare-main|context|coordination|copy|design-system\/publish|edit-plan|export|export-images?|fixtures\/(mode|sample)|frame-updates|frames|guest\/host-left|instance|presence|questions|selection|setup|share|static\/export|timing|workspace|workspaces|edit\/cancel|intentional\/list|session\/(notes|shots)|variants\/plan|runs\/(answer|ask|cancel|edit|pause|reject|reorder|resolve|resume|stop-all))(\/|$)/;
+  /^\/api\/(agents|agent-provider|engines|app|chats|cloud|compare-main|context|coordination|copy|design-system\/publish|edit-plan|export|export-images?|fixtures\/(mode|sample)|frame-updates|frames|guest\/host-left|instance|presence|questions|selection|setup|share|static\/export|timing|workspace|workspaces|edit\/cancel|intentional\/list|session\/(notes|shots)|variants\/plan|runs\/(answer|ask|cancel|edit|pause|reject|reorder|resolve|resume|stop-all))(\/|$)/;
 /** On the original app: actions on changes, and it has none. */
 const NEEDS_CHANGES = /^\/api\/(undo|handoff|static\/handoff|runs\/approve|session\/[^/]+)$/;
 /** In a design: a design is one session, so these have a designs command instead. */
 const ONE_SESSION = /^\/api\/session\/(new|fork|switch|discard|catch-up)$/;
 /** Always answered for the user's folder: designs, the projects, Inspa's settings (designs get a copy), and how the canvas was left. */
-const SHARED = /^\/api\/(designs|home|launcher|settings|controls|view-state)(\/|$)/;
+const SHARED = /^\/api\/(designs|engines|home|launcher|settings|controls|view-state)(\/|$)/;
 const SETTINGS = /^\/api\/(settings|controls|launcher\/setup)(\/|$)/;
 
 /** The tab a request comes from: the editor's page has it in its address, and says it on every request. "" is none. */

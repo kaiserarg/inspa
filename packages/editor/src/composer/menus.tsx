@@ -10,6 +10,8 @@ import { PERMISSION_LABEL, PERMISSION_MODES, WHERE_LABEL, type PermissionMode, t
 import { usedAccount, useAccounts } from "../settings/Accounts.js";
 import type { AgentAccount, SetupApi } from "../settings/setupApi.js";
 import { EFFORT_HINT, EFFORT_LABEL, type ModelPicker } from "./models.js";
+import type { Engines } from "../extras/extrasApi.js";
+import { putInUse } from "./engines.js";
 import { KIND_LABEL, type Mention, type MentionKind } from "./mentions.js";
 
 const noBlur = (e: React.MouseEvent) => e.preventDefault();
@@ -347,6 +349,52 @@ function ModeRows({ mode, onPick }: { mode: PermissionMode; onPick: (m: Permissi
         </div>
       )}
     </>
+  );
+}
+
+/** How the agent works: which engine it uses, and the way to one of your own. */
+export function EngineMenu({ root, onClose, engines, onMake }: { root: HTMLElement | null; onClose: () => void; engines: Engines; onMake: () => void }) {
+  const [failed, setFailed] = useState<string | null>(null);
+  return (
+    <ComposerPop root={root} opener="composer-engine" label="Engine" testId="composer-engine-menu" onClose={onClose} className="ed-cmenu--agent">
+      <div className="v-gh">Engine</div>
+      <div role="menu" aria-label="Engine">
+        {engines.engines.map((e) => (
+          <button
+            key={e.id}
+            type="button"
+            role="menuitemradio"
+            aria-checked={e.id === engines.use}
+            className="ed-where-row"
+            data-testid={`composer-engine-${e.id}`}
+            onMouseDown={noBlur}
+            onClick={() =>
+              e.id === engines.use
+                ? onClose()
+                : void putInUse(e.id).then(onClose, (err: unknown) => setFailed(err instanceof Error ? err.message : String(err)))
+            }
+          >
+            <span>
+              <b>{e.name}</b>
+              {e.line}
+            </span>
+            {e.id === engines.use && <Tick />}
+          </button>
+        ))}
+      </div>
+      {[failed, ...engines.problems].map(
+        (p) =>
+          p && (
+            <div className="v-mnote" role="alert" key={p}>
+              {p}
+            </div>
+          ),
+      )}
+      <div className="v-sep" role="separator" />
+      <button type="button" className="v-li" data-testid="composer-engine-make" onMouseDown={noBlur} onClick={onMake}>
+        <span>Make your own…</span>
+      </button>
+    </ComposerPop>
   );
 }
 

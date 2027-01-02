@@ -11,9 +11,13 @@
  * Credit (#141): the step names the agent, read from the MCP client that called (`agentOfClient`), and the model
  * when the agent passes it; the Inspa server adds the person.
  *
+ * The answer carries the check pass's findings on those files and the project's own checks, so an agent outside Inspa
+ * is held to what Inspa's own agents are.
+ *
  * In the master doc's set (#143): its input schema comes from `@inspa/protocol`.
  */
-import { readAgentControls } from "@inspa/core";
+import { readAgentControls, readEngine, type Engine } from "@inspa/core";
+import type { CheckResult } from "@inspa/protocol";
 import { readServerInfo } from "../../selection-api.js";
 import { TOKEN_HEADER } from "../../guard.js";
 import { lockedChangeRefusal, locksTouchedSinceStep } from "../locks.js";
@@ -25,7 +29,9 @@ export const NOT_RUNNING =
   `Inspa isn't running here, so nothing was recorded. Your changes are still on disk; when the designer runs \`${inspaHere()}\`, ` +
   'they show up in History as "Edits made outside Inspa".';
 
-const FETCH_TIMEOUT_MS = 15_000;
+const FETCH_TIMEOUT_MS = 20_000;
+/** The most findings one answer lists. */
+const MAX_FINDINGS = 8;
 
 const text = (t: string): McpToolResult => ({ content: [{ type: "text", text: t }] });
 const fail = (t: string): McpToolResult => ({ isError: true, content: [{ type: "text", text: t }] });
@@ -43,11 +49,35 @@ export function agentOfClient(client: string | undefined): string | undefined {
   return name;
 }
 
+/**
+ * What Inspa's own agents are held to, for the one that made these edits: what the checks found, then the question only
+ * it can answer, is this what was asked for, with the project's own checks (`inspa/engine/checks`).
+ */
+export function lookAgain(check: CheckResult | undefined, engine: Pick<Engine, "review" | "checks">): string {
+  const found = check?.findings.filter((f) => f.blocking) ?? [];
+  const lines = found.slice(0, MAX_FINDINGS).map((f) => `- ${f.file ? `${f.file}${f.line ? `:${f.line}` : ""}: ` : ""}${f.message}`);
+  if (found.length > MAX_FINDINGS) lines.push(`- and ${found.length - MAX_FINDINGS} more`);
+  return [
+    ...(lines.length ? ["", "", "Inspa's checks found this in the files you changed. Fix it, then record that as its own step:", ...lines] : []),
+    ...(engine.review === "off"
+      ? []
+      : [
+          "",
+          "",
+          "Before you say it's done, look at the page (the `screenshot` tool) and compare it with the designer's request: is anything they asked for missing, wrong, or there but not working?",
+          ...(engine.checks.length ? ["This project's own checks must hold too:", ...engine.checks.map((c) => `- ${c.name}: ${c.text}`)] : []),
+        ]),
+  ]
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n");
+}
+
 interface CheckpointAnswer {
   ok?: boolean;
   reason?: string;
   error?: string;
   files?: string[];
+  check?: CheckResult;
   session?: { id: string; name: string; cur: number; steps: Array<{ n: number; summary?: string }> };
 }
 
@@ -68,6 +98,7 @@ export const tool: McpTool = protocolTool({
     const agent = agentOfClient(ctx.client);
     const body = {
       summary: a.summary.trim(),
+      check: true,
       ...(typeof a.prompt === "string" && a.prompt.trim() ? { prompt: a.prompt.trim() } : {}),
       ...(typeof a.src === "string" ? { src: a.src.trim() } : {}),
       ...(agent ? { agent } : {}),
@@ -103,7 +134,8 @@ export const tool: McpTool = protocolTool({
       return text(
         `Recorded as step ${s.cur} of "${s.name}": ${body.summary}` +
           (files.length ? ` (${files.length} file${files.length === 1 ? "" : "s"}: ${files.join(", ")})` : "") +
-          ". The designer can undo, compare or hand it off from Inspa's History.",
+          ". The designer can undo, compare or hand it off from Inspa's History." +
+          lookAgain(answer.check, readEngine(ctx.root)),
       );
     }
     if (answer.reason === "no-changes") return text(answer.error ?? "Nothing to record: no changes since the current History step.");

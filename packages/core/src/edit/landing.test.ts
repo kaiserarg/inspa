@@ -1131,6 +1131,25 @@ describe("a refused edit that cannot be put back says so, and keeps the save (#1
     ).toBe(true);
   });
 
+  it("a list of routes the dev server wrote again under the agent is nobody's save; any other file is", async () => {
+    const at = [{ target: { file: "src/Pair.tsx", line: 9, column: 7 } }];
+    const list = "src/routeTree.gen.ts";
+    for (const [file, stands] of [
+      [list, true],
+      ["src/routes.ts", false],
+    ] as const) {
+      await writeFile(join(dir, file), "// one page\n");
+      const g = new LandingGuard(dir, at, 0);
+      // The agent added a page, the dev server wrote the file, and then the agent edits it too.
+      await writeFile(join(dir, file), "// two pages\n");
+      g.beforeWrite(file);
+      await writeFile(join(dir, file), "// two pages, by the agent\n");
+      const { refusal } = await g.verify([file], async () => new Map([[file, "// one page\n"]]), true);
+      if (stands) expect(refusal).toBeUndefined();
+      else expect(refusal).toEqual({ file, why: "elsewhere" });
+    }
+  });
+
   it("keeps the newest RECOVERED_KEEP folders of copies", async () => {
     const base = join(dir, ".inspa", "recovered");
     for (let i = 0; i < RECOVERED_KEEP + 5; i++) await mkdir(join(base, `2000-01-01T00-00-${String(i).padStart(2, "0")}`), { recursive: true });

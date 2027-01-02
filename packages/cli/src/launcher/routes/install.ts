@@ -330,7 +330,7 @@ function begin(dir: string, { after = Promise.resolve(), failed }: { after?: Pro
       return failure.what;
     };
     try {
-      await addPendingLibrary(dir, () => addLibrary(dir, id, runner));
+      await addPendingLibrary(dir, () => addLibrary(dir, id, runner, { fresh: true }));
     } catch (e) {
       if (job.cancelled) return CANCELLED;
       if (failure) return failure;

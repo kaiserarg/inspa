@@ -62,19 +62,19 @@ export async function captureBaseline(root: string, snapshot: TreeSnapshot): Pro
 
 /**
  * {@link DiffBaseline} of `files` (root-relative) as they are in `HEAD`, for a tree that was clean
- * before the edit: lets {@link fileDiffs} and {@link fileContents} share one `git show` per file.
+ * before the edit (or in `ref`, a commit): lets {@link fileDiffs} and {@link fileContents} share one `git show` per file.
  */
-export async function headBaseline(root: string, files: string[]): Promise<DiffBaseline> {
+export async function headBaseline(root: string, files: string[], ref = "HEAD"): Promise<DiffBaseline> {
   const base: DiffBaseline = new Map();
-  for (const file of files) base.set(file, await headContent(root, file));
+  for (const file of files) base.set(file, await headContent(root, file, ref));
   return base;
 }
 
 /** `HEAD:<path>` content for a clean file, or null when it isn't in HEAD. */
-async function headContent(root: string, rel: string): Promise<Buffer | null | "too-big"> {
+async function headContent(root: string, rel: string, ref = "HEAD"): Promise<Buffer | null | "too-big"> {
   try {
     const { prefix } = await repoPaths(root);
-    const { stdout } = await exec("git", ["show", `HEAD:${prefix}${rel}`], {
+    const { stdout } = await exec("git", ["show", `${ref}:${prefix}${rel}`], {
       cwd: root,
       encoding: "buffer",
       maxBuffer: 64 * 1024 * 1024,

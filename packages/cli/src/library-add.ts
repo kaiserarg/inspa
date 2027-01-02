@@ -170,6 +170,15 @@ export function withShadcnStyles(css: string): string {
 }
 
 /**
+ * shadcn/ui's base rule for lines, for a project Inspa starts: without it a plain `border` is drawn in the text's color,
+ * near black. Never added to a project that has pages, because it changes the lines on them.
+ */
+export function withShadcnLines(css: string): string {
+  if (/\bborder-border\b/.test(css)) return css;
+  return `${css.trimEnd()}\n\n@layer base {\n  * {\n    @apply border-border outline-ring/50;\n  }\n}\n`;
+}
+
+/**
  * The colors of shadcn/ui that `code` is drawn with and the project doesn't define, as CSS, or nothing. Like
  * {@link withShadcnStyles} a name the project defines keeps its value.
  */
@@ -274,7 +283,13 @@ async function named(root: string, input: string): Promise<DesignLibrary> {
 }
 
 /** Adds the library and makes it what new screens use. Throws {@link LibraryAddError} with nothing changed. */
-export async function addLibrary(root: string, id: string, runner: Runner = runTool): Promise<{ name: string }> {
+export async function addLibrary(
+  root: string,
+  id: string,
+  runner: Runner = runTool,
+  /** `fresh`: a project Inspa is starting, with no pages of its own that the library's base styles could change. */
+  opts: { fresh?: boolean } = {},
+): Promise<{ name: string }> {
   const lib = libraryById(id) ?? (await named(root, id));
   const pm = detectPackageManager(root);
   const noScripts = runsNoScripts(root);
@@ -310,7 +325,8 @@ export async function addLibrary(root: string, id: string, runner: Runner = runT
       const utils = path.join(root, `${src}lib/utils.ts`);
       if (!existsSync(utils)) write(utils, 'export { cn } from "cn";\n');
       const sheet = path.join(root, css);
-      write(sheet, withShadcnStyles(readFileSync(sheet, "utf8")));
+      const styled = withShadcnStyles(readFileSync(sheet, "utf8"));
+      write(sheet, opts.fresh ? withShadcnLines(styled) : styled);
       const names = { components: "components", utils: "lib/utils", ui: "components/ui", lib: "lib", hooks: "hooks" };
       const config = {
         $schema: "https://ui.shadcn.com/schema.json",

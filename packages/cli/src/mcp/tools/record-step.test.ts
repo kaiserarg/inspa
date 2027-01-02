@@ -68,7 +68,31 @@ describe("MCP record_step (#990)", () => {
     expect(seen[0]!.url).toBe("/api/session/checkpoint");
     expect(seen[0]!.headers["x-inspa-token"]).toBe("secret-token");
     expect(seen[0]!.headers["content-type"]).toBe("application/json");
-    expect(seen[0]!.body).toEqual({ summary: "Denser invoice table rows", prompt: "denser rows", src: "src/Table.tsx:42" });
+    expect(seen[0]!.body).toEqual({ summary: "Denser invoice table rows", check: true, prompt: "denser rows", src: "src/Table.tsx:42" });
+  });
+
+  it("gives the agent what Inspa's checks found and the project's own checks, and asks it to compare with the request", async () => {
+    const root = tmpRoot();
+    mkdirSync(path.join(root, "inspa/engine/checks"), { recursive: true });
+    writeFileSync(path.join(root, "inspa/engine/checks/empty.md"), "# Empty lists\n\nA list with nothing in it says so.\n");
+    const check = {
+      passed: false,
+      findings: [
+        { kind: "contrast", message: "The total is hard to read.", file: "src/Table.tsx", line: 9, blocking: true },
+        { kind: "off-token", message: "Only advice.", blocking: false },
+      ],
+      score: {},
+      durationMs: 1,
+    };
+    const url = await stubServer(200, { ok: true, files: ["src/Table.tsx"], check, session: { id: "s1", name: "S", cur: 1, steps: [] } }, []);
+    await writeServerInfo(root, { url, pid: process.pid });
+    const said = text(await tool.run({ summary: "Totals" }, { root }));
+    expect(said).toContain("- src/Table.tsx:9: The total is hard to read.");
+    expect(said).not.toContain("Only advice.");
+    expect(said).toContain("compare it with the designer's request");
+    expect(said).toContain("- Empty lists: A list with nothing in it says so.");
+    writeFileSync(path.join(root, "inspa/engine/engine.json"), '{ "review": "off" }');
+    expect(text(await tool.run({ summary: "Totals" }, { root }))).not.toContain("compare it");
   });
 
   it("without .inspa/server.json answers the not-running hint as text", async () => {
@@ -169,9 +193,9 @@ describe("MCP record_step credit (#141)", () => {
     const url = await stubServer(200, { ok: true, files: [], session: { id: "s1", name: "S", cur: 1, steps: [] } }, seen);
     await writeServerInfo(root, { url, pid: process.pid });
     await tool.run({ summary: "Denser rows", model: " claude-sonnet-4-5 " }, { root, client: "claude-code" });
-    expect(seen[0]!.body).toEqual({ summary: "Denser rows", agent: "claude", model: "claude-sonnet-4-5" });
+    expect(seen[0]!.body).toEqual({ summary: "Denser rows", check: true, agent: "claude", model: "claude-sonnet-4-5" });
     await tool.run({ summary: "No client" }, { root });
-    expect(seen[1]!.body).toEqual({ summary: "No client" });
+    expect(seen[1]!.body).toEqual({ summary: "No client", check: true });
     expect((await tool.run({ summary: "ok", model: 3 }, { root })).isError).toBe(true);
     expect(seen).toHaveLength(2);
   });

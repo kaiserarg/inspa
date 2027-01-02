@@ -367,6 +367,45 @@ export const putRulesCommand = defineCommand({
   response: HouseRulesReplySchema,
 });
 
+/** The engines an agent can work by (core `listEngines`), and the one this person uses. */
+export const EnginesReplySchema = z.object({
+  use: z.string(),
+  /** `own`: a folder in the project. */
+  engines: z.array(z.object({ id: z.string(), name: z.string(), line: z.string(), own: z.boolean() })),
+  /** What in the one in use can't be used, in plain words. */
+  problems: z.array(z.string()),
+});
+
+export const getEnginesCommand = defineCommand({
+  name: "project.engines",
+  group: "project",
+  method: "GET",
+  path: "/api/engines",
+  summary: "The engines an agent can work by in this project, and the one in use.",
+  request: NoRequestSchema,
+  response: EnginesReplySchema,
+});
+
+export const useEngineCommand = defineCommand({
+  name: "project.useEngine",
+  group: "project",
+  method: "POST",
+  path: "/api/engines/use",
+  summary: "Work by another engine from the next request on. 400 when the project has none by that id.",
+  request: z.object({ id: z.string().min(1) }),
+  response: EnginesReplySchema,
+});
+
+export const newEngineCommand = defineCommand({
+  name: "project.newEngine",
+  group: "project",
+  method: "POST",
+  path: "/api/engines/new",
+  summary: "Make an engine of the project's own from the one in use, and use it. 400 when the name is taken.",
+  request: z.object({ name: z.string().trim().min(1) }),
+  response: EnginesReplySchema,
+});
+
 /** Core `AGENT_SCOPES`: how far an edit may reach. */
 export const AgentScopeSchema = z.enum(["element", "component", "screen"]);
 
@@ -721,6 +760,9 @@ export const projectCommands = [
   putAgentProviderCommand,
   getRulesCommand,
   putRulesCommand,
+  getEnginesCommand,
+  useEngineCommand,
+  newEngineCommand,
   getControlsCommand,
   putControlsCommand,
   getRecipesCommand,

@@ -107,6 +107,19 @@ describe("POST /api/session/checkpoint (#990)", () => {
     expect((await post("checkpoint", { summary: "Bad", agent: 12 })).status).toBe(400);
   });
 
+  it("with `check`, answers what the check pass found in those files, and records the step all the same", async () => {
+    await state.ensure();
+    await writeFile(path.join(repo, "src/Faint.tsx"), 'export const Faint = () => <p style={{ color: "#eeeeee", background: "#ffffff" }}>Total</p>;\n');
+    const r = await post("checkpoint", { summary: "Totals", check: true });
+    expect(r.status).toBe(200);
+    expect(r.body.session!.cur).toBe(1);
+    const { check } = r.body as { check?: { passed: boolean; findings: Array<{ kind: string; file?: string }> } };
+    expect(check?.passed).toBe(false);
+    expect(check!.findings).toContainEqual(expect.objectContaining({ kind: "contrast", file: "src/Faint.tsx" }));
+    await writeFile(path.join(repo, "note.txt"), "again\n");
+    expect((await post("checkpoint", { summary: "Note" })).body).not.toHaveProperty("check");
+  });
+
   it("answers 409 no-changes when the files equal the current step (and on a session it just started)", async () => {
     const first = await post("checkpoint", { summary: "Nothing yet" });
     expect(first.status).toBe(409);

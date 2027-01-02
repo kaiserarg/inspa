@@ -3,7 +3,7 @@
 .ed-x-two { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .ed-x-none { padding-bottom: 14px; }
 .ed-x-foot { flex-wrap: wrap; }
-.ed-x-hint { margin: 10px 0 0; }
+.st-dlg .ed-x-hint { margin: 10px 0 0; }
 .st-in.ed-x-area { height: 280px; padding: 9px 10px; resize: vertical; line-height: 19px; }
 .ed-add-rows.ed-x-rows > button { grid-template-columns: minmax(0, 1fr) auto; }
 .ed-add-rows.ed-x-rows small { grid-column: 1; }

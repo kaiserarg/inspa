@@ -800,6 +800,9 @@ export function createSessionState(root: string, nameOrOpts: string | SessionSta
           : "Nothing to record: the files are the same as the current History step.",
       );
     }
+    // The same look Inspa's own agents get, for the agent that made the edits to act on. Advice: it never stops the step.
+    const was = s.checkpoints[s.cur]?.sha;
+    const check = body.check === true && was ? await core.checkChange(root, files, was).catch(() => undefined) : undefined;
     await core.checkpoint(s, {
       kind: "manual",
       summary,
@@ -809,7 +812,7 @@ export function createSessionState(root: string, nameOrOpts: string | SessionSta
       ...(agent || model ? { author: { ...(agent ? { agent } : {}), ...(model ? { model } : {}) } } : {}),
     });
     await syncHistory(s);
-    return { status: 200, body: { ok: true, files, session: await publicSessionWithFiles(s) } };
+    return { status: 200, body: { ok: true, files, session: await publicSessionWithFiles(s), ...(check ? { check } : {}) } };
   }
 
   async function run(action: string, body: Record<string, unknown>): Promise<ActionResult> {
