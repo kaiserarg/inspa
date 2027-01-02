@@ -349,6 +349,7 @@ function ownEditOf(location: string, token: string): boolean {
 export function resetSelection(): void {
   runtimePages = false;
   behind.clear();
+  deletes.clear();
   tokens = new Map();
   selectionSource = null;
   tokenPaths.clear();
@@ -434,6 +435,15 @@ export function withSelection(fetchImpl: typeof fetch, catchUpMs = CATCH_UP_MS, 
       .catch(() => null);
     const files = isObject(answer) ? [answer.file, ...(Array.isArray(answer.files) ? answer.files : [])] : [];
     const wrote = new Set(files.filter((f): f is string => typeof f === "string").map(plainFile));
+    if (pathOf(input) === "/api/structure" && isObject(answer) && answer.op === "delete") {
+      // What is written at a place in these files can be the next element now, so no token held for one is waited for.
+      for (const file of wrote) deletes.set(file, { count: (deletes.get(file)?.count ?? 0) + 1, last: true });
+      for (const location of [...tokens.keys()]) if (wrote.has(plainFile(fileOf(location)))) tokens.delete(location);
+      tokensChanged();
+      return res;
+    }
+    // An undo doesn't say which files it wrote.
+    for (const [file, was] of deletes) if (!wrote.size || wrote.has(file)) was.last = false;
     for (const [location, token] of before) if (wrote.has(fileOf(location)) && tokens.get(location) === token) behind.set(location, token);
     return res;
   }
@@ -487,6 +497,38 @@ export function withSelection(fetchImpl: typeof fetch, catchUpMs = CATCH_UP_MS, 
   }
 }
 
+/** The deletes written to each file: how many, and whether one was the last direct edit there. */
+const deletes = new Map<string, { count: number; last: boolean }>();
+
+/**
+ * Holds the places `srcs` as the designer sees them now, for an edit that is written later (it looks up first how far it
+ * reaches, and waits its turn). `same` is false once a delete may have put another element at one of them: the page then
+ * proves that one there, with a token the server takes. `done` ends it.
+ */
+export function holdPlaces(srcs: readonly string[]): { same: () => boolean; done: () => void } {
+  const deletesIn = (src: string) => deletes.get(plainFile(fileOf(src)));
+  const before = srcs.map((src) => deletesIn(src)?.count ?? 0);
+  // The page can still draw the code from before a delete that is written: its first proof of a place is of that text.
+  const first = new Map<string, string>();
+  const note = () => {
+    for (const src of srcs) {
+      const token = tokens.get(src);
+      if (token !== undefined && !first.has(src)) first.set(src, token);
+    }
+  };
+  note();
+  changeListeners.add(note);
+  return {
+    same: () =>
+      srcs.every((src, i) => {
+        if ((deletesIn(src)?.count ?? 0) !== before[i]) return false;
+        const [was, now] = [first.get(src), tokens.get(src)];
+        return !deletesIn(src)?.last || was === undefined || now === undefined || revOf(was) === revOf(now);
+      }),
+    done: () => void changeListeners.delete(note),
+  };
+}
+
 /** Tokens held for a location in a file a direct edit has just written, until the page proves the location again. */
 const behind = new Map<string, string>();
 
@@ -502,6 +544,9 @@ const namesLocation = (input: RequestInfo | URL): boolean => typeof input === "s
 /** The changes made straight on the files, with no agent: the server takes one at a time. */
 const DIRECT_EDITS =
   /^\/api\/(text-edit|hand-edits|style-edit|tailwind-edit|instance-reset|prop-edit|motion|structure|move|copy|paste|undo|session\/(undo|redo))$/;
+
+/** The identity of the file's text a token was made from. */
+const revOf = (token: string): string => token.slice(token.lastIndexOf("#") + 1, token.lastIndexOf("."));
 
 /** The mark part of a token: what is written at its location. */
 const markOf = (token: string): string => token.slice(token.lastIndexOf(".") + 1);
