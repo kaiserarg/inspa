@@ -1,5 +1,5 @@
 /**
- * Window sizes (master doc › Canvas screens › V3-12 Dark, sizes and density › Window sizes; replaces E14 SY-5): 1440 and
+ * Window sizes: 1440 and
  * up as drawn (xl); 1280 to 1439 the inspector is 280 px (lg); 1024 to 1279 one side panel at a time and Share folds
  * into the people island's ⋯ (md). The window's minimum is 1024 × 640; under 760 px tall it is short. The class is
  * written as `data-size` ("xl", "lg" or "md") and `data-short` on the editor's root, and `data-panel` while a rail panel

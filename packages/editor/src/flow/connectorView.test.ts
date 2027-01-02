@@ -1,5 +1,4 @@
-// The view state behind connector hover, live re-route, selection and Hide (master doc › E05 Flow, FR-12, Select,
-// Delete; #742).
+// The view state behind connector hover, live re-route, selection and Hide (#742).
 import { describe, expect, it } from "vitest";
 import { createViewStore } from "../view.js";
 import { layoutConnectors, strengthOf } from "./connectors.js";

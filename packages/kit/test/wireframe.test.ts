@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// The wireframe kit (#569, FR-18, master doc › Decisions › Wireframe kit): @inspa/kit/wireframe's components and
+// The wireframe kit (#569, FR-18): @inspa/kit/wireframe's components and
 // manifest, and @inspa/kit/wireframe.css, drawn inside a draft frame: self-contained (only its own --wf-* greys), the
 // sizes the ticket names, an image that keeps its aspect ratio and draws a crossed box, and labels that
 // read at 4.5:1 on the light and the dark ground. jsdom has no layout: the pixels are e2e/wireframe.spec.ts's.
@@ -185,7 +185,7 @@ describe("@inspa/kit wireframe (#569)", () => {
   });
 
   it("a spacing scale (#648): --wf-space-1 … 8 on :root and .wf-root, DS-Foundations' 4 px grid, the same as WIREFRAME_SPACING", () => {
-    // Master doc › DS-Foundations › Space · 4 px grid.
+    // A 4 px grid.
     const scale = [4, 8, 12, 16, 24, 32, 48, 64];
     expect(WIREFRAME_SPACING.map((t) => t.name)).toEqual(scale.map((_, i) => `--wf-space-${i + 1}`));
     expect(WIREFRAME_SPACING.map((t) => t.value)).toEqual(scale.map((px) => `${px}px`));

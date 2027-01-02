@@ -17,7 +17,7 @@ This folder is not one of the repo's npm workspaces: it has its own small `packa
 | `src/home.html`, `home.css`, `home.js` | The home page: a first screen with how to get inspa, then a box with a canvas that scrolling flies over |
 | `src/logos` | The framework and AI logos, from Simple Icons (CC0) and LobeHub Icons (MIT). Add one to `LOGOS` in `build.mjs` |
 | `shop` | Pollen, the flower shop that runs in the home page, with the bridge that edits it |
-| `src/site.css` | The styles every page shares. Colors, type and motion follow `brand/README.md` and the master doc |
+| `src/site.css` | The styles every page shares. Colors, type and motion follow `brand/README.md` |
 | `media` | Films and screenshots of the real app |
 
 ## Add a docs page

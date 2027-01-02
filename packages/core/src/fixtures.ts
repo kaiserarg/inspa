@@ -1,5 +1,5 @@
 /**
- * Fixtures (#242, master doc › PANEL-Actions › P0-1 "Run without a local backend"): the app's API responses,
+ * Fixtures (#242): the app's API responses,
  * recorded as HAR (by the proxy, or exported from Chrome DevTools against staging) and kept as small JSON
  * records in the committed design workspace (`inspa/fixtures/<name>.json`), so the canvas can answer the
  * app's API calls when no backend is running.
@@ -91,7 +91,20 @@ export function isFixturesName(name: string): boolean {
   return NAME_RE.test(name);
 }
 
-const DROPPED_RESOURCE_TYPES = new Set(["document", "script", "stylesheet", "image", "font", "media", "manifest", "websocket", "texttrack", "eventsource", "ping", "preflight"]);
+const DROPPED_RESOURCE_TYPES = new Set([
+  "document",
+  "script",
+  "stylesheet",
+  "image",
+  "font",
+  "media",
+  "manifest",
+  "websocket",
+  "texttrack",
+  "eventsource",
+  "ping",
+  "preflight",
+]);
 const API_RESOURCE_TYPES = new Set(["xhr", "fetch"]);
 
 function mediaType(contentType: string | undefined): string {
@@ -156,7 +169,8 @@ function fixtureKey(method: string, urlPattern: string): string {
 }
 
 /** Keys whose string values are always credentials (matched on the key with camelCase split: `sessionToken` → `session_Token`). */
-const SECRET_KEY_RE = /^(?:.*[_-])?(?:token|secret|password|passwd|pwd|api[_-]?key|apikey|auth|authorization|cookie|session[_-]?id|sessionid|secret[_-]?key|private[_-]?key|client[_-]?secret|credentials?)$|(?:access|refresh|id|csrf|xsrf|bearer)[_-]?token/i;
+const SECRET_KEY_RE =
+  /^(?:.*[_-])?(?:token|secret|password|passwd|pwd|api[_-]?key|apikey|auth|authorization|cookie|session[_-]?id|sessionid|secret[_-]?key|private[_-]?key|client[_-]?secret|credentials?)$|(?:access|refresh|id|csrf|xsrf|bearer)[_-]?token/i;
 /** Query parameters whose values are credentials on top of `SECRET_KEY_RE`: `?key=` (Google), signed-URL signatures. */
 const SECRET_PARAM_RE = /^(?:.*[_-])?(?:key|sig|signature)$/i;
 
@@ -272,7 +286,9 @@ function originOf(url: string): string | null {
 }
 
 function defaultOrigin(entries: HarEntry[]): string | null {
-  const page = entries.find((e) => e._resourceType === "document" || mediaType(e.response.content?.mimeType ?? headerValue(e.response.headers, "content-type")) === "text/html");
+  const page = entries.find(
+    (e) => e._resourceType === "document" || mediaType(e.response.content?.mimeType ?? headerValue(e.response.headers, "content-type")) === "text/html",
+  );
   return originOf((page ?? entries[0])?.request.url ?? "");
 }
 
@@ -292,7 +308,16 @@ function decodeText(content: NonNullable<HarEntry["response"]["content"]>): stri
  * One response as a fixture, or null when it is not one to keep. `contentType` and `text` are the response's
  * own (decoded) values. Used by `harToFixtures` and by the proxy's recorder.
  */
-export function responseToFixture(input: { method: string; url: string; status: number; contentType?: string; resourceType?: string; text: string; recordedAt: string; from: string }): Fixture | null {
+export function responseToFixture(input: {
+  method: string;
+  url: string;
+  status: number;
+  contentType?: string;
+  resourceType?: string;
+  text: string;
+  recordedAt: string;
+  from: string;
+}): Fixture | null {
   if (input.status < 200 || input.status === 204 || input.status === 304) return null;
   if (!isFixtureCandidate(input.contentType, input.resourceType)) return null;
   const urlPattern = fixtureUrlKey(input.url);
@@ -328,7 +353,8 @@ export function harToFixtures(har: Har, options: HarToFixturesOptions = {}): Fix
     if (originOf(entry.request.url) !== origin) continue;
     const content = entry.response.content ?? {};
     const contentType = headerValue(entry.response.headers, "content-type") ?? content.mimeType;
-    const started = entry.startedDateTime && !Number.isNaN(Date.parse(entry.startedDateTime)) ? new Date(entry.startedDateTime).toISOString() : now().toISOString();
+    const started =
+      entry.startedDateTime && !Number.isNaN(Date.parse(entry.startedDateTime)) ? new Date(entry.startedDateTime).toISOString() : now().toISOString();
     const fixture = responseToFixture({
       method: entry.request.method,
       url: entry.request.url,

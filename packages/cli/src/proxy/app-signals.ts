@@ -1,5 +1,5 @@
 /**
- * What the proxy sees of the app, for frame status (FR-8, #442; master doc › E04 Frames › FR-8 Frame status). The
+ * What the proxy sees of the app, for frame status (FR-8, #442). The
  * proxy only reports raw facts ({@link AppSignal}) to `ProxyOptions.onAppSignal`; ../frame-status.ts turns them into
  * the protocol's `frames.status.changed` and `project.build.changed` events. Nothing here changes what the browser or
  * the dev server get: a signal is heard after the bytes are on their way, and a listener that throws is ignored.

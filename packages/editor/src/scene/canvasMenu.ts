@@ -1,6 +1,5 @@
 /**
- * The canvas menu's drawing verbs (master doc › E03 SH-1 "Right-click: paste, add a draft or a note"; E16 Draw
- * anywhere): Add a draft puts a drawn frame where the menu opened, Paste puts the clipboard's text there as a text
+ * The canvas menu's drawing verbs: Add a draft puts a drawn frame where the menu opened, Paste puts the clipboard's text there as a text
  * layer. Both write the canvas's one scene (`canvasScene`) as one undo step, the same as drawing them by hand (F, T).
  */
 import type { Layer, Scene, SceneOp } from "@inspa/protocol";

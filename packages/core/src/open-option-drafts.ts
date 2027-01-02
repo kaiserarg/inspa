@@ -1,5 +1,5 @@
 /**
- * Open ×3 option sets (#1309; master doc › Product plan › PM-Specs-OP › OP-3, PF-Explore › Decide). With nothing
+ * Open ×3 option sets (#1309). With nothing
  * selected, each ×3 option is an open run that may change several screens (#1308: `Variant.openPlan`). Each option is
  * kept as one explore draft **set** on `refs/inspa/explore/<session>` (FR-19): one explore draft per option
  * (`<name>-<letter>`) holding every file the option changed, with one take per changed screen keyed by route, plus its

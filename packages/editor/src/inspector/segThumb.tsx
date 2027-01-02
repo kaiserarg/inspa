@@ -1,6 +1,5 @@
 /**
- * One gliding thumb per segmented control and tab list (master doc › V3-01 Motion › M7, glide; V3-07 Inspector ›
- * Tabs, Applies to; MO-INS-4, MO-INS-5): `[data-glide="seg-thumb"]` carries the paper chip and travels between the
+ * One gliding thumb per segmented control and tab list: `[data-glide="seg-thumb"]` carries the paper chip and travels between the
  * items on snap. The items have no chip of their own.
  *
  * The chip is laid out at the item's own size (`layThumb`), so its corners and shadow stay true on a control of any

@@ -1,5 +1,5 @@
 /**
- * The draft host's postMessage protocol (master doc › E16, DR-7): one sandboxed iframe per draft loads its renderer
+ * The draft host's postMessage protocol: one sandboxed iframe per draft loads its renderer
  * once; the editor sends the scene once (`init`) and every later change as a `patch` of scene ops. No file, no HMR,
  * no remount. Messages carry `host: 1` (this protocol's version, separate from the overlay's) and their `type`
  * starts with `inspa:draft-`; a receiver ignores anything else, or a version it doesn't know.

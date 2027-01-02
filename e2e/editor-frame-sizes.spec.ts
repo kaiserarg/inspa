@@ -1,5 +1,5 @@
 // Playwright project `editor-frame-sizes` (derived from this file, see e2e/projects.mjs): the size and theme chips
-// (#560 FR-5, FR-6; master doc › E04 Frames, anatomy callouts 3 and 4) on examples/ledgerly, behind ?editor=2,
+// (#560 FR-5, FR-6) on examples/ledgerly, behind ?editor=2,
 // INSPA_AGENT=fake:
 //   1. the size chip lists the app's breakpoints (from /api/app/viewports), then Phone, Tablet, Desktop and Custom;
 //      picking the smallest named breakpoint (sm) resizes the frame, is saved, and survives a reload;

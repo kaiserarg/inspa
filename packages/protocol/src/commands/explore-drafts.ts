@@ -1,6 +1,5 @@
 /**
- * Commands: explore drafts (cli `explore-drafts-api.ts` over core `explore-drafts.ts`, #656; master doc › E15 ›
- * FR-19). Loose work kept on `refs/inspa/explore/<session>`, never in the working tree, the session branch or a
+ * Commands: explore drafts (cli `explore-drafts-api.ts` over core `explore-drafts.ts`, #656). Loose work kept on `refs/inspa/explore/<session>`, never in the working tree, the session branch or a
  * hand-off until Make it real, which is one session step.
  *
  * Refusals are {@link ErrorReplySchema} with `ok: false`, a plain sentence with no git words and a `reason`: 400

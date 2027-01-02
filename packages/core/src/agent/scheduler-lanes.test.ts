@@ -167,7 +167,7 @@ describe("RunScheduler lanes (#144)", () => {
     g2.open();
     await until(() => !!second.record().head && !!second.record().waitingOn, "the lane run's step");
     expect(second.record().state).toBe("running");
-    // Done working, waiting to land: still `running` (the master doc's states), saying whose lease it waits for.
+    // Done working, waiting to land: still `running`, saying whose lease it waits for.
     expect(second.record().waitingOn).toEqual({ runId: first.id, holder: "fake", scope: "Both.tsx" });
     expect(onDisk()).toBe(BOTH); // its change is only in its lane so far
     g1.open();
