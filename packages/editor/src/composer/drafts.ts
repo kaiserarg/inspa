@@ -154,6 +154,8 @@ const EMPTY: KeptDraft = { text: "", mentions: [], skill: null, comments: null, 
 export interface BoxDrafts {
   /** The box is now the chat `key`'s. `carry`: it is the same chat under a new name, so what is in the box stays. */
   show(key: string, carry: boolean): void;
+  /** The box is now a new chat's that can't be named yet: what is typed from here on goes with the next `show`. */
+  unnamed(): void;
   stop(): void;
 }
 
@@ -220,6 +222,12 @@ export function keepBox(store: ComposerStore, keeper: DraftKeeper): BoxDrafts {
       }
       key = to;
       apply(keeper.get(to) ?? EMPTY);
+    },
+    unnamed() {
+      next = null;
+      if (key === null) return;
+      key = null;
+      apply(EMPTY);
     },
     stop() {
       stopped = true;
