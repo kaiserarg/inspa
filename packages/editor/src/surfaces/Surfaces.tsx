@@ -24,7 +24,7 @@ import { flipTo, liquid, springs } from "@inspa/kit/motion";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { useCommands, useDoc, useSession, useView, useViewApi } from "../stores.js";
 import { useLiquid } from "../useLiquid.js";
-import { useGlidePill } from "./useGlidePill.js";
+import { useGlideHighlighted } from "./useGlidePill.js";
 import { useLeaving } from "./useLeaving.js";
 import { useGoBack } from "../history/goBack.js";
 import { keyText } from "../keyText.js";
@@ -531,7 +531,7 @@ function MenuBody({ open }: { open: OpenMenu; animate: boolean }) {
     spring: "glide",
     origin: `${press.x + MENU_W > view.width - 8 ? "right" : "left"} ${press.y + all.length * MENU_ROW + 48 > view.height - 8 ? "bottom" : "top"}`,
   });
-  useGlidePill(ref, pill, ".ed-ctx-row");
+  useGlideHighlighted(ref, pill, ".ed-ctx-row");
 
   // Inside the window: flip left or up from the pointer when it would run off.
   const h = all.length * MENU_ROW + 48;
