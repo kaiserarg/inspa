@@ -1,5 +1,4 @@
-// Playwright project `editor-frame-status-plugin` (#1763; master doc › E04 Frames › FR-8 "Build error", E12 Surfaces ›
-// SF-6): frame status for an app with `@inspa/vite-plugin` in its config (examples/ledgerly as it ships), which inspa
+// Playwright project `editor-frame-status-plugin` (#1763): frame status for an app with `@inspa/vite-plugin` in its config (examples/ledgerly as it ships), which inspa
 // opens directly, not through its proxy, INSPA_AGENT=fake, behind ?editor=2:
 //   1. a syntax error in src/billing/InvoicesPage.tsx makes `GET /api/frames/status` say `build.ok: false` with the
 //      file and line within 5 s, the editor shows its one Build error banner, and fixing it says `ok: true` again;

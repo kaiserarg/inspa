@@ -1,5 +1,5 @@
 /**
- * The v2 frame header (FR-2, FR-9; master doc › E04 Frames, V3-02 header lane): the screen's name in 600, its route in
+ * The v2 frame header (FR-2, FR-9): the screen's name in 600, its route in
  * muted mono that truncates before the name does (AU-1), never the route twice (a
  * draft's file in place of a route, then its hatched Draft chip, as E01 draws it), then the chips, drawn 22 px tall at screen size 6 px
  * above the frame (frame-parts.css). What shows at each size is header.ts's; the header re-renders only when that

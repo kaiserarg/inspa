@@ -1,6 +1,5 @@
 /**
- * The wireframe kit in drafts (#653; master doc › Decisions › Wireframe kit, Terms › Wireframe kit: "a component
- * library bundled with inspa"). A draft with no design system imports `@inspa/kit/wireframe` and
+ * The wireframe kit in drafts (#653). A draft with no design system imports `@inspa/kit/wireframe` and
  * `@inspa/kit/wireframe.css` (packages/cli's `WIREFRAME_IMPORT`), but the user's app does not depend on @inspa/kit, so
  * the plugin resolves those two specifiers, for modules in `inspa/drafts/` only, to inspa's own copy of the kit.
  *

@@ -1,5 +1,5 @@
 /**
- * The inspector store (master doc › E09 Inspector, IN-1, IN-3, IN-12): per person and per window, never synced. It
+ * The inspector store: per person and per window, never synced. It
  * holds whether the person hid it, the open tab (Design, Comments or Code), the inspector's
  * width (296 px, 280 to 420 by dragging its edge) and the scope chip's choice for the frame it was made on. What is
  * selected is not here: that is the overlay store's elements and the view's frame (overlay/selection.ts), and the

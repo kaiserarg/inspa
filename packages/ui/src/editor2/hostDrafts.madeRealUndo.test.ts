@@ -1,4 +1,4 @@
-// SR-6 (#1517; master doc › Terms › Make it real, PM-Specs-SR): Undo of a Make it real on a new screen takes back the
+// SR-6 (#1517): Undo of a Make it real on a new screen takes back the
 // page and the route (the session step) and, here, the layout swap with it: the draft is back where the live screen
 // was, and Redo makes it live again.
 import { describe, expect, it } from "vitest";

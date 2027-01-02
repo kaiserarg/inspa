@@ -1,4 +1,4 @@
-// Screens are routes, SR-6 (#1386; master doc › PM-Specs-SR): Make it real on a new screen (a draft frame) asks the
+// Screens are routes, SR-6 (#1386): Make it real on a new screen (a draft frame) asks the
 // daemon for its page and route, then a live screen takes the draft's place; a refusal says the daemon's sentence.
 import { describe, expect, it, vi } from "vitest";
 import type { Frame, FrameFacts, FramesStore } from "@inspa/editor";

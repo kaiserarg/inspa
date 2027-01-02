@@ -1,5 +1,5 @@
 /**
- * The Design tab's tail (#547, master doc › E09 Inspector): IN-9 Accessibility (the text's contrast, and Add label for
+ * The Design tab's tail (#547): IN-9 Accessibility (the text's contrast, and Add label for
  * a control or image the page can't name), then the element's actions: Reset element to the session's start, Create
  * component from it, and Detach for an instance. Each is a direct edit the daemon writes as one History step (no agent),
  * through the host's commands; a refusal shows the daemon's words under the buttons and nothing changes.

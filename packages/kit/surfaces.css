@@ -1,5 +1,5 @@
 /*
- * inspa surfaces (#462, #313): the v2 editor's transient surfaces, from the master doc's project/editor2.css ("banners,
+ * inspa surfaces (#462, #313): the v2 editor's transient surfaces, from the design's stylesheet ("banners,
  * toasts, menus"), project/inspa.css (i-toast, i-tip, i-dialog) and Canvas screens › E12 Surfaces and E15 Trust (FR-17).
  * The menu (SF-3, with its type-to-filter field) stays in menu.css, the sheet in three sizes and the scrim (SF-1) in
  * islands.css. The React wrappers in packages/ui/src/kit put these classes on their popups in a later slice of #462.

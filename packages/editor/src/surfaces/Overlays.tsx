@@ -1,5 +1,5 @@
 /**
- * Two more surfaces (master doc › E12 Surfaces; the confirm dialog is Confirm.tsx): the
+ * Two more surfaces: the
  * drop overlay (SF-8: files dragged over the window say where they land and what the drop does; dropped, they attach
  * to the composer, and a folder opens as a project) and system notifications (SF-9: when a run lands or needs you while
  * inspa is in the background, the host's `notify` says so; clicking it returns to the place, notify.ts).

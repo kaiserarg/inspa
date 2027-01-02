@@ -1,5 +1,5 @@
 /**
- * OV-7 resize handles, the pure part (master doc › E06 Overlay, "Direct edits you can feel"): which handle a corner
+ * OV-7 resize handles, the pure part: which handle a corner
  * or edge is, the size a drag gives (in the frame's CSS px, so the zoom never changes the value), ⌥ from the centre,
  * and the live label ("W Hug → 160", "Width 160" in Simple). A resize only ever writes
  * size styles (`width`, `height`), never anything else ("Limited by Visual only").

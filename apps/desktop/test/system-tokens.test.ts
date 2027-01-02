@@ -1,4 +1,4 @@
-// The desktop window's ground before the first paint (#723, master doc › E14 SY-4 "Two themes") is the editor's
+// The desktop window's ground before the first paint (#723) is the editor's
 // --paper, light and dark, from @inspa/kit/tokens.css. The shell writes it as numbers (src-tauri/src/system.rs), so
 // this test runs on every PR, also the token-only ones the desktop workflow's path filter skips, and fails when the
 // tokens move and the shell doesn't.
