@@ -15,5 +15,3 @@ Measured on the CI Mac (8 GB M1) at commit `4fc7aebc`:
 - Install size: 391 MB of `node_modules` (`npm ci`, 2.5 seconds from a warm npm cache).
 - Cold start, with no `.next` folder: `next dev` prints "Ready" after 1.1 to 1.2 seconds, and its first compile of `/` takes 2.0 seconds (2.4 with `withInspa`).
   From starting `inspa` to the first selectable element in `plugin` mode: 5.4 seconds, and 6.7 on a busier machine.
-
-The results and what fails today are in the [Testing and CI](https://inspa.app/docs/testing.html) docs page, "The fixtures".
