@@ -25,6 +25,9 @@ export function isTextField(t: EventTarget | null): boolean {
   return !["button", "checkbox", "radio", "range", "submit", "reset", "color", "file", "image"].includes(type);
 }
 
+/** An inspector field that isn't mid-edit (focus came back after a pick or Enter): ⌘Z there is the session's. */
+export const idleField = (t: EventTarget | null): boolean => !!(t as Element | null)?.matches?.(".ed-f-wrap input:not([data-dirty])");
+
 /** Whether Hand off can fire: wired, available and something ready. */
 export function canHandOff(session: SessionReader, commands: EditorCommands): boolean {
   const { handoff } = session.getState();
@@ -177,9 +180,8 @@ export function useEditorKeys(view: ViewStore, session: SessionReader, commands:
         if (hiding && document.activeElement instanceof HTMLElement && document.activeElement.closest(".ed-isl, .ed-pop")) document.activeElement.blur();
         return;
       }
-      // An inspector field that isn't mid-edit (focus came back after a pick or Enter) leaves ⌘Z to the session.
-      const idleField = cmd && e.code === "KeyZ" && (e.target as HTMLElement).matches?.(".ed-f-wrap input:not([data-dirty])");
-      if (isTextField(e.target) && !idleField) return;
+      const sessionUndo = cmd && e.code === "KeyZ" && idleField(e.target);
+      if (isTextField(e.target) && !sessionUndo) return;
       // ?: the shortcuts sheet.
       if (!cmd && !e.altKey && e.key === "?") {
         e.preventDefault();
