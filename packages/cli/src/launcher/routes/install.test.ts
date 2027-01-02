@@ -13,6 +13,7 @@ const fs = require("node:fs");
 if (process.argv.includes("--version")) { console.log("9.9.9"); process.exit(0); }
 const plan = JSON.parse(fs.readFileSync("fake-install.json", "utf8"));
 fs.appendFileSync("fake-pids.txt", process.pid + "\\n");
+fs.writeFileSync("fake-args.json", JSON.stringify(process.argv.slice(2)));
 (async () => {
   for (const line of plan.lines || []) {
     console.log(line);
@@ -185,6 +186,33 @@ describe.skipIf(process.platform === "win32")("launcher install routes", () => {
     await until((v) => v.status === "done");
     expect(existsSync(path.join(project, "components.json"))).toBe(true);
     expect(await post("/api/launcher/install/check", { path: project })).toMatchObject({ needed: false });
+  });
+
+  it("runs no install scripts when a package came with a part of an added library, also on another computer", async () => {
+    const install = async () => {
+      plan({ lines: OK_LINES });
+      await post("/api/launcher/install/start", { path: project });
+      await until((v) => v.status === "done");
+      return JSON.parse(readFileSync(path.join(project, "fake-args.json"), "utf8")) as string[];
+    };
+    expect(await install()).not.toContain("--ignore-scripts");
+    const names = path.join(project, ".inspa/part-packages.json");
+    mkdirSync(path.dirname(names), { recursive: true });
+    writeFileSync(names, '["is-odd"]');
+    expect(await install()).toContain("--ignore-scripts");
+    rmSync(names);
+    mkdirSync(path.join(project, "inspa"));
+    writeFileSync(path.join(project, "inspa/library.json"), JSON.stringify({ partPackages: ["is-odd"] }));
+    expect(await install()).toContain("--ignore-scripts");
+
+    // A new project's library: its packages, and what its tool installs by itself.
+    mkdirSync(path.join(project, "src"));
+    writeFileSync(path.join(project, "src/styles.css"), '@import "tailwindcss";\n');
+    writeFileSync(path.join(project, ".inspa/library-to-add"), "shadcn\n");
+    plan({ tool: "console.log('scripts off: ' + process.env.npm_config_ignore_scripts); process.exit(1);" });
+    await post("/api/launcher/install/start", { path: project });
+    expect((await until((v) => v.status === "failed")).log.join("\n")).toContain("scripts off: true");
+    expect(JSON.parse(readFileSync(path.join(project, "fake-args.json"), "utf8"))).toContain("--ignore-scripts");
   });
 
   it("does not ask for an install when the packages are installed in a folder above", () => {
