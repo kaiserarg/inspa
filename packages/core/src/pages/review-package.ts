@@ -27,7 +27,7 @@ export const REVIEW_PACKAGE_LIMITS = { files: 5_000, bytes: 200_000_000 } as con
 
 const MAX_MANIFEST = 1_000_000;
 /** What a zip adds around its files: names and headers. */
-const MAX_PACKAGE = REVIEW_PACKAGE_LIMITS.bytes + 10_000_000;
+export const MAX_REVIEW_PACKAGE = REVIEW_PACKAGE_LIMITS.bytes + 10_000_000;
 const MAX_LINE = 200;
 const MAX_NOTE = 10_000;
 const MAX_PAGES = 500;
@@ -227,7 +227,7 @@ async function bytesOf(file: string): Promise<Buffer> {
   try {
     const info = await handle.stat();
     if (!info.isFile()) throw broken();
-    if (info.size > MAX_PACKAGE) throw tooLarge();
+    if (info.size > MAX_REVIEW_PACKAGE) throw tooLarge();
     return await handle.readFile();
   } finally {
     await handle.close();
@@ -250,8 +250,21 @@ async function manifestValue(entry: ZipEntry | undefined): Promise<Record<string
 /** Reads a package from its path or its bytes. Throws {@link ReviewPackageError} for anything that isn't a whole, safe one. */
 export async function readReviewPackage(from: string | Uint8Array): Promise<ReviewPackage> {
   const zip = typeof from === "string" ? await bytesOf(from) : Buffer.from(from.buffer, from.byteOffset, from.byteLength);
-  if (zip.length > MAX_PACKAGE) throw tooLarge();
+  if (zip.length > MAX_REVIEW_PACKAGE) throw tooLarge();
   return readReviewEntries(() => zipEntries(zip, REVIEW_PACKAGE_LIMITS));
+}
+
+/** The package in the zip GitHub makes of a commit, which has everything in one folder named after the commit. */
+export async function readReviewArchive(zip: Buffer): Promise<ReviewPackage> {
+  if (zip.length > MAX_REVIEW_PACKAGE) throw tooLarge();
+  return readReviewEntries(() => {
+    // Its folders are entries too, and don't count as files.
+    const entries = zipEntries(zip, { ...REVIEW_PACKAGE_LIMITS, files: Number.POSITIVE_INFINITY });
+    if (entries.length > REVIEW_PACKAGE_LIMITS.files) throw new UnzipError("large");
+    const top = `${entries[0]?.path.split("/")[0]}/`;
+    if (!entries.every((e) => e.path.startsWith(top))) throw new UnzipError("broken");
+    return entries.map((e) => ({ ...e, path: e.path.slice(top.length) }));
+  });
 }
 
 /**

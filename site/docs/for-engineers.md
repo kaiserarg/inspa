@@ -73,7 +73,7 @@ With [Inspa set up](install.html):
 inspa open https://github.com/owner/repo/pull/12
 ```
 
-It shows who made the pull request and from where. Once you press **Open**, it gets the branch in a folder of its own, installs, starts the app and opens the editor. This runs the project's code, so check who it is from.
+It shows who made the pull request and from where. If the design is [kept beside it on GitHub](share.html#keep-it-in-your-own-github), press **Review** to look around in it without the project. Once you press **Edit**, it gets the branch in a folder of its own, installs, starts the app and opens the editor. This runs the project's code, so check who it is from.
 
 ## Ask for changes
 

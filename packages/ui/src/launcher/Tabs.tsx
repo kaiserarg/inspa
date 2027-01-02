@@ -296,7 +296,7 @@ export function TabsWindow({
           className="tb-frame"
           name={"__TAURI__" in window ? DESKTOP_TAB : undefined}
           src={t.url}
-          title={`${tabTitle(t)}, ${folderName(t.root)}`}
+          title={`${tabTitle(t)}, ${t.review ? t.project : folderName(t.root)}`}
           data-testid="tab-frame"
           data-active={t.id === active ? "" : undefined}
           // Out of sight it keeps its size, so its canvas stays where it was.
