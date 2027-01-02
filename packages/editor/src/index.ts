@@ -296,4 +296,5 @@ export {
   type PrototypeCommands,
 } from "./drafts/prototypes.js";
 export { addToApp } from "./drafts/adding.js";
+export type { PullCommands, PullGot } from "./panels/pull-store.js";
 export { NO_REVIEWS, reviews, type ReviewCommands } from "./panels/review-store.js";
