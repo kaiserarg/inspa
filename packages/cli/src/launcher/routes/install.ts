@@ -335,7 +335,7 @@ function begin(dir: string, { after = Promise.resolve(), failed }: { after?: Pro
   /** Install the way the AI says, until it works or it has no more to try. */
   const fixed = async (last: TriedInstall): Promise<Job["failure"]> => {
     const agent = editAgentOf(first.root);
-    if (!agent?.planOpen) return { kind: "no-ai", what: "No AI is ready to fix this.", fix: "Connect one on the Agents page, then try again." };
+    if (!agent?.planOpen) return { kind: "no-ai", what: "No AI is ready to fix this.", fix: "Connect one in Settings, under LLM connectors, then try again." };
     const tried: TriedInstall[] = [last];
     let keep: InstallFix | null = last.fix;
     const say = (line: string) => job.prelude.push(scrubSecrets(`# ${line}`));
@@ -379,7 +379,7 @@ function begin(dir: string, { after = Promise.resolve(), failed }: { after?: Pro
     job.prelude.push(`error: ${scrubSecrets(why)}`);
     fail(
       failed
-        ? { kind: "no-ai", what: `The AI couldn't answer: ${scrubSecrets(why)}`, fix: "Try again, or choose another one on the Agents page." }
+        ? { kind: "no-ai", what: `The AI couldn't answer: ${scrubSecrets(why)}`, fix: "Try again, or choose another one in Settings, under LLM connectors." }
         : { kind: "unknown", what: "Couldn't start the install.", fix: "Show the details to a developer on the team." },
     );
   });

@@ -255,7 +255,7 @@ export function stateCommands(api: InspaApi, doc: DocStore, frames: FramesProp, 
         try {
           const { workspace } = await api.getWorkspace!();
           const next = withDataState(workspace, id, state);
-          if (!next) throw new Error(`no screen ${id}`);
+          if (!next) throw new Error(`no page ${id}`);
           await api.saveWorkspace!(next);
         } catch {
           // Not saved: the chip and the frame go back to what they were (docs/polish.md: a failed write shows).

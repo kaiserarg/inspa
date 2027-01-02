@@ -25,7 +25,7 @@ const after = (s: Scene, g: Gesture, p: { x: number; y: number }, held: Partial<
 
 describe("the eraser", () => {
   const s = make(
-    { id: "screen", kind: "frame", name: "New screen", box: box(0, 0, 200, 200) },
+    { id: "screen", kind: "frame", name: "New page", box: box(0, 0, 200, 200) },
     {
       id: "line",
       kind: "line",

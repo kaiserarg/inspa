@@ -252,7 +252,7 @@ export const routes: LauncherRoute[] = [
       // Not `folder()`: an app whose folder has changed since it was opened still has to close.
       if (typeof root !== "string" || !path.isAbsolute(root)) throw new OpenError(400, 'Send the project folder as "path": "/full/path".');
       const session = launcher.sessions.list().find((s) => s.root === root);
-      if (session && body?.stop !== true && (await agentWorking(session.editorUrl))) throw new OpenError(409, "Claude is still working in this project.");
+      if (session && body?.stop !== true && (await agentWorking(session.editorUrl))) throw new OpenError(409, "The AI is still working in this project.");
       await closeProject(launcher, root);
       return { body: { ok: true } };
     },

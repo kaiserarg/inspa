@@ -23,7 +23,7 @@ export const TOOL_KEYS: Readonly<Record<string, Tool>> = {
 
 /** The strip, in order. A component comes from the library, so it is not a tool. */
 export const TOOLS: ReadonlyArray<{ tool: Tool; label: string; key: string }> = [
-  { tool: "frame", label: "New screen", key: "F" },
+  { tool: "frame", label: "New page", key: "F" },
   { tool: "rect", label: "Rectangle", key: "R" },
   { tool: "ellipse", label: "Circle", key: "O" },
   { tool: "arrow", label: "Arrow", key: "L" },

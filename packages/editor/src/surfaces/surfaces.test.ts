@@ -113,8 +113,8 @@ describe("SF-8 drop target and words", () => {
     expect(dropTarget(el({ "[data-frame]": { "aria-label": "Invoices, /invoices" } }))).toEqual({ kind: "element", name: "Invoices" });
   });
   it("over a frame named only by its route: this screen, not a slash", () => {
-    expect(dropTarget(el({ "[data-frame]": { "data-frame-name": "/" } }))).toEqual({ kind: "element", name: "this screen" });
-    expect(dropTarget(el({ "[data-frame]": { "data-frame-name": "" } }))).toEqual({ kind: "element", name: "this screen" });
+    expect(dropTarget(el({ "[data-frame]": { "data-frame-name": "/" } }))).toEqual({ kind: "element", name: "this page" });
+    expect(dropTarget(el({ "[data-frame]": { "data-frame-name": "" } }))).toEqual({ kind: "element", name: "this page" });
   });
   it("over empty canvas, or nothing: the canvas, and says A folder opens as a project", () => {
     expect(dropTarget(el({}))).toEqual({ kind: "canvas" });

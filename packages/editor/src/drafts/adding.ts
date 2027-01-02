@@ -6,9 +6,10 @@ import { useEffect, useRef } from "react";
 import type { ComposerCommands } from "../composer/Composer.js";
 import { compose } from "../composer/compose.js";
 import { why } from "../designs/model.js";
+import { namedAgent } from "../history/turns.js";
 import { can } from "../people/roles.js";
 import { useRole } from "../people/useRole.js";
-import { useCommands, useDocApi } from "../stores.js";
+import { useCommands, useDocApi, useSessionApi } from "../stores.js";
 import { toast } from "../surfaces/toasts.js";
 import { useShow } from "./lookAt.js";
 import { prototypes, usePrototypes, type Prototype } from "./prototypes.js";
@@ -47,6 +48,7 @@ export function useAddToApp(): void {
   const adding = usePrototypes((s) => s.adding);
   const { prototypes: cmd } = useCommands();
   const docs = useDocApi();
+  const session = useSessionApi();
   const show = useShow();
   const ask = useAskInApp();
   const busy = useRef<object | null>(null);
@@ -73,7 +75,7 @@ export function useAddToApp(): void {
       } catch (e) {
         if ((e as { reason?: string }).reason === "by-hand" && ask) {
           ask(askToAdd(proto, step));
-          toast("Claude is adding this one. See the chat");
+          toast(`${namedAgent(session.getState().facts.agent, "start")} is adding this one. See the chat`);
         } else toast(why(e, "Couldn't add it"));
       }
     };

@@ -42,7 +42,7 @@ const h = React.createElement;
 class Boundary extends React.Component {
   constructor(p) { super(p); this.state = { error: null }; }
   static getDerivedStateFromError(error) { return { error }; }
-  render() { return this.state.error ? h("p", { role: "alert", "data-testid": "prototype-error" }, "This prototype screen failed to render: " + (this.state.error.message || this.state.error)) : this.props.children; }
+  render() { return this.state.error ? h("p", { role: "alert", "data-testid": "prototype-error" }, "This prototype page failed to render: " + (this.state.error.message || this.state.error)) : this.props.children; }
 }
 const root = document.getElementById("root") || document.body.appendChild(Object.assign(document.createElement("div"), { id: "root" }));
 const q = new URLSearchParams(location.search);
@@ -59,7 +59,7 @@ if (over && /^\\/(?!\\/|__inspa)/.test(over)) {
   document.body.prepend(page);
   root.style.position = "relative";
 }
-(root.inspaRoot ??= createRoot(root)).render(h(Boundary, null, Mod.default ? h(Mod.default, { row }) : h("p", { role: "alert" }, "This prototype screen has no default export.")));
+(root.inspaRoot ??= createRoot(root)).render(h(Boundary, null, Mod.default ? h(Mod.default, { row }) : h("p", { role: "alert" }, "This prototype page has no default export.")));
 const from = { fade: {}, rise: { transform: "translateY(24px)" }, slide: { transform: "translateX(48px)" } }[q.get("motion")];
 if (from && !matchMedia("(prefers-reduced-motion: reduce)").matches)
   root.animate([{ opacity: 0, ...from }, { opacity: 1, transform: "none" }], { duration: Number(q.get("ms")) || 220, easing: { quick: "cubic-bezier(.2,0,0,1)", even: "linear" }[q.get("feel")] || "cubic-bezier(.22,1,.36,1)" });
@@ -68,8 +68,8 @@ if (from && !matchMedia("(prefers-reduced-motion: reduce)").matches)
 
 /** The page for a prototype screen, from the dev server's own `html`, or a line saying why there is none. */
 export async function prototypePage(root: string, asked: { slug: string; take: string }, html: string): Promise<{ html: string } | { error: string }> {
-  if (!existsSync(path.join(root, "inspa/drafts", asked.slug, `${asked.take}.tsx`))) return { error: "There is no such prototype screen." };
-  if (!html.includes("/@vite/client")) return { error: "Prototype screens show in Vite apps for now. This app's dev server isn't one." };
+  if (!existsSync(path.join(root, "inspa/drafts", asked.slug, `${asked.take}.tsx`))) return { error: "There is no such prototype page." };
+  if (!html.includes("/@vite/client")) return { error: "Prototype pages show in Vite apps for now. This app's dev server isn't one." };
   const entry = [...html.matchAll(ENTRY)].map((m) => m[1]!).find((src) => src.startsWith("/") && !src.startsWith("/@"));
   if (!entry) return { error: "This app's page has no entry module to start from." };
   const file = `.inspa/proto/${asked.slug}-${asked.take}.jsx`;

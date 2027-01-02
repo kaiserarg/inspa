@@ -359,12 +359,12 @@ export interface TakeRefusal {
 }
 
 /** The plain sentence for a draft whose 26 take letters are all used: no path, no letter list. */
-export const TAKES_FULL_MESSAGE = `This screen already has ${MAX_TAKES} takes, A to Z, the most one draft holds. Pick one, or make a new screen for more.`;
+export const TAKES_FULL_MESSAGE = `This page already has ${MAX_TAKES} takes, A to Z, the most one draft holds. Pick one, or make a new page for more.`;
 
 const notAScreen = (slug: unknown): TakeRefusal => ({
   ok: false,
   reason: "not-found",
-  error: `There is no screen called "${String(slug)}".`,
+  error: `There is no page called "${String(slug)}".`,
 });
 
 /**
@@ -484,7 +484,7 @@ export function pickTakeRefusal(root: string, slug: unknown, letter: unknown): T
     return {
       ok: false,
       reason: "no-take",
-      error: `This screen has no take ${letter}.`,
+      error: `This page has no take ${letter}.`,
     };
   }
   return undefined;
@@ -511,7 +511,7 @@ export function pickPrototypeTake(
       return {
         ok: false,
         reason: "no-take",
-        error: `This screen has no take ${letter}.`,
+        error: `This page has no take ${letter}.`,
       };
     throw e;
   }
@@ -527,7 +527,7 @@ export function pickPrototypeTake(
 /** A short name from the description: its first few words. */
 export function nameFromPrompt(prompt: string): string {
   const words = prompt.replace(/\s+/g, " ").trim().split(" ").slice(0, 5).join(" ");
-  return words.slice(0, MAX_PROTOTYPE_NAME) || "New screen";
+  return words.slice(0, MAX_PROTOTYPE_NAME) || "New page";
 }
 
 /**
@@ -1108,7 +1108,7 @@ export function parseMakePage(o: Record<string, unknown>): HtmlPageInput {
   const draft = str("draft");
   if (o.existing !== undefined && typeof o.existing !== "boolean") throw new BlankDraftError(400, "invalid-request", "existing is true or false.");
   const existing = o.existing === true;
-  if (!name && !route) throw new BlankDraftError(400, "invalid", "Name the screen, or give its route (/pricing).");
+  if (!name && !route) throw new BlankDraftError(400, "invalid", "Name the page, or give its route (/pricing).");
   if (existing && !route) throw new BlankDraftError(400, "invalid", "Say which route gets the page, e.g. /settings.");
   if (draft !== undefined && draft !== "" && !isDraftName(draft)) throw new BlankDraftError(400, "invalid-name", BAD_NAME);
   if (o.menu !== undefined && typeof o.menu !== "boolean") throw new BlankDraftError(400, "invalid", "menu is true or false.");
@@ -1227,7 +1227,7 @@ export function createBlankDraftApi(opts: EditApiOptions) {
     const chat = typeof asked?.chat === "string" ? asked.chat : doc.chat;
     // One screen of several, or all of it.
     const one = asked?.step === undefined ? undefined : doc.steps.find((x) => x.id === asked.step && x.screen);
-    if (asked?.step !== undefined && !one) throw new BlankDraftError(404, "not-found", "That screen isn't here any more.");
+    if (asked?.step !== undefined && !one) throw new BlankDraftError(404, "not-found", "That page isn't here any more.");
     const alone = one && doc.steps.some((x) => x.screen && x.screen !== one.screen) ? one : undefined;
     const about = alone ? { ...doc, steps: [alone], pretend: [] } : doc;
     const title = alone?.name ?? doc.title;

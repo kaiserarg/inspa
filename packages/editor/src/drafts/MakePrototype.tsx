@@ -3,13 +3,15 @@ import { useState } from "react";
 import type { ComposerCommands } from "../composer/Composer.js";
 import { compose } from "../composer/compose.js";
 import { asksForSeveral } from "../composer/store.js";
+import { namedAgent } from "../history/turns.js";
 import { Sheet } from "../sheets/Sheet.js";
-import { useCommands, useDoc, useView, type EditorCommands } from "../stores.js";
+import { useCommands, useDoc, useSession, useView, type EditorCommands } from "../stores.js";
 import { appPages, prototypeIdeas } from "./PrototypeCard.js";
 import "../designs/designs.css";
 import "./prototypes.css";
 
 export function MakePrototype({ onClose, closing }: { onClose: () => void; closing: boolean }) {
+  const connected = useSession((s) => s.facts.agent);
   const { prompt, agent, signedOut, offline } = useCommands() as EditorCommands & ComposerCommands;
   const pages = appPages(useDoc((s) => s.frames));
   const looking = useView((s) => s.historyViewing !== null);
@@ -78,7 +80,7 @@ export function MakePrototype({ onClose, closing }: { onClose: () => void; closi
           <label className="ds-lab">
             Starts from
             <select className="ds-in" value={from} onChange={(e) => setFrom(e.target.value)} data-testid="make-prototype-from">
-              <option value="">Let Claude pick</option>
+              <option value="">Let {namedAgent(connected)} pick</option>
               {pages.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
