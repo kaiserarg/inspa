@@ -10,6 +10,7 @@ import { LibraryLogo } from "../system/LibraryLogo.js";
 import { useLibrary, useLibraryApi } from "../system/libraryView.js";
 import { AddServer } from "./AddServer.js";
 import { AddSkill } from "./AddSkill.js";
+import { EnginePicker } from "./EnginePicker.js";
 import { createExtrasApi, type ExtrasApi, type McpServer, type Skill } from "./extrasApi.js";
 import { ServerDialog } from "./ServerDetail.js";
 import { SkillForm } from "./SkillForm.js";
@@ -33,6 +34,7 @@ export function ExtrasDialog({ api: given, onClose }: { api?: ExtrasApi; onClose
       </p>
       <div className="st-two">
         <div className="ed-x-col">
+          <EnginePicker api={api} />
           <Libraries onOpen={onClose} />
           <Servers api={api} />
         </div>

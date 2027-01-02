@@ -1142,6 +1142,8 @@ export class FakeAgent implements AgentAdapter {
       await this.wait(opts);
       return (await this.failing(opts)) ? "" : data;
     }
+    // The review of a finished change (edit/review.ts): the fake finds nothing wrong.
+    if (/^REVIEW: OK$/m.test(prompt)) return "REVIEW: OK";
     opts.onEvent?.({ type: "status", message: "FakeAgent: finding what to change" });
     const drawing = fakeDrawing(task.prompt);
     if (drawing) return drawing;

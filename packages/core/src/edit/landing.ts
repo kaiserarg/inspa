@@ -725,6 +725,13 @@ export interface LandingVerdict {
   alsoChanged?: string[];
 }
 
+/**
+ * A file the app's router writes by itself from the pages that are there (TanStack Router's list of routes). Its dev
+ * server rewrites it as soon as the agent adds a page, so an agent that then edits it too always finds another text than
+ * before the run: that is the router, not a person whose work could be lost.
+ */
+const GENERATED_ROUTES = /(^|\/)routeTree\.gen\.[jt]sx?$/;
+
 /** See the top of this file. */
 export class LandingGuard {
   private readonly watched = new Map<string, Watched>();
@@ -1042,7 +1049,7 @@ export class LandingGuard {
       // Line endings do not count: HEAD holds LF where a Windows checkout (core.autocrlf) holds CRLF on disk, and that
       // difference alone made every edit of a file outside the selection look like someone else's save.
       const lf = (t: string | null | undefined) => (typeof t === "string" ? t.replace(/\r\n/g, "\n") : t);
-      staleElsewhere = [...this.pre].find(([f, text]) => base.get(f) !== undefined && lf(base.get(f)) !== lf(text))?.[0];
+      staleElsewhere = [...this.pre].find(([f, text]) => !GENERATED_ROUTES.test(f) && base.get(f) !== undefined && lf(base.get(f)) !== lf(text))?.[0];
     }
     const strict = staleElsewhere !== undefined || all.some((w) => under(w) || (first(w) < 0 && others(w) && agentWrote));
     // #1761: the agent's write was read half-way, and a text came after it: which of the two is the

@@ -63,6 +63,11 @@ export interface CheckCritic {
 export interface CheckPassOptions {
   render?: CheckRenderer;
   critics?: readonly CheckCritic[];
+  /**
+   * Compare the finished change with what was asked, when the project's engine says so (engine.ts, review.ts). One more
+   * question to the agent, so the caller asks for it. Not with `critics`.
+   */
+  review?: boolean;
   /** false: look and score, but never send the agent back. Default true. */
   retry?: boolean;
 }

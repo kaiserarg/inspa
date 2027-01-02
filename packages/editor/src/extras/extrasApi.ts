@@ -9,6 +9,22 @@ export interface Skill {
   dir: string;
 }
 
+/** How an agent works on this project: when it looks again at its work, and what that must hold to. */
+export interface Engine {
+  id: string;
+  name: string;
+  line: string;
+  /** A folder in the project. */
+  own: boolean;
+}
+
+export interface Engines {
+  use: string;
+  engines: Engine[];
+  /** What in the one in use can't be used. */
+  problems: string[];
+}
+
 /** A skill that can be added. */
 export interface FoundSkill {
   name: string;
@@ -91,6 +107,10 @@ export interface FoundServer {
 export type ServerAction = "check" | "sign-in" | { may: "read" | "all" };
 
 export interface ExtrasApi {
+  engines(): Promise<Engines>;
+  useEngine(id: string): Promise<Engines>;
+  /** A new one from the one in use, used from now on. */
+  newEngine(name: string): Promise<Engines>;
   servers(): Promise<McpServer[]>;
   /** Words to search, or what was pasted. */
   findServers(q: string, signal?: AbortSignal): Promise<FoundServer[]>;
@@ -120,8 +140,12 @@ export function createExtrasApi(fetchImpl: typeof fetch = (...a) => fetch(...a))
   };
   const post = <T>(path: string, body: unknown, signal?: AbortSignal) =>
     call<T>(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), ...(signal ? { signal } : {}) });
+  const engine = (what: string, body: unknown) => post<Engines>(`engines/${what}`, body);
   const server = (what: string, body: unknown) => post<{ server: McpServer }>(`mcp-servers/${what}`, body).then((r) => r.server);
   return {
+    engines: () => call<Engines>("engines"),
+    useEngine: (id) => engine("use", { id }),
+    newEngine: (name) => engine("new", { name }),
     servers: () => call<{ servers: McpServer[] }>("mcp-servers").then((r) => r.servers),
     findServers: (q, signal) => post<{ servers: FoundServer[] }>("mcp-servers/find", { q }, signal).then((r) => r.servers),
     addServer: (name, at) => server("add", { name, at }),

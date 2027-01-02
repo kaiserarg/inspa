@@ -14,6 +14,7 @@
  * Reading never writes and never uses the network. A missing or unreadable file means "no house
  * rules", never an error.
  */
+import { type Engine, engineRules, readEngine } from "./engine.js";
 import { LIBRARY_FILE, libraryRules } from "./library.js";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -83,11 +84,21 @@ export function parseHouseRules(source: string, file: string = HOUSE_RULES_FILE)
  * `parts`: as `libraryRules` has it.
  */
 export function readHouseRules(root: string, opts: { parts?: boolean } = {}): HouseRules | undefined {
-  const rules = readProjectHouseRules(root);
+  const rules = withEngine(readProjectHouseRules(root), readEngine(root));
   // What the designer said in the Library (when to use a part, what new screens are built with) is followed the same way.
   const library = libraryRules(root, opts);
   if (!library) return rules;
   return rules ? { ...rules, text: `${rules.text}\n\n${library}` } : { file: LIBRARY_FILE, text: library, truncated: false, allow: [] };
+}
+
+/** The house rules with the engine's design rules and memory after them (engine.ts). "Allow" lines count in all three. */
+function withEngine(rules: HouseRules | undefined, engine: Engine): HouseRules | undefined {
+  const added = engineRules(engine);
+  const from = engine.design ?? engine.memory;
+  if (!added || !from) return rules;
+  const allow = [engine.design, engine.memory].flatMap((t) => (t ? parseAllowedValues(t.text) : []));
+  if (!rules) return { file: from.file, text: added, truncated: false, allow: [...new Set(allow)] };
+  return { ...rules, text: `${rules.text}\n\n${added}`, allow: [...new Set([...rules.allow, ...allow])] };
 }
 
 /** The project's own house rules file ({@link houseRulesFile}), whatever client workspace it is under: what the House rules dialog edits. */

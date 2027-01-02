@@ -205,8 +205,8 @@ describe("record_step credit in both protocol versions", () => {
     await legacy.close();
 
     expect(bodies).toEqual([
-      { summary: "One", agent: "claude" },
-      { summary: "Two", agent: "openai" },
+      { summary: "One", check: true, agent: "claude" },
+      { summary: "Two", check: true, agent: "openai" },
     ]);
   });
 });

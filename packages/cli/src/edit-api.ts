@@ -954,17 +954,19 @@ export function createEditApi(opts: EditApiOptions) {
     // size the canvas shows this route in. A pinned state (FR-10) is rendered by replaying its recipe from the workspace.
     const vs = input.viewStates;
     const pins = opts.checkPass && opts.shots?.url && vs ? await pinnedRecipes(opts.root, [vs.state ?? "", ...(vs.states ?? [])]) : undefined;
-    const render =
+    const url = opts.shots?.url;
+    const rendererAt = (route: string | undefined) =>
       // The app that runs doesn't show a copy.
-      !copied && opts.checkPass && opts.shots?.url
+      !copied && opts.checkPass && url
         ? pageRenderer(
             opts.root,
-            shotUrl(opts.shots.url, input.route),
-            input.route ?? "Page",
-            checkViews(input.view, input.route, st.canvasFrames?.(), { ...vs, ...(pins?.size ? { pins } : {}) }),
+            shotUrl(url, route),
+            route ?? "Page",
+            // The states and the screens the request names are of the page it was made on.
+            checkViews(input.view, route, st.canvasFrames?.(), route === input.route ? { ...vs, ...(pins?.size ? { pins } : {}) } : {}),
             // RN-11 › Look, a layout shift outside the selection: a baseline of the run's own frame, taken now while the
             // agent starts, kept only if git shows no change once it is done (as the before shot, #1369).
-            session
+            session && route === input.route
               ? {
                   baseline: {
                     selectors: [input.selection, ...(input.selection.also ?? [])].map((s) => shotSelector(s)),
@@ -974,8 +976,17 @@ export function createEditApi(opts: EditApiOptions) {
               : {},
           )
         : undefined;
+    const onPage = rendererAt(input.route);
+    // A request with nothing selected may make or change another page than the one it was sent from: that one is looked at.
+    const render: CheckPassOptions["render"] = onPage && {
+      render: async (look) => (stepRoute === input.route ? onPage : (rendererAt(stepRoute) ?? onPage)).render(look),
+    };
     const checkPass: CheckPassOptions | undefined = opts.checkPass
-      ? { ...(opts.checkPass === true ? {} : opts.checkPass), ...(render && !(opts.checkPass !== true && opts.checkPass.render) ? { render } : {}) }
+      ? {
+          review: true,
+          ...(opts.checkPass === true ? {} : opts.checkPass),
+          ...(render && !(opts.checkPass !== true && opts.checkPass.render) ? { render } : {}),
+        }
       : undefined;
     // Ask first (#142): what the session step records if the run is held and then approved. An open run's planned
     // route is set on it once the plan is known (#1582); core reads it when the run is held, after the plan.

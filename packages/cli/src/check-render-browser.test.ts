@@ -42,6 +42,30 @@ function fakeBrowser() {
   };
 }
 
+/** Renders once in a browser whose page is blank for the first `blank` questions whether it has drawn anything. */
+async function lookAtBlank(blank: number) {
+  const opened = fakeBrowser();
+  const page = await opened.newPage();
+  const did: string[] = [];
+  page.evaluate = (async (script: string) => (script.includes("checkVisibility") ? blank-- <= 0 : undefined)) as never;
+  page.screenshot = (async () => void did.push(blank < 0 ? "drawn" : "blank")) as never;
+  const ready = { state: "ready", browser: "Test browser" };
+  const browser = {
+    statusOnDemand: () => ready,
+    getStatus: () => ready,
+    onStatus: () => () => undefined,
+    launch: async () => opened,
+  } as unknown as CheckBrowser;
+  const { findings } = await pageRenderer(root, "http://localhost:1/", "/", undefined, { browser })!.render({
+    root,
+    attempt: 1,
+    files: [],
+    before: {},
+    after: {},
+  });
+  return { did, findings };
+}
+
 /** The real resolver over a launch and a download that the test settles. */
 function resolver() {
   const opened = fakeBrowser();
@@ -124,5 +148,21 @@ describe("pageRenderer while the screenshot browser is being resolved", () => {
     const step = look(renderer(r.as));
     await vi.advanceTimersByTimeAsync(10_000);
     expect(messages(await step)).toEqual(["The frames could not be rendered: the screenshot browser was still starting"]);
+  });
+});
+
+describe("a page that draws late", () => {
+  it("is waited for before its picture is taken", async () => {
+    expect(await lookAtBlank(3)).toEqual({ did: ["drawn"], findings: [] });
+  });
+
+  it("is said to be blank when it stays so", async () => {
+    vi.useFakeTimers({ now: 0 });
+    vi.spyOn(Date, "now").mockImplementation(() => (clock += 500));
+    let clock = 0;
+    const { did, findings } = await lookAtBlank(Infinity);
+    vi.restoreAllMocks();
+    expect(did).toEqual(["blank"]);
+    expect(findings).toEqual([expect.objectContaining({ message: "The page was still blank after 8 s.", blocking: false })]);
   });
 });

@@ -24,6 +24,11 @@
  */
 import {
   agentExecutable,
+  chooseEngine,
+  EngineError,
+  listEngines,
+  newEngine,
+  readEngine,
   type AskedAgent,
   HOUSE_RULES_FILE,
   isAskedAgent,
@@ -51,6 +56,9 @@ import { agentDataDir, bundledAgentPath, fetchServiceModels, firstModel, MODEL_S
 import {
   getAgentProviderCommand,
   getControlsCommand,
+  getEnginesCommand,
+  newEngineCommand,
+  useEngineCommand,
   getRulesCommand,
   getSettingsCommand,
   getWorkspaceCommand,
@@ -277,10 +285,27 @@ export function rulesBody(root: string) {
   return { file: HOUSE_RULES_FILE, text: r?.text ?? "", truncated: r?.truncated ?? false, allow: r?.allow ?? [] };
 }
 
+/** The engines there are, and the one in use. */
+function enginesBody(root: string) {
+  const { id, problems } = readEngine(root);
+  return { use: id, engines: listEngines(root).map(({ dir, ...e }) => ({ ...e, own: !!dir })), problems };
+}
+
+/** Change the engine, and answer with what there is now. */
+async function engineReply(root: string, change: () => Promise<unknown>): Promise<CommandReply> {
+  try {
+    await change();
+    return [200, enginesBody(root)];
+  } catch (e) {
+    return [e instanceof EngineError ? 400 : 500, { error: (e as Error).message }];
+  }
+}
+
 /**
  * The project's commands:
  *  - `GET /api/settings`, `/api/controls`, `/api/rules`, `/api/workspace`, `/api/agent-provider`: what is saved (500
  *    with the message when it can't be read). Each answers HEAD as GET, and any method it doesn't take with 405.
+ *  - `GET /api/engines`, `POST /api/engines/use { id }`, `POST /api/engines/new { name }`: how an agent works (core engine.ts).
  *  - `PUT /api/rules { text }` (Ink v8): replace the House rules in `.inspa/rules.md` → the rules as GET reads them.
  *  - `PUT /api/settings { provider?, model?, optionsModel?, planModel?, effort?, costCaps? }` (#524): merge and save; `""`/`null`
  *    resets a field. `costCaps` (#314, C10) merges per agent.
@@ -300,6 +325,9 @@ export function createProjectCommands(ctx: ProjectCommandsContext): CommandRoute
     commandRead(getRulesCommand, atRoot, () => rulesBody(root!)),
     commandRead(getWorkspaceCommand, atRoot, () => loadWorkspace(root!)),
     commandRead(getAgentProviderCommand, {}, () => providerBody()),
+    commandRead(getEnginesCommand, atRoot, () => enginesBody(root!)),
+    commandRoute(useEngineCommand, { before: needsRoot, body: { maxBytes: 10_000 } }, ({ id }) => engineReply(root!, () => chooseEngine(root!, String(id)))),
+    commandRoute(newEngineCommand, { before: needsRoot, body: { maxBytes: 10_000 } }, ({ name }) => engineReply(root!, () => newEngine(root!, String(name)))),
     commandRoute(putRulesCommand, { ...asPut, body: { maxBytes: 100_000, empty: {} } }, (body) => {
       try {
         writeHouseRules(root!, (body as { text?: unknown }).text);

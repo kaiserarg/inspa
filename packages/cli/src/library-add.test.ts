@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { readLibrarySettings } from "@inspa/core";
-import { addLibrary, addParts, installPackages, noScriptsEnv, type Runner, withShadcnStyles } from "./library-add.js";
+import { addLibrary, addParts, installPackages, noScriptsEnv, type Runner, withShadcnLines, withShadcnStyles } from "./library-add.js";
 import { notePartPackages } from "./part-packages.js";
 
 let dir: string;
@@ -147,6 +147,15 @@ describe("withShadcnStyles", () => {
     expect(out.indexOf("tw-animate-css")).toBeLessThan(out.indexOf(":root"));
     expect(out).toContain("--primary: hotpink;");
     expect(withShadcnStyles(out)).not.toMatch(/tw-animate-css[\s\S]*tw-animate-css/);
+  });
+
+  it("gives plain lines the library's color only in a project Inspa starts", async () => {
+    expect(withShadcnLines(withShadcnLines(CSS)).match(/@apply border-border/g)).toHaveLength(1);
+    await addLibrary(dir, "shadcn", fake().run);
+    expect(readFileSync(at("src/index.css"), "utf8")).not.toContain("@apply border-border");
+    rmSync(at("components.json"), { force: true });
+    await addLibrary(dir, "shadcn", fake().run, { fresh: true });
+    expect(readFileSync(at("src/index.css"), "utf8")).toContain("@apply border-border");
   });
 });
 

@@ -31,7 +31,23 @@ const SOURCES: ReadonlyArray<readonly [SkillInfo["source"], string]> = [
   ["project", ".agents/skills"],
   ["project", ".codex/skills"],
   ["team", "inspa/extensions"],
+  ["team", "inspa/engine/skills"],
 ];
+
+/** Which engine this person uses in this project (core engine.ts), in the project's scratch folder: never committed. */
+export const ENGINE_CHOICE_FILE = ".inspa/engine.json";
+
+/** The id of the engine in use, when one was chosen. `root`: the project, or a design under its `.inspa/worktrees`. */
+export function usedEngine(root: string): string | undefined {
+  const abs = path.resolve(root);
+  const at = abs.indexOf(`${path.sep}.inspa${path.sep}worktrees${path.sep}`);
+  try {
+    const { use } = JSON.parse(readFileSync(path.join(at < 0 ? abs : abs.slice(0, at), ENGINE_CHOICE_FILE), "utf8")) as { use?: unknown };
+    return typeof use === "string" && /^[a-z0-9][a-z0-9-]{0,59}$/.test(use) ? use : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /** Most of a skill's text a prompt carries. */
 export const MAX_SKILL_CHARS = 20_000;
@@ -72,7 +88,8 @@ interface FoundSkill extends SkillInfo {
 
 function findSkills(root: string): FoundSkill[] {
   const out: FoundSkill[] = [];
-  for (const [source, base] of SOURCES) {
+  const engine = usedEngine(root);
+  for (const [source, base] of [...SOURCES, ...(engine ? [["team", `inspa/engines/${engine}/skills`] as const] : [])]) {
     let folders: string[];
     try {
       folders = readdirSync(path.join(root, base)).sort();
