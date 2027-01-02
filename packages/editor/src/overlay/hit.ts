@@ -1,6 +1,5 @@
 /**
- * Hit-testing on a frame's cached box tree (master doc › E06 Overlay, OV-1: "hit-tested from a cached box tree, never
- * a DOM walk per move"). The in-frame overlay answers `inspa:get-boxes` with every visible stamped element in
+ * Hit-testing on a frame's cached box tree. The in-frame overlay answers `inspa:get-boxes` with every visible stamped element in
  * document order, outer before inner; `buildTree` turns that pre-order list into a tree by containment, once per
  * answer, and every pointer move after that is arithmetic on it. Pure, so it is unit tested directly.
  */

@@ -1,4 +1,4 @@
-// The hidden frame that scans the app's pages for links (master doc › E03 Canvas SH-6) is not the canvas: its pages'
+// The hidden frame that scans the app's pages for links is not the canvas: its pages'
 // overlays say `inspa:ready` and, finding the canvas frame's saved selection on another path, `inspa:selection-lost`.
 // Heard as the canvas's, they dropped the tokens of what the designer selected, and the next direct edit of an app
 // without the build plugin went with none and landed in no file (#1615, the cause of #1524).

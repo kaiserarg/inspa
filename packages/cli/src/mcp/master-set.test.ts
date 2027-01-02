@@ -1,6 +1,5 @@
 /**
- * The tools the server lists over MCP are the master doc's set (#143, PF-Integrations "What agents can do in
- * inspa"), each with the input schema `@inspa/protocol` generates for it, plus the extras outside the set under
+ * The tools the server lists over MCP are the protocol's tool set (#143), each with the input schema `@inspa/protocol` generates for it, plus the extras outside the set under
  * their own names. Asked through a real MCP client over an in-process transport, so it checks what an agent sees.
  */
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -13,7 +12,7 @@ import { MCP_TOOL_NAMES, MCP_TOOLS, mcpToolJsonSchema, type McpToolName } from "
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createMcpServer } from "./server.js";
 
-/** Tools outside the master doc's set, kept under their current names. */
+/** Tools outside the protocol's tool set, kept under their current names. */
 const EXTRAS = [
   "check",
   "compare_with_main",

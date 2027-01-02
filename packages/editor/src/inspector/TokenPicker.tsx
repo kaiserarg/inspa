@@ -1,5 +1,5 @@
 /**
- * IN-14 Token picker (master doc › V3-07 Inspector › Token picker; MO-INS-11 to MO-INS-13; was E09): the kit's
+ * IN-14 Token picker: the kit's
  * `.v-tokpick`, 272 px wide, opened from a field (a click on its token chip, ⌥-click, ⌘⇧T, or a double-click on its
  * token). Its logic is ./tokenPickerModel.ts.
  *

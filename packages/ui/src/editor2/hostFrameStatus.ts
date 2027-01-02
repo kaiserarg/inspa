@@ -1,5 +1,5 @@
 /**
- * The new editor's frame status, host side (FR-8; master doc › E04 Frames › "FR-8 Frame status"): feeds each frame's
+ * The new editor's frame status, host side (FR-8): feeds each frame's
  * status and the project's build into the editor's frame facts, from the daemon's `GET /api/frames/status` (#442,
  * `FramesStatusSchema`: `{ frames: [{ frameId, status }], build }`, a frame not listed is live).
  *

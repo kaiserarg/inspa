@@ -1,5 +1,5 @@
 // Playwright project `editor-screen-make-page` (derived from this file, see e2e/projects.mjs): Screens are routes, SR-6
-// in the editor host (#1386, part 2 of #1142; master doc › PM-Specs-SR, Terms › Make it real). On the react-router
+// in the editor host (#1386, part 2 of #1142). On the react-router
 // fixture, with the fake agent, driven from the UI:
 // - a new screen named Pricing (a blank draft) has Make it real in its frame menu; it writes src/pages/Pricing.tsx and
 //   the /pricing route, and a live screen for /pricing takes the draft's place on the canvas, loading the new page;

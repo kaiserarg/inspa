@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Corners and text sizes come from the design system's scale, not from numbers picked per screen. Master doc: V3 boards'
-// `--r-1` to `--r-5`, and Foundations > Type. A plain px `border-radius`, `font-size` or `font` size in the editor's,
+// Corners and text sizes come from the design system's scale, not from numbers picked per screen. The scale is
+// `--r-1` to `--r-5`, and the type sizes. A plain px `border-radius`, `font-size` or `font` size in the editor's,
 // the kit's or Home's CSS fails lint.
 //
 //   node scripts/lint-design-scale.mjs          say which lines are off the scale (exit 1)

@@ -1,6 +1,5 @@
 /**
- * Per-frame states (#314, #440; master doc › Canvas screens › E04 Frames › FR-3 State chip and menu, FR-10 Pinned
- * state; IDs from E02 Inventory): each frame on the canvas reports its own states, so its state chip ("Data 6") can
+ * Per-frame states (#314, #440): each frame on the canvas reports its own states, so its state chip ("Data 6") can
  * show the one it shows and how many there are, and its menu can switch them one frame at a time. This replaces the
  * one global Data / Empty / Error switch (`useDataStates`, #291).
  *

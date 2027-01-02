@@ -7,7 +7,7 @@ There is no `package.json` here on purpose: `apps/*` is an npm workspace glob, a
 
 ## Tools
 
-- Rust (rustup), `export PATH=/opt/homebrew/opt/rustup/bin:$HOME/.cargo/bin:$PATH` on the founder's Mac.
+- Rust (rustup), `export PATH=/opt/homebrew/opt/rustup/bin:$HOME/.cargo/bin:$PATH` on a Mac with Homebrew.
 - Tauri CLI 2.12.4, from cargo, not npm: `cargo install tauri-cli --version 2.12.4 --locked`.
 
 ## Run it from the repo (no bundled runtime)
@@ -52,7 +52,7 @@ What `bundle-runtime.mjs` guarantees (#1468; tests: `npx vitest run apps/desktop
   sizes are printed per folder and the script fails over 165 MiB for `runtime/`, `app/` and `sample/` together.
 - **The sample app, source only.**
   `resources/sample/` holds examples/ledgerly's source as a template (no tests, dependencies pinned to the lockfile's versions), `setup.mjs` and `sample.json` (#1396, ON-5; `scripts/sample.mjs`).
-  By the founder's call on #1396 its run dependencies (40-45 MiB, mostly Vite's native bundler) are not shipped: on first use `setup.mjs --to <folder>` copies the template to a folder the user can write to, installs them there with the bundled npm (network, once), copies `@inspa/vite-plugin` in from `app/`, and prints its progress as JSON lines.
+  Its run dependencies (40-45 MiB, mostly Vite's native bundler) are not shipped: on first use `setup.mjs --to <folder>` copies the template to a folder the user can write to, installs them there with the bundled npm (network, once), copies `@inspa/vite-plugin` in from `app/`, and prints its progress as JSON lines.
   The shell passes the folder to the launcher as `INSPA_DESKTOP_SAMPLE`. `--no-sample` leaves it out.
 - **Checked outside the repo.**
   The result is copied to a temp folder and `node`, `npm`, `npx`, `corepack` and `inspa --version` run there under `env -i PATH=/usr/bin:/bin`, and the launcher must start and serve the home screen (inside the repo, Node would find a missing package in `product/node_modules`).
@@ -273,7 +273,7 @@ The two versions are the ones in `Cargo.lock`; on a Mac, `cargo test -j 2 --lib 
 
 ## Notifications
 
-SF-9 (master doc › E12 Surfaces, #961): when a run lands or needs the person while Inspa is in the background, the editor asks the shell for a native notification.
+SF-9 (#961): when a run lands or needs the person while Inspa is in the background, the editor asks the shell for a native notification.
 From a page that is allowed to call it:
 
 ```js

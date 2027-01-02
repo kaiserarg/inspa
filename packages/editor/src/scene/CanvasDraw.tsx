@@ -1,5 +1,5 @@
 /**
- * Draw anywhere (master doc › E16): draw mode on the whole canvas, no frame needed. One scene for the canvas
+ * Draw anywhere: draw mode on the whole canvas, no frame needed. One scene for the canvas
  * (`canvasScene`), drawn in canvas coordinates inside the world layer (so it pans and zooms with the frames, above them),
  * with the drawing and the picking done here on the canvas element.
  *

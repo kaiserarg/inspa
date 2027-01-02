@@ -1,6 +1,6 @@
 /**
  * Commands: component proposals (cli `proposals-api.ts` over core `proposals.ts`). Make component on a selection writes
- * a proposal, a component that does not exist yet, as a draft (master doc › MODE-Drafts, #28): `inspa/drafts/<kebab>/
+ * a proposal, a component that does not exist yet, as a draft (#28): `inspa/drafts/<kebab>/
  * <Name>.tsx`, beside its sidecar `<Name>.json`, instead of the app's source; the canvas shows its variants as a sheet
  * among the drafts, and Promote (the route's name; the app says Make it real) is the one way it becomes code. No agent
  * runs here: iterating a proposal is an ordinary agent edit (`POST /api/edit`) on its file.

@@ -1,5 +1,5 @@
 /**
- * Like-this rings (master doc › V3-07 Inspector MO-INS-5; V3-03 Selection › Like-this rings): while the inspector's
+ * Like-this rings: while the inspector's
  * Applies to is Like this, every element written where the selection is (its frame, its source and its call site) gets
  * a thin ring: 1 px blue at 50 % with a 5 % fill. Each ring pulses once as it arrives (scale 1.15 → 1, opacity 0 → 1,
  * on the soft spring), staggered 30 ms by its distance from the selection, then holds. Switching the scope again

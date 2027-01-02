@@ -1,5 +1,5 @@
 /**
- * The check pass's type check (#1143, master doc › PM-Specs-QH › QH-1; E15 › RN-11 Check pass). After an agent step
+ * The check pass's type check (#1143). After an agent step
  * writes, the project's TypeScript looks at the step's changed files; an error that is **new since `before`** is a
  * blocking finding, so the agent is sent back once with the compiler's message (as any blocking finding is). Errors the
  * files already had never block, nor do errors the step's change makes in files it did not touch (that's a build, not

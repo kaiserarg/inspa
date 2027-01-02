@@ -1,5 +1,5 @@
 /**
- * MCP tool `edit_styles` (#143, PF-Integrations "Change styles through inspa so the edit is one undoable step"):
+ * MCP tool `edit_styles` (#143):
  * the agent sets CSS properties on one element through the running Inspa, which writes them into the element's own
  * stylesheet rule and records the write as one History step (one Undo). Its input schema comes from `@inspa/protocol`.
  *

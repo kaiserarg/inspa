@@ -1,6 +1,6 @@
 /* The live mark: the inspa mark is the agent's status, and the popover it opens. Moved from ink.css (#26); the orb became the logo in #133. */
 
-/* ---------- The live mark (#133, master doc › DS-Canvas › The live mark): the framed spiral in ink at rest; while an
+/* ---------- The live mark (#133): the framed spiral in ink at rest; while an
    agent works the spiral winds in the spark colours, then settles back to ink. The frame is the brand's small cut
    (brand/inspa-mark-small.svg, the cut for 16 to 32 px) on ::before, and it never moves; its blue is the selection frame
    only, so nothing else here is blue. The spiral is ::after, a mask over a colour, turning about the frame's centre
