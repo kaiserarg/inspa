@@ -1,10 +1,10 @@
 // Copy, cut and paste on examples/ledgerly: ⌘C and ⌘V on a button make a row of them in the code, one step each and with
 // no message to an agent; a pill copied out of the table's list keeps its word on another page; right-click has the same.
 import type { ChildProcess } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { designDir, killTree, makeDemoCopy, removeDir, seedWorkspace, startInspa } from "./helpers";
+import { designDir, git, killTree, makeDemoCopy, removeDir, seedWorkspace, startInspa } from "./helpers";
 
 const WORKSPACE = {
   schemaVersion: 2,
@@ -24,6 +24,13 @@ let baseUrl = "";
 
 test.beforeAll(async () => {
   app = makeDemoCopy(".e2e-copy-paste-");
+  const settings = join(app, SETTINGS);
+  const rows = `      <div>\n${WORDS.map((w) => `        <p>${w}</p>\n`).join("")}      </div>\n`;
+  writeFileSync(
+    settings,
+    readFileSync(settings, "utf8").replace("      </Card>\n", (end) => end + rows),
+  );
+  git(app, "commit", "-qam", "Rows of text", "--no-gpg-sign");
   seedWorkspace(app, WORKSPACE);
   const started = await startInspa(app);
   inspa = started.child;
@@ -39,6 +46,8 @@ test.afterAll(async () => {
 const source = (file: string) => readFileSync(join(designDir(app), file), "utf8").replace(/\r\n/g, "\n");
 const INVOICES = "src/billing/InvoicesPage.tsx";
 const SETTINGS = "src/settings/SettingsPage.tsx";
+/** Paragraphs at the end of the Settings page. */
+const WORDS = ["One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"];
 const inPage = (page: Page, frame: string) => page.frameLocator(`[data-frame="${frame}"] iframe.ed-app`);
 
 /**
@@ -145,4 +154,48 @@ test("right-click: a pill from the table goes on another page, with the word it 
   await expect(page.getByTestId("editor-sel")).toHaveAttribute("data-name", "StatusPill");
   await page.keyboard.press("ControlOrMeta+z");
   await expect(pill).toHaveCount(0, { timeout: 20_000 });
+});
+
+test("a paste made while a delete further up is being written never lands beside another element", async ({ page }) => {
+  await open(page);
+  const word = (w: string) => inPage(page, "s2").getByText(w, { exact: true });
+  /** Clicks the paragraph that says `w`, and waits until it is the one picked. */
+  const pickWord = (w: string) =>
+    expect(async () => {
+      const [x, y] = await at(page, "s2", word(w));
+      await pick(page, "s2", word(w), "p");
+      const sel = await page.getByTestId("editor-sel").boundingBox({ timeout: 1000 });
+      expect(Math.abs(sel!.y + sel!.height / 2 - y)).toBeLessThan(sel!.height / 2);
+      expect(x).toBeGreaterThan(sel!.x);
+    }).toPass({ timeout: 30_000 });
+  const written = () => [...source(SETTINGS).matchAll(/<p>(\w+)<\/p>/g)].map((m) => m[1]);
+
+  await pickWord("Eight");
+  await page.keyboard.press("ControlOrMeta+c");
+  await expectNotice(page, "Copied p");
+  let go = () => {};
+  const held = new Promise<void>((r) => (go = r));
+  await page.route("**/api/structure", async (route) => {
+    await held;
+    await route.continue();
+  });
+  const asked = page.waitForRequest("**/api/structure");
+  await pickWord("Five");
+  await page.keyboard.press("Delete");
+  await asked;
+  await pickWord("Six");
+  // The second one waits for the first, and has nothing else to go by.
+  for (let i = 0; i < 2; i++) await page.keyboard.press("ControlOrMeta+v");
+  await page.waitForTimeout(500);
+  go();
+  await expect(word("Five")).toHaveCount(0, { timeout: 30_000 });
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __notices: string[] }).__notices.join("\n")), { timeout: 20_000 }).toMatch(/paste/i);
+  expect(written()).toEqual(WORDS.filter((w) => w !== "Five"));
+  await expectNotice(page, "Couldn't paste: The page has just changed. Click the element again.");
+
+  // Picked again, it goes there.
+  await pickWord("Six");
+  await page.keyboard.press("ControlOrMeta+v");
+  await expect(word("Eight")).toHaveCount(2, { timeout: 30_000 });
+  expect(written()).toEqual(["One", "Two", "Three", "Four", "Six", "Eight", "Seven", "Eight"]);
 });

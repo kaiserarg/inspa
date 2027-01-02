@@ -58,6 +58,10 @@ export function useCopyPaste(deps: CopyPasteDeps): CopyPaste {
   d.current = deps;
   /** Pastes take their turn: each goes after the one before it, once that is on the page. */
   const turn = useRef<Promise<void>>(Promise.resolve());
+  /** How many pastes were asked for. */
+  const asked = useRef(0);
+  /** The last paste that failed: where it was to go, and how many were asked for by then. */
+  const failed = useRef({ pick: "", asked: 0 });
 
   const drawn = async (els: readonly ElementRef[]): Promise<(DrawnElement | null)[]> => {
     const items = els.map(({ src, usage, nth }) => ({ src, nth, ...(usage ? { usage } : {}) }));
@@ -119,26 +123,33 @@ export function useCopyPaste(deps: CopyPasteDeps): CopyPaste {
     }
   };
 
-  const pasteNow = async () => {
-    const { view, commands, notify, pageRoot } = d.current;
+  const pasteNow = async (nth: number) => {
+    const { view, store, commands, notify, pageRoot } = d.current;
     const clip = copiedElements();
     if (!clip || !commands.paste) return;
     const els = picked();
     const page = view.getState().selected;
+    const pick = `${store.getState().picks} ${page}`;
+    // It waited for one that failed, and nothing was picked since: it was to go to the same place.
+    if (nth <= failed.current.asked && pick === failed.current.pick) return;
     const target = els.length ? lastOf(els) : page && pageRoot(page);
     if (!target) return notify("Pick a page, or something on it, to paste into.", true);
     const { frameId } = target;
     try {
-      const [[hints], before] = await Promise.all([drawn([target]), drawnSites(frameId)]);
-      const where = els.length ? siteOf(target) : target.src;
-      const done = await commands.paste(frameId, where, clip, hints ? { leaf: hints.leaf, inline: hints.inline, inlineInside: hints.inlineInside } : {});
+      const onPage = Promise.all([drawn([target]), drawnSites(frameId)]);
+      const hints = onPage.then(([[is]]) => (is ? { leaf: is.leaf, inline: is.inline, inlineInside: is.inlineInside } : {}));
+      const done = await commands.paste(frameId, els.length ? siteOf(target) : target.src, clip, hints);
       notify(done.message);
-      await show(frameId, done.srcs, before);
+      await show(frameId, done.srcs, (await onPage)[1]);
     } catch (e) {
+      failed.current = { pick, asked: asked.current };
       notify(`Couldn't paste: ${reason(e)}`, true);
     }
   };
-  const paste = () => void (turn.current = turn.current.then(pasteNow));
+  const paste = () => {
+    const nth = ++asked.current;
+    turn.current = turn.current.then(() => pasteNow(nth));
+  };
 
   const items = (layers?: MenuItem): MenuItem[] => {
     const { store, commands, structure } = d.current;
