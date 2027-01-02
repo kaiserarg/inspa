@@ -60,7 +60,9 @@ Context stays on your computer, out of your code, your pull requests and your sh
 
 Inspa Cloud takes up to 25 MB a file, and 100 MB and 200 files a project. Take a piece out from the same menu, or on the **Context** page of your account.
 
+<!-- from 0.2.30 -->
 If your project [allows GitHub only](share.html#allow-github-only), **Keep in Inspa Cloud** isn't there.
+<!-- end -->
 
 ## App, Prototype or Background
 

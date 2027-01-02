@@ -1,9 +1,14 @@
 ---
 title: Share a link
-description: Send your design as a link, kept on Inspa Cloud or in your own GitHub repository.
+description: <!-- before 0.2.30 -->Send your design as a link. People click through it in a browser and say what they think.<!-- end --><!-- from 0.2.30 -->Send your design as a link, kept on Inspa Cloud or in your own GitHub repository.<!-- end -->
 section: Work with your team
 order: 20
 ---
+<!-- before 0.2.30 -->
+**Share** is at the top right. It puts the design that is open at a link on Inspa Cloud. People need only a browser to open it.
+
+<!-- end -->
+<!-- from 0.2.30 -->
 **Share** is at the top right. It makes a link to the design that is open.
 
 ## Choose where it is kept
@@ -17,9 +22,10 @@ Inspa remembers the choice for the project, and you can change it there at any t
 
 The next parts are about Inspa Cloud. For the other one, see [Keep it in your own GitHub](#keep-it-in-your-own-github).
 
+<!-- end -->
 ## Sign in once
 
-The first time you use Inspa Cloud, press **Sign in to Inspa Cloud**, allow it on the page that opens in your browser, and come back. Accounts are by invitation.
+The first time<!-- from 0.2.30 --> you use Inspa Cloud<!-- end -->, press **Sign in to Inspa Cloud**, allow it on the page that opens in your browser, and come back. Accounts are by invitation.
 
 ## Make a link, with a password or without
 
@@ -68,6 +74,7 @@ Under **Settings** you can change **What should people look at?** when it is the
 
 **Turn the link off** stops it from opening until you turn it on again. **Delete link** removes the link for good, with its comments.
 
+<!-- from 0.2.30 -->
 ## Keep it in your own GitHub
 
 With **This project's GitHub**, a design goes with its pull request. If it has none yet, press **Create a pull request**, then open **Share** again.
@@ -98,9 +105,10 @@ Share then offers only __This project's GitHub__ and says why, and [context](cha
 
 If the file has another value for `share`, or can't be read, Inspa allows GitHub only and says what is wrong.
 
+<!-- end -->
 ## If someone sent you a link
 
-This is about links on Inspa Cloud. You need no account. Open it and click through the design. If it asks for a password, ask the person who sent it.
+<!-- from 0.2.30 -->This is about links on Inspa Cloud. <!-- end -->You need no account. Open it and click through the design. If it asks for a password, ask the person who sent it.
 
 - __Comment on a part.__ Press **Comment**, then click the part you mean or drag over an area. Write your name the first time, then your comment, and press **Send**.
 - __Comment on the whole design.__ Open the list of comments and press __Comment on the whole design__.

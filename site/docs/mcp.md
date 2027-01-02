@@ -24,7 +24,7 @@ For any other agent, the server is `inspa mcp`. In Claude Code by hand that is:
 claude mcp add inspa -- inspa mcp
 ```
 
-If `inspa` isn't a command on your computer yet, write `node /path/to/inspa/packages/cli/bin/inspa.js` in its place. An alias isn't enough here.
+If `inspa` isn't [a command on your computer](install.html#the-inspa-command) yet, run Inspa from its source and write `node /path/to/inspa/packages/cli/bin/inspa.js` in its place. An alias isn't enough here.
 
 ## Try it
 

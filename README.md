@@ -12,7 +12,7 @@ You change a page by hand or by asking your own AI, each change goes into the ap
 There is no design file to keep in step with the product.
 
 It's made for product designers and design engineers.
-It is free and source-available, and you run it from its source, in your browser or as a desktop app.
+It is free and source-available, and runs on Windows and Mac.
 
 ![The Inspa canvas with the four pages of a demo app side by side, the chat on the left and the tools at the bottom](docs/readme-canvas.webp)
 
@@ -73,7 +73,12 @@ Every night a test installs and starts each app, opens it on the canvas, checks 
 
 ## Install
 
-There is no release to download yet, so you build Inspa from its source. You need [Git](https://git-scm.com) and [Node 22](https://nodejs.org).
+Download it from the [newest release](https://github.com/kaiserarg/inspa/releases/latest): for Windows, for a Mac with an Apple chip or for a Mac with an Intel chip.
+Inspa isn't signed yet, so your computer warns you the first time; the release says what to press. Node comes with it. You need [Git](https://git-scm.com), and Inspa helps you get it when it's missing.
+
+For a pull request you also need [gh](https://cli.github.com), signed in, and your project on GitHub.
+
+To run the newest code instead, with [Node 22](https://nodejs.org):
 
 ```sh
 git clone https://github.com/kaiserarg/inspa.git
@@ -82,14 +87,11 @@ npm ci
 npm run build
 ```
 
-Then go to your app's folder and start it:
+Then go to your app's folder and start it. It opens in your browser:
 
 ```sh
 node /path/to/inspa/packages/cli/bin/inspa.js
 ```
-
-It opens in your browser. For a pull request you also need [gh](https://cli.github.com), signed in, and your project on GitHub.
-[Install and update](site/docs/install.md) covers the desktop app, updating and removing.
 
 ## Docs
 

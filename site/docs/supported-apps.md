@@ -61,7 +61,7 @@ Most apps need nothing added. If Inspa can't tell where something on the page co
 inspa init
 ```
 
-The plugin isn't on npm yet: it comes with inspa [built from its source](install.html), so run `inspa init` from that copy. It shows the change to your build settings first and asks before it makes it. `inspa init --remove` takes it out.
+The plugin isn't on npm yet: it comes with inspa [built from its source](install.html#run-it-from-the-source), so run `inspa init` from that copy. It shows the change to your build settings first and asks before it makes it. `inspa init --remove` takes it out.
 
 ## Apps it is tested with
 

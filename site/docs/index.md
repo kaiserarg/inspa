@@ -28,4 +28,4 @@ Inspa has no AI of its own. The chat uses yours, on your plan or your key.
 
 ## Where it stands
 
-Inspa is new and there is no release to download yet. You run it [from its source code](install.html), and things still change from week to week. If something breaks, [report it](https://github.com/kaiserarg/inspa/issues).
+Inspa is new. Version {{version}} is the first one to download, [for Windows and Mac](install.html), and things still change from week to week. If something breaks, [report it](https://github.com/kaiserarg/inspa/issues).

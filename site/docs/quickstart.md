@@ -4,31 +4,20 @@ description: From nothing to your first change in an app you already have.
 section: Start here
 order: 20
 ---
-You need [Git](https://git-scm.com) and [Node 22](https://nodejs.org), which brings npm.
-
-You type the commands on this page into a terminal, an app that runs what you type. On a Mac it is called Terminal, on Windows PowerShell. Paste one line at a time, press [[↵]] and wait for it to finish.
+You need a Windows computer or a Mac. Changes by hand need nothing else. For the chat you also need [your own AI](agents.html).
 
 ## 1. Get Inspa
 
-There is no download yet, so you build it once from its source:
+Download it for [Windows]({{windows}}), for a [Mac with an Apple chip]({{mac-apple}}) or for a [Mac with an Intel chip]({{mac-intel}}), and install it.
 
-```sh
-git clone https://github.com/kaiserarg/inspa.git
-cd inspa
-npm ci
-npm run build
-```
+The first time, your computer says it doesn't know who made Inspa. [Install and update](install.html) shows how to go on.
 
 ## 2. Open your app
 
-Go to your app's folder and start Inspa from there. `cd` means go to a folder. This goes from the `inspa` folder to one called `my-app` next to it, so put your own app's folder in its place:
+1. Open Inspa. It starts on Home.
+2. Press **Open a project** and choose your app's folder. If the app is on GitHub and not on your computer, press **Clone from GitHub**.
 
-```sh
-cd ../my-app
-node ../inspa/packages/cli/bin/inspa.js
-```
-
-Inspa opens in your browser with your app first in the list. Open it. Inspa starts your app with its own start command, or uses it as it is if it's already running, and lays its pages out on the canvas. Leave the terminal open while you work. To stop Inspa, press [[Ctrl]] [[C]] there.
+Inspa installs what the app needs and starts it with its own start command. Then it lays the app's pages out on the canvas. The first time takes longer. If something is missing, such as Git, Inspa says what to do.
 
 Each project and design opens in a tab of its own at the top of the window, next to Home, so you can have two open and go back and forth.
 

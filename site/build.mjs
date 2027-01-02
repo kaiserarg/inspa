@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { Marked } from "marked";
 import { build as buildShop } from "vite";
 import { menuOf } from "./menu.mjs";
+import { forVersion, VERSION, withDownloads } from "./release.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const BRAND = join(HERE, "../brand");
@@ -15,8 +16,8 @@ const at = (...parts) => join(HERE, ...parts);
 const read = (...parts) => readFileSync(at(...parts), "utf8");
 const require = createRequire(import.meta.url);
 
-/** Where the site is served. The deploy passes the real address, so a custom domain needs no change here. */
-const SITE_URL = `${(process.env.SITE_URL || "https://kaiserarg.github.io/inspa").replace(/\/+$/, "")}/`;
+/** Where the site is served. The deploy passes the real address, which GitHub gives as http until its certificate is there. */
+const SITE_URL = `${(process.env.SITE_URL || "https://inspa.app").replace(/^http:/, "https:").replace(/\/+$/, "")}/`;
 const REPO = "https://github.com/kaiserarg/inspa";
 /** Opens sign-in, or your shared links when you are signed in. Accounts are by invitation. */
 const CLOUD = "https://inspa-cloud.grumpygame.workers.dev/";
@@ -70,7 +71,7 @@ function shot(name, label, root) {
 }
 
 function renderDoc(file) {
-  const [, head, body] = read("docs", `${file}.md`).match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/) ?? [];
+  const [, head, body] = withDownloads(forVersion(read("docs", `${file}.md`), VERSION, file)).match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/) ?? [];
   if (!head) throw new Error(`docs/${file}.md needs a title, a description, a section and an order at the top`);
   const meta = Object.fromEntries(head.split("\n").map((line) => [line.slice(0, line.indexOf(":")), line.slice(line.indexOf(":") + 1).trim()]));
   const headings = [];
@@ -192,7 +193,7 @@ writeFileSync(join(OUT, ".nojekyll"), "");
 
 await buildShop({ configFile: at("shop/vite.config.js") });
 const home = read("src/home.html")
-  .replaceAll("{{downloads}}", read("src/downloads.html").trim())
+  .replaceAll("{{downloads}}", withDownloads(read("src/downloads.html").trim()))
   .replace("{{lockup}}", lockup())
   .replace(/\{\{film:(\S+) (.+?)\}\}/g, (_, name, label) => film(name, label, ""))
   .replace(/\{\{logos:(\w+)\}\}/g, (_, kind) => logos(kind));

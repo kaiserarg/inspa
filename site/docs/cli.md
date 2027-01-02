@@ -4,7 +4,7 @@ description: What Inspa can do from the terminal.
 section: Reference
 order: 20
 ---
-`inspa` here stands for `node /path/to/inspa/packages/cli/bin/inspa.js`, unless you [gave it a short name](install.html#in-your-browser). Add `--help` to any command for all it takes.
+You need none of this to design. On a Mac, the app puts the command on your computer: open the __Inspa__ menu at the top of the screen and choose **Install the inspa command**. On Windows, or when you [run Inspa from its source](install.html#run-it-from-the-source), `inspa` here stands for `node /path/to/inspa/packages/cli/bin/inspa.js`. Add `--help` to any command for all it takes.
 
 | Command | What it does |
 | --- | --- |

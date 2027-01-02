@@ -67,7 +67,7 @@ The plugin marks each element with its file and line, so a click in Inspa finds 
 
 ## Open the work
 
-With [Inspa set up](install.html):
+In the app, press **Clone from GitHub** on Home to get the repository. To open one pull request, use [the inspa command](install.html#the-inspa-command):
 
 ```sh
 inspa open https://github.com/owner/repo/pull/12
