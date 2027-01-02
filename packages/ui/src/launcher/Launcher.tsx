@@ -51,7 +51,7 @@ interface Shown {
 }
 
 /** A dialog or page over Home. Opening a project replaces it. */
-type Over = "clone" | "new" | "folder" | "settings" | "help" | "agents" | "sign-in" | { page: HomeProject } | { context: HomeProject } | null;
+type Over = "clone" | "new" | "folder" | "settings" | "help" | "report" | "agents" | "sign-in" | { page: HomeProject } | { context: HomeProject } | null;
 
 export interface LauncherProps {
   /** Default: every step in steps/. */
@@ -417,10 +417,20 @@ export function Launcher({ steps = foundSteps, api: givenApi, navigate, pickFold
   }, [checkAccounts]);
   const value = useMemo<LauncherContextValue>(() => ({ api, open, settle }), [api, open, settle]);
 
+  // The Mac app's menu bar does here what the buttons of Home do.
+  const recent = useMemo(() => (projects ?? []).filter((p) => !p.missing).map((p) => ({ path: p.path, name: p.name })), [projects]);
+  const menu = { recent, open: () => void openFolder(), openRecent: (path: string) => start(path), show: setOver };
+
   return (
     <LauncherContext.Provider value={value}>
       <div data-testid="launcher">
-        <TabsWindow state={tabs} dispatch={dispatch} onGo={go} end={<HomeEnd onHelp={() => setOver("help")} onSettings={() => setOver("settings")} />}>
+        <TabsWindow
+          state={tabs}
+          dispatch={dispatch}
+          onGo={go}
+          menu={menu}
+          end={<HomeEnd onHelp={() => setOver("help")} onSettings={() => setOver("settings")} />}
+        >
           <Home
             api={api}
             projects={projects}
@@ -509,8 +519,8 @@ export function Launcher({ steps = foundSteps, api: givenApi, navigate, pickFold
           </Dialog>
         ) : over === "settings" ? (
           <SettingsDialog api={setup} onClose={home} onAgents={() => setOver("agents")} {...(isDesktop() ? { onUpdates: showUpdate } : {})} />
-        ) : over === "help" ? (
-          <HelpDialog api={setup} onClose={home} />
+        ) : over === "help" || over === "report" ? (
+          <HelpDialog key={over} api={setup} onClose={home} report={over === "report"} />
         ) : over === "sign-in" ? (
           <Dialog label="Sign in to chat" top={120} width={520} testId="home-sign-in-dialog" onClose={home}>
             <SignIn api={setup} line="Use Claude Code or Codex on your own plan, or another AI with your own key." onReady={home} onClose={home} />
