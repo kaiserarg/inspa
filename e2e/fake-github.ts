@@ -166,6 +166,26 @@ export async function startFakeGithub(dir: string): Promise<FakeGithub> {
     if (req.method === "POST" && url.pathname === "/api/login/oauth/access_token") {
       return send(200, fake.entered ? { access_token: TOKEN, token_type: "bearer", scope: "repo" } : { error: "authorization_pending" });
     }
+    // A design kept beside a pull request: the commit it is in, and that commit as a zip, which GitHub sends from elsewhere.
+    const kept = req.method === "GET" && /^\/(api|zips)\/repos\/([^/]+\/[^/]+)\/(git\/ref|zipball)\/([\w/]+)$/.exec(url.pathname);
+    if (kept) {
+      const [, where, name, what, of] = kept;
+      const repo = REPOS.find((r) => r.full_name === name);
+      const allowed = where === "zips" ? url.searchParams.get("token") === "once" : !repo?.private || req.headers.authorization === `Bearer ${TOKEN}`;
+      if (!repo || !allowed) return send(404, { message: "Not Found" });
+      const bare = join(gitRoot, `${name}.git`);
+      if (what === "git/ref") {
+        const sha = spawnSync("git", ["rev-parse", "--verify", "--quiet", `refs/${of}`], { cwd: bare, env: gitEnv, encoding: "utf8" }).stdout.trim();
+        return sha ? send(200, { ref: `refs/${of}`, object: { type: "commit", sha } }) : send(404, { message: "Not Found" });
+      }
+      if (where === "api") return void res.writeHead(302, { location: `${fake.url}/zips/repos/${name}/zipball/${of}?token=once` }).end();
+      const zip = spawnSync("git", ["archive", "--format=zip", `--prefix=${name!.replace("/", "-")}-${of!.slice(0, 7)}/`, of!], {
+        cwd: bare,
+        env: gitEnv,
+        maxBuffer: 300_000_000,
+      });
+      return void res.writeHead(200, { "content-type": "application/zip" }).end(zip.stdout);
+    }
     // A public repository and its pull requests are shown to anyone; what is private looks like it isn't there.
     const look = req.method === "GET" && /^\/api\/repos\/([^/]+\/[^/]+)(\/pulls\/\d+)?$/.exec(url.pathname);
     const looked = look ? REPOS.find((r) => r.full_name === look[1]) : undefined;
