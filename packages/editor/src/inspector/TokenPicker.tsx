@@ -263,6 +263,7 @@ export function TokenPicker({
       aria-label={`Tokens for ${name}`}
       data-testid="editor-tokpick"
       data-above={pos?.above ? "" : undefined}
+      data-swatches={sw && !(editable && change === "token") ? "" : undefined}
       style={pos ? { left: pos.left, top: pos.top, width: WIDTH } : { visibility: "hidden", width: WIDTH }}
       inert={closing}
       onKeyDown={onKey}

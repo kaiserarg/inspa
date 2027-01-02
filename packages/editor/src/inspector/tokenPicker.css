@@ -35,7 +35,7 @@
   overscroll-behavior: contain;
   scroll-padding: 6px;
 }
-.ed-tokpick:has(> .ed-swatches) > :not(.ed-swatches) { flex: none; }
+.ed-tokpick[data-swatches] > :not(.ed-swatches) { flex: none; }
 .ed-swatches > .sw {
   position: relative;
   z-index: 1;

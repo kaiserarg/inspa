@@ -95,9 +95,13 @@ test("draw, ask for a prototype, play it, add it to the app, undo", async ({ pag
   // Play: a click on the real page goes to the new screen.
   await t("prototype-play").last().click();
   await expect(t("prototype-player-step")).toContainText("1 of 2");
+  // Nothing of the editor shows behind it.
+  await expect(t("editor-canvas")).toBeHidden();
+  await expect(t("project-island")).toBeHidden();
   await t("prototype-spot").click({ timeout: 60_000 });
   await expect(t("prototype-player-step")).toContainText("2 of 2");
   await t("prototype-player-close").click();
+  await expect(t("editor-canvas")).toBeVisible();
 
   // "Make it real" in Prototype mode changes nothing yet: it offers to switch, and the switch adds it.
   await expect(t("composer-where")).toContainText(/prototype/i);
