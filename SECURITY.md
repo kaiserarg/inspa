@@ -43,12 +43,13 @@ an attacker who already runs code as the editor's OS user (they can read the fil
 ## 2. What the coding agent may do
 
 Edits come from the editor's own agent.
-The Claude adapter (`packages/core/src/agent/claude.ts`) runs the Claude Agent SDK with these restrictions:
+The Claude adapter (`packages/agents/src/claude.ts`) runs the Claude Agent SDK with these restrictions:
 
 - **Allowed tools:** `Read`, `Edit`, `MultiEdit`, `Write`, `Glob`, `Grep`, `LS` (`ALLOWED_TOOLS`).
   Nothing else.
 - **Disabled outright:** `Bash`, `BashOutput`, `KillShell` (no shell), `WebFetch`, `WebSearch` (no web access by the agent's tools), `Task` (no sub-agents), `NotebookEdit` (`DISALLOWED_TOOLS`).
 - **MCP servers the person added:** only theirs, never a project's own (`packages/cli/src/mcp-servers.ts`). They start with the tools that say they only read (`mayUseExtra` in `packages/agents/src/extra-servers.ts`), and are left out of guests' runs. Keys are in `mcp-servers.json` (0600) in the person's settings folder and reach the agent through its environment, never a command line. A server that is a program runs with the person's own rights.
+- **Keys of AI services:** a key pasted under **Use another AI** is in `model-keys.json` (0600) in the same folder, never in a project (`packages/core/src/model-keys.ts`). Inspa sends it over https to the service it is for, once to check it. After that, each run on that service gets it in the environment of the Claude Code process, which sends it to that same service (`packages/agents/src/model-services.ts`). Removing the service in Inspa deletes the key from the file.
 - **Keys of libraries:** a key given in Add a library is in `registry-keys.json` (0600) in the same folder. It is sent over https to the library's own site and folder only (`packages/cli/src/registry-keys.ts`), never along a redirect out of it, and is taken out of what the library answers. The project's `components.json` names a variable in its place, which Inspa never looks up. The agent doesn't get it.
 - **Paths checked against the project.**
   Every tool call goes through `checkToolUse`, which denies any `file_path` / `path` / `notebook_path` that resolves outside the project directory (`cwd`), including via `..`.
@@ -57,12 +58,12 @@ The Claude adapter (`packages/core/src/agent/claude.ts`) runs the Claude Agent S
   The SDK loads only the project's own Claude settings (`settingSources: ["project"]`), in the default permission mode, with a turn cap (30 by default).
 - **Narrower for a one-element edit.**
   An edit on one element runs scoped: read and edit tools only, only on that element's own files, at most 6 turns.
-  If it cannot finish there, it runs once more with the limits above (`packages/core/src/agent/mode.ts`).
+  If it cannot finish there, it runs once more with the limits above (`packages/agents/src/mode.ts`).
 - **A process kept for the design session.**
   Single edits are sent to one Claude Code process per project folder, which is started when you select an element and stopped after 5 minutes idle or when Inspa exits.
   Its tool list and settings are the ones above, and every tool call is checked against the edit that is running;
   between edits every tool call is refused.
-  Set `INSPA_WARM_AGENT=0` to start a new process for every edit instead (`packages/core/src/agent/claude-warm.ts`).
+  Set `INSPA_WARM_AGENT=0` to start a new process for every edit instead (`packages/agents/src/claude-warm.ts`).
 - **Codex and Cursor have a shell.**
   The limits above are the Claude adapter's. Codex and Cursor can run commands, and Inspa hears of a command only as it starts, so what confines it is the agent's own sandbox.
   - Codex (`packages/agents/src/openai.ts`) runs in its `workspace-write` sandbox: it writes only in the project, its commands have no network, and web search is off. Codex's commands can read files outside the project, anywhere the person's user can. Left out are the running Inspa's address and token and Inspa's own key files, where the installed Codex can leave files out. On Windows, with the `unelevated` sandbox chosen in Codex's own settings, no file is left out and commands reach the network.
@@ -75,7 +76,7 @@ The Claude adapter (`packages/core/src/agent/claude.ts`) runs the Claude Agent S
 
 | Traffic | When | Credentials |
 | --- | --- | --- |
-| The agent's own traffic to its provider (e.g. Claude Code → Anthropic): your prompt, the selected element's source context, the project's tokens, and the files the agent chooses to read | Each point-and-prompt edit or variant | The editor's own Claude Code login. Inspa holds no API key. |
+| The agent's own traffic to its provider (e.g. Claude Code → Anthropic): your prompt, the selected element's source context, the project's tokens, and the files the agent chooses to read | Each point-and-prompt edit or variant | The editor's own sign-in to Claude Code, Codex or Cursor, or a key they already have in their environment. For a service added under **Use another AI**, the key pasted there, which Inspa keeps on this computer and sends to that service (section 2) |
 | The comments on your open pull request | While a design with an open pull request is open | Your own `gh` sign-in |
 | A Figma frame's address | You import a Figma design | Your Figma token |
 | What the agent sends to an [MCP server](site/docs/mcp-servers.md), which can include parts of your project | You added that server, and the agent uses it | The key you gave that server, if any |

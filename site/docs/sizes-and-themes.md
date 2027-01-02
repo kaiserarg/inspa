@@ -90,5 +90,4 @@ An app without a dark theme has no circle.
 
 ## What doesn't work yet
 
-- __The Changes apply at menu can open below the bottom of the window__, where you can't reach it. This happens because it sits at the end of the panel. The switch under the name still works for phone and tablet sizes, and color changes in dark still go to dark.
 - __One size in dark only, in plain CSS__, isn't written directly. The bar at the bottom says it needs the chat. Tailwind does it.
