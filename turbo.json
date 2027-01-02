@@ -1,6 +1,6 @@
 {
   // Turborepo runs the workspace's build and typecheck in dependency order, in parallel, and caches each task
-  // (#8, docs/architecture.md "Workspace"). npm workspaces stay the package manager; the root package.json scripts
+  // (#8). npm workspaces stay the package manager; the root package.json scripts
   // (`npm run build`, `npm run typecheck:built`, `npm run pree2e`) call `turbo run`.
   //
   // A task's cache key is its package's files, the tasks it depends on and the globals below. The overrides further

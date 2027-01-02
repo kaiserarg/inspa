@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { MCP_TOOLS, MCP_TOOL_NAMES, McpToolResultSchema, isMcpToolName, mcpToolInput, mcpToolJsonSchema } from "./index.js";
 
 describe("MCP tools", () => {
-  it("is exactly the master doc's set, reads then acts, in its order", () => {
+  it("is exactly the agreed set, reads then acts, in its order", () => {
     expect(MCP_TOOL_NAMES).toEqual([
       "get_canvas",
       "get_selection",

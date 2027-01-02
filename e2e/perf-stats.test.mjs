@@ -169,7 +169,7 @@ describe("e2e/perf-stats.mjs allowedMs: the line a CI run fails at (#4)", () => 
     expect(budgets.devToCanvas.enforce).not.toBe(false);
   });
 
-  it("SY-6's budgets (#416) are in perf-budgets.json as the master doc writes them: any click 100 ms, long tasks < 50 ms, daemon start < 1 s, 40 frames with 8 live at 60 fps", () => {
+  it("SY-6's budgets (#416) are in perf-budgets.json: any click 100 ms, long tasks < 50 ms, daemon start < 1 s, 40 frames with 8 live at 60 fps", () => {
     const { budgets } = JSON.parse(readFileSync(new URL("./perf-budgets.json", import.meta.url), "utf8"));
     expect(budgets.daemonStart).toMatchObject({ p95: 1000 });
     // 60 fps: a 16 ms frame with 1 ms of vsync slack; and no task over 50 ms.

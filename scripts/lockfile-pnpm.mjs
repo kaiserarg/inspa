@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Keep pnpm-lock.yaml in step with package-lock.json (#8, pnpm workspace).
 //
-// docs/architecture.md moves the workspace to pnpm. Until the founder switches the commands in CLAUDE.md, npm stays
+// The workspace is to move to pnpm. Until the commands in CLAUDE.md are switched, npm stays
 // the installer (`npm ci`, `npm install <dep> -w <package>`) and package-lock.json stays the source of truth.
 // pnpm-lock.yaml is derived from it with `pnpm import`, so `pnpm install --frozen-lockfile` installs the same versions
 // npm does, and the slice that makes pnpm the installer starts from a lockfile CI has already checked.

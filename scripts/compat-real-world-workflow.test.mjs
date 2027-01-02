@@ -77,7 +77,7 @@ const runStep = (name, { env = {}, answers = [], bins = {} } = {}) =>
 
 describe("the real-world workflow", () => {
   it("runs on a schedule and on demand on GitHub's hosted runners, one run at a time, with time limits, and not in ci", () => {
-    // Daily, with a comment line saying why; the `when` job keeps it weekly outside a release (#1523, docs/company.md, CI targets).
+    // Daily, with a comment line saying why; the `when` job keeps it weekly outside a release (#1523).
     expect(yml).toMatch(/schedule:\n(\s+#.*\n)+\s+- cron: "\d+ \d+ \* \* \*"\n/);
     expect(yml).toMatch(/workflow_dispatch:\n\s+inputs:\n\s+apps:\n[\s\S]+?default: "all"/);
     expect(yml).not.toMatch(/\n\s+(push|pull_request|pull_request_target|merge_group):/);

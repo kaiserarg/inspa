@@ -1,6 +1,6 @@
 /**
- * The daemon's one router (#11, docs/architecture.md: "Hono on Node 22 instead of bare node:http: typed routes,
- * one middleware for the session token").
+ * The daemon's one router (#11): Hono on Node 22 instead of bare node:http, for typed routes
+ * and one middleware for the session token.
  *
  * Every HTTP request goes through one Hono app: the session guard ({@link sessionGuard}, guard.ts) runs first,
  * then the command check ({@link commandCheck}, command-check.ts: a read's query against its `@inspa/protocol`

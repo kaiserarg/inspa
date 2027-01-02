@@ -1407,7 +1407,7 @@ test("the canvas of 40 frames and the daemon's start stay within the speed budge
     }
   });
 
-  // Running dev server to canvas ≤ 5 s (#126, docs/architecture.md › Budgets): the demo's dev server is already
+  // Running dev server to canvas ≤ 5 s (#126): the demo's dev server is already
   // running (the developer's own `npm run dev`); each sample starts `inspa` in that folder with no flags (it attaches,
   // the zero-config path) and opens the canvas in a fresh browser context, from spawning `inspa` until the first
   // screen's frame has loaded the app with the overlay (`inspa:ready` from that frame). Enforced since #180.

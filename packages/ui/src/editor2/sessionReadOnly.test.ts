@@ -1,5 +1,5 @@
-// The session store is a read-only mirror to the editor's components (docs/architecture.md › "The editor's three
-// stores": "changed only by commands", #16). Only the host writes it, through `mirror`; inside @inspa/editor nothing
+// The session store is a read-only mirror to the editor's components (one of the editor's three
+// stores, changed only by commands, #16). Only the host writes it, through `mirror`; inside @inspa/editor nothing
 // but session.ts (which defines it) may call it. A component that wants the mirror changed sends a command.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";

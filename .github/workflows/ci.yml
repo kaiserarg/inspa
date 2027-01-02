@@ -367,7 +367,7 @@ jobs:
           path: test-results/
           retention-days: 7
 
-  # Speed budgets (#4, docs/architecture.md "Budgets"): e2e/perf.spec.ts on the demo with the fake agent, in two parts,
+  # Speed budgets (#4): e2e/perf.spec.ts on the demo with the fake agent, in two parts,
   # each alone on its runner so no other test shares the CPU. It measures hover → outline (16 ms) and direct edit → visible
   # (Inspector change → preview, 100 ms) among the others in e2e/perf-budgets.json, writes the table to the job
   # summary, and fails when an enforced metric's median p95 is over its budget by more than `tolerance` (20%).

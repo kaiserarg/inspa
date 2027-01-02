@@ -6,7 +6,7 @@
  *
  * Paths use `:name` for one segment and a trailing `*` for everything under a prefix
  * (`/api/components/:name`, `/api/session/shots/*`), and are matched by {@link matchCommandPath}.
- * These schemas describe the routes as they behave today; no route uses them yet (docs/architecture.md: the
+ * These schemas describe the routes as they behave today; no route uses them yet (the
  * local API is rebuilt as commands over RPC on this contract).
  */
 
@@ -15,7 +15,7 @@ import { z } from "zod";
 export const HttpMethodSchema = z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]);
 export type HttpMethod = z.infer<typeof HttpMethodSchema>;
 
-/** The command areas (docs/architecture.md, Local API). One file per area in this folder. */
+/** The command areas of the local API. One file per area in this folder. */
 export const CommandGroupSchema = z.enum([
   "setup",
   "tokens",

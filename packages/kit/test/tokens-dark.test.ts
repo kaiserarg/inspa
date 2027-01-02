@@ -91,7 +91,7 @@ describe("@inspa/kit dark editor, .e-dark (#313)", () => {
     for (const a of ALIASES) expect(darkProps.get(a)).toBe(tokensRoot.get(a));
   });
 
-  it("holds every value of the master doc's editor.css .e-dark", () => {
+  it("holds every value of the design's editor.css .e-dark", () => {
     const doc = props(DOC_E_DARK);
     expect(doc.size).toBe(27);
     for (const [k, v] of doc) expect(darkProps.get(k), k).toBe(v);

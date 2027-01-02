@@ -20,7 +20,7 @@ This folder is not one of the repo's npm workspaces: it has its own small `packa
 | `samples` | The sample apps: Lanewise (a task board), Dealfold (a sales pipeline) and Deskfern (a support desk). Each is a plain Vite and React app that also runs by itself and opens in Inspa. Every name in them is made up |
 | `embed` | What puts a sample in the home page: it builds it, and adds the bridge that edits it. `rules.js` says what can be edited |
 | `shots.mjs`, `filming` | Takes the pictures in the docs, and the prepared AI replies for them and for the films |
-| `src/site.css` | The styles every page shares. Colors, type and motion follow `brand/README.md` and the master doc |
+| `src/site.css` | The styles every page shares. Colors, type and motion follow `brand/README.md` |
 | `media` | Films and screenshots of the real app |
 
 ## Add a docs page

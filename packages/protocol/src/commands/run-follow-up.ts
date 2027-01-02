@@ -6,7 +6,7 @@
  *   scope, author (agent, model) and lane; its base is the parent's landed head, or its head ref after `conflict` or
  *   `stopped`. A follow-up to a run that is still going is `queued` behind it. 404 `not-found`; 409 `not-followable`
  *   for a run that failed with nothing to build on.
- * - The run record (`docs/architecture.md`, `../run.ts`) gains `parentRunId`, and the `run.*` events of a follow-up
+ * - The run record (`../run.ts`) gains `parentRunId`, and the `run.*` events of a follow-up
  *   carry it so the Runs dock can thread them.
  *
  * `followUpRunCommand` joins `COMMANDS` (and `runsCommands`) with its route, once the run scheduler (#13) serves run

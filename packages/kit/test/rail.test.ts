@@ -110,7 +110,7 @@ describe("@inspa/kit rail and panels (#461)", () => {
     expect(decl(rule('.v-list[aria-busy="true"] > .v-li--skel'), "animation")).toBe("v-skel-in var(--dur-fade) linear 300ms backwards");
   });
 
-  it('no Decisions row: there is no Decisions panel (master doc › Decisions log, "Picks in History")', () => {
+  it("no Decisions row: there is no Decisions panel (picks are in History)", () => {
     expect(rules(css).has(".v-dec")).toBe(false);
     // A search hit in a panel's list.
     expect(decl(rule(".v-pan mark"), "background")).toBe("var(--note-soft)");

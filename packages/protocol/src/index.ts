@@ -1,5 +1,5 @@
 /**
- * @inspa/protocol: the contracts between inspa's processes, as zod schemas (docs/architecture.md, Packages).
+ * @inspa/protocol: the contracts between inspa's processes, as zod schemas.
  * One schema gives the TypeScript type (`z.infer`), the runtime check and the MCP tool schema.
  *
  * Today: the editor ⇄ overlay postMessage messages (`./overlay`), the local API's commands (`./commands`, in part),

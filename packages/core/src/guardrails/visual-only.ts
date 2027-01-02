@@ -78,7 +78,7 @@ const HTML_EXT = /\.html?$/i;
 const ASTRO_EXT = /\.astro$/i;
 const LOCKFILES = new Set(["package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock", "bun.lockb", "bun.lock"]);
 
-/** Inspa's own scratch and drafts: never imported by the app (docs/architecture.md › drafts). */
+/** Inspa's own scratch and drafts: never imported by the app. */
 function isScratch(file: string): boolean {
   return file.startsWith(".inspa/") || file.startsWith("inspa/drafts/");
 }

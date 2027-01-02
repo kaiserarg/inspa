@@ -1,5 +1,5 @@
 // ESLint rule `inspa/package-boundaries` (#5): packages talk only through each other's public entry points
-// (docs/architecture.md, rules for the port: "Cross a boundary only through `@inspa/protocol` and public exports").
+// (cross a boundary only through `@inspa/protocol` and public exports).
 //
 // It reports two kinds of import:
 //   - a bare import into another package's source: `@inspa/<pkg>/src/...`, or `<workspace name>/src/...`
@@ -118,16 +118,13 @@ const rule = {
     ],
     messages: {
       deep: "`{{spec}}` reaches into the source of {{pkg}}. Import `{{pkg}}` or one of its `exports` subpaths instead (#5).",
-      relative:
-        "`{{spec}}` crosses from {{from}} into {{to}}. Import {{target}} through its public entry point instead (#5).",
+      relative: "`{{spec}}` crosses from {{from}} into {{to}}. Import {{target}} through its public entry point instead (#5).",
     },
   },
   create(context) {
     const filename = context.filename ?? context.getFilename();
     const fileRel = toPosix(relative(ROOT, filename));
-    const allowed = new Set(
-      (context.options[0]?.allow ?? []).filter((a) => a.file === fileRel).map((a) => a.import),
-    );
+    const allowed = new Set((context.options[0]?.allow ?? []).filter((a) => a.file === fileRel).map((a) => a.import));
     const { parents, folders } = repoLayout();
 
     function check(node) {
@@ -158,13 +155,7 @@ const rule = {
       CallExpression(n) {
         const c = n.callee;
         if (c.type === "Identifier" && c.name === "require") return check(n.arguments[0]);
-        if (
-          c.type === "MemberExpression" &&
-          !c.computed &&
-          c.object.type === "Identifier" &&
-          c.object.name === "vi" &&
-          VI_MODULE_CALLS.has(c.property.name)
-        )
+        if (c.type === "MemberExpression" && !c.computed && c.object.type === "Identifier" && c.object.name === "vi" && VI_MODULE_CALLS.has(c.property.name))
           return check(n.arguments[0]);
       },
     };

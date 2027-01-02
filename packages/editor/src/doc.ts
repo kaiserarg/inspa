@@ -1,5 +1,5 @@
 /**
- * The doc store (docs/architecture.md, "The editor's three stores"): the canvas document as the editor draws it. In
+ * The doc store (one of the editor's three stores): the canvas document as the editor draws it. In
  * this slice (#312, part 2) it is the frames and the flow arrows between them, and nothing else: **no screen groups**.
  * Drafts are frames with a Draft badge.
  *
