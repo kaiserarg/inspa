@@ -2,14 +2,15 @@
  * The tabs of Inspa's window: Home first, then what is open, each a design of a project on this computer. Pure; the
  * strip and the frames are Tabs.tsx.
  */
-import { useCallback, useEffect, useLayoutEffect, useReducer } from "react";
+import { useCallback, useEffect, useLayoutEffect, useReducer, useRef } from "react";
 import { newTabId, type TabAbout } from "../shell/tabLink.js";
 import type { LauncherApi } from "./api.js";
+import { request } from "./open-repo/client.js";
 import { ORIGINAL } from "./projects.js";
 
 export interface Tab {
   id: string;
-  /** The project's folder. */
+  /** The project's folder; for a design that is reviewed, its pull request. */
   root: string;
   /** The address of its editor, with what it was opened at. */
   url: string;
@@ -21,6 +22,8 @@ export interface Tab {
   working: boolean;
   /** An agent finished in it while another tab was in front. */
   news: boolean;
+  /** A design in reviewer mode, which has no project here: the address it is served at until its tab closes. */
+  review?: string;
 }
 
 /** Home is the tab without an id. */
@@ -30,7 +33,7 @@ export interface Tabs {
 }
 
 export type TabsAction =
-  | { do: "open"; tab: Pick<Tab, "id" | "root" | "url" | "project" | "slug" | "name"> }
+  | { do: "open"; tab: Pick<Tab, "id" | "root" | "url" | "project" | "slug" | "name" | "review"> }
   | { do: "go"; id: string; url: string }
   | { do: "show"; id: string | null }
   | { do: "step"; by: 1 | -1 }
@@ -87,6 +90,7 @@ export function tabUrl(editorUrl: string, id: string): string {
 export const tabTitle = (t: Pick<Tab, "name" | "project" | "slug">): string => (t.name && t.slug !== ORIGINAL ? t.name : t.project);
 
 const KEPT = "inspa.tabs";
+const REVIEWS = "/api/launcher/pull/review";
 
 function kept(): Tabs {
   try {
@@ -102,12 +106,26 @@ function kept(): Tabs {
 
 export function useTabs(api: LauncherApi) {
   const [state, dispatch] = useReducer(tabsReducer, NO_TABS, kept);
-  const roots = JSON.stringify([...new Set(state.tabs.map((t) => t.root))]);
+  const roots = JSON.stringify([...new Set(state.tabs.filter((t) => !t.review).map((t) => t.root))]);
   // The server keeps a project running while it has a tab.
   useEffect(() => {
     // Not told: they stop when another project opens, as without tabs.
     void api.post("/api/launcher/home/tabs", { paths: JSON.parse(roots) as string[] }).catch(() => undefined);
   }, [api, roots]);
+  // A reviewed design is served for its tab alone. After a reload, one that Inspa stopped serving has nothing to show.
+  const { tabs } = state;
+  const reviews = useRef<readonly Tab[] | null>(null);
+  useEffect(() => {
+    const now = tabs.filter((t) => t.review);
+    const before = reviews.current;
+    reviews.current = now;
+    if (!before && now.length)
+      void request<{ open: string[] }>("GET", REVIEWS).then(
+        ({ open }) => dispatch({ do: "close", ids: now.filter((t) => !open.includes(t.review!)).map((t) => t.id) }),
+        () => undefined,
+      );
+    for (const t of before ?? []) if (!now.some((n) => n.id === t.id)) void request("DELETE", REVIEWS, { url: t.review }).catch(() => undefined);
+  }, [tabs]);
   // A reload of the window shows them again, also one right after a tab was picked.
   useLayoutEffect(() => {
     try {
