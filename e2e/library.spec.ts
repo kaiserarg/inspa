@@ -218,6 +218,8 @@ test("a component asked for shows beside the chat once it is written", async ({ 
   await expect(made.locator('.ed-pv[data-status="drawn"]')).toHaveCount(2, { timeout: 30_000 });
   await made.getByRole("button", { name: "Add to library" }).click();
   await expect(page.getByTestId("library-component")).toBeVisible();
+  // The component shows before Claude is done. Until then, the next test could add nothing to the project.
+  await expect(page.getByTestId("chat-entry").last()).toHaveAttribute("data-status", /landed|done/, { timeout: 60_000 });
 });
 
 test("adding a library says what it does first, and what can't be added says why", async ({ page }) => {
