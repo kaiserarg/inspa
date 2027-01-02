@@ -80,7 +80,7 @@ jobs:
         run: node scripts/draft-imports-all.mjs
       # inspa eval's checker (#1528, QH-2): the fake agent runs the scripted tasks of scripts/eval/tasks.json on a copy
       # of Ledgerly and check.mjs scores them; hand-made bad runs must fail. After the build (it imports
-      # packages/core/dist). Fake agent only: check.mjs refuses any other, and a real run is the founder's (#613).
+      # packages/core/dist). Fake agent only: check.mjs refuses any other, and a real run is made by hand (#613).
       - name: eval checker self-test
         run: node scripts/eval/check.mjs --self-test
         env:
@@ -287,7 +287,7 @@ jobs:
             echo "::warning::the plan job failed; this shard runs its part of the whole suite on 6 shards"
           fi
           printf 'run=true\nshards=%s\nprojects=%s\n' "$shards" "$projects" | tee -a "$GITHUB_OUTPUT"
-      # main's reds (#1362, the founder's call of 11 Dec): each shard skips only the tests that failed on main's latest
+      # main's reds (#1362): each shard skips only the tests that failed on main's latest
       # completed main-e2e run, at most 10, and lists them in its job summary (e2e/main-reds.mjs, --test-list-invert:
       # exact file and title, never a pattern). main-e2e still runs them and stays red as the P1 until they're fixed. No
       # run, a run that isn't a failure, an API error, a log it can't read or over 10 reds: nothing is skipped, and the

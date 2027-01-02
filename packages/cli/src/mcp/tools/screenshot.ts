@@ -4,7 +4,7 @@
  * Uses the same screenshot browser as handoffs (`sharedScreenshotBrowser()`); the browser is
  * injectable so unit tests never launch Chromium. No MCP SDK import.
  *
- * In the master doc's set (#143): its input schema comes from `@inspa/protocol`.
+ * In the protocol's tool set (#143): its input schema comes from `@inspa/protocol`.
  */
 import { elementLocation, SCREENSHOT_BROWSER_FIX, sharedScreenshotBrowser, shortError, srcSelector } from "@inspa/core";
 import { pngSize } from "../../export-image-api.js";

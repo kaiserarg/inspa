@@ -10,7 +10,7 @@ import { createStore, type StoreApi } from "zustand/vanilla";
 import type { BannerSignals } from "./surfaces/banners.js";
 
 /**
- * The app status chip's seven states (master doc › E07 Islands, SH-10), plus `none` (no app configured):
+ * The app status chip's seven states, plus `none` (no app configured):
  * running (frames can load), starting, reloading (a hot reload in flight), broken (the build fails), stopped,
  * preview (a deployed URL plus the repo: edits show after the next deploy) and relay-lost (a Cloud relay reconnecting).
  * `disconnected` (#1432): inspa itself is gone (its daemon doesn't answer), so nothing about the app is known.
@@ -18,7 +18,7 @@ import type { BannerSignals } from "./surfaces/banners.js";
 export type AppState = "running" | "starting" | "reloading" | "broken" | "stopped" | "preview" | "relay-lost" | "disconnected" | "none";
 
 /**
- * The open file's fact (master doc › Decisions › "Files, not modes"; E14 SY-3): a `draft` (no repo linked) or a `repo`
+ * The open file's fact: a `draft` (no repo linked) or a `repo`
  * file. The host reports it; nobody picks it. With the person's "I ship code" setting it gives the file's depth
  * (`fileDepth`), which the parts show or hide by.
  */
@@ -107,7 +107,7 @@ export interface ProjectFacts {
 }
 
 /**
- * The client this project runs under (#278, master doc › PANEL-Actions P2-4): a freelancer's or agency's client whose
+ * The client this project runs under (#278): a freelancer's or agency's client whose
  * agent settings and house rules take the place of the project's own. Never a key: keys stay with the daemon.
  */
 export interface ClientInfo {

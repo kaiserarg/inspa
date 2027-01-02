@@ -1,4 +1,4 @@
-// Appearance before first paint (#218, #596; master doc > DS-Dark > 'System by default': no flash on start).
+// Appearance before first paint (#218, #596).
 // A classic script in index.html's <head>, so it runs before the body is parsed and before the browser renders a
 // frame; the module bundle (main.tsx) runs only after that first frame, too late for a viewer who pinned Light on a
 // dark OS. It does what kit/appearance.ts's applyStoredAppearance() does, with the same keys and the same migration

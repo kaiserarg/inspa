@@ -1,5 +1,5 @@
 // Playwright project `drafts-tokens-model` (derived from this file, see e2e/projects.mjs): drafts read tokens from
-// TK-1's one model (#1751; master doc › PM-Specs-DX DX-10, PM-Specs-TK). On each TK fixture (tokens-tailwind4,
+// TK-1's one model (#1751). On each TK fixture (tokens-tailwind4,
 // tokens-cssvars, tokens-json), under the fake agent:
 //   1. A drawn screen whose take carries a near-token colour, a dark-mode colour near the token's dark value, the exact
 //      value of an alias and near-token lengths is made real: `POST /api/explore-drafts/<id>/make-real` snaps each one

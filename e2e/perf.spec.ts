@@ -1,4 +1,4 @@
-// Speed budgets (#742, #416: master doc › E14-System › SY-6, E03-Canvas › Done when), checked against
+// Speed budgets (#742, #416), checked against
 // e2e/perf-budgets.json, on the editor (@inspa/editor, the only editor since #885: `inspa` opens it at `/`). The
 // hover outline (ms and frames), any click to a visible change, the longest main-thread task during hover and drag,
 // and composer suggestions after a key, on the demo's one-screen canvas; the overhead Inspa adds around the agent on an
@@ -707,7 +707,7 @@ test("the editor, the daemon and the edit loop stay within the speed budgets", a
   const results: Result[] = [];
   const metric = budgetReader(results);
 
-  // SY-6's rows on the editor (#416; master doc › E14-System › SY-6, E03-Canvas › Done when): the hover outline (ms and
+  // SY-6's rows on the editor (#416): the hover outline (ms and
   // frames), any click to a visible change and the longest task during hover and drag. On this file's `inspa` and demo
   // (one `/` screen), opened in a tab of its own, at the first open's own fit beside Chat, the frame live and loaded, its
   // box tree in the overlay layer. The outline belongs to the Edit tool, so hovers are read with it in hand.
@@ -918,9 +918,7 @@ test("the editor, the daemon and the edit loop stay within the speed budgets", a
     }
   });
 
-  // Direct edit written, direct edit visible and first agent sign (#1414; master doc › ARCH-Target, Budgets: "direct
-  // edit written to the file ≤ 300 ms", "direct edit visible (optimistic) ≤ 100 ms", "first sign an agent is working
-  // ≤ 1 s"; E14-System › SY-6 "agent shows its plan or first step: 1 s"), rebuilt on the editor after #885 removed the
+  // Direct edit written, direct edit visible and first agent sign (#1414), rebuilt on the editor after #885 removed the
   // classic editor's rows. In a fresh tab on this file's `inspa`.
   // `written`: the Design tab's weight on the Export button, flipped between semi and bold: from the click's event time
   // (on the wall clock Node reads, not timeOrigin + timeStamp, #1599) to the first read of Button.css, polled from Node
@@ -1202,8 +1200,7 @@ test("the editor, the daemon and the edit loop stay within the speed budgets", a
     await metric("editOverheadToken", () => round("editOverheadToken", (i) => onToken[i % onToken.length]!, WARMUP + TOKEN_SAMPLES, TOKEN_SAMPLES));
   });
 
-  // First frame after opening Ledgerly within 1.5 s (#416, master doc › E14-System › SY-6; E03-Canvas › SH-6 and Done
-  // when): the new editor opened on the demo by this file's `inspa`, whose app is already running, in a
+  // First frame after opening Ledgerly within 1.5 s (#416): the new editor opened on the demo by this file's `inspa`, whose app is already running, in a
   // fresh tab each time (its own context: a cold cache, as opening the project is). From the tab's navigation start to
   // the animation frame after the first live frame's app has loaded; the median of a few opens, like `devToCanvas`.
   // Each open also checks "a skeleton appears at 300 ms if it hasn't": a live frame with no snapshot that took well
@@ -1313,8 +1310,7 @@ test("the canvas of 40 frames and the daemon's start stay within the speed budge
   const results: Result[] = [];
   const metric = budgetReader(results);
 
-  // Pan and zoom with 40 frames, 8 live, at 60 fps, and no task over 50 ms during a camera move (#416, master doc ›
-  // E14-System › SY-6; E03-Canvas › Done when, both bullets of its first column): the new editor, whose
+  // Pan and zoom with 40 frames, 8 live, at 60 fps, and no task over 50 ms during a camera move (#416): the new editor, whose
   // level of detail (SH-3) keeps at most 8 frames live, on its own `inspa` and copy of the demo seeded with the same 40
   // screens (e2e/canvas-screens.mjs). Snapshot tiles from the fake source (`?snapshots=fake`), standing in for the engine's (#314),
   // so frames off the budget draw a picture as SH-3 has them. The camera is put at about 70%, where 16 frames are in
@@ -1488,7 +1484,7 @@ test("the canvas of 40 frames and the daemon's start stay within the speed budge
   await conclude("perf budgets, canvas and daemon (#742):", results, test.info());
 });
 
-/** T-MO-08's budget (master doc › V3-01 Motion › Tests): no main-thread task over 50 ms. */
+/** T-MO-08's budget: no main-thread task over 50 ms. */
 const MOTION_LONG_TASK_MS = 50;
 /**
  * One T-MO-08 reading (#1131), judged by the rules every speed budget in this file follows (#1601, e2e/perf-fitness.ts):
@@ -1566,7 +1562,7 @@ const editorStarted = async (page: Page) => {
   if (busy) console.log(`T-MO-08: frames over 50 ms went on for ${START_CAP_MS} ms after the editor opened; reading all the same`);
 };
 
-// T-MO-08 (master doc › V3-01 Motion › Tests): no long task over 50 ms while opening and closing the side panel and the
+// T-MO-08: no long task over 50 ms while opening and closing the side panel and the
 // inspector five times, motion on. Each is opened once before the watch, so the first render of its body (not motion)
 // stays out of the reading.
 test("T-MO-08: opening and closing the side panel and the inspector five times runs no main-thread task over 50 ms", async ({ browser }) => {

@@ -1,4 +1,4 @@
-// V3-05 Islands (master doc › Canvas screens › V3-05 Islands; #1089 P1): the top of the window holds exactly two
+// V3-05 Islands (#1089): the top of the window holds exactly two
 // islands. Left, who and where: the project, the app status, History. Right, how you look at it and who it
 // goes to: zoom (with its menu and the minimap), people, Export. The bottom-right navigator is gone.
 // examples/ledgerly with the real daemon and the FakeAgent (INSPA_AGENT=fake); T-ISL-01/02 are unit tests

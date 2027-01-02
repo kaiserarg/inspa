@@ -1,5 +1,5 @@
 /**
- * A drawn draft speaks the repo's tokens (#1538, master doc › PM-Specs-DX › DX-10): the draft scene model's side of it.
+ * A drawn draft speaks the repo's tokens (#1538): the draft scene model's side of it.
  * The scene keeps each colour, size and shadow as a `ValueRef`, a token first and a raw value allowed (`@inspa/protocol`
  * scene). This module is what the draft pickers, the token-off mark and Make it real read:
  *

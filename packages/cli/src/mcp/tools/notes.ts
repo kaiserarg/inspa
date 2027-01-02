@@ -1,6 +1,5 @@
 /**
- * MCP tool `get_comments` (#1077; was `get_notes`, renamed to the master doc's set in #143 with no alias kept,
- * its input schema from `@inspa/protocol`): the designer's session notes (comments), pinned to elements in
+ * MCP tool `get_comments` (#1077; was `get_notes`, renamed to, #143): the designer's session notes (comments), pinned to elements in
  * Inspa (#290), as tasks for the agent. Reads `.inspa/server.json` (like
  * `get_session`), GETs `/api/session/notes` (read-only: never POSTs) and answers plain
  * text, one line per note, newest first (highest marker number), at most `MAX_NOTES`.

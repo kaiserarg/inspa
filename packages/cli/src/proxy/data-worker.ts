@@ -1,5 +1,5 @@
 /**
- * The daemon's side of the data service worker (DA-1, master doc › Architecture 3 · Data without a backend).
+ * The daemon's side of the data service worker (DA-1).
  *
  * - `GET /__inspa/data/sw.js?t=<token>`: the worker (`@inspa/data/sw`), allowed to control `/` (the frame's proxied
  *   origin only: the worker lives on the proxy's own origin, never on the user's dev server or normal browser).

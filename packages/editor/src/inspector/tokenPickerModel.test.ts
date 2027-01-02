@@ -107,7 +107,7 @@ describe("keyboard", () => {
   });
 });
 
-// T-INS-03 (master doc › V3-07 Inspector › Token picker): a colour field's tokens as swatches, 8 to a row; ← → move
+// T-INS-03: a colour field's tokens as swatches, 8 to a row; ← → move
 // by 1, ↑ ↓ by a row of 8 (holding at the ends); a search filters the grid; ↵ gives the focused token.
 describe("T-INS-03 swatch grid", () => {
   const MANY: Token[] = [

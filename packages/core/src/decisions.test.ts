@@ -511,7 +511,7 @@ describe("listDecisions (#657)", () => {
       }
       await listDecisions(root); // warm the module, not the cache: each of `roots` is a new root
       // CPU time, best of 3, not one wall-time sample (#322): on a loaded CI machine the cold build took 108 ms
-      // against 100 in five merge checks in one hour (17:00 to 18:00, 29 Nov), while it takes 70 to 80 ms idle;
+      // against 100 in five merge checks in one hour (17:00 to 18:00), while it takes 70 to 80 ms idle;
       // under 12 busy loops on 4 cores one wall-time sample read 318 and 460 ms. Wall time there measures the
       // scheduler. This guards against the build doing more work (a git process or a parse per pick, not one
       // ls-tree and one cat-file --batch for the whole ref). process.cpuUsage() is this process's (vitest's

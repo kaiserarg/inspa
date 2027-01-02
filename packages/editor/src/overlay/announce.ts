@@ -1,5 +1,5 @@
 /**
- * SY-2 (master doc › E14 System, "Focus and screen readers"): the selection is announced with the frame it is on, that
+ * SY-2: the selection is announced with the frame it is on, that
  * frame's size and its theme: "StatusPill, component, on Invoices, md, light. 3 like this."
  *
  * The words are the frame header's own (FR-5's size chip, FR-6's theme chip), read the way those chips read them, so

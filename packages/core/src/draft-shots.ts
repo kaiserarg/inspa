@@ -1,7 +1,6 @@
 /**
  * Draft shots (#305): every draft folder carries `shots/`, one screenshot per take, so reviewers,
- * Cloud and later agents can see a draft without running it (master doc › MODE-Drafts › "The drafts
- * folder, committed with the project": `shots/  # a screenshot per take, for reviewers and agents`).
+ * Cloud and later agents can see a draft without running it.
  *
  * Naming (recorded in docs/drafts.md › `shots/`): take `A` (`inspa/drafts/<name>/A.tsx`) is shot to
  * `inspa/drafts/<name>/shots/A.png` at desktop width ({@link DRAFT_SHOT_VIEWPORT}); a phone frame,

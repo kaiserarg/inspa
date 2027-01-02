@@ -1,5 +1,5 @@
 /**
- * V3-04 Focus and keyboard, the DOM half (master doc › V3-04): the five regions (`[data-region]` on each landmark,
+ * V3-04 Focus and keyboard, the DOM half: the five regions (`[data-region]` on each landmark,
  * `data-focused` on the one that holds focus), F6 and ⇧F6 walking them (nextRegion, focus.ts) with the one region glow
  * gliding from region to region (MO-FO-2), and the editor's two live regions (one polite, one assertive) that
  * announce where focus went.
