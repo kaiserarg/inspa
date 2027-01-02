@@ -1018,9 +1018,14 @@ export async function deliver(d: Delivery): Promise<HandoffResult> {
     // 4-pr. A session opened from a pull request (#1668): add to that PR. git alone does it; nothing new is opened.
     if (d.existingPr) {
       const target = d.existingPr;
+      d.onProgress?.({ step: "push" });
       const pushed = await run("git", ["push", "--porcelain", target.pushTo, `${branch}:refs/heads/${target.branch}`], { cwd: root });
       if (pushed.code !== 0) {
-        const behind = /non-fast-forward|fetch first|rejected/i.test(out(pushed));
+        // --porcelain says on stdout why a branch wasn't taken, and git's hints go to stderr.
+        const said = `${pushed.stderr}\n${pushed.stdout}`.trim();
+        // "[remote rejected]" is a rule of the repository, not a newer commit.
+        const behind = /non-fast-forward|fetch first|\[rejected\]/i.test(said);
+        const problem = behind ? "behind" : handoffProblem(said);
         const steps = [
           `1. Push the changes onto the pull request's branch:  git push ${target.pushTo} ${branch}:${target.branch}`,
           `2. They then show on ${target.url}`,
@@ -1035,8 +1040,9 @@ export async function deliver(d: Delivery): Promise<HandoffResult> {
           manualReason: behind
             ? `The pull request's branch ${target.branch} has new commits since this session started, so nothing was pushed. Your changes are on the branch ${branch} on this computer: open the pull request again in Inspa to start from its newest commit, or hand off as a new branch.`
             : `Inspa could not push to the pull request's branch ${target.branch}, so nothing was pushed. Your changes are on the branch ${branch} on this computer.`,
-          manualDetails: out(pushed),
-          problem: behind ? "behind" : handoffProblem(out(pushed)),
+          manualDetails: said,
+          problem,
+          ...(problem === "sign-in" && repoUrl ? { needsGithub: "sign-in" as const } : {}),
         };
       }
       if (sideRef) shotsPushed = (await run("git", ["push", "--quiet", target.pushTo, `+${ref}:${ref}`], { cwd: root })).code === 0;

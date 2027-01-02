@@ -41,6 +41,9 @@ const PROBLEMS: Record<core.HandoffProblem, string> = {
   failed: "GitHub didn't accept the changes. Try again in a moment.",
 };
 
+/** The first time it is added to, there is no earlier send to speak of. */
+const MOVED_ON = "This pull request has changed since you opened it, so your changes don't fit on it. Make a new one instead.";
+
 /** The project folder's name as one GitHub takes; a design's folder is inside the project's. Undefined without a commit to send. */
 async function nameOnGithub(root: string): Promise<string | undefined> {
   if (!(await git(root, ["rev-parse", "--verify", "--quiet", "HEAD"]))) return undefined;
@@ -58,8 +61,8 @@ type Progress = NonNullable<HandoffStatus["progress"]>;
 export function createHandoffStatus(o: {
   root: string;
   session: () => core.Session | undefined;
-  /** The branch the pull request goes into. */
-  into: () => Promise<string>;
+  /** The branch a new pull request goes into, and the one the design was opened from while it isn't sent. */
+  target: () => Promise<{ into: string; from?: HandoffStatus["from"] }>;
   prReader: core.PrReader | null;
   /** Default: the one this computer has. */
   github?: GithubAccount;
@@ -77,7 +80,7 @@ export function createHandoffStatus(o: {
     const live = s && last?.id === s.id && (last.progress.state === "running" || last.sha === shaOf(s)) ? last.progress : null;
     const { status, pr, changedSinceHandoff } = s ? await core.sessionStatus(s, live ? null : o.prReader) : { status: "draft" as const };
     return {
-      into: await o.into(),
+      ...(await o.target()),
       repo,
       hosted: !!remote,
       ...(remote ? {} : { publishAs: await nameOnGithub(o.root) }),
@@ -90,12 +93,19 @@ export function createHandoffStatus(o: {
   return {
     running: (s: core.Session) => last?.id === s.id && last.progress.state === "running",
     /** A hand-off of `s` starts; the calls it answers with keep the status. */
-    begin(s: core.Session, asked: { draft: boolean; pictures: boolean }) {
+    begin(s: core.Session, asked: { draft: boolean; pictures: boolean; pullRequest?: "add" | "new" | undefined }) {
       const branch = s.design?.branch ?? `inspa/${core.handoffSlug(s.name)}`;
       const mine: NonNullable<typeof last> = (last = {
         id: s.id,
         sha: shaOf(s),
-        progress: { state: "running", step: "check", branch, draft: asked.draft, ...(asked.pictures ? { pictures: { done: 0, total: 0 } } : {}) },
+        progress: {
+          state: "running",
+          step: "check",
+          branch,
+          draft: asked.draft,
+          ...(asked.pullRequest ? { pullRequest: asked.pullRequest } : {}),
+          ...(asked.pictures ? { pictures: { done: 0, total: 0 } } : {}),
+        },
       });
       if (github.connecting()?.state !== "waiting") github.cancel();
       return {
@@ -125,7 +135,11 @@ export function createHandoffStatus(o: {
               pushed: core.reachedRemote(r),
               ...(r.addedToPr ? { added: true } : {}),
               ...(r.compareUrl ? { compareUrl: r.compareUrl } : {}),
-              ...(r.problem ? { reason: PROBLEMS[r.problem], problem: r.problem } : r.manualReason ? { reason: r.manualReason } : {}),
+              ...(r.problem
+                ? { reason: r.problem === "behind" && asked.pullRequest === "add" ? MOVED_ON : PROBLEMS[r.problem], problem: r.problem }
+                : r.manualReason
+                  ? { reason: r.manualReason }
+                  : {}),
               ...(r.warning ? { warning: r.warning } : {}),
               // Without `gh`, Inspa's own sign-in is the way on.
               ...(r.needsGithub ? { needsGithub: github.ownSignIn ? ("sign-in" as const) : r.needsGithub } : {}),

@@ -447,7 +447,7 @@ describe("GET /api/session/handoff", () => {
     const routes = createHandoffStatus({
       root: repo,
       session: () => undefined,
-      into: async () => "main",
+      target: async () => ({ into: "main" }),
       prReader: null,
       github: createGithubAccount({
         login: (_cmd, onLine) => {
