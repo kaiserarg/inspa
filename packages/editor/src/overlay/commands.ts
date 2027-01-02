@@ -59,8 +59,13 @@ export interface OverlayCommands {
   move?(target: OverlayTarget, index: number): Promise<void>;
   /** OV-9: replace the element's text. */
   text?(target: OverlayTarget, text: string): Promise<void>;
-  /** The selection changed (empty: nothing is selected): the host tells agents outside Inspa what "this" is. */
-  selected?(elements: readonly ElementRef[]): void;
+  /**
+   * The selection changed (empty: nothing is selected): the host tells agents outside Inspa what "this" is. `picked` is
+   * false when nobody picked anything: the same elements were found again on a page that changed.
+   */
+  selected?(elements: readonly ElementRef[], picked?: boolean): void;
+  /** What is picked was moved by deletes that are written and drawn by now: it is where `elements` says. */
+  followed?(elements: readonly ElementRef[]): void;
   /** Calls `hear` with a place (`file:line:column`) that an edit took from what was picked there. Returns the undo. */
   onLost?(hear: (place: string) => void): () => void;
   /** OV-11: lock or unlock the element written at `src` from agents (agents can never lease it; hand edits work). */

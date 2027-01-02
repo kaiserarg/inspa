@@ -5,6 +5,7 @@ import { afterEach, expect, it } from "vitest";
 import { createApi } from "../api/client.js";
 import { noteFrameMessage, resetSelection } from "../api/source-rev.js";
 import { withEdits } from "./hostEdits.js";
+import { createHostSelection } from "./hostSelection.js";
 
 const FILE = "src/Home.tsx";
 const ONE = `${FILE}:6:7`;
@@ -90,4 +91,22 @@ it("an element picked at the same place once the page has changed goes at once, 
   select(TWO, 3);
   await Promise.all([structure("f", "duplicate", [TWO]), structure("f", "duplicate", [TWO])].map((p, i) => (i ? p : p.then(() => select(TWO, 4)))));
   expect(wrote).toEqual([`delete ${TWO}`, `delete ${TWO}`, `duplicate ${TWO}`, `duplicate ${TWO}`]);
+});
+
+it("an element followed to its new place is deleted there, and a Delete pressed for its old one isn't", async () => {
+  const { wrote, structure } = setup();
+  const host = createHostSelection(createDocStore(), (async () => json({})) as unknown as typeof fetch);
+  const at = (src: string) => [{ frameId: "f", src, nth: 0 }] as unknown as Parameters<typeof host.selected>[0];
+  const THREE = `${FILE}:8:7`;
+  select(TWO, 1);
+  const first = structure("f", "delete", [TWO]);
+  host.selected(at(FOUR));
+  const early = structure("f", "delete", [FOUR]).catch((e: Error) => e.message);
+  await first;
+  host.selected(at(THREE), false);
+  host.followed(at(THREE));
+  select(THREE, 2);
+  expect(await early).toMatch(/has just changed/);
+  await structure("f", "delete", [THREE]);
+  expect(wrote).toEqual([`delete ${TWO}`, `delete ${THREE}`]);
 });
