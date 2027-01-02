@@ -40,6 +40,12 @@ const WORKSPACE = {
   ],
 };
 
+// Opening the editor alone can take 12 s on a busy machine, and each surface is opened and closed after that.
+const TEST_MS = 120_000;
+test.describe.configure({ timeout: TEST_MS });
+/** How long a surface may take to reach open, from before the click that opens it: a busy machine gives it few frames. */
+const OPEN_MS = 30_000;
+
 let app = "";
 let inspa: ChildProcess | undefined;
 let baseUrl = "";
@@ -116,8 +122,9 @@ type Sample = {
 };
 
 /**
- * Samples `selector` on every animation frame from now until it reaches data-state=open (or 3 s): its data-state and
- * data-motion, and every animation running on it or inside it (properties, easing, duration).
+ * Samples `selector` on every animation frame from now until it reaches data-state=open (or `timeout` ms), and the
+ * moment its data-state changes: on a busy machine the whole opening can fall between two frames. A sample is its
+ * data-state and data-motion, and every animation running on it or inside it (properties, easing, duration).
  */
 function sampleOpening(page: Page, selector: string, opts: { timeout?: number; text?: string } = {}): Promise<Sample[]> {
   return page.evaluate(
@@ -130,12 +137,15 @@ function sampleOpening(page: Page, selector: string, opts: { timeout?: number; t
         const exitCurve = getComputedStyle(probe).animationTimingFunction;
         probe.remove();
         const t0 = performance.now();
-        const tick = () => {
+        let last: string | null = null;
+        // Takes a sample if the surface is there (`onChange`: only if its state isn't the last one seen), and says its state.
+        const look = (onChange: boolean): string | null => {
           // With `text`, the first match that holds it, in any case (one toast among several).
           const el = text
             ? Array.from(document.querySelectorAll<HTMLElement>(sel)).find((e) => e.textContent?.toLowerCase().includes(text.toLowerCase()))
             : document.querySelector<HTMLElement>(sel);
-          if (el) {
+          if (el && !(onChange && (el.dataset.state ?? null) === last)) {
+            last = el.dataset.state ?? null;
             // A count that rolls (MO-ISL-6: the rail's Checks count, the History count) is text changing in place, which
             // V3-01 puts on the fade token ("crossfades of text that changes in place (counts, labels)"). It is its own
             // element on its own token, not part of the surface that opens, and it rolls whenever the number changes,
@@ -248,14 +258,21 @@ function sampleOpening(page: Page, selector: string, opts: { timeout?: number; t
                 onExit: cssTiming(a) === exitCurve,
               })),
             });
-            if (el.dataset.state === "open") return resolve(out);
           }
-          if (performance.now() - t0 > limit) return resolve(out);
+          return el?.dataset.state ?? null;
+        };
+        const changes = new MutationObserver(() => look(true));
+        changes.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-state"] });
+        const tick = () => {
+          if (look(false) === "open" || performance.now() - t0 > limit) {
+            changes.disconnect();
+            return resolve(out);
+          }
           requestAnimationFrame(tick);
         };
         tick();
       }),
-    [selector, opts.timeout ?? 3000, opts.text ?? ""] as const,
+    [selector, opts.timeout ?? OPEN_MS, opts.text ?? ""] as const,
   );
 }
 
@@ -375,7 +392,7 @@ test.describe("motion on", () => {
   test("T-LS-14: opening Chat animates clip-path on editor-side with --spring-glide, never width", async ({ page }) => {
     await open(page);
     const seen = page.evaluate(
-      () =>
+      (limit) =>
         new Promise<{ props: string[]; easings: string[]; widths: number[] }>((resolve) => {
           const props = new Set<string>();
           const easings = new Set<string>();
@@ -393,11 +410,12 @@ test.describe("motion on", () => {
               }
               if (el.dataset.state === "open" && performance.now() - t0 > 50) return resolve({ props: [...props], easings: [...easings], widths });
             }
-            if (performance.now() - t0 > 3000) return resolve({ props: [...props], easings: [...easings], widths });
+            if (performance.now() - t0 > limit) return resolve({ props: [...props], easings: [...easings], widths });
             requestAnimationFrame(tick);
           };
           requestAnimationFrame(tick);
         }),
+      OPEN_MS,
     );
     await page.getByTestId("rail-chat").click();
     const { props, easings, widths } = await seen;
@@ -453,7 +471,6 @@ test.describe("motion on", () => {
   });
 
   test("T-MO-06: closing the rail panel 100 ms after opening it never jumps, and it ends closed", async ({ page }) => {
-    test.setTimeout(120_000);
     await open(page);
     await waitForQuietPage(page);
     // One evaluate: click the rail key, click it again 100 ms later, and sample the panel's x on every frame until it
@@ -1006,7 +1023,6 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     });
 
     test("M4: a toast leaves on the fade when its time is up (closing, inert, its own test id), then goes", async ({ page }) => {
-      test.setTimeout(60_000);
       await open(page);
       // The project menu's Copy link says a toast that stays a few seconds, then its timer drops it.
       await page.getByTestId("editor-project").click();
@@ -1044,18 +1060,19 @@ test.describe("motion on: the project menu (V3-05 T-ISL-13)", () => {
     const sampling = sampleOpening(page, '[data-testid="project-menu"]');
     // Its inline pose while it opens: liquid writes transform and opacity every frame (from scale .96 to rest).
     const poses = page.evaluate(
-      () =>
+      (limit) =>
         new Promise<string[]>((resolve) => {
           const seen: string[] = [];
           const t0 = performance.now();
           const tick = () => {
             const el = document.querySelector<HTMLElement>('[data-testid="project-menu"]');
             if (el?.style.transform) seen.push(el.style.transform);
-            if (el?.dataset.state === "open" || performance.now() - t0 > 3000) return resolve(seen);
+            if (el?.dataset.state === "open" || performance.now() - t0 > limit) return resolve(seen);
             requestAnimationFrame(tick);
           };
           requestAnimationFrame(tick);
         }),
+      OPEN_MS,
     );
     await page.getByTestId("editor-project").click();
     const samples = await sampling;

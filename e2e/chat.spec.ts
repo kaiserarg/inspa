@@ -280,7 +280,8 @@ test("a question waits in the chat, also after a reload; the answer lets it go o
   await expect(q.getByTestId("run-question-text")).toHaveText("Bold or caps?", { timeout: 60_000 });
   await open(page);
   await expect(q).toBeVisible({ timeout: 30_000 });
-  await q.getByTestId("run-quick-answer").filter({ hasText: "Yes" }).click();
+  // Playwright's click also waits for the frames that the reload is still loading, which takes long on a busy machine.
+  await q.getByTestId("run-quick-answer").filter({ hasText: "Yes" }).click({ timeout: 90_000 });
   await expect(q).toHaveCount(0, { timeout: 15_000 });
   const e = entry(page, "Bolder header ask: Bold or caps?");
   // The fake agent makes the same edit each time, so it may change nothing after the tests above.
