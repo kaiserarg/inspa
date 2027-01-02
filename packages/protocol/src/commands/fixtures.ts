@@ -1,5 +1,5 @@
 /**
- * Commands: fixtures (#242, master doc › PANEL-Actions › P0-1 "Run without a local backend"), served by the CLI's
+ * Commands: fixtures (#242), served by the CLI's
  * `fixtures-api.ts` on the app proxy's fixtures store (`packages/cli/src/proxy/fixtures.ts`). The request and answer
  * schemas are `FIXTURE_COMMANDS` (`../fixtures.ts`); this file gives each its route.
  *

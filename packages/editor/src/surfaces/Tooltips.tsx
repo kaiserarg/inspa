@@ -1,5 +1,5 @@
 /**
- * SF-5 tooltips (master doc › Canvas screens › V3-11 Surfaces): one tooltip element for the whole editor. A control
+ * SF-5 tooltips: one tooltip element for the whole editor. A control
  * opts in with `tip(name, key)` (data-tip, data-tip-key). Resting on it for 300 ms shows its name and key in the
  * kit's `.v-tip`; keyboard focus shows it at once. Within 600 ms of one hiding, the next shows at once and the SAME
  * element glides to it on snap while its text crossfades (MO-SF-6): a hidden tooltip stays mounted, faded and inert,

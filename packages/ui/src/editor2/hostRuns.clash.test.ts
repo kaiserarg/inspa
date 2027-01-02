@@ -1,5 +1,4 @@
-// E11 RN-7 (#610, master doc › Canvas screens › E11 Runs, RN-7 Merge card: "Keep one, Combine (an agent merges them),
-// or send it back. Never a silent overwrite."): a run that comes back from a question to an element changed under it
+// E11 RN-7 (#610): a run that comes back from a question to an element changed under it
 // gets a clash card (the edit stream's `merge` line). Every pick goes to `POST /api/runs/resolve { kind: "merge" }` and
 // the server stops the run (it never goes on over the clash). Keep yours, Combine and Send back start it again from the
 // element as it is now; Keep yours and Combine tell the agent what was picked, with both versions. Keep the other

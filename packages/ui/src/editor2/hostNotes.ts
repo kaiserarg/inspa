@@ -1,5 +1,5 @@
 /**
- * Canvas notes, host side (#742; master doc › E05 Flow, FR-16): the new editor's notes are the layout's Scratch notes
+ * Canvas notes, host side (#742): the new editor's notes are the layout's Scratch notes
  * (`scratch`, kind `note`), in the shared doc and never in the code. The layout keeps a note's corner, not its anchor,
  * so the anchor is found again from it on load (`anchoredNote`: the topmost frame its corner is on), and a frame's move
  * takes exactly the notes the doc store anchors to it in the same save (`notesFollow`, called from hostFrames'

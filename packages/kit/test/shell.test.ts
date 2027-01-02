@@ -1,5 +1,5 @@
-// The v2 top islands and navigator (#417, #313, #597): @inspa/kit/shell.css draws the master doc's E07 islands and
-// their parts (SH-7 to SH-14, SH-17; SH-15 the depth switch is gone, 29 Nov) and the E03 navigator, zoom menu, minimap
+// The v2 top islands and navigator (#417, #313, #597): @inspa/kit/shell.css draws the design's E07 islands and
+// their parts (SH-7 to SH-14, SH-17; SH-15 the depth switch is gone) and the E03 navigator, zoom menu, minimap
 // and empty canvas (SH-4 to SH-6) from project/editor2.css, at E02's geometry (islands 40 px, 4 px inset, 12 px
 // radius, sh-2; buttons 32 px), on the inspa tokens only, light and dark.
 // Parses the stylesheet: vitest stubs CSS imports. Sizes are resolved through the tokens to pixels.

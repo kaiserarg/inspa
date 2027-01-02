@@ -1,4 +1,4 @@
-// Playwright project `option-metrics` (derived from this file, see e2e/projects.mjs): option metrics (#456; master doc › E15 › RN-13 Option criteria, Build order P0-11): on Ledgerly with the fake agent, ×3 returns three options, each with the check pass's on-system score, contrast and accessibility findings and the bundle size change (Ledgerly is a Vite app, so it is built and measured), stored with the option, served again by the options list and sent on the event socket as `options.measured`; starts `inspa` itself
+// Playwright project `option-metrics` (derived from this file, see e2e/projects.mjs): option metrics (#456): on Ledgerly with the fake agent, ×3 returns three options, each with the check pass's on-system score, contrast and accessibility findings and the bundle size change (Ledgerly is a Vite app, so it is built and measured), stored with the option, served again by the options list and sent on the event socket as `options.measured`; starts `inspa` itself
 //
 // The editor shows these numbers on every option and in the vote; this spec reads them from the daemon's options
 // route and event socket, on the editor's origin, as the editor will.

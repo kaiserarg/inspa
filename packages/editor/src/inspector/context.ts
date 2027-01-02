@@ -1,5 +1,5 @@
 /**
- * What the inspector shows (master doc › E09 Inspector, IN-15 "Ten contexts"): one panel, and what is selected decides
+ * What the inspector shows: one panel, and what is selected decides
  * what it shows. Pure, so the choice is unit tested without a DOM.
  *
  * This slice (#545, #312 slice 3 part 1) has five of the ten: nothing (the inspector closes), an element, a component

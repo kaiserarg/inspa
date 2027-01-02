@@ -13,7 +13,7 @@
  *    behaviour is held for approval like an `approval` one (reason `"behaviour"`), and so is a picked option or a kept
  *    component preview that changes behaviour (`edit/hold-step.ts`). Off, there is no rule and
  *    no hold; the step is still flagged "Behaviour change" in the hand-off.
- *  - `approval` (#142, master doc › Ask first): which agent runs stop for approval before they land: more than
+ *  - `approval` (#142): which agent runs stop for approval before they land: more than
  *    `maxFiles` files changed, a new dependency in `package.json`, a change to a locked element, or (with
  *    `visualOnly`) a change to behaviour. Such a run is
  *    kept on its own ref until it is approved or rejected (`guardrails/ask-first.ts`, `session/held-runs.ts`).

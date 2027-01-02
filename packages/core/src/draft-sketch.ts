@@ -1,5 +1,5 @@
 /**
- * Sketch to lo-fi draft, part 1 (#449, master doc › Product features › Explore without Figma, P0-12):
+ * Sketch to lo-fi draft, part 1 (#449):
  * the designer selects sketch marks (OV-12) and notes (FR-16) and chooses "make this". This module
  * turns that selection into lo-fi draft takes built only from the project's library components,
  * plus the intent record that remembers the sketch. Pure apart from reading the project's styling

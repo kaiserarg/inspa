@@ -1,4 +1,4 @@
-//! System notifications (master doc › E12 Surfaces SF-9, #961): the editor's `notify` host command on desktop.
+//! System notifications (#961): the editor's `notify` host command on desktop.
 //!
 //! When a run lands or needs the person while Inspa is in the background, the editor asks the shell (`notify` in
 //! lib.rs) to show a native notification. A click on it brings the window forward and tells the page which one was

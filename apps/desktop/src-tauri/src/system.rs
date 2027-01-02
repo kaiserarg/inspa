@@ -1,5 +1,4 @@
-//! The E14 system rules that live in the native window, not in the editor (#723; master doc › Canvas screens ›
-//! E14-System): the window sizes (SY-5), the keyboard map the native menu must leave to the editor (SY-1) and the
+//! The E14 system rules that live in the native window, not in the editor (#723): the window sizes (SY-5), the keyboard map the native menu must leave to the editor (SY-1) and the
 //! ground the window paints before the page does (SY-4). Plain data and pure functions, no Tauri, so `cargo test` (and
 //! `rustc --test` on this file alone) checks them on any machine; lib.rs applies them to the window.
 

@@ -767,7 +767,7 @@ export interface ContinueOptions {
   /** #141: the vote that picked this option, when the Cloud vote attached one; kept on the step. */
   vote?: CheckpointInput["vote"];
   /**
-   * Flow-level options (#258, P1-2; master doc › Decisions › "Losing options"): keep the options that lost
+   * Flow-level options (#258, P1-2): keep the options that lost
    * as explore drafts on `refs/inspa/explore/<session>`, marked Rejected with the reasons given, and the
    * pick's intent record (every take and why it lost) on the same ref (`keepRejectedOptions`). They are
    * read from the option branches before those are removed. Nothing is written to the working tree, the

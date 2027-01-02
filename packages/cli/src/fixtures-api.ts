@@ -1,5 +1,5 @@
 /**
- * Fixtures over the local API (#242, master doc › PANEL-Actions › P0-1): `@inspa/protocol`'s fixtures commands
+ * Fixtures over the local API (#242): `@inspa/protocol`'s fixtures commands
  * (`commands/fixtures.ts`) on the app proxy's fixtures store (./proxy/fixtures.ts, opened by ./app-proxy.ts).
  *
  *   GET  /api/fixtures?name=                →  { name, fixtures: [{ method, urlPattern, status, recordedAt, from }] }

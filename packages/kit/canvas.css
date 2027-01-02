@@ -1,5 +1,5 @@
 /*
- * inspa canvas kit (#24): what is drawn over the user's app, from the master doc's "canvas and agent kit" board.
+ * inspa canvas kit (#24): what is drawn over the user's app, from the design's "canvas and agent kit" board.
  * Blue is you, the spark is the agent, a person colour is a teammate.
  *
  *   .k-sel          selection: 2.5 px stroke, four 10 px handles (<i></i> x4); a teammate's in their person colour
@@ -98,7 +98,7 @@
 }
 .k-pad { background: var(--measure-soft); }
 
-/* The agent (DS-Canvas "Agent working", inspa.css .k-agent, 29 Nov): an aura, not a comet or a stripe. A hairline
+/* The agent (DS-Canvas "Agent working", inspa.css .k-agent): an aura, not a comet or a stripe. A hairline
    for the exact edge and three soft blooms, one per spark colour, that breathe round it.
    The spark is mixed with transparent, so there is no raw colour. The blue leaves anything the aura is on. */
 .k-agent {
@@ -135,7 +135,7 @@
   font: var(--fw-regular) var(--fs-label) / 1 var(--sans);
   white-space: nowrap;
 }
-/* Agent names are plain ink (29 Nov): the aura is the signal, never spark text. An optional 16 px avatar before it. */
+/* Agent names are plain ink: the aura is the signal, never spark text. An optional 16 px avatar before it. */
 .k-agentchip b { color: var(--ink); font-weight: var(--fw-semibold); }
 .k-agentchip .v-av, .k-agentchip img { width: 16px; height: 16px; border-radius: 50%; flex: none; }
 
@@ -143,7 +143,7 @@
    placed over what changed (the kit's box, never the app's element, so nothing is painted inside the app's document).
    At rest it is not drawn; the settle animation below draws it once and fades it out. Script sets the class once per
    landing and takes it off on animationend (or after the duration under reduced motion). Blue for a change that
-   landed: --sel at 16%, the master doc's wash (POL-Motion "Change lands"). For what an undo brought back a neutral
+   landed: --sel at 16%, the design's wash (POL-Motion "Change lands"). For what an undo brought back a neutral
    grey, never blue: ink half mixed into paper, a mid grey in light and dark alike, at the same 16%. */
 .k-landed { --k-wash: color-mix(in srgb, var(--sel) 16%, transparent); --k-ring: var(--sel); }
 .k-undone {
@@ -234,7 +234,7 @@
 }
 .k-frame-ready { background: var(--k-last, var(--white)); }
 
-/* Three states, always visible (#271, master doc › DS-Canvas "Three states"). In the repo is the default and carries no
+/* Three states, always visible (#271). In the repo is the default and carries no
    mark: a .k-state without a variant draws nothing. Edited (this session's branch) is the doc's Edited badge, the
    i-badge--sel pair (--sel-soft under --sel-text) on paper so the user's app never shows through; never the solid
    --sel stroke, which is the selection, nor the spark, which is an agent working. Scratch is the hatched Scratch badge

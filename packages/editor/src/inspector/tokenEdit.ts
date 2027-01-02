@@ -1,6 +1,5 @@
 /**
- * TK-2 (#1534; master doc › PM-Specs-TK, "Inspector colour rows say the token's name and offer Edit token or Just this
- * one"; V3-07 Colour row). A field that holds a token can change in two ways:
+ * TK-2 (#1534). A field that holds a token can change in two ways:
  *
  * - Just this one: the element moves to another token or a raw value (the picker's usual pick, an element write).
  * - Edit token: the token's own value changes, in the mode the scope chip is on, so every place that uses it changes.
