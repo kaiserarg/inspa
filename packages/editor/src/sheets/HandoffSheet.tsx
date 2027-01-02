@@ -9,6 +9,8 @@ import { usePrototypes } from "../drafts/prototypes.js";
 import { Swirl } from "../icons.js";
 import { DesignValues, keptValues } from "./DesignValues.js";
 import { ChecksBox, ChecksFound, ChecksRunning, useProjectChecks } from "./ProjectChecks.js";
+import { PullLine } from "../panels/PullLine.js";
+import { checkPull, pullNews, usePullNews } from "../panels/pull-store.js";
 import { keep, linkPicks, sharePages } from "../share/store.js";
 import { useCommands, useDoc, useSession, useViewApi, type HandoffInfo, type HandoffPages, type HandoffRequest, type StaticHandoffSent } from "../stores.js";
 import { browserNotify, inBackground, prNote, type NotifyCommand } from "../surfaces/notify.js";
@@ -46,6 +48,10 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
   const [rest, setRest] = useState(false);
   /** Opened from a pull request: what was chosen here. */
   const [where, setWhere] = useState<"add" | "new" | null>(null);
+  /** The design has a pull request, and this makes another one: its changes don't fit on that one any more. */
+  const [instead, setInstead] = useState(false);
+  /** Counts up when the pull request's newer changes came into the design. */
+  const [got, setGot] = useState(0);
   /** Back at the form after a send that didn't work. */
   const [back, setBack] = useState(false);
   /** What is going; "no": it can't be worked out, and everything goes as before. */
@@ -90,7 +96,24 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
     return () => {
       live = open.current = false;
     };
-  }, [c, cur, read]);
+  }, [c, cur, read, got]);
+
+  const news = usePullNews((s) => s.pull);
+  useEffect(() => {
+    if (c.pull) void checkPull(c.pull);
+  }, [c]);
+  const makeNew = () => {
+    setWhere("new");
+    setInstead(true);
+    setBack(true);
+  };
+  // Asked for in Chat, which may be while this is open or still closing.
+  const wanted = usePullNews((s) => s.instead);
+  useEffect(() => {
+    if (!wanted) return;
+    pullNews.setState({ instead: false });
+    makeNew();
+  }, [wanted]);
 
   const busy = sending || status?.progress?.state === "running";
   const sentState = status?.progress?.state;
@@ -105,7 +128,7 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
     return () => {
       live = false;
     };
-  }, [c, cur, leave, rest, busy, sentState]);
+  }, [c, cur, leave, rest, busy, sentState, got]);
   const going = split === "no" ? null : split;
   const waiting = status?.connect?.state === "waiting";
   useEffect(() => {
@@ -124,6 +147,10 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
   const from = rest ? undefined : status?.from;
   // A send that failed keeps its choice, also when this was closed in between.
   const to = from && (from.canAdd ? (where ?? status?.progress?.pullRequest ?? null) : "new");
+  // Sent before, and now all of it goes into another one.
+  const apart = !from && !rest && !!status?.pr?.open && (instead || (!status.progress?.result?.pushed && status.progress?.pullRequest === "new"));
+  /** It goes onto a pull request that has changes the design doesn't: it would be refused. */
+  const blocked = !rest && !apart && to !== "new" && (news?.state === "newer" || news?.state === "apart");
   const pages = info ? [...new Set(info.routes)] : [];
   const sentPages = going && going.pages.length > 1 ? going.pages.map((p) => p.route).filter((r) => !going.left.includes(r)) : pages;
   const suggested = info ? (sentPages.length === 1 ? `${info.name} on ${page(sentPages[0]!)}` : info.name) : "";
@@ -152,11 +179,11 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
         // They go into a pull request's text, and one that is there keeps its own.
         pictures: pictures && to !== "add",
         draft,
-        ...(to ? { pullRequest: to } : {}),
+        ...(to ? { pullRequest: to } : apart ? { pullRequest: "new" as const } : {}),
         ...(link.link && link.add ? { shareLink: true } : {}),
         ...(keptValues.getState()[design]?.length ? { onPurpose: [...keptValues.getState()[design]!] } : {}),
         // A push onto the open pull request keeps its pages; anything else says what is ticked.
-        ...(going && (rest || !status?.pr?.open) ? { leave: going.left } : {}),
+        ...(going && (rest || apart || !status?.pr?.open) ? { leave: going.left } : {}),
         ...(rest ? { rest } : {}),
         ...over,
       };
@@ -177,7 +204,10 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
     if (!failed && done?.result?.pushed) {
       setRest(false);
       setLeave(null);
+      setInstead(false);
+      setWhere(null);
     }
+    if (c.pull) void checkPull(c.pull);
     // The steps say why it stopped; this is for what never got that far.
     if (failed && !done && open.current) setError(failed);
     setSending(false);
@@ -312,6 +342,22 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
       </>,
     );
 
+  /** Its newer changes, or that it is over. */
+  const pullLine = (own = true) =>
+    !rest &&
+    !apart && (
+      <PullLine
+        // Merged or closed, what is below makes a new one already.
+        {...(own && blocked ? { onNew: makeNew } : {})}
+        onGot={() => {
+          // The choice stays: the send that was refused is not there any more to remember it.
+          setWhere(to ?? null);
+          setBack(true);
+          setGot((n) => n + 1);
+        }}
+      />
+    );
+
   if (!back && (p?.state === "failed" || (p?.result && !p.result.pushed))) {
     const r = p.result;
     const github = r?.needsGithub;
@@ -323,21 +369,15 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
         <Steps p={p} bad={github ? "Connect GitHub to continue." : (p.error ?? r?.reason ?? "It stopped before it was sent.")} />
         {github ? (
           <ConnectGithub how={github} code={code} go={to === "add" ? "Send" : "Create PR"} onConnect={() => void connect()} onGo={() => void send()} />
+        ) : blocked ? (
+          pullLine(false)
         ) : (
           <button type="button" className="ip-kit-btn ip-kit-btn--primary v-pr-go" onClick={() => void send()} data-testid="handoff-again">
             Try again
           </button>
         )}
-        {from && p.pullRequest === "add" && (
-          <button
-            type="button"
-            className="ip-kit-btn"
-            onClick={() => {
-              setWhere("new");
-              setBack(true);
-            }}
-            data-testid="handoff-new-instead"
-          >
+        {((from && p.pullRequest === "add") || blocked) && (
+          <button type="button" className="ip-kit-btn" onClick={makeNew} data-testid="handoff-new-instead">
             Make a new pull request
           </button>
         )}
@@ -381,7 +421,7 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
   }
 
   const pr = status!.pr;
-  const url = rest ? null : (p?.result?.prUrl ?? (pr?.open && !pr.changed ? pr.url : null));
+  const url = rest || apart ? null : (p?.result?.prUrl ?? (pr?.open && !pr.changed ? pr.url : null));
   const waitingPages = !rest && going?.waiting.length ? going.waiting : null;
   const theRest = waitingPages && (
     <>
@@ -426,6 +466,7 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
           <p>{r.picturesSkipped ? "Couldn't take the before and after pictures." : "Couldn't take some of the before and after pictures."}</p>
         )}
         {r?.warning && <p>{r.warning}</p>}
+        {pr?.open && pullLine()}
         <label className="v-pr-lab">
           Link
           <span className="v-pr-row">
@@ -459,7 +500,7 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
     );
   }
 
-  const update = pr?.open && !rest ? pr : null;
+  const update = pr?.open && !rest && !apart ? pr : null;
   const several = going && going.pages.length > 1 ? going.pages : null;
   const none = !!several && going!.left.length === several.length;
   const rows = going ? info.changes.filter((x) => x.n === undefined || going.steps.includes(x.n)) : info.changes;
@@ -500,6 +541,12 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
         ? `${info.name}, started from pull request ${from.number}`
         : `${info.name}, into ${into}`,
     <form className="v-pr-form" onSubmit={submit}>
+      {pullLine()}
+      {apart && (
+        <p className="v-pr-note" data-testid="handoff-apart">
+          This makes a new pull request with all of this design's changes. Pull request {pr!.number} stays as it is.
+        </p>
+      )}
       {from?.canAdd && (
         <div className="v-pr-card" role="radiogroup" aria-label="Where your changes go">
           <div className="h">Where your changes go</div>
@@ -606,7 +653,7 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
       <button
         type="submit"
         className="ip-kit-btn ip-kit-btn--primary v-pr-go"
-        disabled={!update && (link.updating || none || to === null)}
+        disabled={blocked || (!update && (link.updating || none || to === null))}
         data-testid="handoff-send"
       >
         {update ? "Send the new changes" : to === "add" ? `Add to pull request ${from!.number}` : to === null ? "Send" : "Create PR"}

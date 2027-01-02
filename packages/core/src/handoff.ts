@@ -230,9 +230,12 @@ export type HandoffProblem =
   | "not-opened"
   | "failed";
 
+/** Git wouldn't put the changes on a branch with newer commits; the last two are for a commit that landed during the push itself. */
+const MOVED_ON = /non-fast-forward|fetch first|stale info|is at [0-9a-f]{7,} but expected|incorrect old value/i;
+
 /** The {@link HandoffProblem} behind what git or `gh` printed. */
 export function handoffProblem(output: string): HandoffProblem {
-  if (/non-fast-forward|fetch first|stale info/i.test(output)) return "behind";
+  if (MOVED_ON.test(output)) return "behind";
   if (
     /Could not resolve host|Failed to connect|Couldn't connect|Connection (timed out|refused|reset)|Network is unreachable|error connecting to|no such host/i.test(
       output,
@@ -1024,7 +1027,7 @@ export async function deliver(d: Delivery): Promise<HandoffResult> {
         // --porcelain says on stdout why a branch wasn't taken, and git's hints go to stderr.
         const said = `${pushed.stderr}\n${pushed.stdout}`.trim();
         // "[remote rejected]" is a rule of the repository, not a newer commit.
-        const behind = /non-fast-forward|fetch first|\[rejected\]/i.test(said);
+        const behind = MOVED_ON.test(said) || /\[rejected\]/i.test(said);
         const problem = behind ? "behind" : handoffProblem(said);
         const steps = [
           `1. Push the changes onto the pull request's branch:  git push ${target.pushTo} ${branch}:${target.branch}`,
@@ -1038,7 +1041,7 @@ export async function deliver(d: Delivery): Promise<HandoffResult> {
           designCheck,
           manualSteps: steps,
           manualReason: behind
-            ? `The pull request's branch ${target.branch} has new commits since this session started, so nothing was pushed. Your changes are on the branch ${branch} on this computer: open the pull request again in Inspa to start from its newest commit, or hand off as a new branch.`
+            ? `The pull request's branch ${target.branch} has new commits since this session started, so nothing was pushed. Your changes are on the branch ${branch} on this computer: bring the new commits into the design first, or hand off as a new branch.`
             : `Inspa could not push to the pull request's branch ${target.branch}, so nothing was pushed. Your changes are on the branch ${branch} on this computer.`,
           manualDetails: said,
           problem,
@@ -1057,7 +1060,7 @@ export async function deliver(d: Delivery): Promise<HandoffResult> {
     if (d.push) {
       const push = await pushBranch();
       if (push.code !== 0) {
-        const behind = /non-fast-forward|fetch first/i.test(out(push));
+        const behind = MOVED_ON.test(out(push));
         return manual(
           behind
             ? `The branch ${branch} on ${remote} has commits Inspa didn't make since it last pushed it, so nothing was pushed.`

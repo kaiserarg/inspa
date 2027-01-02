@@ -32,17 +32,13 @@ const PROBLEMS: Record<core.HandoffProblem, string> = {
   "not-allowed":
     "This project's organization on GitHub hasn't approved Inspa yet. Ask one of its owners to approve it (Settings, then Third-party Access), then try again.",
   "sign-in": "GitHub didn't accept the sign-in on this computer. Connect GitHub, then try again.",
-  behind:
-    "Someone else changed this pull request since you last sent it. To keep their work, duplicate this design and create a new pull request from the copy.",
+  behind: "This pull request has newer changes from someone else, so nothing was sent and theirs are safe.",
   "own-checks": "Your changes didn't pass this project's checks. Ask an engineer to look, then try again.",
   refused: "This project's rules on GitHub blocked the changes. Ask an engineer to look, then try again.",
   offline: "Couldn't reach GitHub. Check your internet connection, then try again.",
   "not-opened": "Your changes are on GitHub. Open the page to create the pull request.",
   failed: "GitHub didn't accept the changes. Try again in a moment.",
 };
-
-/** The first time it is added to, there is no earlier send to speak of. */
-const MOVED_ON = "This pull request has changed since you opened it, so your changes don't fit on it. Make a new one instead.";
 
 /** The project folder's name as one GitHub takes; a design's folder is inside the project's. Undefined without a commit to send. */
 async function nameOnGithub(root: string): Promise<string | undefined> {
@@ -135,11 +131,7 @@ export function createHandoffStatus(o: {
               pushed: core.reachedRemote(r),
               ...(r.addedToPr ? { added: true } : {}),
               ...(r.compareUrl ? { compareUrl: r.compareUrl } : {}),
-              ...(r.problem
-                ? { reason: r.problem === "behind" && asked.pullRequest === "add" ? MOVED_ON : PROBLEMS[r.problem], problem: r.problem }
-                : r.manualReason
-                  ? { reason: r.manualReason }
-                  : {}),
+              ...(r.problem ? { reason: PROBLEMS[r.problem], problem: r.problem } : r.manualReason ? { reason: r.manualReason } : {}),
               ...(r.warning ? { warning: r.warning } : {}),
               // Without `gh`, Inspa's own sign-in is the way on.
               ...(r.needsGithub ? { needsGithub: github.ownSignIn ? ("sign-in" as const) : r.needsGithub } : {}),

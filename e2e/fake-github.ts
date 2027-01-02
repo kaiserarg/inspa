@@ -26,6 +26,8 @@ export interface FakeGithub {
   held: Array<() => void>;
   /** The pull requests that were opened, as they were asked for. */
   pulls: Array<Record<string, unknown>>;
+  /** What is different about every pull request asked about by its number, e.g. that it is merged. */
+  pullIs?: Record<string, unknown>;
   /** The pull requests that can be looked at, as GitHub's API has them, by `/owner/repo/pulls/number`. */
   shown: Record<string, unknown>;
   /** The repositories git asked for. */
@@ -176,7 +178,14 @@ export async function startFakeGithub(dir: string): Promise<FakeGithub> {
     }
     if (req.headers.authorization !== `Bearer ${TOKEN}`) return send(401, { message: "Bad credentials" });
     if (url.pathname === "/api/graphql") {
-      const pullRequest = { state: "OPEN", isDraft: true, reviewThreads: { nodes: fake.threads }, reviews: { nodes: [] }, comments: { nodes: [] } };
+      const pullRequest = {
+        state: "OPEN",
+        isDraft: true,
+        ...fake.pullIs,
+        reviewThreads: { nodes: fake.threads },
+        reviews: { nodes: [] },
+        comments: { nodes: [] },
+      };
       return send(200, { data: { repository: { pullRequest } } });
     }
     if (url.pathname === "/api/user") return send(200, { login: "ana", avatar_url: null });

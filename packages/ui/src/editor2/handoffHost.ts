@@ -4,7 +4,7 @@
  * project. None of it writes the project's files.
  */
 import type { DesignValue, EditorCommands, HandoffPages } from "@inspa/editor";
-import { stepsInApp, type DesignSchema, type HandoffStatus, type ProjectChecksStatus, type PublishReply } from "@inspa/protocol";
+import { stepsInApp, type DesignSchema, type HandoffStatus, type ProjectChecksStatus, type PublishReply, type PullNews } from "@inspa/protocol";
 import type { InspaApi } from "../api.js";
 import type { Infer } from "../api/infer.js";
 import { stepTitle } from "../History.js";
@@ -14,6 +14,7 @@ type Keys =
   | "loadHandoff"
   | "handoffStatus"
   | "handoffPages"
+  | "pull"
   | "handoffOverlap"
   | "sendHandoff"
   | "connectGithub"
@@ -73,6 +74,18 @@ export function handoffCommands(api: InspaApi): Pick<EditorCommands, Keys> {
       if (leave) for (const r of leave.length ? leave : [""]) query.append("leave", r);
       if (rest) query.set("rest", "1");
       return call<HandoffPages>(`/api/session/handoff/pages${query.size ? `?${query}` : ""}`);
+    },
+    pull: {
+      check: () => call<PullNews>("/api/session/pull"),
+      get: async () => {
+        await saved();
+        const res = await fetch("/api/session/pull/get", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+        const body = (await res.json().catch(() => ({}))) as { error?: string; reason?: string; pages?: string[]; files?: string[] };
+        if (res.ok) return {};
+        // Files changed by hand are a conflict too, but not with the pull request: those come without pages.
+        if (body.reason === "conflict" && body.pages) return { clash: body.pages.length ? body.pages : (body.files ?? []) };
+        throw new Error(body.error ?? "Couldn't get the newer changes");
+      },
     },
     handoffOverlap: async (routes) => {
       const { designs, open } = await call<{ designs: Design[]; open: string | null }>("/api/designs");
