@@ -55,23 +55,14 @@ fn launcher_js(project: &str) -> String {
     )
 }
 
+/// Reads the pull request's screen, presses Edit and waits for the editor's tab. The screen's own test in
+/// packages/ui runs the same file.
+const PULL: &str = include_str!("smoke_pull.js");
+
 /// A launcher page opened by an inspa:// link (#1669): read the confirmation, say what has focus, and with
-/// `INSPA_SMOKE_PULL=open` press Open as a person would, and say which editor opened in a tab.
+/// `INSPA_SMOKE_PULL=open` go on to the editor as a person would, and say which one opened in a tab.
 fn pull_js(press_open: bool) -> String {
-    format!(
-        r#"(async () => {{ {COMMON}
-  let box = null;
-  for (let i = 0; i < 150 && !box; i++) {{ box = document.querySelector('[data-testid=open-pull-confirm]'); if (!box) await sleep(200); }}
-  const text = (id) => (document.querySelector('[data-testid=' + id + ']') || {{}}).textContent || null;
-  await report('pull-confirm', {{ href: location.href, shown: !!box, repo: text('open-pull-repo'), branch: text('open-pull-branch'), author: text('open-pull-author'), fork: text('open-pull-fork'), warning: text('open-pull-warning'), focused: document.activeElement && document.activeElement.textContent }});
-  if (!{press_open} || !box) return;
-  document.querySelector('[data-testid=open-pull-open]').click();
-  let tab = null;
-  for (let i = 0; i < 900 && !tab; i++) {{ tab = document.querySelector('[data-testid=tab-frame]'); if (!tab) await sleep(200); }}
-  await report('editor', {{ href: tab && tab.src, inTab: !!tab }});
-  await report('done', {{}});
-}})();"#
-    )
+    format!("(async () => {{ {COMMON}\n{PULL}\nawait smokePull({press_open}, sleep, report);\n}})();")
 }
 
 fn editor_js() -> String {
