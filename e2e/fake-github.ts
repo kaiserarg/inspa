@@ -26,6 +26,10 @@ export interface FakeGithub {
   held: Array<() => void>;
   /** The pull requests that were opened, as they were asked for. */
   pulls: Array<Record<string, unknown>>;
+  /** The pull requests that can be looked at, as GitHub's API has them, by `/owner/repo/pulls/number`. */
+  shown: Record<string, unknown>;
+  /** The repositories git asked for. */
+  gitAsked: string[];
   /** What reviewers wrote on the pull requests: review threads as GitHub's GraphQL gives them. */
   threads: unknown[];
   /** The repositories that were made here, as they were asked for. */
@@ -112,7 +116,7 @@ export async function startFakeGithub(dir: string): Promise<FakeGithub> {
     git(work, "clone", "-q", "--bare", work, bare);
   }
 
-  const fake: FakeGithub = { url: "", entered: false, held: [], pulls: [], made: [], threads: [], gitRoot, close: async () => {} };
+  const fake: FakeGithub = { url: "", entered: false, held: [], pulls: [], made: [], shown: {}, gitAsked: [], threads: [], gitRoot, close: async () => {} };
   const row = (r: Omit<(typeof REPOS)[number], "description"> & { description: string | null }) => ({
     ...r,
     default_branch: "main",
@@ -123,7 +127,10 @@ export async function startFakeGithub(dir: string): Promise<FakeGithub> {
   const server: Server = createServer((req, res) => {
     const url = new URL(req.url ?? "/", fake.url);
     // Also without /git: there Inspa's own sign-in looks for a repository whose remote is written the ssh way.
-    if (/^\/git\/|\.git\//.test(url.pathname)) return serveGit(gitRoot, gitEnv, fake, req, res, url);
+    if (/^\/git\/|\.git\//.test(url.pathname)) {
+      fake.gitAsked.push(url.pathname);
+      return serveGit(gitRoot, gitEnv, fake, req, res, url);
+    }
     const send = (status: number, body: unknown) => {
       res.writeHead(status, { "content-type": "application/json" });
       res.end(JSON.stringify(body));
@@ -158,6 +165,14 @@ export async function startFakeGithub(dir: string): Promise<FakeGithub> {
     }
     if (req.method === "POST" && url.pathname === "/api/login/oauth/access_token") {
       return send(200, fake.entered ? { access_token: TOKEN, token_type: "bearer", scope: "repo" } : { error: "authorization_pending" });
+    }
+    // A public repository and its pull requests are shown to anyone; what is private looks like it isn't there.
+    const look = req.method === "GET" && /^\/api\/repos\/([^/]+\/[^/]+)(\/pulls\/\d+)?$/.exec(url.pathname);
+    const looked = look ? REPOS.find((r) => r.full_name === look[1]) : undefined;
+    if (look && (look[2] || looked) && (!req.headers.authorization || look[2])) {
+      if (!looked || (looked.private && req.headers.authorization !== `Bearer ${TOKEN}`)) return send(404, { message: "Not Found" });
+      const body = look[2] ? fake.shown[`/${look[1]}${look[2]}`] : row(looked);
+      return body ? send(200, body) : send(404, { message: "Not Found" });
     }
     if (req.headers.authorization !== `Bearer ${TOKEN}`) return send(401, { message: "Bad credentials" });
     if (url.pathname === "/api/graphql") {
