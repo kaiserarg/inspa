@@ -26,7 +26,7 @@ test("a skill of your own is written, used in the chat, and undone", async ({ pa
   await expect(page.getByTestId("editor-frame").first()).toBeVisible({ timeout: 60_000 });
 
   await page.getByTestId("rail-extras").click();
-  await expect(page.getByTestId("extras-library-own")).toContainText("For new screens");
+  await expect(page.getByTestId("extras-library-own")).toContainText("For new pages");
   await page.getByTestId("extras-write-skill").click();
   await page.getByLabel("Name").fill("Our voice");
   await page.getByLabel("When to use it").fill("For words on a page");

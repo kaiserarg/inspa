@@ -486,7 +486,7 @@ function useClearOfTools(ref: { current: HTMLDivElement | null }, shown: boolean
 
 const MENU_LABEL: Record<string, string> = {
   canvas: "Canvas menu",
-  "rail-row": "Screen menu",
+  "rail-row": "Page menu",
   "layers-row": "Layer menu",
   "flows-row": "Flow menu",
   "decision-row": "Decision menu",

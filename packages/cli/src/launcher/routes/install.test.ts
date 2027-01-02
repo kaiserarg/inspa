@@ -328,7 +328,10 @@ describe.skipIf(process.platform === "win32")("launcher install routes", () => {
     await post("/api/launcher/install/start", { path: project });
     await until((v) => v.status !== "running");
     await post("/api/launcher/install/fix", { path: project });
-    expect(await until((v) => v.status !== "running")).toMatchObject({ status: "failed", failure: { kind: "no-ai" } });
+    expect(await until((v) => v.status !== "running")).toMatchObject({
+      status: "failed",
+      failure: { kind: "no-ai", fix: "Connect one in Settings, under LLM connectors, then try again." },
+    });
   });
 
   it("a missing package manager is fetched into Inspa's own folder, and the note says so", async () => {

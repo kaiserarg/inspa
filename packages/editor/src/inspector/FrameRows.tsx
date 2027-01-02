@@ -112,7 +112,7 @@ function HeightRow({ height, resize }: { height: number; resize: ((h: number) =>
     const typed = parseTyped(draft, [], { raw: `${height}px` }, "px");
     if (!typed || typeof typed !== "object" || !("raw" in typed)) return setWrong("Can't read that as a height.");
     const h = Math.round(parseFloat(typed.raw));
-    if (!(h >= 120)) return setWrong("A screen is at least 120 px high.");
+    if (!(h >= 120)) return setWrong("A page is at least 120 px high.");
     back();
     if (h !== height) resize?.(h);
   };
