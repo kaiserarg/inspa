@@ -65,6 +65,7 @@ export function inspectorCommands(api: InspectorHostApi): Partial<EditorCommands
             sel: req.src,
             ...(req.definition ? { definition: req.definition } : {}),
             ...(req.all ? { all: true } : {}),
+            ...(req.on ? { on: req.on } : {}),
             ...(req.title ? { title: req.title } : {}),
             patch: req.patch,
             ...(req.route ? { route: req.route } : {}),

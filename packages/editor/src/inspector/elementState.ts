@@ -23,6 +23,15 @@ export const FORCED = { hover: "hover", active: "active", focusVisible: "focus-v
 
 const CORNERS = ["top-left", "top-right", "bottom-right", "bottom-left"].map((c) => `border-${c}-radius`);
 
+/** The picked element as the page has it (the overlay's `class-list`, `tag-name` and `above-list`), for the state rules. */
+export function onPage(styles: Record<string, string> | undefined, width?: number): MotionTarget["on"] {
+  const list = (v: string | undefined) => v?.split(" ").filter(Boolean) ?? [];
+  const classes = list(styles?.["class-list"]);
+  if (!classes.length) return undefined;
+  const tag = styles?.["tag-name"];
+  return { classes, above: list(styles?.["above-list"]), ...(tag ? { tag } : {}), ...(width ? { width } : {}) };
+}
+
 /** What a state can set, each with the names the code may write it under (core's `state-props.ts` has the same). */
 const GROUPS: Record<string, readonly string[]> = {
   "background-color": ["background-color", "background"],
