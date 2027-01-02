@@ -7,7 +7,7 @@ import { useState } from "react";
 import { useStore } from "zustand";
 import { useFlyTo, type RunsHost } from "../runs/cards.js";
 import { agoText } from "../runs/chats.js";
-import { useCommands, useDoc } from "../stores.js";
+import { useCommands, useDoc, useViewApi } from "../stores.js";
 import { Said } from "../runs/Said.js";
 import { keyOf, putAway, savePutAway, standingOf, useReviews, type Standing } from "./review-store.js";
 import "./reviews.css";
@@ -47,9 +47,10 @@ const LINES: Record<Exclude<Standing, "open">, string> = {
 };
 
 export function ReviewsList({ runs, onBack }: { runs: RunsHost; onBack: () => void }) {
-  const { pr, comments, others, error, sending, failed } = useReviews((s) => s);
+  const { pr, from, comments, others, error, sending, failed } = useReviews((s) => s);
   const all = useStore(runs.store, (s) => s.runs);
   const { reviews: cmd } = useCommands();
+  const view = useViewApi();
   const [away, setAway] = useState(putAway);
   const put = (c: ReviewComment, on: boolean) => {
     const next = new Set(away);
@@ -112,8 +113,12 @@ export function ReviewsList({ runs, onBack }: { runs: RunsHost; onBack: () => vo
                   {others > 0 && ` ${others === 1 ? "1 other change" : `${others} other changes`} will be sent too.`}
                 </p>
                 {cmd && !going && (
-                  <button type="button" className="ip-kit-btn ip-kit-btn--primary" onClick={() => void cmd.send()}>
-                    Send to pull request {pr.number}
+                  <button
+                    type="button"
+                    className="ip-kit-btn ip-kit-btn--primary"
+                    onClick={() => (from ? view.getState().openSheet("handoff") : void cmd.send())}
+                  >
+                    {from ? "Send your changes" : `Send to pull request ${pr.number}`}
                   </button>
                 )}
               </>

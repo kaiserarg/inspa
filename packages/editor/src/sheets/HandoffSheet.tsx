@@ -44,6 +44,10 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
   const [leave, setLeave] = useState<string[] | null>(null);
   /** A new pull request for the pages the earlier one doesn't have. */
   const [rest, setRest] = useState(false);
+  /** Opened from a pull request: what was chosen here. */
+  const [where, setWhere] = useState<"add" | "new" | null>(null);
+  /** Back at the form after a send that didn't work. */
+  const [back, setBack] = useState(false);
   /** What is going; "no": it can't be worked out, and everything goes as before. */
   const [split, setSplit] = useState<HandoffPages | "no" | null>(null);
   const link = useDesignLink();
@@ -117,6 +121,9 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
   }, [closing]);
   useEffect(keepFocus, [screen, keepFocus]);
 
+  const from = rest ? undefined : status?.from;
+  // A send that failed keeps its choice, also when this was closed in between.
+  const to = from && (from.canAdd ? (where ?? status?.progress?.pullRequest ?? null) : "new");
   const pages = info ? [...new Set(info.routes)] : [];
   const sentPages = going && going.pages.length > 1 ? going.pages.map((p) => p.route).filter((r) => !going.left.includes(r)) : pages;
   const suggested = info ? (sentPages.length === 1 ? `${info.name} on ${page(sentPages[0]!)}` : info.name) : "";
@@ -135,14 +142,17 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
     // The project's checks go first, when asked for; passing or "Send anyway" comes back here.
     if (checks.due()) return void checks.run(() => send(over));
     setSending(true);
+    setBack(false);
     setError(null);
     let failed: string | null = null;
     try {
       const ask = {
         title: (title ?? suggested).trim() || suggested,
         notes: notes.trim(),
-        pictures,
+        // They go into a pull request's text, and one that is there keeps its own.
+        pictures: pictures && to !== "add",
         draft,
+        ...(to ? { pullRequest: to } : {}),
         ...(link.link && link.add ? { shareLink: true } : {}),
         ...(keptValues.getState()[design]?.length ? { onPurpose: [...keptValues.getState()[design]!] } : {}),
         // A push onto the open pull request keeps its pages; anything else says what is ticked.
@@ -206,7 +216,7 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
   };
 
   const into = status && [status.into, status.repo].filter(Boolean).join(" on ");
-  const where = status && [status.repo, `into ${status.into}`].filter(Boolean).join(", ");
+  const target = status && [status.repo, `into ${status.into}`].filter(Boolean).join(", ");
   const p = status?.progress;
   const changes = info?.changes.length ?? 0;
   const frame = (heading: string, sub: ReactNode, body: ReactNode) => (
@@ -247,10 +257,19 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
 
   if (busy) {
     const now: Progress =
-      p?.state === "running" ? p : { state: "running", step: "check", branch: "", draft, ...(pictures ? { pictures: { done: 0, total: 0 } } : {}) };
+      p?.state === "running"
+        ? p
+        : {
+            state: "running",
+            step: "check",
+            branch: "",
+            draft,
+            ...(to ? { pullRequest: to } : {}),
+            ...(pictures && to !== "add" ? { pictures: { done: 0, total: 0 } } : {}),
+          };
     return frame(
-      "Creating your pull request",
-      where,
+      now.pullRequest === "add" && from ? `Adding to pull request ${from.number}` : "Creating your pull request",
+      now.pullRequest === "add" ? status?.repo : target,
       <>
         <Steps p={now} />
         <p>You can close this while it works.</p>
@@ -293,20 +312,33 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
       </>,
     );
 
-  if (p?.state === "failed" || (p?.result && !p.result.pushed)) {
+  if (!back && (p?.state === "failed" || (p?.result && !p.result.pushed))) {
     const r = p.result;
     const github = r?.needsGithub;
     const code = status!.connect;
     return frame(
-      github ? "GitHub isn't connected" : "Couldn't create the pull request",
+      github ? "GitHub isn't connected" : p.pullRequest === "add" && from ? `Couldn't add to pull request ${from.number}` : "Couldn't create the pull request",
       "Nothing was sent.",
       <>
         <Steps p={p} bad={github ? "Connect GitHub to continue." : (p.error ?? r?.reason ?? "It stopped before it was sent.")} />
         {github ? (
-          <ConnectGithub how={github} code={code} go="Create PR" onConnect={() => void connect()} onGo={() => void send()} />
+          <ConnectGithub how={github} code={code} go={to === "add" ? "Send" : "Create PR"} onConnect={() => void connect()} onGo={() => void send()} />
         ) : (
           <button type="button" className="ip-kit-btn ip-kit-btn--primary v-pr-go" onClick={() => void send()} data-testid="handoff-again">
             Try again
+          </button>
+        )}
+        {from && p.pullRequest === "add" && (
+          <button
+            type="button"
+            className="ip-kit-btn"
+            onClick={() => {
+              setWhere("new");
+              setBack(true);
+            }}
+            data-testid="handoff-new-instead"
+          >
+            Make a new pull request
           </button>
         )}
         {(r?.patch || github) && (
@@ -334,7 +366,7 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
                 </button>
               </div>
             )}
-            {github && (
+            {github && p.pullRequest !== "add" && (
               <div className="r">
                 <span>Only push the branch</span>
                 <button type="button" className="ip-kit-btn v-pr-sm" onClick={() => void send({ push: true })} data-testid="handoff-push">
@@ -410,7 +442,7 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
     );
   }
 
-  if (p?.result && !rest) {
+  if (p?.result && !rest && !back) {
     const r = p.result;
     return frame(
       "Your branch is pushed",
@@ -453,11 +485,48 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
     e.preventDefault();
     void send(update ? { push: true } : {});
   };
+  /** A new pull request, with its own title and text. */
+  const own = !update && (!from || to === "new");
+  const newOne =
+    from &&
+    `${to === "new" && !from.canAdd ? "It goes" : "Goes"} into ${status!.into}, ${
+      from.fork ? `with the changes of pull request ${from.number} too, as that one comes from a fork.` : "with only your changes."
+    }`;
   return frame(
-    update ? `${prName(update.url)} is open` : rest ? "Send the other pages" : "Create a pull request",
-    update ? "This design has changed since it was created." : `${info.name}, into ${into}`,
+    update ? `${prName(update.url)} is open` : rest ? "Send the other pages" : from?.canAdd ? "Send your changes" : "Create a pull request",
+    update
+      ? "This design has changed since it was created."
+      : from?.canAdd
+        ? `${info.name}, started from pull request ${from.number}`
+        : `${info.name}, into ${into}`,
     <form className="v-pr-form" onSubmit={submit}>
-      {!update && (
+      {from?.canAdd && (
+        <div className="v-pr-card" role="radiogroup" aria-label="Where your changes go">
+          <div className="h">Where your changes go</div>
+          {(
+            [
+              ["add", `Add to pull request ${from.number}`, "Your changes go onto its branch."],
+              ["new", "Make a new pull request", newOne],
+            ] as const
+          ).map(([value, label, hint]) => (
+            <div key={value} className="r">
+              <label className="v-pr-ck v-pr-page">
+                <input type="radio" name="where" checked={to === value} onChange={() => setWhere(value)} data-testid={`handoff-where-${value}`} />
+                <span>
+                  {label}
+                  <small>{hint}</small>
+                </span>
+              </label>
+            </div>
+          ))}
+        </div>
+      )}
+      {from && !from.canAdd && (
+        <p className="v-pr-note" data-testid="handoff-cant-add">
+          Inspa can't add to pull request {from.number}, so this makes a new one. {newOne}
+        </p>
+      )}
+      {own && (
         <>
           <label className="v-pr-lab">
             Title
@@ -515,7 +584,7 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
       <Changes changes={rows} pages={going?.pages.length ? going.pages.length - going.left.length : pages.length} size={going} />
       {staysOut}
       {theRest}
-      {!update && (
+      {own && (
         <>
           <label className="v-pr-ck">
             <input type="checkbox" checked={pictures} onChange={(e) => setPictures(e.target.checked)} data-testid="handoff-pictures" />
@@ -534,8 +603,13 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
           {overlap.design} also changes {page(overlap.route)}. The second one to merge may need a small fix.
         </p>
       )}
-      <button type="submit" className="ip-kit-btn ip-kit-btn--primary v-pr-go" disabled={!update && (link.updating || none)} data-testid="handoff-send">
-        {update ? "Send the new changes" : "Create PR"}
+      <button
+        type="submit"
+        className="ip-kit-btn ip-kit-btn--primary v-pr-go"
+        disabled={!update && (link.updating || none || to === null)}
+        data-testid="handoff-send"
+      >
+        {update ? "Send the new changes" : to === "add" ? `Add to pull request ${from!.number}` : to === null ? "Send" : "Create PR"}
       </button>
       {update && <LinkButton href={update.url}>Open on GitHub</LinkButton>}
       <DesignValues design={design} onShown={onClose} />
@@ -881,14 +955,14 @@ function Steps({ p, bad }: { p: Progress; bad?: string }) {
         "push",
         "Pushing the branch",
         undefined,
-        at === 2 && (
+        at === 2 && (p.pullRequest !== "add" || p.output) && (
           <div className="v-pr-term">
-            <b>git push origin {p.branch}</b>
+            {p.pullRequest !== "add" && <b>git push origin {p.branch}</b>}
             {p.output && <div>{p.output}</div>}
           </div>
         ),
       )}
-      {row("open", "Opening the pull request")}
+      {p.pullRequest !== "add" && row("open", "Opening the pull request")}
     </ol>
   );
 }
