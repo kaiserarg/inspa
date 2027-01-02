@@ -1,0 +1,108 @@
+# Temporary, never for main: builds two versions with a throwaway key and lets the first update itself to the second.
+name: tmp-update
+on:
+  push:
+    branches: ["claude/project-thread-fzyi2v"]
+    paths: [".github/workflows/tmp-update.yml", ".github/tmp/**"]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: apps/desktop/src-tauri, key: x86_64-pc-windows-msvc }
+      - shell: bash
+        run: cargo tauri --version 2>/dev/null | grep -q 2.12.4 || cargo install tauri-cli --version 2.12.4 --locked
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - name: Two versions, the second signed
+        shell: bash
+        run: |
+          mkdir -p srv
+          cargo tauri signer generate --ci -p '' -w "$RUNNER_TEMP/k.key" > /dev/null
+          node .github/tmp/config.mjs "$RUNNER_TEMP/k.key.pub" apps/desktop/src-tauri/tmp.json
+          node apps/desktop/scripts/build-windows.mjs --version 0.0.1 --no-build --config tmp.json
+          cp apps/desktop/src-tauri/target/release/bundle/nsis/*-setup.exe old.exe
+          node apps/desktop/scripts/build-windows.mjs --version 0.0.2 --no-bundle --config tmp.json
+          cp apps/desktop/src-tauri/target/release/bundle/nsis/*-setup.exe srv/Inspa-0.0.2-windows-x64-setup.exe
+          cargo tauri signer sign -f "$RUNNER_TEMP/k.key" -p '' srv/Inspa-0.0.2-windows-x64-setup.exe > /dev/null
+          node apps/desktop/scripts/updater-manifest.mjs --dir srv --version 0.0.2 --repo a/b --tag v0.0.2 > m.json
+          node .github/tmp/local.mjs m.json srv/latest.json && cat srv/latest.json
+      - name: Update
+        shell: powershell
+        run: |
+          mkdir C:\pw | Out-Null; Push-Location C:\pw; npm init -y | Out-Null; npm install --no-audit --no-fund playwright-core@1.63.0; Pop-Location
+          mkdir C:\work\app | Out-Null; Set-Content C:\work\app\index.html '<!doctype html><title>Shop</title><h1>Shop</h1>'
+          git -C C:\work\app init -q; git config --global user.name T; git config --global user.email t@example.com; git -C C:\work\app add .; git -C C:\work\app commit -qm first
+          $env:INSPA_AGENT = 'fake'
+          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222 --remote-allow-origins=*'
+          foreach ($r in 'HKCU:', 'HKLM:') { $k = "$r\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"; New-Item $k -Force | Out-Null; Set-ItemProperty $k 'Inspa.exe' $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS }
+          Start-Process .\old.exe -ArgumentList '/S' -Wait
+          Start-Process node -ArgumentList '.github\tmp\serve.mjs', 'srv' -RedirectStandardOutput serve.log -NoNewWindow
+          $exe = "$env:LOCALAPPDATA\Inspa\Inspa.exe"
+          "before: $((Get-Item $exe).VersionInfo.ProductVersion)"
+          Start-Process $exe -RedirectStandardError shell-err.log -RedirectStandardOutput shell-out.log
+          node .github/tmp/walk.mjs C:\pw C:\work\app pics
+          $code = $LASTEXITCODE
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          function Shot($n) { $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height; $g = [System.Drawing.Graphics]::FromImage($i); $g.CopyFromScreen(0, 0, 0, 0, $i.Size); $i.Save("$pwd\pics\$n.png") }
+          foreach ($n in 1..12) { Start-Sleep 2; Shot "screen-$n"; "$n $((Get-Item $exe -ErrorAction SilentlyContinue).VersionInfo.ProductVersion) $((Get-Process Inspa, node, *setup* -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Name):$($_.Id)" }) -join ' ')" }
+          node .github/tmp/after.mjs C:\pw pics; $after = $LASTEXITCODE
+          $v = (Get-Item $exe).VersionInfo.ProductVersion; "after: $v"
+          Get-Content shell-err.log, serve.log
+          if ($code -or $after -or $v -notlike '0.0.2*') { exit 1 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: update-windows, path: pics/* }
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: apps/desktop/src-tauri, key: aarch64-apple-darwin }
+      - run: cargo tauri --version 2>/dev/null | grep -q 2.12.4 || cargo install tauri-cli --version 2.12.4 --locked
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - name: Two versions, the second signed
+        run: |
+          mkdir -p srv pics old
+          cargo tauri signer generate --ci -p '' -w "$RUNNER_TEMP/k.key" > /dev/null
+          node .github/tmp/config.mjs "$RUNNER_TEMP/k.key.pub" apps/desktop/src-tauri/tmp.json
+          node apps/desktop/scripts/bundle-runtime.mjs --target aarch64-apple-darwin --no-build
+          app=apps/desktop/src-tauri/target/release/bundle/macos/Inspa.app
+          for v in 0.0.1 0.0.2; do
+            (cd apps/desktop/src-tauri && cargo tauri build --bundles app --config tauri.bundle.json --config tmp.json --config "{\"version\":\"$v\"}" -- --locked)
+            node apps/desktop/scripts/package-macos.mjs --app $app --out old/$v.dmg
+            if [ $v = 0.0.1 ]; then ditto $app /Applications/Inspa.app; fi
+          done
+          tar -czf srv/Inspa-0.0.2-macos-arm64.app.tar.gz -C "$(dirname $app)" Inspa.app
+          cargo tauri signer sign -f "$RUNNER_TEMP/k.key" -p '' srv/Inspa-0.0.2-macos-arm64.app.tar.gz > /dev/null
+          node apps/desktop/scripts/updater-manifest.mjs --dir srv --version 0.0.2 --repo a/b --tag v0.0.2 > m.json
+          node .github/tmp/local.mjs m.json srv/latest.json && cat srv/latest.json
+      - name: Update
+        run: |
+          node .github/tmp/serve.mjs srv > serve.log & 
+          v() { defaults read /Applications/Inspa.app/Contents/Info CFBundleShortVersionString; }
+          echo "before: $(v)"
+          INSPA_AGENT=fake /Applications/Inspa.app/Contents/MacOS/* 2> shell-err.log &
+          sleep 35; screencapture -x pics/1-button.png
+          osascript -e 'tell application "System Events" to tell process "Inspa" to click menu item "Check for Updates…" of menu 1 of menu bar item 2 of menu bar 1' || true
+          sleep 4; screencapture -x pics/2-dialog.png
+          osascript -e 'tell application "System Events" to key code 36' || true
+          for i in 1 2 3 4 5 6 7 8; do sleep 3; echo "$i $(v) $(pgrep -f 'Inspa.app/Contents/MacOS' | tr '\n' ' ')"; done
+          sleep 8; screencapture -x pics/3-after.png
+          cat shell-err.log serve.log; codesign --verify --deep /Applications/Inspa.app && echo signed
+          test "$(v)" = 0.0.2 && pgrep -f 'Inspa.app/Contents/MacOS'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: update-mac, path: pics/* }

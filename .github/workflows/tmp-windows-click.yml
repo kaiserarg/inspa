@@ -1,0 +1,51 @@
+# Temporary, never for main: installs Inspa by clicking through the installer on a clean Windows, and looks at the result.
+name: tmp-windows-click
+on:
+  push:
+    branches: ["claude/project-thread-fzyi2v"]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  click:
+    strategy:
+      fail-fast: false
+      matrix: { old: ["", "53224350310"] }
+    name: click ${{ matrix.old && 'over 0.2.29, open' || 'clean' }}
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      NEW_RUN: "53320534227"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get the installer
+        shell: bash
+        run: |
+          for i in $(seq 90); do gh run download "$NEW_RUN" -n inspa-x86_64-pc-windows-msvc -D new && break; sleep 20; done
+          mkdir pics; ls -l new
+      - name: Install 0.2.29 and leave it open
+        if: matrix.old
+        shell: powershell
+        run: |
+          gh run download ${{ matrix.old }} -n inspa-x86_64-pc-windows-msvc -D old
+          Start-Process (Get-ChildItem old\*.exe).FullName -ArgumentList '/S' -Wait
+          Start-Process "$env:LOCALAPPDATA\Inspa\Inspa.exe"; Start-Sleep 25
+      - name: Click through the new one
+        shell: powershell
+        run: .\.github\tmp-click-through.ps1 (Get-ChildItem new\*.exe).FullName
+      - name: What is there now
+        if: always()
+        shell: powershell
+        run: |
+          Get-ChildItem "$env:LOCALAPPDATA\Inspa" | Select-Object Name, Length
+          Get-ChildItem "$env:LOCALAPPDATA\Inspa\*.exe" | ForEach-Object { "$($_.Name) version $($_.VersionInfo.ProductVersion)" }
+          $sh = New-Object -ComObject WScript.Shell
+          Get-ChildItem "$env:USERPROFILE\Desktop\*.lnk", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\*.lnk", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\*\*.lnk" -ErrorAction SilentlyContinue | Where-Object Name -match Inspa | ForEach-Object { "$($_.FullName) -> $($sh.CreateShortcut($_.FullName).TargetPath)" }
+          Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like '*\Inspa\*' } | Select-Object Name, ExecutablePath | Format-Table -AutoSize
+          Get-NetTCPConnection -State Listen | Where-Object { (Get-Process -Id $_.OwningProcess).Path -like '*\Inspa\*' } | ForEach-Object { try { "port $($_.LocalPort): " + (Invoke-WebRequest -UseBasicParsing "http://127.0.0.1:$($_.LocalPort)/").StatusCode } catch { "port $($_.LocalPort): $_" } }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: click-${{ matrix.old || 'clean' }}
+          path: pics/*

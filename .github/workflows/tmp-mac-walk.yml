@@ -1,0 +1,38 @@
+# Temporary, never for main: opens the 0.2.29 disk images on a Mac and takes pictures of the window and of the app.
+name: tmp-mac-walk
+on:
+  push:
+    branches: ["claude/project-thread-fzyi2v"]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  walk:
+    strategy: { fail-fast: false, matrix: { run: ["53320534227"] } }
+    runs-on: macos-latest
+    timeout-minutes: 75
+    env:
+      GH_TOKEN: ${{ github.token }}
+      INSPA_AGENT: fake
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: Install Inspa and get the project
+        run: |
+          for i in $(seq 90); do gh run download ${{ matrix.run }} -n inspa-aarch64-apple-darwin -D dl && break; sleep 20; done
+          hdiutil attach dl/*.dmg; ditto /Volumes/Inspa/Inspa.app /Applications/Inspa.app
+          git config --global user.name "Tester"; git config --global user.email "tester@example.com"
+          git clone -q https://github.com/satnaing/shadcn-admin "$HOME/work-app"
+          mkdir "$HOME/pw"; cd "$HOME/pw"; npm init -y > /dev/null; npm install --no-audit --no-fund playwright-core@1.63.0
+      - name: Walk
+        run: |
+          /Applications/Inspa.app/Contents/MacOS/inspa-desktop > shell-out.log 2> shell-err.log &
+          (while sleep 20; do date +%T; uptime; ps -Aro %cpu,rss,etime,command | head -7 | cut -c1-200; done) > top.log 2>&1 &
+          sleep 20
+          node .github/tmp-walk-installed.mjs "$HOME/work-app" pics "$HOME/pw"; code=$?
+          tail -40 shell-err.log; cat top.log; screencapture -x pics/screen.png
+          exit $code
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "walk-mac-${{ matrix.run }}", path: pics/* }
