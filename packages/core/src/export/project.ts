@@ -135,16 +135,17 @@ async function changesAt(root: string): Promise<Session | undefined> {
     .pop();
 }
 
+/** The project's folder as part of a file's name. */
+export const projectFileName = (home: string): string =>
+  path
+    .basename(home)
+    .replace(/[^\p{L}\p{N}._-]+/gu, "-")
+    .replace(/^[-.]+|[-.]+$/g, "") || "project";
+
 /** A name for the export: the project's folder, and the design's name when it is one. */
 async function exportName(root: string, design?: Session): Promise<string> {
   const home = design?.design ? root.slice(0, root.lastIndexOf(`${path.sep}${SCRATCH_DIR}${path.sep}worktrees${path.sep}`)) : path.resolve(root);
-  return [
-    path
-      .basename(home)
-      .replace(/[^\p{L}\p{N}._-]+/gu, "-")
-      .replace(/^[-.]+|[-.]+$/g, "") || "project",
-    ...(design?.design ? [design.design.slug] : []),
-  ].join("-");
+  return [projectFileName(home), ...(design?.design ? [design.design.slug] : [])].join("-");
 }
 
 export interface ExportInfo {
@@ -184,20 +185,24 @@ async function changedPaths(design: Session): Promise<{ top: string; base: strin
   return { top, base, tree, files: keep };
 }
 
-/** The open design's changes, or those of a project Inspa started, for `git apply` in the user's own folder. */
+/**
+ * The open design's changes, or those of a project Inspa started, for `git apply` in the user's own folder. The first line
+ * names the commit they start from, as `git format-patch --base` writes it: git skips it, and `session/open-patch.ts` reads it.
+ */
 export async function exportPatch(root: string): Promise<{ name: string; patch: Buffer }> {
   const design = await changesAt(root);
   if (design) mustLeave(await designContents(design));
   const changes = design && (await changedPaths(design));
   if (!changes?.files.length) throw new ExportError("There are no changes to save yet.");
   const { top, base, tree, files } = changes;
+  const startsAt = design?.design ? design.base : base;
   // Spelled out, as the user's git settings can change each of these. `--` and literal: a route file may be called `[id].tsx`.
   const patch = await git(top, [
     "--literal-pathspecs",
     ...["diff", "--binary", "--full-index", "--no-renames", "--no-color", "--no-ext-diff", "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/"],
     ...[base, tree, "--", ...files],
   ]);
-  return { name: `${await exportName(root, design)}.patch`, patch };
+  return { name: `${await exportName(root, design)}.patch`, patch: Buffer.concat([Buffer.from(`base-commit: ${startsAt}\n\n`), patch]) };
 }
 
 /** The part of the repo that is the project: the app's folder, or the whole repo when the app is a package of a workspace. */

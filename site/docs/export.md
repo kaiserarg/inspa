@@ -67,7 +67,7 @@ You can also open this from a page's own menu: **Export as image**.
 
 ## The rest
 
-- **Patch file**: only your changes, for a project that isn't on GitHub.
+- **Patch file**: only your changes, for a project that isn't on GitHub.<!-- from 0.2.30 --> Someone who has the project in Inspa can [open it as a design](designs.html#open-someone-else-s-changes).<!-- end -->
 - **Zip file** and **Folder**: all the code.
 
 Passwords, keys and installed packages are never in the code you export.

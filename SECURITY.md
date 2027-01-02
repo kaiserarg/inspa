@@ -37,6 +37,8 @@ an attacker who already runs code as the editor's OS user (they can read the fil
 - **What the API can do:** read the project's design tokens and config, count a component's uses,
   run an edit through the agent (and cancel it), create and clean up variant worktrees,
   and hand off a picked variant (push its branch, open a draft PR).
+  It also opens a patch file as a design, after the person was asked. Files outside the project, in `.git` or `.inspa`, links and
+  very large files are refused first (`packages/core/src/session/open-patch.ts`). The patch's own code then runs like the project's.
   It does not expose a shell or arbitrary file reads:
   static files are served only from the built UI directory, and paths that escape it get `403`.
 

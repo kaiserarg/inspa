@@ -10,6 +10,7 @@
 .ed-pop.ds-menu { width: 392px; padding: 8px; gap: 2px; border-radius: var(--r-5); background: var(--float); color: var(--ink); font-size: var(--fs-ui); line-height: 19px; }
 .ds-menu > .ds-quiet { padding: 4px 10px 8px; }
 .ds-head { display: flex; align-items: center; justify-content: space-between; min-height: 32px; padding: 0 4px 4px 10px; font-size: var(--fs-ui); }
+.ds-acts { display: flex; align-items: center; gap: 4px; }
 .ds-head b { font-weight: var(--fw-semibold); }
 .ds-list { display: flex; flex-direction: column; gap: 2px; min-height: 0; overflow-y: auto; }
 .ds-row { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; flex: none; padding: 8px; border-radius: var(--r-3); cursor: default; }
@@ -43,8 +44,8 @@ form.ds-foot { gap: 8px; padding: 6px; }
 
 /* New design */
 .e-sheet:is([data-testid="new-design"], [data-testid="make-prototype"]) { width: 560px; }
-.e-sheet[data-testid="put-in"] { width: 620px; }
-.e-sheet:is([data-testid="new-design"], [data-testid="make-prototype"], [data-testid="put-in"]) { margin-top: 128px; }
+.e-sheet:is([data-testid="put-in"], [data-testid="open-patch"]) { width: 620px; }
+.e-sheet:is([data-testid="new-design"], [data-testid="make-prototype"], [data-testid="put-in"], [data-testid="open-patch"]) { margin-top: 128px; }
 .ds-form { display: flex; flex-direction: column; gap: 18px; font-size: var(--fs-ui); line-height: 19px; }
 .ds-lab { display: flex; flex-direction: column; gap: 6px; min-width: 0; margin: 0; padding: 0; border: 0; font-weight: var(--fw-semibold); font-size: var(--fs-small); }
 .ds-lab legend { padding: 0 0 6px; }
@@ -80,6 +81,9 @@ textarea.ds-in { display: block; height: 78px; padding: 8px 10px; line-height: 1
 .ds-put .ds-box { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: var(--r-4); background: var(--fill); }
 .ds-put .ds-box > span { flex: 1; min-width: 0; }
 .ds-put .ds-box .ip-kit-btn { background: var(--float); }
+
+.ds-files { max-height: 264px; overflow-y: auto; }
+.ds-files:focus-visible { outline: 2px solid var(--sel); outline-offset: 2px; }
 
 /* Compare: over the canvas, under the top-left bar and the rail. What acts on the canvas is away meanwhile. */
 .ds-cmp { position: absolute; inset: 0; z-index: 1; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px; min-width: 0; padding: 76px 82px 24px 84px; background: var(--canvas); font-size: var(--fs-ui); line-height: 19px; color: var(--ink); }

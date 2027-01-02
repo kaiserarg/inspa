@@ -267,6 +267,44 @@ export const takeOutCommand = defineCommand({
   response: z.object({ ok: z.literal(true), files: z.array(z.string()), notInstalled: z.string().optional() }),
 });
 
+/** The largest patch that can be opened. */
+export const PATCH_MAX_BYTES = 30_000_000;
+
+const PatchRequest = z.object({
+  /** What the file is called; the design is named after it. */
+  file: z.string().trim().min(1).max(300),
+  /** Its bytes, in base64. */
+  patch: z.string().max(Math.ceil(PATCH_MAX_BYTES / 3) * 4),
+});
+
+export const planPatchCommand = defineCommand({
+  name: "designs.planPatch",
+  group: "designs",
+  method: "POST",
+  path: "/api/designs/plan-patch",
+  summary: "What opening a patch from someone else would change, or the `problem` with it. Nothing of it runs, and nothing is changed.",
+  request: PatchRequest,
+  response: z.object({
+    ok: z.literal(true),
+    files: z.array(z.object({ file: z.string(), change: z.enum(["added", "changed", "deleted"]) })),
+    /** The design starts from the commit the patch was made on, which is not the project's current one. */
+    older: z.boolean(),
+    /** Why it can't be opened, and the files that is about. */
+    problem: z.object({ error: z.string(), files: z.array(z.string()) }).optional(),
+  }),
+});
+
+export const openPatchCommand = defineCommand({
+  name: "designs.openPatch",
+  group: "designs",
+  method: "POST",
+  path: "/api/designs/open-patch",
+  summary:
+    "Make a design with a patch in it as one step, from the commit the patch names when it is here, else the current one. It is not opened. 409 `unreadable`, `refused`, `no-fit` or `no-change`, with `files`, and nothing changed.",
+  request: PatchRequest,
+  response: DesignReply,
+});
+
 export const publishProjectCommand = defineCommand({
   name: "designs.publish",
   group: "designs",
@@ -313,6 +351,7 @@ export type DesignsList = z.infer<typeof listDesignsCommand.response>;
 export type DesignUpdates = z.infer<typeof designUpdatesCommand.response>;
 export type DesignComparison = z.infer<typeof compareDesignsCommand.response>;
 export type PutInPlan = z.infer<typeof planPutInCommand.response>;
+export type PatchPlan = z.infer<typeof planPatchCommand.response>;
 export type PublishReply = z.infer<typeof publishProjectCommand.response>;
 export type PutInPicks = z.input<typeof putInCommand.request>["picks"];
 
@@ -331,6 +370,8 @@ export const designsCommands = [
   planPutInCommand,
   putInCommand,
   takeOutCommand,
+  planPatchCommand,
+  openPatchCommand,
   publishProjectCommand,
   designShotCommand,
 ];

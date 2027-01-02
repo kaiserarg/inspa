@@ -7,6 +7,7 @@
 import { useEffect } from "react";
 import { SHOW_LINKS } from "./alpha.js";
 import { registerCommand } from "./composer/commands.js";
+import { pickPatch } from "./designs/patchFile.js";
 import type { SessionStore } from "./session.js";
 import type { EditorCommands } from "./stores.js";
 import type { ViewStore } from "./view.js";
@@ -24,6 +25,7 @@ export function useShellCommands(view: ViewStore, session: SessionStore, command
       ...(SHOW_LINKS ? [{ name: "connectors", description: "show or hide the arrows between pages", key: "⇧C", run: () => v().toggleConnectors() }] : []),
       { name: "minimap", description: "the map of the canvas", key: "M", run: () => v().toggleMinimap() },
       ...(commands.designs ? [{ name: "designs", description: "the designs of this project", run: () => v().open("designs") }] : []),
+      ...(commands.designs ? [{ name: "open-patch", description: "someone else's changes, as a new design", run: () => pickPatch(view) }] : []),
       ...(commands.undo ? [{ name: "undo", description: "the last step", key: "⌘Z", run: () => commands.undo!() }] : []),
       ...(commands.redo ? [{ name: "redo", description: "the step you undid", key: "⌘⇧Z", run: () => commands.redo!() }] : []),
       ...(commands.exports

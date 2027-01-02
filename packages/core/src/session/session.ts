@@ -1515,7 +1515,9 @@ export async function applyStep(s: Session, patch: Buffer | Buffer[], step: Chec
   // The working tree equals `parent` now (it was just checkpointed), so this writes only the patched files.
   await moveWorktree(s, repo, parent, sha);
   await git(repo.top, ["update-ref", s.ref, sha]);
-  const cp: Checkpoint = { ...input, sha, at: new Date().toISOString() };
+  // Made on no page (a patch from someone else): the pages it shows on are all there is to go by.
+  const pages = input.route ? [] : await stepPages(s.root, parent, sha);
+  const cp: Checkpoint = { ...input, ...(pages.length ? { pages } : {}), sha, at: new Date().toISOString() };
   s.checkpoints = [...list, cp];
   s.cur = n;
   await save(s);

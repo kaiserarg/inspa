@@ -16,7 +16,7 @@ import "./designs.css";
 type File = PutInPlan["files"][number];
 type Pick = NonNullable<PutInPicks>[string];
 
-const CHANGE = { added: "New file", changed: "Changed", deleted: "Removed" } as const;
+export const CHANGE = { added: "New file", changed: "Changed", deleted: "Removed" } as const;
 /** Why a file needs a pick, when it is not about single lines. */
 const CLASH = {
   lines: "You and the design changed the same lines. Your other changes stay.",
@@ -132,7 +132,7 @@ export function PutIn({ onClose, closing }: { onClose: () => void; closing: bool
           <ul>
             {plan.last!.files.map((f) => (
               <li key={f}>
-                <Name file={f} />
+                <FileName file={f} />
               </li>
             ))}
           </ul>
@@ -189,7 +189,7 @@ export function PutIn({ onClose, closing }: { onClose: () => void; closing: bool
             <ul>
               {clashes.map((f) => (
                 <li key={f.file} data-testid="put-in-clash">
-                  <Name file={f.file}>{CLASH[f.clash!]}</Name>
+                  <FileName file={f.file}>{CLASH[f.clash!]}</FileName>
                   <Seg
                     label={`What to keep in ${f.file}`}
                     value={picks[f.file] ?? null}
@@ -208,7 +208,7 @@ export function PutIn({ onClose, closing }: { onClose: () => void; closing: bool
           <ul aria-label="Files that change">
             {plain.map((f) => (
               <li key={f.file} data-testid="put-in-file">
-                <Name file={f.file} />
+                <FileName file={f.file} />
                 <span className="ds-what">{what(f)}</span>
               </li>
             ))}
@@ -225,7 +225,7 @@ export function PutIn({ onClose, closing }: { onClose: () => void; closing: bool
 const what = (f: File) => (f.merged ? "Changed. Your own changes stay" : CHANGE[f.change]);
 
 /** A file by its name, with where it is (or `children`) under it. */
-function Name({ file, children }: { file: string; children?: string }) {
+export function FileName({ file, children }: { file: string; children?: string }) {
   const at = file.lastIndexOf("/");
   return (
     <span title={file}>

@@ -166,16 +166,19 @@ export function designWorktree(root: string, design: Session): string {
   return path.join(designsDir(root), design.design!.slug);
 }
 
-/** `from`: the design to copy, with its changes; none: the original app, at the last commit. `spare`: made ahead ({@link DesignInfo.spare}). */
+/**
+ * `from`: the design to copy, with its changes; none: the original app, at the last commit. `at`: that commit instead, with
+ * the user's folder left alone. `spare`: made ahead ({@link DesignInfo.spare}).
+ */
 export async function createDesign(
   root: string,
-  opts: { name: string; from?: Session; pages?: string[]; spare?: boolean; library?: boolean },
+  opts: { name: string; from?: Session; at?: string; pages?: string[]; spare?: boolean; library?: boolean },
 ): Promise<Session> {
   const unavailable = await designsUnavailable(root);
   if (unavailable) throw unavailable;
   const name = opts.name.replace(/\s+/g, " ").trim().slice(0, 120);
   if (!name) throw new DesignError("failed", "Give the design a name.");
-  if (!opts.from && (await startedHere(root))) await commitWork(root, name);
+  if (!opts.from && !opts.at && (await startedHere(root))) await commitWork(root, name);
   const { prefix } = await repoPaths(root);
   const [{ commit }, baseRef] = await Promise.all([originalApp(root), branchBase(root)]);
   const taken = lines(await must(root, ["for-each-ref", "--format=%(refname)", "refs/heads/inspa", "refs/remotes"])).map((r) => r.toLowerCase());
@@ -197,7 +200,7 @@ export async function createDesign(
   try {
     // The user's hooks (an install after a checkout, say) are for their own folder.
     const quiet = ["-c", "core.hooksPath=/dev/null", "-c", "core.longpaths=true"];
-    await must(root, [...quiet, "worktree", "add", "--quiet", "--detach", worktree, opts.from?.base ?? commit]);
+    await must(root, [...quiet, "worktree", "add", "--quiet", "--detach", worktree, opts.from?.base ?? opts.at ?? commit]);
     const appDir = path.join(worktree, prefix);
     await prepareDesign(root, appDir, worktree);
     await copyLayout(opts.from?.root ?? root, appDir);

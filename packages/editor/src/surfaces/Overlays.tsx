@@ -6,10 +6,11 @@
  */
 import { flipTo, springs } from "@inspa/kit/motion";
 import { useContext, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { isPatch, openPatchSheet } from "../designs/patchFile.js";
 import { attachFilesToComposer, attachToComposer } from "../composer/attach.js";
 import { panelLink } from "../panels/panelLink.js";
 import type { RunsStore } from "../runs/store.js";
-import { useCommands, useDocApi, useSession, useViewApi } from "../stores.js";
+import { type DesignCommands, useCommands, useDocApi, useSession, useViewApi } from "../stores.js";
 import type { ContextCommands } from "../context/context.js";
 import { saveForMessage } from "../context/editorContext.js";
 import { hitTest, refOf, type BoxTree } from "../overlay/hit.js";
@@ -106,6 +107,7 @@ type DropCommands = {
   openFolder?: (folder?: { name: string; path?: string }) => void;
   addImageNote?: (file: File, at: { x: number; y: number }) => Promise<void>;
   context?: ContextCommands;
+  designs?: DesignCommands;
 };
 
 /** Canvas point under client point (x, y), or null when it isn't over the canvas. */
@@ -120,7 +122,7 @@ function canvasPoint(x: number, y: number, camera: { x: number; y: number; zoom:
 export function DropOverlay() {
   // The composer's host command (CM-6), the project popover's (SH-9) and the canvas notes' (SF-8 image note); the
   // host may leave any out.
-  const { attach, openFolder, addImageNote, context: saves } = useCommands() as DropCommands;
+  const { attach, openFolder, addImageNote, context: saves, designs } = useCommands() as DropCommands;
   const view = useViewApi();
   const doc = useDocApi();
   const overlay = useContext(OverlayContext);
@@ -261,6 +263,9 @@ export function DropOverlay() {
       if (!files.length) return;
       // Over the composer, it takes them itself.
       if (target.kind === "composer") return;
+      // A patch opens as a design, wherever else it lands.
+      const patch = files.find((f) => isPatch(f.name));
+      if (patch && designs) return openPatchSheet(view, patch);
       // On empty canvas, each image becomes an image note centred where it landed (SF-8); anything else attaches.
       if (target.kind === "canvas" && addImageNote) {
         const at = canvasPoint(e.clientX, e.clientY, view.getState().camera);
@@ -317,7 +322,7 @@ export function DropOverlay() {
       document.removeEventListener("dragend", ended);
       document.removeEventListener("pointermove", settle);
     };
-  }, [attach, openFolder, addImageNote, saves, view, doc, overlay]);
+  }, [attach, openFolder, addImageNote, saves, designs, view, doc, overlay]);
   if (!over) return null;
   const text = dropText(over, images, link);
   return (
