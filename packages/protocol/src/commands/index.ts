@@ -53,6 +53,7 @@ import { prototypeDocCommands } from "./prototype-doc.js";
 import { exploreDraftsCommands } from "./explore-drafts.js";
 import { exportCommands } from "./export.js";
 import { shareCommands } from "./share.js";
+import { githubShareCommands } from "./share-github.js";
 import { viewStateCommands } from "./view-state.js";
 import { draftSceneCommands } from "./draft-scene.js";
 
@@ -99,6 +100,7 @@ export * from "./prototype-doc.js";
 export * from "./explore-drafts.js";
 export * from "./export.js";
 export * from "./share.js";
+export * from "./share-github.js";
 export * from "./view-state.js";
 export * from "./draft-scene.js";
 export * from "./decisions.js";
@@ -159,6 +161,7 @@ export const COMMANDS: readonly Command[] = [
   ...exploreDraftsCommands,
   ...exportCommands,
   ...shareCommands,
+  ...githubShareCommands,
   ...draftSceneCommands,
   ...decisionsCommands,
   ...fixturesCommands,

@@ -1,14 +1,25 @@
 ---
 title: Share a link
-description: Send your design as a link. People click through it in a browser and say what they think.
+description: Send your design as a link, kept on Inspa Cloud or in your own GitHub repository.
 section: Work with your team
 order: 20
 ---
-**Share** is at the top right. It puts the design that is open at a link on Inspa Cloud. People need only a browser to open it.
+**Share** is at the top right. It makes a link to the design that is open.
+
+## Choose where it is kept
+
+The first time, Share asks **Where should it be kept?** Nothing is built or sent before you choose.
+
+- __Inspa Cloud__: the link opens in any browser, and people can leave comments on it.
+- __This project's GitHub__: the link opens in Inspa, for people who can see the repository. You need no account on Inspa Cloud, and nothing goes there.
+
+Inspa remembers the choice for the project, and you can change it there at any time. Links you already made stay where they are.
+
+The next parts are about Inspa Cloud. For the other one, see [Keep it in your own GitHub](#keep-it-in-your-own-github).
 
 ## Sign in once
 
-The first time, press **Sign in to Inspa Cloud**, allow it on the page that opens in your browser, and come back. Accounts are by invitation.
+The first time you use Inspa Cloud, press **Sign in to Inspa Cloud**, allow it on the page that opens in your browser, and come back. Accounts are by invitation.
 
 ## Make a link, with a password or without
 
@@ -57,9 +68,25 @@ Under **Settings** you can change **What should people look at?** when it is the
 
 **Turn the link off** stops it from opening until you turn it on again. **Delete link** removes the link for good, with its comments.
 
+## Keep it in your own GitHub
+
+With **This project's GitHub**, a design goes with its pull request. If it has none yet, press **Create a pull request**, then open **Share** again.
+
+1. Check which repository it goes to. If the repository is public, Share says that anyone can see the design there.
+2. Keep all the pages or press **Choose pages**.
+3. Press **Create link**. When the design is sent, its address is copied, ready to paste.
+
+What a link holds, and what is left out of it, is the same as on Inspa Cloud. Your name in git goes with it.
+
+**Update link** sends the pages again. The address stays the same. **Delete link** takes the design out of the repository, and GitHub can keep a copy of it for a while.
+
+There are no comments or passwords on these links: who can see the repository can open them, and people comment on the pull request. Projects of plain HTML and CSS can't be kept this way.
+
+While this is chosen, Inspa doesn't look for comments on links you made on Inspa Cloud before.
+
 ## If someone sent you a link
 
-You need no account. Open it and click through the design. If it asks for a password, ask the person who sent it.
+This is about links on Inspa Cloud. You need no account. Open it and click through the design. If it asks for a password, ask the person who sent it.
 
 - __Comment on a part.__ Press **Comment**, then click the part you mean or drag over an area. Write your name the first time, then your comment, and press **Send**.
 - __Comment on the whole design.__ Open the list of comments and press __Comment on the whole design__.

@@ -8,14 +8,17 @@ import { useStore } from "zustand";
 import type {
   DesignComparison,
   DesignUpdates,
+  GithubShare,
   HandoffStatus,
   ProjectChecksStatus,
   PublishReply,
   PutInPicks,
   PutInPlan,
+  SendGithubShare,
   DesignLinkState,
   SharedLinkDetail,
   SharePage,
+  SharePlace,
   ShareState,
 } from "@inspa/protocol";
 import type { DocState, DocStore } from "./doc.js";
@@ -253,6 +256,8 @@ export interface LinkChange {
 
 export interface ShareCommands {
   state: () => Promise<ShareState>;
+  /** Remembers, for the project, where its designs are kept. */
+  choosePlace: (place: SharePlace) => Promise<ShareState>;
   signIn: (action: "start" | "cancel" | "sign-out") => Promise<ShareState>;
   /** Builds the app and puts it at a new link, or at `link` as its next version. */
   create: (o: { pages: SharePage[]; link?: string; title?: string; password?: string; comments?: boolean; note?: string }) => Promise<{
@@ -264,6 +269,11 @@ export interface ShareCommands {
   remove: (id: string) => Promise<void>;
   answer: (id: string, comment: string, body: string) => Promise<SharedLinkDetail>;
   resolve: (id: string, comment: string, resolved: boolean) => Promise<SharedLinkDetail>;
+  /** The open design as it is kept in the project's own GitHub, and its pull request there. */
+  github: () => Promise<GithubShare>;
+  /** Builds the app and keeps it there, in place of what was there before. */
+  sendGithub: (o: SendGithubShare) => Promise<{ share: GithubShare; leftOut: string[] }>;
+  removeGithub: (pullRequest: number) => Promise<GithubShare>;
   /** The open design's live link, for its pull request. */
   designLink?: () => Promise<DesignLinkState>;
   /** Remembers, for the project, whether pull requests get that link. */

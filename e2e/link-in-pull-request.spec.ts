@@ -9,7 +9,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { startFakeCloud, type FakeCloud, LINK } from "./fake-cloud.ts";
 import { startFakeGithub, type FakeGithub } from "./fake-github.ts";
-import { killTree, makeDemoCopy, openDesign, removeDir, startInspa } from "./helpers.js";
+import { keepOnCloud, killTree, makeDemoCopy, openDesign, removeDir, startInspa } from "./helpers.js";
 
 const REPO = "ana/private-notes";
 let scratch = "";
@@ -52,6 +52,7 @@ test.beforeAll(async () => {
     GITHUB_TOKEN: "",
   });
   inspa = started.child;
+  await keepOnCloud(started.url);
   url = await openDesign(started.url);
 });
 

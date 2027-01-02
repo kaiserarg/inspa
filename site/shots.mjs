@@ -281,6 +281,7 @@ const SCENES = [
     width: 800,
     async run({ page, t, take, wait, cloud }) {
       await t("editor-share").click();
+      await t("share-place").getByRole("radio", { name: "Inspa Cloud" }).click();
       const popup = page.context().waitForEvent("page");
       await t("share-sign-in").click();
       await (await popup).close();

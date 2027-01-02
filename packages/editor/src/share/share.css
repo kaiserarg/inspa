@@ -7,10 +7,13 @@
 .sh-error { white-space: pre-line; overflow-wrap: anywhere; max-height: 160px; overflow-y: auto; }
 .sh-body { display: flex; flex-direction: column; gap: 12px; padding: 4px 10px 10px; }
 .sh-body p { margin: 0; }
+.sh-body .ds-lab p { font-weight: var(--fw-regular); }
+.sh-form { display: flex; flex-direction: column; gap: 12px; }
 .ed .sh-menu a.ip-kit-btn { text-decoration: none; }
 .sh-wide { width: 100%; justify-content: center; }
 .sh-tick { display: flex; align-items: center; gap: 8px; }
 .sh-note { display: flex; flex-direction: column; margin: 0; padding: 10px 12px; border-radius: var(--r-3); background: var(--fill); font-size: var(--fs-small); line-height: 17px; }
+.sh-note a { color: inherit; }
 .sh-note b { font-weight: var(--fw-semibold); }
 .sh-left { margin: 0 10px 8px; }
 .sh-url { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 10px; border-radius: var(--r-4); background: var(--fill); }
