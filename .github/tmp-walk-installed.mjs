@@ -93,9 +93,21 @@ await step("open-project", async () => {
   await page.keyboard.press("Enter");
   let last = "";
   for (const until = Date.now() + 9 * 60_000; Date.now() < until; await sleep(1000)) {
-    const inTab = await page.locator('[data-testid="tab-frame"][data-active]').first().getAttribute("src", { timeout: 300 }).catch(() => null);
+    const inTab = await page
+      .locator('[data-testid="tab-frame"][data-active]')
+      .first()
+      .getAttribute("src", { timeout: 300 })
+      .catch(() => null);
     // The editor is in a tab: its own page is easier to drive.
-    if (inTab && (await page.frameLocator('[data-testid="tab-frame"][data-active]').getByTestId("editor-frame").count().catch(() => 0))) await page.goto(inTab);
+    if (
+      inTab &&
+      (await page
+        .frameLocator('[data-testid="tab-frame"][data-active]')
+        .getByTestId("editor-frame")
+        .count()
+        .catch(() => 0))
+    )
+      await page.goto(inTab);
     if (await frames.count().catch(() => 0)) return { url: page.url() };
     const now = await page
       .locator('[data-testid="launcher-setup"]')
@@ -222,9 +234,7 @@ await step("chat", async () => {
 });
 await sleep(3000);
 await shot("end");
-for (const [name, id] of [
-  ["history", "history"],
-])
+for (const [name, id] of [["history", "history"]])
   await step(name, async () => {
     await page.locator(`[data-testid="rail-${id}"]`).click({ timeout: 5000 });
     await sleep(8000);
