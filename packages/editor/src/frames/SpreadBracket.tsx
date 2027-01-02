@@ -1,5 +1,5 @@
 /**
- * Spread's bracket (FR-7; master doc › E04 Frames, the "FR-7 Spread" card): above each screen whose states are spread
+ * Spread's bracket (FR-7): above each screen whose states are spread
  * out side by side, a bracket spans the row with "Spread · Invoices · 4 states" and Collapse ⇧S on its
  * line, which folds the states back into the one frame (`FrameCommands.collapseStates`, the same as ⇧S on the
  * selected screen and "Collapse states" in its state menu). Drawn on the kit's `.v-spread` (@inspa/kit/frame.css) in

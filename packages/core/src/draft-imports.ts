@@ -1,7 +1,7 @@
 /**
- * The draft import boundary (#135), from the master doc's drafts rules: "A draft may import the
- * app's tokens and components and nothing the app couldn't. The app never imports a draft; lint
- * enforces both directions."
+ * The draft import boundary (#135), a draft may import the
+ * app's tokens and components and nothing the app couldn't, and the app never imports a draft; lint
+ * enforces both directions.
  *
  * {@link checkDraftImports} is the check itself, so the lint rule (platform) and `inspa check` /
  * the design check (engine) call one function and agree. It only reads: a project with no

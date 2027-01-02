@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Canvas zoom/pan performance harness (founder: "everything still reloads on zoom").
+// Canvas zoom/pan performance harness: what reloads when the canvas zooms.
 //
 // Starts its own `inspa` on a throwaway copy of examples/ledgerly with a 12-screen canvas, opens the canvas in
 // Chromium (Playwright), times the start-up (until the canvas's loading screen has gone), lets the live frames load,

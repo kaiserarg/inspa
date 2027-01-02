@@ -1,5 +1,4 @@
-// Neutral light is the editor's light theme (#596, master doc › E14 System › SY-4 "Two themes"; Decisions › Themes,
-// 29 Nov; it replaced #463's four choices and the canvas-only neutral tone of #216). The light :root of
+// Neutral light is the editor's light theme (#596, #463, #216). The light :root of
 // @inspa/kit/tokens.css holds the greys; tokens-neutral.css is only the `.e-neutral` subtree alias. Here: the editor's
 // light canvas is E14's grey, nothing in packages/ui/src reads data-canvas any more, the Ink names that read the
 // grounds follow the tokens, and theme-force.css pins Light with the neutral values. Parses the CSS itself: vitest

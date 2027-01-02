@@ -1,4 +1,4 @@
-// Recent projects in the new editor (#1087, master doc › E07 SH-9, C02 Home): the host fills the project popover's
+// Recent projects in the new editor (#1087): the host fills the project popover's
 // Switch to from the launcher's recent projects (`GET /api/home/recents`), leaving out the open project and folders
 // that are gone. Picking one sends this tab to the launcher with `?open=<its folder>`, which opens it fresh; Open a
 // folder with no desktop dialog goes to Home. A daemon without the route lists none.

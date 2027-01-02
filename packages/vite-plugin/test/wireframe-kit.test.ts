@@ -1,4 +1,4 @@
-// The wireframe kit in drafts (#653; master doc › Decisions › Wireframe kit): a draft imports `@inspa/kit/wireframe`
+// The wireframe kit in drafts (#653): a draft imports `@inspa/kit/wireframe`
 // and `@inspa/kit/wireframe.css` though the app does not depend on @inspa/kit, and the kit's React is the app's own.
 //
 // Set up the way a packaged inspa is: the kit sits in inspa's own bundle (a `node_modules/@inspa/kit` in one temp

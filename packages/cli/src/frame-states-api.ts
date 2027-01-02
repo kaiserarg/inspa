@@ -1,6 +1,5 @@
 /**
- * Frame states over the local API (FR-3 State chip and menu, FR-10 Pinned state, #440; master doc › Canvas screens ›
- * E04 Frames): `@inspa/protocol`'s `FRAME_STATE_COMMANDS` (routes in `commands/frames.ts`).
+ * Frame states over the local API (FR-3 State chip and menu, FR-10 Pinned state, #440): `@inspa/protocol`'s `FRAME_STATE_COMMANDS` (routes in `commands/frames.ts`).
  *
  *   GET  /api/frames/states?frameId=                          →  the frame's whole report (FrameStatesSchema)
  *   POST /api/frames/states/show  { frameId, stateId }        →  the report, `current` = that state

@@ -1,5 +1,5 @@
 /**
- * The fixture layout of "Data without a backend" (master doc › Architecture 3 › DA-3): plain JSON in the repo that
+ * The fixture layout of "Data without a backend": plain JSON in the repo that
  * answers the app's data requests with no backend running.
  *
  *   inspa/fixtures/

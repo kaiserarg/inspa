@@ -1,5 +1,5 @@
 /*
- * inspa frame (#518, #313 slice 2): the app frame itself and what inspa draws in and around it. From the master doc's
+ * inspa frame (#518, #313 slice 2): the app frame itself and what inspa draws in and around it. From the design's
  * project/editor2.css (.v-frame, .v-frame--sel, .v-frame--hover) and the E04 Frames board (Canvas screens › E04,
  * FR-1, FR-7, FR-8, anatomy 6 and 8). The header above the frame, its chips and the state stack are
  * @inspa/kit/frames.css; a frame while its app loads is @inspa/kit/canvas.css.
@@ -78,7 +78,7 @@
  * first. The frame is the user's app, so it is --white in both themes. The status card, the readout and the Spread
  * labels are inspa's chrome, so they follow the editor's theme (a dark card in a white frame in dark).
  *
- * Deviations from the master doc, deliberate (#518):
+ * Deviations from the design, deliberate (#518):
  *  - The frame shadow is a token, --sh-frame, with the drop alone in --sh-frame-drop (tokens.css). Light is the doc's
  *    value, written from --ink; the doc has no dark one, so dark takes --sh-1's 1 px line (see tokens.css).
  *  - FR-8's status frames are drawn on #fafafa in the doc; that is no token, and a frame is the app's white, so they

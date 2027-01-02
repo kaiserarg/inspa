@@ -1,6 +1,5 @@
 #!/usr/bin/env node
-// Raw colours outside the token files fail lint (#127). Master doc › ARCH-Today › Styles: "Raw hex outside tokens
-// fails lint."
+// Raw colours outside the token files fail lint (#127).
 //
 // What counts: `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa` and `rgb()/rgba()/hsl()/hsla()` written with literal numbers,
 //   - in `*.css` files (comments are skipped: they hold issue numbers such as `(#127)`), and

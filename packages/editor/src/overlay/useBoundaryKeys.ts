@@ -1,9 +1,9 @@
 /**
- * OV-10's keys (master doc › E14 SY-1): ↵ enters the selected component instance, Esc leaves it. It listens in the
+ * OV-10's keys: ↵ enters the selected component instance, Esc leaves it. It listens in the
  * capture phase so it runs before #487's ↵-to-the-child and the canvas's Esc, and it calls `preventDefault` only when
  * it acts (↵ on an instance, Esc while inside), so those keep working everywhere else.
  *
- * Keys follow focus (master doc › V3-04 › Keys, #1333): on chrome, ↵ belongs to the focused control, so ↵ enters only
+ * Keys follow focus (#1333): on chrome, ↵ belongs to the focused control, so ↵ enters only
  * when the canvas has the keys (`canvasHasKeys`, the same test as ↵-to-the-child). Neither key is taken inside the
  * selection bar: its ↵ presses the focused control, and its Esc is the bar's (rung 1 closes its open menu, then Esc
  * leaves the bar for the canvas), so one press takes one rung.

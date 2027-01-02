@@ -1,5 +1,5 @@
 /**
- * Toasts (master doc › E12 Surfaces, SF-4): what just happened. Above the tools, never over the composer. Past tense,
+ * Toasts: what just happened. Above the tools, never over the composer. Past tense,
  * no full stop. Each stays 5 s, its timer paused while the pointer is on the stack ({@link pauseUnder}); three at
  * most, the oldest goes when a fourth arrives. An optional Undo runs once and closes the toast.
  *

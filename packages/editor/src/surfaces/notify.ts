@@ -1,5 +1,5 @@
 /**
- * System notifications (master doc › E12 Surfaces, SF-9): a native notification when a run lands or needs you while
+ * System notifications: a native notification when a run lands or needs you while
  * inspa is in the background; clicking it returns to the exact place (the landed turn in History and changes, or the
  * run's question in Chat). It goes through the host's `notify` command, so the editor never touches the desktop shell;
  * a browser host without one falls back to the web Notification API.

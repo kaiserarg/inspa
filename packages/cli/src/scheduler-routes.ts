@@ -1,6 +1,5 @@
 /**
- * The daemon's run scheduler and scope coordinator (#556: many agents on one project; master doc › AG-Runtime "Lease
- * rules", "MCP tools agents get for working together"; AG-Features "Many agents"). The daemon owns one
+ * The daemon's run scheduler and scope coordinator (#556: many agents on one project). The daemon owns one
  * {@link RunScheduler} for the project (every run with leases goes through it) and one {@link ScopeCoordinator} on it
  * (MCP clients' `claim_scope`, `ask_designer`, `post_comment`). What they do reaches the editor on the event socket:
  *

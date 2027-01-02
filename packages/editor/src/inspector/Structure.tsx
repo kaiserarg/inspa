@@ -1,5 +1,5 @@
 /**
- * The Design tab's structure rows (#547, master doc › E09 Inspector): Replace text (an element's static text, as one
+ * The Design tab's structure rows (#547): Replace text (an element's static text, as one
  * direct edit), Swap component (an instance to another
  * Library component, with what it keeps and drops shown first) and Slots (what an instance puts in its component's
  * slots: add, replace, edit text, remove, reorder). Each is one History step the daemon writes, no agent; a refusal

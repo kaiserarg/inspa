@@ -1,6 +1,5 @@
 /**
- * Drafts as canvas frames, the drafts side (#315; master doc › E04 FR-9 "Draft frame", E11 RN-8 "Options set",
- * Decisions › "Losing options"). Plain data the editor host spreads into `@inspa/editor`'s doc and frame facts:
+ * Drafts as canvas frames, the drafts side (#315). Plain data the editor host spreads into `@inspa/editor`'s doc and frame facts:
  *
  * - A **screen draft** (`inspa/drafts/<slug>/A.tsx`, from `GET /api/prototypes`) renders through inspa's harness at
  *   its route (`/__inspa/proto/<slug>`) on the app, and its header shows the draft's file, not a route.

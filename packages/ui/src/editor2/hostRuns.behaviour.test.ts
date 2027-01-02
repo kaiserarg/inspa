@@ -1,4 +1,4 @@
-// CM-9 (master doc › Canvas screens › E10 Composer): a step that changes behaviour is flagged "Behaviour change" on its
+// CM-9: a step that changes behaviour is flagged "Behaviour change" on its
 // run in every mode. In Ask and Visual only it waits for Allow (RN-5) and keeps the flag once allowed; in Auto it lands,
 // still flagged. The flag comes from the edit's `done.behaviourChange`.
 import { createSessionStore, type RunsStore } from "@inspa/editor";
@@ -115,7 +115,7 @@ describe("CM-9: the Behaviour change flag on the run", () => {
     }));
 });
 
-// CM-3e (#1019, master doc › E10 Composer): the permission mode is the run's leash, sent as `mode` in the run's own
+// CM-3e (#1019): the permission mode is the run's leash, sent as `mode` in the run's own
 // request (#1009). The editor never writes `.inspa/controls.json` for a run (no `PUT /api/controls`, and no read of it
 // to put back after), so two runs in flight with different modes each keep their own.
 describe("CM-3e: the run's leash rides with its request", () => {

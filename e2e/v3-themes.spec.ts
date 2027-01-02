@@ -1,4 +1,4 @@
-// V3-12 Dark, sizes and density (master doc › Canvas screens › V3-12; #1089 P11). The window names its size on the
+// V3-12 Dark, sizes and density (#1089). The window names its size on the
 // editor's root (data-size xl|lg|md, data-short under 760), and from 1024 to 1279 one side panel shows at a time: opening
 // the inspector folds the rail panel and closing it brings the panel back (T-TH-06). A theme switch is one crossfade of
 // the whole window, with no element running its own colour transition (T-TH-07). Forced colours keep the selection ring

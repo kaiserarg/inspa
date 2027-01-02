@@ -1,5 +1,5 @@
 /**
- * Fixtures (#242, master doc › PANEL-Actions › P0-1 "Run without a local backend"): the app's API responses,
+ * Fixtures (#242): the app's API responses,
  * recorded through the proxy or imported from a HAR file, kept in the committed design workspace as
  * `inspa/fixtures/<name>.json` (beside `inspa/canvas.json` and `inspa/drafts/`), and replayed when no backend runs.
  *

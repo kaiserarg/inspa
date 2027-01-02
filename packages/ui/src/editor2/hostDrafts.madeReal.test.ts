@@ -1,4 +1,4 @@
-// Make it real on the canvas (#560, FR-19; master doc › E04 FR-9, E15 FR-19): an explore draft made real into
+// Make it real on the canvas (#560, FR-19): an explore draft made real into
 // inspa/drafts/ lands as a Draft frame where the explore frame was, and onto a page as that page's frame.
 import { describe, expect, it } from "vitest";
 import type { WorkspaceDoc } from "../canvasModel.js";
