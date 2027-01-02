@@ -8,7 +8,15 @@ const { chromium } = createRequire(join(pw, "x.js"))("playwright-core");
 mkdirSync(out, { recursive: true });
 let browser;
 for (let i = 0; !browser && i < 60; i++) browser = await chromium.connectOverCDP("http://127.0.0.1:9222").catch(() => sleep(1000));
-const page = browser.contexts()[0].pages()[0];
+let page;
+for (let i = 0; !page && i < 60; i++)
+  if (
+    !(page = browser
+      .contexts()[0]
+      ?.pages()
+      .find((p) => p.url().startsWith("http")))
+  )
+    await sleep(1000);
 page.setDefaultTimeout(60_000);
 await page.getByTestId("tab-home").waitFor();
 await page.goto(`${new URL(page.url()).origin}/?open=${encodeURIComponent(dir)}`);

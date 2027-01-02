@@ -284,7 +284,14 @@ await step("toasts-dark", async () => {
     await sleep(600);
   }
   const said = id("editor-toast").filter({ hasText: /^Removed .+ from canvas/ });
-  await sleep(500);
+  // Measure once both are there and have stopped moving.
+  let last = "";
+  for (let i = 0; i < 40; i++) {
+    const now = (await said.count()) === 2 ? JSON.stringify([await said.nth(0).boundingBox(), await said.nth(1).boundingBox()]) : "";
+    if (now && now === last) break;
+    last = now;
+    await sleep(150);
+  }
   await shot("two-toasts");
   const [a, b] = [await said.nth(0).boundingBox(), await said.nth(1).boundingBox()];
   const look = { gap: Math.round(b.y - a.y - a.height), back: await css(said, "background-color"), words: await said.allInnerTexts() };

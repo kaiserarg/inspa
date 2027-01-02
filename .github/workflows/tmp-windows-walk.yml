@@ -8,11 +8,7 @@ permissions:
   contents: read
 jobs:
   walk:
-    strategy: { fail-fast: false, matrix: { include: [
-      { n: own, repo: satnaing/shadcn-admin, script: models }, { n: fetched, repo: satnaing/shadcn-admin, script: models },
-      { n: list5, repo: satnaing/shadcn-admin, script: list5 }, { n: list6, repo: satnaing/shadcn-admin, script: list6 },
-      { n: installed, repo: satnaing/shadcn-admin, script: installed }
-      ] } }
+    strategy: { fail-fast: false, matrix: { include: [{ n: list5, repo: satnaing/shadcn-admin, script: list5 }] } }
     runs-on: windows-latest
     timeout-minutes: 90
     env:
