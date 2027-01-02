@@ -6,7 +6,7 @@
  * `--shadow-*`) as tokens, so the Tokens tab, guardrails and agent context see them.
  *
  * Tailwind v3 (`tailwind.config.{js,cjs,mjs,ts}`) is not read: point `"tokens"` in
- * `inspa.config.json` at a CSS file instead (https://inspa.app/docs/use-in-your-repo.html).
+ * `inspa.config.json` at a CSS file instead.
  */
 
 /** Theme namespaces read as tokens. `--spacing` alone (v4's base unit) counts too. */
