@@ -135,14 +135,22 @@ export function onPlaceLost(hear: (src: string) => void): () => void {
   return () => void lostListeners.delete(hear);
 }
 
+/** What was lost before this is no longer meant as it was: something was picked since, and every edit from before that is over. */
+let knownAt = 0;
+
 /** Whether the page may be asked for `src`: not while the place can still be meant as it was before it was lost. */
 function mayAsk(src: string): boolean {
-  const at = lost.get(src);
-  if (at === undefined) return true;
-  // Picked again since, and nothing made before that is still to be written.
-  if (pickedAt < at || [...handEdits].some((made) => made < pickedAt)) return false;
-  lost.delete(src);
-  return true;
+  const lostAt = lost.get(src) ?? 0;
+  const at = Math.max(lostAt, deletedAt(src));
+  if (at <= knownAt) return true;
+  if ([...handEdits].some((made) => made < Math.max(at, pickedAt))) return false;
+  if (pickedAt > at) {
+    knownAt = pickedAt;
+    return true;
+  }
+  // With nothing picked, a place a delete only moved others into is one the editor has just read from the page (the page
+  // itself, to paste on).
+  return lostAt <= knownAt && picked == null;
 }
 
 /** The locations being asked for now, each with how many requests wait for it (see `proveLocations`). */
@@ -196,6 +204,8 @@ export function noteFrameMessage(data: unknown, source?: unknown): void {
   const next = new Map<string, string>();
   tokensOf(data, next);
   if (Array.isArray(data.multi)) for (const element of data.multi.slice(0, MAX_TOKENS)) tokensOf(element, next);
+  // Found again by the page itself, at a place that is another element's now: that one was not picked.
+  if (data.restored) for (const location of [...next.keys()]) if (!mayAsk(location)) next.delete(location);
   tokens = next;
   selectionSource = from;
   selectedSrc = typeof data.src === "string" ? data.src : undefined;
@@ -325,7 +335,7 @@ function withTokensHeader(input: RequestInfo | URL, init: RequestInit | undefine
 /** Told whenever the held tokens may have changed. */
 const changeListeners = new Set<() => void>();
 function tokensChanged(): void {
-  for (const [location, token] of behind) if (tokens.get(location) !== token) behind.delete(location);
+  for (const [location, { token }] of behind) if (tokens.get(location) !== token) behind.delete(location);
   for (const listener of [...changeListeners]) listener();
 }
 
@@ -392,10 +402,11 @@ function ownEditOf(location: string, token: string): boolean {
 export function resetSelection(): void {
   runtimePages = false;
   behind.clear();
-  wroteAt.clear();
+  deletes.clear();
   lost.clear();
   handEdits.clear();
   pickedAt = 0;
+  knownAt = 0;
   tokens = new Map();
   selectionSource = null;
   tokenPaths.clear();
@@ -487,11 +498,10 @@ export function withSelection(fetchImpl: typeof fetch, catchUpMs = CATCH_UP_MS, 
     const files = isObject(answer) ? [answer.file, ...(Array.isArray(answer.files) ? answer.files : [])] : [];
     const wrote = new Set(files.filter((f): f is string => typeof f === "string").map(plainFile));
     const at = ++clock;
-    for (const [location, token] of before)
-      if (wrote.has(fileOf(location)) && tokens.get(location) === token) {
-        behind.set(location, token);
-        wroteAt.set(location, at);
-      }
+    if (pathOf(input) === "/api/structure" && isObject(answer) && answer.op === "delete") noteDelete(wrote, init?.body, at);
+    // An undo doesn't say which files it wrote.
+    else for (const [file, was] of deletes) if (!wrote.size || wrote.has(file)) was.last = false;
+    for (const [location, token] of before) if (wrote.has(fileOf(location)) && tokens.get(location) === token) behind.set(location, { token, at });
     return res;
   }
   async function send(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
@@ -499,11 +509,10 @@ export function withSelection(fetchImpl: typeof fetch, catchUpMs = CATCH_UP_MS, 
     // Known to be behind a direct edit: the request waits for the page to prove the element again, and is never refused.
     if (behind.size) {
       const text = `${typeof input === "string" ? decodeUrl(input) : ""}\n${typeof init?.body === "string" ? init.body : ""}`;
-      for (const [location, token] of [...behind]) {
+      for (const [location, { token, at }] of [...behind]) {
         if (!text.includes(location) || (await newTokenFor(location, token, ownEditMs))) continue;
         // The page never proved it (nothing is selected there now, or another element is): an old token would only be refused.
-        if (behind.get(location) !== token) continue; // another request that waited has seen to it
-        const at = wroteAt.get(location) ?? ++clock;
+        if (behind.get(location)?.token !== token) continue; // another request that waited has seen to it
         lost.set(location, at);
         behind.delete(location);
         tokens.delete(location);
@@ -548,10 +557,78 @@ export function withSelection(fetchImpl: typeof fetch, catchUpMs = CATCH_UP_MS, 
   }
 }
 
-/** Tokens held for a location in a file a direct edit has just written, until the page proves the location again. */
-const behind = new Map<string, string>();
-/** When that edit was written. */
-const wroteAt = new Map<string, number>();
+/**
+ * The deletes written to each file: when, and where the first element each took was. What is written from there on has
+ * moved, and what is before it has not. `last`: a delete was the last direct edit there.
+ */
+const deletes = new Map<string, { cuts: { at: number; line: number; column: number }[]; last: boolean }>();
+
+const placeIn = (location: string) => {
+  const [line = 0, column = 0] = location.split(":").slice(-2).map(Number);
+  return { line, column };
+};
+const isBefore = (a: { line: number; column: number }, b: { line: number; column: number }) => (a.line - b.line || a.column - b.column) < 0;
+
+/** When a delete last put something else at `src`, or may have; 0 when none did. */
+function deletedAt(src: string): number {
+  const place = placeIn(src);
+  return Math.max(0, ...(deletes.get(plainFile(fileOf(src)))?.cuts ?? []).filter((cut) => !isBefore(place, cut)).map((cut) => cut.at));
+}
+
+/**
+ * A delete of the places `body` names was written to the files `wrote`. The page may prove the next element at a place it
+ * moved (it can draw that one in the same node), so no proof is waited for there: the place is lost at once.
+ */
+function noteDelete(wrote: Set<string>, body: unknown, at: number): void {
+  const named = (typeof body === "string" ? (JSON.parse(body) as { srcs: string[] }).srcs : []).map((src) => TOKEN.exec(src)?.[1] ?? src);
+  for (const file of wrote) {
+    const [first = { line: 0, column: 0 }] = named
+      .filter((src) => plainFile(fileOf(src)) === file)
+      .map(placeIn)
+      .sort((a, b) => (isBefore(a, b) ? -1 : 1));
+    // An earlier delete further down says nothing more than this one.
+    const cuts = (deletes.get(file)?.cuts ?? []).filter((cut) => isBefore(cut, first));
+    deletes.set(file, { cuts: [...cuts, { at, ...first }], last: true });
+  }
+  for (const location of [...named, ...tokens.keys()]) {
+    if (deletedAt(location) !== at) continue;
+    lost.set(location, at);
+    tokens.delete(location);
+  }
+  tokensChanged();
+}
+
+/**
+ * Holds the places `srcs` as the designer sees them now, for an edit that is written later (it looks up first how far it
+ * reaches, and waits its turn). `same` is false once a delete may have put another element at one of them: the page then
+ * proves that one there, with a token the server takes. `done` ends it.
+ */
+export function holdPlaces(srcs: readonly string[]): { same: () => boolean; done: () => void } {
+  const heldAt = clock;
+  // The page can still draw the code from before a delete that is written: its first proof of a place is of that text.
+  const first = new Map<string, string>();
+  const note = () => {
+    for (const src of srcs) {
+      const token = tokens.get(src);
+      if (token !== undefined && !first.has(src)) first.set(src, token);
+    }
+  };
+  note();
+  changeListeners.add(note);
+  return {
+    same: () =>
+      srcs.every((src) => {
+        const at = deletedAt(src);
+        if (at > heldAt) return false;
+        const [was, now] = [first.get(src), tokens.get(src)];
+        return !at || !deletes.get(plainFile(fileOf(src)))?.last || was === undefined || now === undefined || revOf(was) === revOf(now);
+      }),
+    done: () => void changeListeners.delete(note),
+  };
+}
+
+/** Tokens held for a location in a file a direct edit has just written, and when, until the page proves the location again. */
+const behind = new Map<string, { token: string; at: number }>();
 
 const decodeUrl = (url: string): string => {
   try {
@@ -565,6 +642,9 @@ const namesLocation = (input: RequestInfo | URL): boolean => typeof input === "s
 /** The changes made straight on the files, with no agent: the server takes one at a time. */
 const DIRECT_EDITS =
   /^\/api\/(text-edit|hand-edits|style-edit|tailwind-edit|instance-reset|prop-edit|motion|structure|move|copy|paste|undo|session\/(undo|redo))$/;
+
+/** The identity of the file's text a token was made from. */
+const revOf = (token: string): string => token.slice(token.lastIndexOf("#") + 1, token.lastIndexOf("."));
 
 /** The mark part of a token: what is written at its location. */
 const markOf = (token: string): string => token.slice(token.lastIndexOf(".") + 1);
