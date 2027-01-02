@@ -318,6 +318,23 @@ function pageSample(w: Page, cfg: PageConfig, kindOf: typeof dataCall): void {
   const state = (asked.get("__inspa_state") ?? "").replace("sample-", "");
   /** The status a page held in a failed state gets for its requests; 0 when it isn't. */
   const failure = (h: string | null) => (h === "error" ? 500 : h === "not-found" ? 404 : h === "no-access" ? 403 : 0);
+  /**
+   * The overlay comes up in a moment of its own, and a quick app asks for its data before that: then nothing would hold
+   * the request, and a page put in its failed state shows its data. So that request waits for the overlay, or until it
+   * is clear that there won't be one.
+   */
+  let overlay: Promise<void> | null = null;
+  let overlayKnown = !asked.has("__inspa_requests");
+  const overlayUp = () =>
+    (overlay ??= new Promise((done) => {
+      const until = Date.now() + 10_000;
+      const look = () => {
+        if (!w.__INSPA_OVERLAY__ && Date.now() < until) return void w.setTimeout(look, 10);
+        overlayKnown = true;
+        done();
+      };
+      look();
+    }));
   const load = Math.random().toString(36).slice(2);
   const report = { type: "inspa:sample", on: cfg.on, failed: [] as string[], used: [] as string[], ok: 0, wall: false, bare: false };
   /** The page it is on: behind the `#` in an app that keeps it there. */
@@ -448,6 +465,8 @@ function pageSample(w: Page, cfg: PageConfig, kindOf: typeof dataCall): void {
       const accept = headers.get("accept") ?? "";
       const kind = url ? kindOf(method, url, here.origin, accept, cfg.known) : "pass";
       if (!url || kind === "pass") return realFetch.call(w, input, init);
+      // Asked again through the page's `fetch` of then, which is the overlay's.
+      if (!overlayKnown && !w.__INSPA_OVERLAY__ && url.origin === here.origin) return overlayUp().then(() => w.fetch(input, init));
       if (!cfg.on && !(hold && kind === "data" && url.origin !== here.origin)) {
         const sent = realFetch.call(w, input, init);
         if (kind === "data" && method === "GET") {
