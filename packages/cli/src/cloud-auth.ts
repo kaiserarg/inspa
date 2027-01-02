@@ -17,7 +17,11 @@ import { configDir, type Env } from "./config-dir.js";
 
 export { configDir, type Env };
 
-export const DEFAULT_CLOUD_URL = "https://inspa-cloud.grumpygame.workers.dev";
+/**
+ * Where a new sign-in goes. Everything after it goes to the address kept in `credentials.json`, so a sign-in made at an
+ * earlier default keeps working, and a link is known by its id, whatever address it was made at.
+ */
+export const DEFAULT_CLOUD_URL = "https://cloud.inspa.app";
 
 export const LOGIN_HELP = `Usage: inspa login [--cloud <url>] [--no-open]
 

@@ -21,7 +21,7 @@ const require = createRequire(import.meta.url);
 const SITE_URL = `${(process.env.SITE_URL || "https://inspa.app").replace(/^http:/, "https:").replace(/\/+$/, "")}/`;
 const REPO = "https://github.com/kaiserarg/inspa";
 /** Opens sign-in, or your shared links when you are signed in. Accounts are by invitation. */
-const CLOUD = "https://inspa-cloud.grumpygame.workers.dev/";
+const CLOUD = "https://cloud.inspa.app/";
 
 /** The docs' sections, in reading order. Each file names its own and its place in it, above its title. */
 const SECTIONS = ["Start here", "Design", "Your design system", "Work with your team", "Your AI", "Reference"];
