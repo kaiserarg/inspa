@@ -5,7 +5,7 @@
  *
  * It is `inspa desktop` with the browser sent to `/?pull=1&owner=…&repo=…&pr=…`: the launcher page asks GitHub
  * what the pull request is, shows the confirmation (repo, branch, author, FORK or not, "runs this project's code"),
- * and only Open downloads, installs and starts anything (packages/ui/src/launcher/screens/open-pull/, #1668).
+ * and only Edit downloads the project, installs and starts anything (packages/ui/src/launcher/screens/open-pull/, #1668).
  * The URL gives the repository and the number only; the branch and commit are GitHub's.
  */
 import type { CliIO } from "../index.js";
@@ -14,9 +14,10 @@ import { runDesktop, type DesktopDeps } from "./index.js";
 export const OPEN_HELP = `Usage: inspa open <pull request url> [options]
 
 Open a GitHub pull request's branch in Inspa: starts the Inspa launcher in your browser,
-shows who made the pull request and where it comes from, and once you press Open,
-downloads the repository (or uses your copy), gets the branch in a folder of its own,
-installs, starts the app and opens the editor.
+shows who made the pull request and where it comes from. Review, when the design's pages are
+kept beside the pull request, shows them without the project. Edit downloads the repository
+(or uses your copy), gets the branch in a folder of its own, installs, starts the app and
+opens the editor.
 
   inspa open https://github.com/acme/site/pull/12
 
@@ -57,7 +58,9 @@ export function parsePullUrl(raw: string): PullRef {
   if (m && OWNER.test(m[1]!) && /^[.-]/.test(m[2]!)) {
     // A pull request address in shape, but a repository name Inspa never opens: say which and why, not "not an address".
     const name = printable(m[2]!).slice(0, 100);
-    throw new Error(`"${printable(raw).slice(0, 200)}" names the repository "${name}", which starts with "${name[0]}": Inspa does not open a repository whose name starts with "-" or "." (it could be read as a command option or a hidden folder).`);
+    throw new Error(
+      `"${printable(raw).slice(0, 200)}" names the repository "${name}", which starts with "${name[0]}": Inspa does not open a repository whose name starts with "-" or "." (it could be read as a command option or a hidden folder).`,
+    );
   }
   if (!m || !OWNER.test(m[1]!) || !REPO.test(m[2]!) || m[2]!.endsWith(".git") || Number(m[3]) < 1) throw refuse();
   return { owner: m[1]!, repo: m[2]!, pr: Number(m[3]) };

@@ -301,6 +301,9 @@ describe("readPull", () => {
     expect(pr.checked).toBe(false);
     expect(pr.author).toBeNull();
     expect(pr.notice).toMatch(/private/);
+    // An account that isn't let in: who can help.
+    const shut = await readPull(link, { api: "https://api.example", token: "t", fetch: answer({ message: "Not Found" }, 404) });
+    expect(shut.notice).toMatch(/can't see acme\/site.*Ask the person who sent you the link, or an owner of the repository/);
     const offline = await readPull(link, {
       api: "https://api.example",
       token: null,
