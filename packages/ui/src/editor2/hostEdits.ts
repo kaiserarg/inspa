@@ -180,14 +180,17 @@ export function withEdits<T extends OverlayCommands>(api: InspaApi, doc: DocStor
   if (api.pasteElements) {
     /** What was pasted last into a part they said to change everywhere: the next paste beside it isn't asked about again. */
     let everywhere: readonly string[] = [];
-    out.paste = async (frameId, target, clip, hints) => {
-      const asked = everywhere.includes(target) ? null : await reachOf(api, target);
-      if (asked?.to === "here")
-        throw new Error(`${partName(asked.part.name)} is drawn from one place in the code, so what is pasted in it shows everywhere it is used.`);
-      const { message, srcs } = await inTurn(() => api.pasteElements!({ target, clip, hints, ...route(frameId) }));
-      everywhere = asked || everywhere.includes(target) ? srcs : [];
-      return { message, srcs };
-    };
+    out.paste = (frameId, target, clip, hints) =>
+      atPlaces([target], async (check) => {
+        const onPage = await hints;
+        const asked = everywhere.includes(target) ? null : await reachOf(api, target);
+        if (asked?.to === "here")
+          throw new Error(`${partName(asked.part.name)} is drawn from one place in the code, so what is pasted in it shows everywhere it is used.`);
+        const write = () => (check(), api.pasteElements!({ target, clip, hints: onPage, ...route(frameId) }));
+        const { message, srcs } = await inTurn(write);
+        everywhere = asked || everywhere.includes(target) ? srcs : [];
+        return { message, srcs };
+      });
   }
   if (api.moveElement)
     out.reorder = (frameId, src, target, where) =>
