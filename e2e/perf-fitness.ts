@@ -10,7 +10,8 @@
 //     between and after a metric's rounds: the share of the CPU other programs took meanwhile
 //     (e2e/perf-others.mjs; the load average per core where that can't be read), and a fixed pure-CPU
 //     benchmark in a Node worker, against a reference recorded on a quiet machine (`fitness` in
-//     e2e/perf-budgets.json, with the date and the load at the time). The load average is shown but not judged
+//     e2e/perf-budgets.json, with the date and the load at the time), run again for a moment when it reads slow,
+//     since the page's own work after a round slows it too. The load average is shown but not judged
 //     on Linux: it counts the browser, daemon and dev server under test, so the product alone could read as busy.
 //   - Within budget is a pass (a busy machine only makes things slower). Over budget on a fit machine is a
 //     failure. Over budget on a busy machine is "perf not measured: machine busy": the test is SKIPPED,
@@ -23,14 +24,26 @@ import { Worker } from "node:worker_threads";
 import { test, type TestInfo } from "@playwright/test";
 import { product } from "./helpers";
 import { othersShare, OWN_MARK, snapshot, type Snapshot } from "./perf-others.mjs";
-import { allowedMs, finalVerdict, type Fitness, fitness, type FitnessLimits, median, NOT_MEASURED, type Reading, roundsVerdict } from "./perf-stats.mjs";
+import {
+  allowedMs,
+  benchSlow,
+  finalVerdict,
+  type Fitness,
+  fitness,
+  type FitnessLimits,
+  median,
+  NOT_MEASURED,
+  type Reading,
+  roundsVerdict,
+  settledBench,
+} from "./perf-stats.mjs";
 
 interface Config {
   /** Rounds per metric (odd): the median of them is judged. */
   rounds: number;
   /** Share of a budget (0.2 = 20%) a metric may go over before it fails, for CI runner noise (#4). */
   tolerance?: number;
-  fitness: FitnessLimits & { benchRuns: number };
+  fitness: FitnessLimits & { benchRuns: number; benchTries: number; benchPauseMs: number };
 }
 export const config = JSON.parse(readFileSync(join(product, "e2e", "perf-budgets.json"), "utf8")) as Config;
 
@@ -82,7 +95,17 @@ function shareOfOthers(): number | null {
 
 /** One reading of the machine, and whether it is fit to measure on. */
 export async function readMachine(): Promise<MachineReading> {
-  const reading = { loadPerCore: Math.round((os.loadavg()[0]! / os.cpus().length) * 100) / 100, othersShare: shareOfOthers(), benchMs: await benchmark() };
+  const { benchTries, benchPauseMs } = config.fitness;
+  const reading = {
+    loadPerCore: Math.round((os.loadavg()[0]! / os.cpus().length) * 100) / 100,
+    othersShare: shareOfOthers(),
+    benchMs: await settledBench(
+      benchmark,
+      (ms) => benchSlow(ms, config.fitness),
+      benchTries,
+      () => new Promise<void>((ok) => setTimeout(ok, benchPauseMs)),
+    ),
+  };
   return { ...reading, ...fitness(reading, config.fitness) };
 }
 
