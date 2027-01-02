@@ -321,6 +321,18 @@ function OverlayDraw({ store }: { store: OverlayStore }) {
   const schedule = useRef<() => void>(() => {});
   /** The selection was cleared because its element is gone after a reload (the live region says so). */
   const lost = useRef(false);
+  const { onLost } = commands;
+  // What was picked there is gone or moved, and what stands there now was not picked: nothing is.
+  useEffect(
+    () =>
+      onLost?.((place) => {
+        const { selection } = store.getState();
+        if (!selection.some((e) => [e.src, e.usage, ...(e.sites ?? [])].some((at) => at?.split("#")[0] === place))) return;
+        lost.current = true;
+        store.setState({ selection: [] });
+      }),
+    [onLost, store],
+  );
   /** The boxes the selection was last found in. */
   const foundIn = useRef<{ frameId: string; tree: BoxTree } | null>(null);
   // A reload finds the last selection again by source location, once its frame's boxes arrive (kept in localStorage).
