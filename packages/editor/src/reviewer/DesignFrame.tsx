@@ -4,10 +4,13 @@
  * their addresses and storage. That is safe only because the design never shares an origin with this page: the server
  * gives it a name of its own (cli, reviewer/server.ts), and {@link designAddress} refuses anything else.
  *
- * This page listens to no messages, so nothing the design sends does anything here.
+ * The only messages of it that are heard are answers about where the parts of its page are, for the pins of comments
+ * (comments/pageTalk.ts). They place a pin and do nothing else.
  */
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useAppLook } from "../frames/facts.js";
+import { talkTo } from "./comments/pageTalk.js";
+import { CommentsContext } from "./comments/store.js";
 
 const SANDBOX = "allow-scripts allow-same-origin allow-forms";
 /** A page whose pictures never finish loading is shown after this all the same. */
@@ -28,9 +31,23 @@ export function DesignFrame({ id, name, url, w, h }: { id: string; name: string;
     return () => clearTimeout(t);
   }, []);
   const src = designAddress(url);
+  const frame = useRef<HTMLIFrameElement>(null);
+  const comments = useContext(CommentsContext);
+  // Before the page in it starts, which says so once.
+  useLayoutEffect(() => {
+    if (!comments || !frame.current) return;
+    const talk = talkTo(frame.current, { onHome: (at) => comments.setHome(id, at), onSeen: (seen) => comments.setSeen(id, seen) });
+    comments.talks.set(id, talk);
+    return () => {
+      talk.close();
+      comments.talks.delete(id);
+      comments.forget(id);
+    };
+  }, [comments, id]);
   if (!src) return null;
   return (
     <iframe
+      ref={frame}
       className="ed-app"
       src={src}
       title={name}

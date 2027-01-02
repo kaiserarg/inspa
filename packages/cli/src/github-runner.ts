@@ -69,7 +69,7 @@ function refusal({ status, body }: Answer): string {
   return [text(body.message), ...errors, `HTTP ${status}`].filter(Boolean).join("\n");
 }
 
-const PR_QUERY = `fragment P on PullRequest { number url state reviewDecision title isDraft
+const PR_QUERY = `fragment P on PullRequest { number url state reviewDecision title isDraft headRefOid
   commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100) { nodes {
     ... on CheckRun { name status conclusion } ... on StatusContext { context state } } } } } } } }`;
 

@@ -100,7 +100,8 @@ describe("the server", () => {
         by: "Dana",
         version: 1,
         updates: false,
-        pages: [{ name: "Shop", width: 1280, height: 800, url: `${r.designOrigin}${ROOT}app/index.html` }],
+        comments: false,
+        pages: [{ name: "Shop", width: 1280, height: 800, src: "app/index.html", url: `${r.designOrigin}${ROOT}app/index.html` }],
       });
 
       const shop = await ask(r.port, theirs, `${ROOT}app/index.html`);
@@ -124,6 +125,9 @@ describe("the server", () => {
         // Only a design that came from somewhere has a newest version.
         [mine, "/newest", "GET", 404],
         [mine, "/newest", "POST", 405],
+        // And only one with a pull request has comments.
+        [mine, "/comments", "GET", 404],
+        [mine, "/comments/send", "POST", 405],
         [theirs, "/design.json", "GET", 404],
         [theirs, "/assets/a.js", "GET", 404],
         [`evil.example:${r.port}`, "/", "GET", 403],
@@ -131,6 +135,52 @@ describe("the server", () => {
         ["127.0.0.1:1", "/", "GET", 403],
       ] as const)
         expect([host, at, (await ask(r.port, host, at, method)).status]).toEqual([host, at, status]);
+    } finally {
+      await r.close();
+    }
+  });
+
+  it("has comments for its own page alone", async () => {
+    const heard: unknown[] = [];
+    const comments = {
+      read: async () => ({ drafts: [] }),
+      acts: {
+        draft: (body: unknown) => void heard.push(body),
+        send: () => Promise.reject(Object.assign(new Error("A sentence."), { status: 409 })),
+        remove: () => {
+          throw new Error("/home/ana/.config is full");
+        },
+      },
+      signIn: async (method: string) => ({ status: 503, body: { method } }),
+    };
+    const r = await startReviewer({ design: design("pages", { "app/index.html": "" }), uiDir, port: 0, comments });
+    try {
+      const mine = `127.0.0.1:${r.port}`;
+      const theirs = new URL(r.designOrigin).host;
+      const post = (at: string, body: string, more: Record<string, string> = {}, host = mine) =>
+        new Promise<[number, string]>((ok, fail) => {
+          const headers = { host, origin: `http://${mine}`, "content-type": "application/json", ...more };
+          const req = request({ host: "127.0.0.1", port: r.port, path: at, method: "POST", headers }, (res) => {
+            let text = "";
+            res.on("data", (d) => (text += d));
+            res.on("end", () => ok([res.statusCode!, text]));
+          });
+          req.on("error", fail).end(body);
+        });
+      expect((await ask(r.port, mine, "/comments")).body).toBe('{"drafts":[]}');
+      expect(await post("/comments/draft", '{"a":1}')).toEqual([200, "{}"]);
+      expect(await post("/comments/send", "{}")).toEqual([409, '{"error":"A sentence."}']);
+      // What went wrong inside is not for the page.
+      expect(await post("/comments/remove", "{}")).toEqual([500, `{"error":"That didn't work. Try again."}`]);
+      expect(await post("/sign-in", "{}")).toEqual([503, '{"method":"POST"}']);
+      // The design's pages, another site, a form, too much, and what isn't there.
+      expect((await post("/comments/draft", "{}", {}, theirs))[0]).toBe(405);
+      expect((await ask(r.port, theirs, "/comments")).status).toBe(404);
+      for (const origin of [r.designOrigin, "https://evil.example", "null"]) expect((await post("/comments/draft", "{}", { origin }))[0]).toBe(403);
+      expect((await post("/comments/draft", "{}", { "content-type": "text/plain" }))[0]).toBe(415);
+      expect((await post("/comments/draft", `"${"x".repeat(70_000)}"`))[0]).toBe(413);
+      for (const at of ["/comments/constructor", "/comments/", "/comments/other"]) expect((await post(at, "{}"))[0]).toBe(404);
+      expect(heard).toEqual([{ a: 1 }]);
     } finally {
       await r.close();
     }

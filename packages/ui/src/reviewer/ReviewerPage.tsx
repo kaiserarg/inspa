@@ -1,11 +1,13 @@
 /** Gets the design this page is for, and checks that the browser finds the address its pages are on before showing any. */
-import { type ReviewedDesign, Reviewer } from "@inspa/editor/reviewer";
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { type Comments, type CommentsHost, CommentsProblem, createComments, type ReviewedDesign, Reviewer } from "@inspa/editor/reviewer";
+import type { OutgoingComments, PinnedComments } from "@inspa/protocol";
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import { GithubSignIn } from "../launcher/open-repo/GithubSignIn.js";
 import { getAppearance, setAppearance } from "../kit/appearance.js";
 import { tabKeyOf, tabLink } from "../shell/tabLink.js";
 
-/** `updates`: a newer version can come from where this one came from. */
-type Served = ReviewedDesign & { updates?: boolean };
+/** `updates`: a newer version can come from where this one came from. `comments`: they can be written, and go there. */
+type Served = ReviewedDesign & { updates?: boolean; comments?: boolean };
 type Shown = { is: "opening" } | { is: "design"; design: Served } | { is: "gone" } | { is: "unreachable" };
 
 async function open(): Promise<Shown> {
@@ -31,7 +33,7 @@ const NEWEST = "/newest";
 const LOOK_MS = 5 * 60_000;
 
 /** Is there a newer version? Looked up when the person comes back to this page, and now and then. */
-function useNewer(design: Served | null) {
+function useNewer(design: Served | null, keep: () => Promise<unknown>) {
   const [newer, setNewer] = useState(false);
   const [getting, setGetting] = useState(false);
   const [problem, setProblem] = useState<string>();
@@ -58,6 +60,7 @@ function useNewer(design: Served | null) {
   const get = useCallback(async () => {
     setGetting(true);
     setProblem(undefined);
+    await keep();
     try {
       const r = await fetch(NEWEST, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
       // Its pages are on another address, which this page may only show after it is loaded again.
@@ -67,13 +70,53 @@ function useNewer(design: Served | null) {
       setProblem("Inspa isn't answering. Open the design's link again.");
     }
     setGetting(false);
-  }, []);
+  }, [keep]);
   return newer ? { getting, problem, onOpen: () => void get() } : undefined;
+}
+
+async function ask<T>(path: string, body?: unknown): Promise<T> {
+  const r = await fetch(
+    path,
+    body === undefined ? undefined : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) },
+  ).catch(() => {
+    throw new CommentsProblem("Inspa isn't answering. Open the design's link again.");
+  });
+  const answer = (await r.json().catch(() => ({}))) as T & { error?: string };
+  if (!r.ok) throw new CommentsProblem(answer.error ?? "That didn't work. Try again.", r.status === 401);
+  return answer;
+}
+const host: CommentsHost = {
+  load: () => ask<PinnedComments>("/comments"),
+  save: (draft) => ask("/comments/draft", draft),
+  remove: (id) => ask("/comments/remove", { id }),
+  verdict: (is) => ask("/comments/verdict", { is }),
+  outgoing: () => ask<OutgoingComments>("/comments/outgoing", {}),
+  send: (digest) => ask("/comments/send", { digest }),
+};
+
+/** Read when the person comes back to this page, and now and then. */
+function useTalk(design: Served | null) {
+  const comments = useMemo(() => (design?.comments ? createComments(host) : null), [design]);
+  useEffect(() => {
+    if (!comments) return;
+    const look = () => {
+      // What goes is being looked at, or sent.
+      if (document.visibilityState === "visible" && !comments.store.getState().send) void comments.load();
+    };
+    look();
+    const timer = setInterval(look, LOOK_MS);
+    window.addEventListener("focus", look);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", look);
+    };
+  }, [comments]);
+  return comments;
 }
 
 /** In a tab of Inspa's window: its name, its theme, its keys, and nothing to save when it closes. */
 const tab = tabLink();
-function useTab(name: string | null) {
+function useTab(name: string | null, comments: Comments | null) {
   useEffect(() => {
     if (name) tab?.send({ type: "inspa:tab-about", about: { project: null, slug: null, name, working: false } });
   }, [name]);
@@ -88,14 +131,15 @@ function useTab(name: string | null) {
     };
     window.addEventListener("keydown", onKey, true);
     const off = tab.on((m) => {
-      if (m.type === "inspa:window-close") tab!.send({ type: "inspa:tab-ready-to-close" });
+      // Its server ends with the tab, so what was just written is kept first.
+      if (m.type === "inspa:window-close") void (comments?.flush() ?? Promise.resolve()).then(() => tab!.send({ type: "inspa:tab-ready-to-close" }));
       if (m.type === "inspa:window-theme" && m.theme !== getAppearance()) setAppearance(m.theme);
     });
     return () => {
       off();
       window.removeEventListener("keydown", onKey, true);
     };
-  }, []);
+  }, [comments]);
 }
 
 export function ReviewerPage() {
@@ -112,11 +156,19 @@ export function ReviewerPage() {
     if (title) document.title = `${title} · Inspa`;
   }, [title]);
 
-  useTab(title);
-  const newer = useNewer(shown.is === "design" ? shown.design : null);
+  const comments = useTalk(shown.is === "design" ? shown.design : null);
+  const [noSignIn, setNoSignIn] = useState<string>();
+  useTab(title, comments);
+  const newer = useNewer(
+    shown.is === "design" ? shown.design : null,
+    useCallback(async () => comments?.flush(), [comments]),
+  );
 
   if (shown.is === "opening") return null;
-  if (shown.is === "design") return <Reviewer design={shown.design} newer={newer} />;
+  if (shown.is === "design") {
+    const signIn = (done: () => void) => (noSignIn ? <p>{noSignIn}</p> : <GithubSignIn login="/sign-in" focus onSignedIn={done} onUnavailable={setNoSignIn} />);
+    return <Reviewer design={shown.design} newer={newer} talk={comments ? { comments, signIn } : undefined} />;
+  }
   if (shown.is === "gone")
     return (
       <Note title="This design isn't open any more">{tab ? "Close this tab, then open the design's link again." : "Open its file again with Inspa."}</Note>

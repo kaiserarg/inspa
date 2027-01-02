@@ -101,6 +101,28 @@ export function createGithubShare(o: {
     return { to: now.to, pr: now.pr };
   }
 
+  /**
+   * The pull request's newest commit, when it is the design as it is here: everything in the design was sent, and nobody
+   * pushed since. Undefined otherwise, and when that can't be known.
+   */
+  async function headHere(url: string): Promise<string | undefined> {
+    const s = o.session();
+    if (!s) return undefined;
+    const h = s.handoff;
+    const own = h?.prUrl === url;
+    if (own ? s.checkpoints[s.cur]?.sha !== h.sha || h.left?.length : s.cur !== 0) return undefined;
+    const [asked, here] = await Promise.all([
+      run("gh", ["pr", "view", url, "--json", "headRefOid"], { cwd: root }),
+      git(root, "rev-parse", "--verify", "--quiet", own ? `refs/heads/${h.branch}` : "HEAD"),
+    ]);
+    try {
+      const { headRefOid } = JSON.parse(asked.stdout) as { headRefOid?: unknown };
+      return asked.code === 0 && here && headRefOid === here ? here : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
   async function send(asked: SendGithubShare): Promise<{ share: GithubShare; leftOut: string[] }> {
     const { to, pr } = await agreed(asked.pullRequest);
     if (!pr.open) throw new ShareError(`Pull request ${pr.number} is closed. Create a new one first.`);
@@ -112,6 +134,7 @@ export function createGithubShare(o: {
       if (e instanceof core.ReviewPackageError && e.problem !== "newer") return null;
       throw e;
     });
+    const head = await headHere(pr.url);
     const made = await core.writeReviewPackage({
       root,
       frames: framesOf(asked.pages),
@@ -121,6 +144,8 @@ export function createGithubShare(o: {
       title: asked.title ?? projectName(root),
       by: (await git(root, "config", "user.name")).slice(0, 200) || "Someone on your team",
       ...(asked.note ? { note: asked.note } : {}),
+      // Still so after the build, which takes a while.
+      ...(head ? { head: async () => ((await headHere(pr.url)) === head ? head : undefined) } : {}),
     });
     if (!made.ok) throw new ShareError(made.message);
     // It looks once more at who can see it there: a build takes long enough for that to change.

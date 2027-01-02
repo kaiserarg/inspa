@@ -33,7 +33,7 @@ import { describePull, parsePullLink, preparePull, PullError, readPull, setTrust
 import { openReview, reviewCommit } from "../pull-review.js";
 import { recentsPath } from "../recents.js";
 import type { LauncherContext, LauncherRoute } from "../server.js";
-import { githubAuthOf } from "./github.js";
+import { githubAuthOf, routes as githubRoutes } from "./github.js";
 import { RECENTS_FILE_KEY } from "./recents.js";
 import { launcherUiDir } from "./ui.js";
 
@@ -108,6 +108,8 @@ export const routes: LauncherRoute[] = [
       res.once("close", () => left.abort());
       const { reviewer, title } = await openReview(link, {
         github: () => github(launcher),
+        signIn: async (method) =>
+          (await githubRoutes.find((r) => r.path.endsWith("/login") && r.method === method)?.handle({ launcher })) ?? { status: 405, body: {} },
         uiDir: launcherUiDir(),
         framedBy: launcher.port,
         left: left.signal,

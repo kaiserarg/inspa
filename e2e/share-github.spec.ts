@@ -68,7 +68,7 @@ test.afterAll(async () => {
 });
 
 /** What GitHub has for the pull request: the package's own description and its files; null for nothing. */
-function kept(): { manifest: { id: string; version: number; note?: string; by: string; pages: unknown[] }; files: string[] } | null {
+function kept(): { manifest: { id: string; version: number; note?: string; head?: string; by: string; pages: unknown[] }; files: string[] } | null {
   const bare = join(fake!.gitRoot, `${REPO}.git`);
   const ref = "refs/inspa/review/1";
   if (!git(bare, "for-each-ref", ref)) return null;
@@ -172,6 +172,9 @@ test("a design is shared through the project's GitHub and reviewed from its link
   expect(first.manifest).toMatchObject({ version: 1, by: "Ana" });
   expect(first.manifest.pages.length).toBeGreaterThan(1);
   expect(first.files).toContain("app/index.html");
+  // Nothing was changed or pushed since the pull request was made, so a review of these pages is one of its code.
+  const branch = String(fake!.pulls.at(-1)!.head);
+  expect(first.manifest.head).toBe(git(join(fake!.gitRoot, `${REPO}.git`), "rev-parse", `refs/heads/${branch}`));
   await look(page, "link");
 
   // Somebody else opens it.
