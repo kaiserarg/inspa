@@ -302,7 +302,10 @@ describe("inspa:location-proof: a place around the selection, asked for without 
         page(...titles),
         titles.map((_, i) => [i + 2, 3]),
       );
-    const tokenIn = (text: string) => ({ [SITE]: `${SITE}#${hashSource(text)}.${sourceMark(text, 2, 3)!.text}` });
+    const tokenIn = (text: string, nth = 0) => {
+      const site = `${PAGE}:${nth + 2}:3`;
+      return { [site]: `${site}#${hashSource(text)}.${sourceMark(text, nth + 2, 3)!.text}` };
+    };
     /** The root of a `<Card>` used on `line`: no text of its own, so every use has the same fingerprint. */
     const card = (line: number, title: string, component = "Card") => {
       const el = stamped("src/Card.tsx:3:5", `${PAGE}:${line}:3`);
@@ -337,11 +340,73 @@ describe("inspa:location-proof: a place around the selection, asked for without 
       ["it was removed and the next one moved up", ["a", "b"], ["b"], redraw("b")],
       ["it changed places with the next one", ["a", "b"], ["b", "a"], redraw("b", "a")],
       ["the node stayed and moved down a line", ["a"], ["new", "a"], ([el]) => (card(2, "new"), el!.setAttribute(USAGE_ATTRIBUTE, `${PAGE}:3:3`))],
+      ["another one like it is at its place now that it was removed", ["a", "a"], ["a"], redraw("a")],
       ["another component there", ["a"], ["c"], (cards) => (cards[0]!.remove(), card(2, "c", "Panel"))],
       ["the node stayed and is another component now", ["a"], ["c"], ([el]) => el!.setAttribute(COMPONENT_ATTRIBUTE, "Panel")],
     ];
     it.each(moved)("no proof: %s", (_, before, after, draw) => {
       expect(shift(before, after, draw)).toEqual([]);
+    });
+
+    const stayed: [string, string[], string[]][] = [
+      ["it was duplicated: the copy goes after it", ["a", "b"], ["a", "a", "b"]],
+      ["one after it was removed", ["a", "b", "c"], ["a", "c"]],
+      ["one was added after it", ["a"], ["a", "new"]],
+      ["it was duplicated, with another one like it below", ["a", "a"], ["a", "a", "a"]],
+    ];
+    it.each(stayed)("proven again: %s", (_, before, after) => {
+      expect(shift(before, after, redraw(...after))).toEqual([tokenIn(page(...after))]);
+    });
+
+    /** Names that draw no words: an icon each, so they all have the same text. */
+    const ICON = /^[A-Z]/;
+    const drawIcons = (...names: string[]) => {
+      for (const el of document.querySelectorAll(`[${USAGE_ATTRIBUTE}]`)) el.remove();
+      return names.map((name, i) => {
+        const el = card(i + 2, name);
+        if (ICON.test(name)) el.innerHTML = `<i class="${name}"></i>`;
+        return el;
+      });
+    };
+
+    it.each([
+      ["another use", ["a", "a"], ["new", "a", "a"]],
+      ["another use without words, as they are", ["Line", "Line"], ["Star", "Line", "Line"]],
+    ])("no proof: added above two that look the same, asked about the second: %s", (_, before, after) => {
+      load(...before);
+      install();
+      selected = stamped("src/Title.tsx:1:1");
+      const second = drawIcons(...before)[1]!;
+      askLocation(context, `${PAGE}:3:3`, second);
+      drawIcons(...after);
+      load(...after);
+      hotUpdate();
+      expect(proofs()).toEqual([tokenIn(page(...before), 1)]);
+    });
+
+    it("proven again each time it is duplicated", () => {
+      const uses = ["a", "b"];
+      load(...uses);
+      install();
+      selected = stamped("src/Title.tsx:1:1");
+      askLocation(context, SITE, drawIcons(...uses)[0]!);
+      for (let n = 1; n <= 3; n++) {
+        uses.unshift("a");
+        drawIcons(...uses);
+        load(...uses);
+        hotUpdate();
+        expect(proofs()).toHaveLength(n + 1);
+        expect(proofs().at(-1)).toEqual(tokenIn(page(...uses)));
+      }
+    });
+
+    it("proven again when it is duplicated after its words were changed", () => {
+      expect(shift(["a", "b"], ["c", "b"], redraw("c", "b"))).toHaveLength(1);
+      for (const el of document.querySelectorAll(`[${USAGE_ATTRIBUTE}]`)) el.remove();
+      redraw("c", "c", "b")([]);
+      load("c", "c", "b");
+      hotUpdate();
+      expect(proofs().at(-1)).toEqual(tokenIn(page("c", "c", "b")));
     });
 
     it("no proof: another element with its own text at the location, in a new node or the same one", () => {
