@@ -16,6 +16,7 @@ import path from "node:path";
 import { writeFileAtomic } from "../atomic-write.js";
 import { formatColourLike } from "./colour-notation.js";
 import { discoverTokens, loadConfig } from "../context.js";
+import { blocksAround, codeOnly, preludeOf } from "../css-blocks.js";
 import { parseNewToken, TokenWriteError } from "../tokens-write.js";
 import { assertInDesignerScope } from "../designer-scope.js";
 import { BASE_MODE, scanCssTokenDeclarations, type TokenBlock, type TokenDeclaration } from "../token-themes.js";
@@ -71,25 +72,30 @@ export function parseTokenValueEdit(raw: unknown): TokenValueEdit {
   return { ...edit, mode: mode === "default" ? BASE_MODE : mode };
 }
 
-/** The prelude of the innermost known block around `d` (`:root`, `@theme inline`, …), without comments. */
-function preludeOf(css: string, blocks: readonly TokenBlock[], d: TokenDeclaration): string {
-  const around = blocks.filter((b) => b.open < d.start && d.start < b.close);
-  const open = Math.max(-1, ...around.map((b) => b.open));
-  if (open < 0) return "";
-  const before = css.slice(0, open).replace(/\/\*[\s\S]*?\*\//g, "");
-  return /[^{};]*$/.exec(before)![0].trim();
+/**
+ * How strongly the base declaration `d` wins over the others, as a browser decides: `!important`, then outside a layer
+ * (`@theme` is in Tailwind's first one), then `:root` over `html`.
+ */
+function baseRank(code: string, d: TokenDeclaration): number {
+  const around = blocksAround(code, d.start).map((open) => preludeOf(code, open));
+  const has = (re: RegExp) => around.some((p) => re.test(p));
+  const layer = has(/^@theme\b/i) ? 0 : has(/^@layer\b/i) ? 2 : 4;
+  return (/^\s*!important/i.test(code.slice(d.end, d.end + 200)) ? 8 : 0) + layer + (has(/(^|,)\s*:root\b/) ? 1 : 0);
 }
 
 /**
  * The declaration an edit without a mode changes: the token's base value, else its `light` one (what
- * a light page shows), else its first one anywhere. Of several base values the first in a `:root`
- * block: it beats `html`, and `@theme`, which Tailwind puts in a layer.
+ * a light page shows), else its first one anywhere. Of several base values the one the page uses
+ * ({@link baseRank}), the last of equals.
  */
 function plainTarget(css: string, name: string): TokenDeclaration | undefined {
-  const scan = scanCssTokenDeclarations(css);
-  const ds = scan.declarations.filter((d) => d.name === name);
+  const ds = scanCssTokenDeclarations(css).declarations.filter((d) => d.name === name);
   const base = ds.filter((d) => d.modes.includes(BASE_MODE));
-  return base.find((d) => /(^|,)\s*:root\b/.test(preludeOf(css, scan.blocks, d))) ?? base[0] ?? ds.find((d) => d.modes.includes("light")) ?? ds[0];
+  if (base.length > 1) {
+    const code = codeOnly(css);
+    return base.map((d) => ({ d, rank: baseRank(code, d) })).reduce((best, x) => (x.rank >= best.rank ? x : best)).d;
+  }
+  return base[0] ?? ds.find((d) => d.modes.includes("light")) ?? ds[0];
 }
 
 /** The token's current value in `css` (the declaration `setTokenValueInCss` would change), or null. */

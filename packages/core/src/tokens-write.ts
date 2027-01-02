@@ -19,10 +19,10 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { writeFileAtomic } from "./atomic-write.js";
 import { discoverTokens, loadConfig } from "./context.js";
+import { blocksAround, codeOnly, missingSemicolon, newTokenBlock } from "./css-blocks.js";
 import { assertInDesignerScope } from "./designer-scope.js";
 import { formatNewColourLike } from "./edit/colour-notation.js";
 import { addJsonToken, JsonTokenError } from "./edit/token-json.js";
-import { BASE_MODE, scanCssTokenDeclarations } from "./token-themes.js";
 
 export type TokenWriteReason = "invalid" | "exists" | "no-tokens-file";
 
@@ -107,39 +107,6 @@ function namePrefixes(name: string): string[] {
   return out;
 }
 
-/** `css` with every comment and string blanked (same length), so what is left is code. */
-function codeOnly(css: string): string {
-  return css.replace(/\/\*[\s\S]*?(?:\*\/|$)|"(?:\\[\s\S]|[^"\\\n])*"|'(?:\\[\s\S]|[^'\\\n])*'/g, (m) => m.replace(/[^\n]/g, " "));
-}
-
-/** Offsets of the `{` of every block around `at`, outermost first. */
-function blocksAround(code: string, at: number): number[] {
-  const open: number[] = [];
-  for (let i = 0; i < at; i++) {
-    if (code[i] === "{") open.push(i);
-    else if (code[i] === "}") open.pop();
-  }
-  return open;
-}
-
-/** What is written before the `{` at `open`: a selector list or an `@rule …`. */
-const preludeOf = (code: string, open: number) => /[^;{}]*$/.exec(code.slice(0, open))![0].trim();
-
-const ROOT_BLOCK = /(^|,)\s*:root\s*(,|$)/;
-
-/**
- * The block a new token goes in: the first `:root { … }` whose values hold in every mode, else the first Tailwind v4
- * `@theme { … }` (#1505). A `:root` for one theme (`@media (prefers-color-scheme: dark)`, `.dark:root`), some screens
- * or some browsers (`@supports`) is not one: the token would be undefined everywhere else.
- */
-function newTokenBlock(css: string, code: string): { open: number; close: number } | undefined {
-  const base = scanCssTokenDeclarations(css).blocks.filter(
-    (b) => b.modes.includes(BASE_MODE) && !blocksAround(code, b.open).some((o) => /^@supports\b/i.test(preludeOf(code, o))),
-  );
-  base.sort((a, b) => a.open - b.open);
-  return base.find((b) => ROOT_BLOCK.test(preludeOf(code, b.open))) ?? base.find((b) => /^@theme\b/i.test(preludeOf(code, b.open)));
-}
-
 /**
  * The tokens CSS with `token` added to the first `:root { … }` block that holds in every mode (else the first
  * Tailwind v4 `@theme { … }` block, see {@link newTokenBlock}): right after the last
@@ -154,13 +121,14 @@ export function addTokenToCss(css: string, token: NewToken): string {
 }
 
 /** {@link addTokenToCss}, and the value as it was written (a colour in its neighbour's notation). */
-function placeTokenInCss(css: string, token: NewToken): { css: string; value: string } {
-  const stripped = css.replace(/\/\*[\s\S]*?\*\//g, "");
+function placeTokenInCss(original: string, token: NewToken): { css: string; value: string } {
+  const stripped = original.replace(/\/\*[\s\S]*?\*\//g, "");
   const esc = token.name.replace(/[-]/g, "\\-");
   if (new RegExp(`(?<![A-Za-z0-9_-])${esc}\\s*:`).test(stripped)) {
     throw new TokenWriteError(`The design system already has ${token.name}`, "exists");
   }
-  const code = codeOnly(css);
+  let css = original;
+  let code = codeOnly(css);
   if (blocksAround(code, code.length).length) throw new TokenWriteError("Couldn't find the end of a block in the tokens file", "invalid");
   const block = newTokenBlock(css, code);
   if (!block)
@@ -168,7 +136,15 @@ function placeTokenInCss(css: string, token: NewToken): { css: string; value: st
       css: `${css.replace(/\s*$/, "\n")}\n:root {\n  ${token.name}: ${token.value};\n}\n`,
       value: token.value,
     };
-  const { open, close } = block;
+  const { open } = block;
+  let { close } = block;
+  // A last declaration without its `;` gets one, else the new token would be part of its value.
+  const semi = missingSemicolon(css, block);
+  if (semi >= 0) {
+    css = `${css.slice(0, semi)};${css.slice(semi)}`;
+    code = codeOnly(css);
+    close++;
+  }
 
   // Declarations directly in the block (nested blocks skipped), with where each ends.
   const decls: Array<{
@@ -219,8 +195,10 @@ function placeTokenInCss(css: string, token: NewToken): { css: string; value: st
     const lineRest = css.slice(last.end, eol < 0 ? close : Math.min(eol, close));
     const at = /^\s*\/\*.*\*\/\s*$/.test(lineRest) ? last.end + lineRest.length : last.end;
     const value = formatNewColourLike(last.value, token.value);
+    // Above the last declaration, that one stays as it was written.
+    const rest = (at <= semi ? original : css).slice(at);
     return {
-      css: `${css.slice(0, at)}\n${last.indent}${token.name}: ${value};${css.slice(at)}`,
+      css: `${css.slice(0, at)}\n${last.indent}${token.name}: ${value};${rest}`,
       value,
     };
   }
