@@ -73,6 +73,9 @@ test("unticked pages stay in the design and go in a later pull request", async (
   await expect(boxes.last()).toBeChecked();
   await expect(pop.getByTestId("handoff-size")).toContainText("2 pages, 3 files");
   expect((await new AxeBuilder({ page }).include('[data-testid="handoff"]').withTags(["wcag2a", "wcag2aa"]).analyze()).violations).toEqual([]);
+  // The pop-up's heading row is no page banner: the page has one of its own.
+  const landmarks = new AxeBuilder({ page }).include('[data-testid="handoff"]').withRules(["landmark-no-duplicate-banner", "landmark-banner-is-top-level"]);
+  expect((await landmarks.analyze()).violations.map((v) => v.id)).toEqual([]);
 
   await boxes.last().uncheck();
   await expect(pop.getByTestId("handoff-size")).toContainText("1 page, 2 files");

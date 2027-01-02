@@ -224,7 +224,7 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
         onClose();
       }}
     >
-      <header className="v-pr-h">
+      <div className="v-pr-h">
         <div role="status">
           <h2>{heading}</h2>
           {sub && <p>{sub}</p>}
@@ -232,7 +232,7 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
         <button type="button" className="v-pr-x" aria-label="Close" onClick={onClose} data-testid="handoff-close">
           <Icon d="M4 4l8 8M12 4l-8 8" />
         </button>
-      </header>
+      </div>
       {body}
       {error && (
         <p className="v-pr-error" role="alert">
