@@ -22,8 +22,8 @@
 .home { background: var(--blue); }
 .top { z-index: 1; min-height: min(74vh, 720px); padding: 24px 40px 84px; display: grid; grid-template-rows: auto 1fr auto; gap: 24px; }
 .mark-place { width: clamp(150px, 13vw, 200px); aspect-ratio: 239.82 / 71.5; }
-.top h1 { align-self: end; margin-left: -.045em; font-size: 10.2vw; font-weight: 700; line-height: .95; letter-spacing: -.062em; white-space: nowrap; }
-.top-row { display: flex; justify-content: space-between; align-items: start; gap: 40px; }
+.top h1 { align-self: end; margin-left: -.02em; font-size: clamp(56px, 6.8vw, 124px); font-weight: 700; line-height: .95; letter-spacing: -.062em; white-space: nowrap; }
+.top-row .get { margin-top: 30px; }
 .lede { max-width: 27em; font-size: 23px; line-height: 1.38; font-weight: 500; }
 .dls { display: flex; flex-wrap: wrap; gap: 10px; }
 .dl { display: inline-flex; align-items: center; gap: 11px; height: 62px; padding: 0 24px 0 20px; border-radius: 12px; background: #fff; color: #1c1b18; font-size: 19px; font-weight: 600; letter-spacing: -.01em; text-decoration: none; white-space: nowrap; }
@@ -137,7 +137,7 @@
 /* For people who asked for less motion */
 .still .belts { margin-inline: 0; } .still .belt { width: auto; } .still .belt ul { flex-wrap: wrap; } .still .belt ul + ul, .still .belt-stop { display: none; }
 .still .bar { position: absolute; } .still .bar-brand { visibility: hidden; }
-@media (max-width: 1180px) { .top-row { display: block; } .top-row .get { margin-top: 20px; } .all ul { grid-template-columns: minmax(0, 1fr); } .dock button:not([aria-pressed="true"]) svg + span { display: none; } }
+@media (max-width: 1180px) { .all ul { grid-template-columns: minmax(0, 1fr); } .dock button:not([aria-pressed="true"]) svg + span { display: none; } }
 @media (max-width: 900px) {
   .home .bar-get { display: inline-flex; margin-left: 6px; } .home .bar-link + .bar-link { display: none; } .home .bar-links a { padding: 0 10px; font-size: 15px; }
   .top { padding: 22px 18px 74px; gap: 18px; min-height: 0; grid-template-rows: auto auto auto; } .mark-place { width: 122px; } .top h1 { margin-top: 12svh; font-size: 17.6vw; line-height: .9; white-space: normal; } .lede { font-size: 18px; }

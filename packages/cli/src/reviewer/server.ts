@@ -12,14 +12,16 @@
  * - **No service worker of the design's.** It could answer an address with a page it made up, which has no policy.
  *   Sample data needs one, so under that one's address Inspa answers with its own, never with what the file has there.
  *
- * There is no API here: both names only answer GET, from memory and from the built @inspa/ui. Nothing is written to disk.
+ * There is no API here: both names answer GET, from memory and from the built @inspa/ui. Nothing is written to disk.
+ * A design with a {@link DesignSource} has one thing to ask for besides, and only the reviewer's page may: its newest
+ * version, which then takes the place of the one shown, under a new name.
  */
 import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { DATA_WORKER_FILE, newSnapshotId, type ReviewPackage, reviewPackagePath } from "@inspa/core";
-import { allowedHosts } from "../guard.js";
+import { allowedHosts, checkRequest, newSessionToken } from "../guard.js";
 import { builtDataWorker } from "../proxy/data-worker.js";
 import { TYPES } from "../static/server.js";
 import { designFiles } from "./files.js";
@@ -27,9 +29,13 @@ import { designFiles } from "./files.js";
 export const REVIEWER_PAGE = "reviewer.html";
 /** What the reviewer's page reads about the design. */
 export const DESIGN_JSON = "/design.json";
+/** GET: `{ newer }`, for the version whose host is in `?shown=`. POST: get that one and show it; the page then loads again. */
+export const NEWEST = "/newest";
+
+const LOCAL = (port: number) => `http://127.0.0.1:${port} http://localhost:${port}`;
 
 const SELF_ONLY = ["default-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data:", "font-src 'self' data:"];
-const reviewerCsp = (design: string) =>
+const reviewerCsp = (design: string, framedBy?: number) =>
   [
     ...SELF_ONLY,
     // The page asks once whether this browser finds the design's address.
@@ -38,11 +44,11 @@ const reviewerCsp = (design: string) =>
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'none'",
-    "frame-ancestors 'none'",
+    `frame-ancestors ${framedBy ? LOCAL(framedBy) : "'none'"}`,
   ].join("; ");
 
 /** Fonts, pictures and scripts from the web load, as in any page; `http:` is left out, which is where Inspa answers. */
-const designCsp = (port: number) =>
+const designCsp = (port: number, framedBy?: number) =>
   [
     "default-src 'self' https: data: blob: 'unsafe-inline' 'unsafe-eval'",
     "connect-src 'self' data: blob:",
@@ -51,7 +57,7 @@ const designCsp = (port: number) =>
     "object-src 'none'",
     "form-action 'self'",
     // The design's own pages may frame each other. The reviewer's third name, `[::1]`, is none a policy can hold.
-    `frame-ancestors 'self' http://127.0.0.1:${port} http://localhost:${port}`,
+    `frame-ancestors 'self' ${LOCAL(port)}${framedBy ? ` ${LOCAL(framedBy)}` : ""}`,
   ].join("; ");
 
 /**
@@ -77,31 +83,68 @@ export interface Reviewer {
   close(): Promise<void>;
 }
 
+/** Where a design came from, when a newer version can come from there too. */
+export interface DesignSource {
+  /** There is another version than the last one it gave. Never throws. */
+  newer(): Promise<boolean>;
+  /** The newest version. Throws an Error with a sentence for the person. */
+  get(): Promise<ReviewPackage>;
+}
+
 export interface ReviewerOptions {
   design: ReviewPackage;
   /** The built @inspa/ui. */
   uiDir: string;
   /** 0 picks a free port; a busy one the next free one. */
   port: number;
+  source?: DesignSource;
+  /** The port of Inspa's window, which has this in a tab. Nothing else may put it in a frame. */
+  framedBy?: number;
 }
 
-export async function startReviewer({ design, uiDir, port: wanted }: ReviewerOptions): Promise<Reviewer> {
+export async function startReviewer({ design, uiDir, port: wanted, source, framedBy }: ReviewerOptions): Promise<Reviewer> {
   const ui = path.resolve(uiDir);
-  const name = `${newSnapshotId()}.localhost`;
-  const answer = designFiles(design);
-  const { manifest } = design;
+  const show = (d: ReviewPackage) => ({ manifest: d.manifest, answer: designFiles(d), name: `${newSnapshotId()}.localhost` });
+  let shown = show(design);
   const workerFile = builtDataWorker();
   /** Answers the design's `fetch()` and XHR with its sample data, and never a page. */
   const dataWorker = workerFile && existsSync(workerFile) ? readFileSync(workerFile) : undefined;
   let port = -1;
-  const designOrigin = () => `http://${name}:${port}`;
+  const designOrigin = () => `http://${shown.name}:${port}`;
+  const token = newSessionToken();
 
   const refuse = (res: ServerResponse, status: number, text: string) =>
     void res.writeHead(status, { "content-type": "text/plain; charset=utf-8", "x-content-type-options": "nosniff" }).end(text);
 
+  let getting: Promise<void> | undefined;
+  const serveNewest = async (req: IncomingMessage, res: ServerResponse, url: URL, from: DesignSource) => {
+    const json = (status: number, body: object) =>
+      void res
+        .writeHead(status, { "content-type": "application/json; charset=utf-8", "x-content-type-options": "nosniff", "cache-control": "no-store" })
+        .end(JSON.stringify(body));
+    req.resume();
+    if (req.method !== "POST") {
+      const passed = url.searchParams.get("shown") !== new URL(designOrigin()).host;
+      return json(200, { newer: passed || (await from.newer()) });
+    }
+    const denied = checkRequest(req, port, token);
+    if (denied) return json(denied.status, { error: denied.error });
+    // Two windows that ask at once, or one after the other, get the same one.
+    getting ??= (async () => {
+      if (await from.newer()) shown = show(await from.get());
+    })().finally(() => (getting = undefined));
+    try {
+      await getting;
+      json(200, {});
+    } catch (e) {
+      json(502, { error: (e as Error).message });
+    }
+  };
+
   const serveDesign = (req: IncomingMessage, res: ServerResponse, url: URL) => {
+    const { manifest, answer } = shown;
     const headers = {
-      "content-security-policy": designCsp(port),
+      "content-security-policy": designCsp(port, framedBy),
       "x-content-type-options": "nosniff",
       "referrer-policy": "no-referrer",
       "origin-agent-cluster": "?1",
@@ -130,16 +173,17 @@ export async function startReviewer({ design, uiDir, port: wanted }: ReviewerOpt
 
   const serveReviewer = (req: IncomingMessage, res: ServerResponse, url: URL) => {
     const headers = {
-      "content-security-policy": reviewerCsp(designOrigin()),
+      "content-security-policy": reviewerCsp(designOrigin(), framedBy),
       "x-content-type-options": "nosniff",
       "referrer-policy": "no-referrer",
       "cross-origin-resource-policy": "same-origin",
       "cache-control": "no-store",
     };
     if (url.pathname === DESIGN_JSON) {
+      const { manifest } = shown;
       const { title, by, version, pages } = manifest;
       const at = designOrigin() + reviewPackagePath(manifest);
-      const body = { title, by, version, pages: pages.map((p) => ({ name: p.name, width: p.width, height: p.height, url: at + p.src })) };
+      const body = { title, by, version, pages: pages.map((p) => ({ name: p.name, width: p.width, height: p.height, url: at + p.src })), updates: !!source };
       return void res.writeHead(200, { ...headers, "content-type": "application/json; charset=utf-8" }).end(JSON.stringify(body));
     }
     // Of the built UI only this page, and the files that pages load. The editor's page isn't here.
@@ -157,8 +201,7 @@ export async function startReviewer({ design, uiDir, port: wanted }: ReviewerOpt
     const host = (req.headers.host ?? "").toLowerCase();
     const mine = allowedHosts(port).includes(host);
     // A name that isn't one of these two was pointed at this computer by somebody else.
-    if (!mine && host !== `${name}:${port}`) return refuse(res, 403, "Forbidden: unknown Host");
-    if (req.method !== "GET" && req.method !== "HEAD") return refuse(res, 405, "Only GET");
+    if (!mine && host !== `${shown.name}:${port}`) return refuse(res, 403, "Forbidden: unknown Host");
     let url: URL;
     try {
       // `//elsewhere/x` is a path here, not another host.
@@ -166,6 +209,8 @@ export async function startReviewer({ design, uiDir, port: wanted }: ReviewerOpt
     } catch {
       return refuse(res, 400, "Bad address");
     }
+    if (mine && source && url.pathname === NEWEST) return void serveNewest(req, res, url, source);
+    if (req.method !== "GET" && req.method !== "HEAD") return refuse(res, 405, "Only GET");
     (mine ? serveReviewer : serveDesign)(req, res, url);
   });
 
@@ -187,7 +232,9 @@ export async function startReviewer({ design, uiDir, port: wanted }: ReviewerOpt
   return {
     url: `http://127.0.0.1:${port}/`,
     port,
-    designOrigin: designOrigin(),
+    get designOrigin() {
+      return designOrigin();
+    },
     close: () =>
       new Promise((ok) => {
         server.close(() => ok());

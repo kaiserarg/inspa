@@ -147,7 +147,20 @@ If the file has another value for `share`, or can't be read, Inspa allows GitHub
 <!-- end -->
 ## If someone sent you a link
 
-<!-- from 0.2.30 -->This is about links on Inspa Cloud. <!-- end -->You need no account. Open it and click through the design. If it asks for a password, ask the person who sent it.
+<!-- from 0.2.30 -->
+### A link kept on GitHub
+
+The link opens in Inspa, so [install Inspa](install.html) first. If the repository is private, sign in to GitHub when Inspa asks. You need an account that can see the repository. If yours can't, ask the person who sent the link.
+
+- __Review__ shows the design's pages. Click a page to open it and click through it, and try it at other sizes. You don't need the project, and nothing is installed.
+- __Edit__ gets the project and opens it in the editor. This runs the project's code, so check who it is from.
+
+When there is a newer version, Inspa says so. Press **Open it** to see it.
+
+### A link on Inspa Cloud
+
+<!-- end -->
+You need no account. Open it and click through the design. If it asks for a password, ask the person who sent it.
 
 ![A shared link with a comment and an answer marked Shared this](cloud-link)
 
