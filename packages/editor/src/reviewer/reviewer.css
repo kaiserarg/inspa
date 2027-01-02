@@ -11,8 +11,12 @@
 .rv-title > span { overflow: hidden; min-width: 0; max-width: 240px; flex-shrink: 100; text-overflow: ellipsis; }
 .rv-title > select { flex: none; }
 
+.rv-newer { bottom: 12px; left: 50%; max-width: min(520px, calc(100% - 24px)); padding-left: 12px; gap: 12px; translate: -50% 0; white-space: normal; }
+.rv-newer > button { flex: none; }
+
 .rv-note { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 8px; padding: 24px; background: var(--canvas); color: var(--ink-2); font: var(--fw-regular) var(--fs-ui) / var(--lh-ui) var(--sans); text-align: center; }
 .rv-note > h1 { margin: 0; color: var(--ink); font-size: var(--fs-title, 18px); font-weight: var(--fw-semibold); }
+.rv-note a { color: inherit; }
 .rv-note > p { max-width: 44ch; margin: 0; text-wrap: balance; }
 /* The editor needs room for its panels. This fits any window. */
 .ed.rv { min-width: 0; min-height: 0; }

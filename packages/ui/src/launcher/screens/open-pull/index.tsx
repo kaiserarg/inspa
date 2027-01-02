@@ -1,7 +1,9 @@
 /**
  * Opening a pull request (`?pull=1&owner=&repo=&pr=`, from `inspa open` or an inspa:// link): what it is and who made
- * it, as GitHub says, then Open. Any web page can send someone here and opening runs the project's code, so Cancel has
- * the focus and nothing is downloaded before Open. The work is packages/cli/src/launcher/pull-request.ts.
+ * it, as GitHub says, then Review and Edit. Review shows the design's built pages, when they are kept beside the pull
+ * request, and needs nothing else. Edit gets the project. Any web page can send someone here and Edit runs the project's
+ * code, so Cancel has the focus and nothing is downloaded before a press. The work is pull-review.ts and pull-request.ts
+ * in packages/cli/src/launcher.
  */
 import { Dialog, Swirl } from "@inspa/editor/settings";
 import { useEffect, useRef, useState } from "react";
@@ -41,6 +43,8 @@ export interface PullDescription {
   checked: boolean;
   notice?: string;
   problem?: "sign-in" | "no-access" | "gone" | "unreachable";
+  /** Its built pages are there to review. */
+  design: boolean;
 }
 
 interface PullStep {
@@ -67,13 +71,16 @@ const sentence = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export function OpenPull({
   link,
-  onOpen,
+  onReview,
+  onEdit,
   onClose,
   pollMs = POLL_MS,
 }: {
   link: PullLink;
+  /** Show the design of this pull request (`owner/name/pull/12`). Without one, only a tab that has it already: false when there is none. */
+  onReview: (pull: string, repo: string, design?: { url: string; title: string }) => boolean;
   /** The pull request's folder is ready. */
-  onOpen: (path: string) => void;
+  onEdit: (path: string) => void;
   onClose: () => void;
   pollMs?: number;
 }) {
@@ -122,7 +129,22 @@ export function OpenPull({
     };
   }, []);
 
-  const open = async (pull: PullDescription) => {
+  const reviewing = useRef<AbortController | null>(null);
+  useEffect(() => () => reviewing.current?.abort(), []);
+  const review = async ({ fullName, pr }: PullDescription) => {
+    const name = `${fullName}/pull/${pr}`;
+    if (onReview(name, fullName)) return;
+    setPhase({ kind: "working", text: "Getting the design" });
+    const { signal } = (reviewing.current = new AbortController());
+    try {
+      const design = await request<{ url: string; title: string }>("POST", "/api/launcher/pull/review", link, signal);
+      if (!signal.aborted) onReview(name, fullName, design);
+    } catch (e) {
+      if (!signal.aborted) setPhase({ kind: "problem", message: sentence(e), signIn: false, again: true });
+    }
+  };
+
+  const edit = async (pull: PullDescription) => {
     downloading.current = pull.fullName;
     setPhase({ kind: "working", text: "Getting ready" });
     let last: PullStep | null = null;
@@ -142,7 +164,7 @@ export function OpenPull({
     const { path, notes = [] } = last;
     // The commit that was confirmed opens: the notes then say nothing that the confirmation didn't. Any other one asks.
     const shown = pull.headSha;
-    if (shown ? last.sha === shown : !notes.length) return onOpen(path);
+    if (shown ? last.sha === shown : !notes.length) return onEdit(path);
     const other = `The folder is at commit ${last.sha?.slice(0, 7) ?? "unknown"}, not ${shown?.slice(0, 7)}, which was shown before. Nothing has been installed or run yet.`;
     setPhase({ kind: "changed", path, notes: notes.length ? notes : [other] });
   };
@@ -194,12 +216,19 @@ export function OpenPull({
             Try again
           </button>
         ) : phase.kind === "confirm" ? (
-          <button type="button" className="st-btn st-btn--primary" onClick={() => void open(phase.pull)}>
-            Open
-          </button>
+          <>
+            {phase.pull.design ? (
+              <button type="button" className="st-btn st-btn--primary" onClick={() => void review(phase.pull)}>
+                Review
+              </button>
+            ) : null}
+            <button type="button" className={phase.pull.design ? "st-btn" : "st-btn st-btn--primary"} onClick={() => void edit(phase.pull)}>
+              Edit
+            </button>
+          </>
         ) : phase.kind === "changed" ? (
-          <button type="button" className="st-btn st-btn--primary" onClick={() => onOpen(phase.path)}>
-            Open
+          <button type="button" className="st-btn st-btn--primary" onClick={() => onEdit(phase.path)}>
+            Edit
           </button>
         ) : null}
       </div>
@@ -223,10 +252,11 @@ function Facts({ pull }: { pull: PullDescription }) {
         <dd>{pull.fork ? `Yes, the code comes from ${from}` : "No"}</dd>
       </dl>
       {pull.state === "merged" || pull.state === "closed" ? <p>This pull request is already {pull.state}.</p> : null}
-      {pull.moved ? <p>It has new commits since the link was made. Inspa opens the newest one.</p> : null}
+      {pull.moved ? <p>It has new commits since the link was made. Inspa gets the newest one.</p> : null}
       {pull.fork && !pull.canPush ? <p>Inspa can&apos;t add to this fork. What you send from here goes on a new branch of {pull.fullName}.</p> : null}
+      {pull.design ? <p>Review shows the design&apos;s pages to look at and click through. It doesn&apos;t need the project.</p> : null}
       <p id="hm-pull-runs">
-        Opening it downloads this project and runs its code on your computer. Only open it if you trust {pull.fork ? "the person who made it" : "this project"}.
+        Edit downloads this project and runs its code on your computer. Only press it if you trust {pull.fork ? "the person who made it" : "this project"}.
       </p>
     </>
   );
