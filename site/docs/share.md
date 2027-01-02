@@ -122,11 +122,11 @@ With **This project's GitHub**, a design goes with its pull request. If it has n
 2. Keep all the pages or press **Choose pages**.
 3. Press **Create link**. When the design is sent, its address is copied, ready to paste.
 
-What a link holds, and what is left out of it, is the same as on Inspa Cloud. Your name in git goes with it.
+What a link holds, and what is left out of it, is the same as on Inspa Cloud. Your name in git goes with it, and the id of the pull request's newest commit if the design is made from it.
 
-**Update link** sends the pages again. The address stays the same. **Delete link** takes the design out of the repository, and GitHub can keep a copy of it for a while.
+**Update link** sends the pages again. The address stays the same. To let __Looks good__ count as an approval on GitHub, send your changes to the pull request first, then update the link. **Delete link** takes the design out of the repository, and GitHub can keep a copy of it for a while.
 
-There are no comments or passwords on these links: who can see the repository can open them, and people comment on the pull request. Projects of plain HTML and CSS can't be kept this way.
+There are no passwords on these links: who can see the repository can open them. Comments go to [the pull request](#comment-on-a-design). Projects of plain HTML and CSS can't be kept this way.
 
 While you choose this yourself, Inspa doesn't look for comments on links you made on Inspa Cloud before.
 
@@ -156,6 +156,29 @@ The link opens in Inspa, so [install Inspa](install.html) first. If the reposito
 - __Edit__ gets the project and opens it in the editor. This runs the project's code, so check who it is from.
 
 When there is a newer version, Inspa says so. Press **Open it** to see it.
+
+### Comment on a design
+
+1. Press **Comment** or [[C]], then point at a part of a page and press. A numbered pin stays on that part.
+2. Write what should be different. Your comment is kept on your computer until you send it.
+3. If you like, choose **Looks good** or **Needs changes** for the version you see.
+4. Press **Send**. Inspa shows everything that goes and where. If you aren't signed in to GitHub, it asks you to first.
+5. Press **Send to GitHub**. The comments are on the pull request, in your GitHub name, each with its page and part.
+
+__Looks good__ and __Needs changes__ can become a review on GitHub, and then they count for the code too: __Looks good__ is your approval of the pull request, and __Needs changes__ can hold up merging it. Inspa says which it is before you send.
+
+They become a comment, which approves and holds up nothing, when:
+
+- there is a newer version of the design
+- the pull request's code has changed since the design was sent
+- Inspa can't tell if the code is what you see, for example because the design had changes that weren't in the pull request yet
+- GitHub doesn't allow you a review, as on your own pull request
+
+Comments that others sent this way have pins too. A pin with a dashed line is about a part that isn't on the page now. Comments written on GitHub itself have no pin: press __Pull request__ to read them there.
+
+If the connection breaks while you send, press **Send** again. What has arrived isn't sent twice.
+
+A design you open from a file has no pull request, so you can't comment on it.
 
 ### A link on Inspa Cloud
 

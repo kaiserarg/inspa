@@ -18,6 +18,16 @@ export const REPOS = [
   { full_name: "acme/slow-archive", private: false, pushed_at: "2026-11-07T00:00:00Z", description: null },
 ];
 
+export interface Written {
+  repo: string;
+  pull: number;
+  review: boolean;
+  login: string;
+  body: string;
+  event?: string;
+  commit_id?: string;
+}
+
 export interface FakeGithub {
   url: string;
   /** The designer typed the code on "GitHub". */
@@ -34,6 +44,10 @@ export interface FakeGithub {
   gitAsked: string[];
   /** What reviewers wrote on the pull requests: review threads as GitHub's GraphQL gives them. */
   threads: unknown[];
+  /** The comments and reviews that are or were put on the whole of a pull request, oldest first. */
+  written: Written[];
+  /** The next thing written is kept, and the connection breaks before the answer. */
+  loseNext: boolean;
   /** The repositories that were made here, as they were asked for. */
   made: Array<{ name: string; private: boolean }>;
   /** Where the repositories are. */
@@ -118,7 +132,20 @@ export async function startFakeGithub(dir: string): Promise<FakeGithub> {
     git(work, "clone", "-q", "--bare", work, bare);
   }
 
-  const fake: FakeGithub = { url: "", entered: false, held: [], pulls: [], made: [], shown: {}, gitAsked: [], threads: [], gitRoot, close: async () => {} };
+  const fake: FakeGithub = {
+    url: "",
+    entered: false,
+    held: [],
+    pulls: [],
+    made: [],
+    shown: {},
+    gitAsked: [],
+    threads: [],
+    written: [],
+    loseNext: false,
+    gitRoot,
+    close: async () => {},
+  };
   const row = (r: Omit<(typeof REPOS)[number], "description"> & { description: string | null }) => ({
     ...r,
     default_branch: "main",
@@ -126,6 +153,15 @@ export async function startFakeGithub(dir: string): Promise<FakeGithub> {
     permissions: { push: true, pull: true },
     clone_url: `${fake.url}/git/${r.full_name}.git`,
   });
+  /** The newest commit of a branch, in whichever repository has it. */
+  const headOf = (branch: unknown) =>
+    REPOS.map((r) =>
+      spawnSync("git", ["rev-parse", "--verify", "--quiet", `refs/heads/${String(branch)}`], {
+        cwd: join(gitRoot, `${r.full_name}.git`),
+        env: gitEnv,
+        encoding: "utf8",
+      }).stdout.trim(),
+    ).find(Boolean);
   const server: Server = createServer((req, res) => {
     const url = new URL(req.url ?? "/", fake.url);
     // Also without /git: there Inspa's own sign-in looks for a repository whose remote is written the ssh way.
@@ -144,6 +180,34 @@ export async function startFakeGithub(dir: string): Promise<FakeGithub> {
       req.on("end", () => {
         fake.pulls.push(JSON.parse(body) as Record<string, unknown>);
         send(201, { html_url: `https://github.com/${pullIn}/pull/${fake.pulls.length}` });
+      });
+      return;
+    }
+    const talk = /^\/api\/repos\/([^/]+\/[^/]+)\/(?:issues\/(\d+)\/comments|pulls\/(\d+)\/reviews)$/.exec(url.pathname);
+    if (talk) {
+      const [, repo, issue, pull] = talk;
+      const number = Number(issue ?? pull);
+      const mine = req.headers.authorization === `Bearer ${TOKEN}`;
+      if (!mine && (req.method === "POST" || REPOS.find((x) => x.full_name === repo)?.private !== false)) return send(404, { message: "Not Found" });
+      const rowOf = (w: Written) => {
+        const id = fake.written.indexOf(w) + 1;
+        const at = new Date(Date.UTC(2026, 11, 1, 10, id)).toISOString();
+        const html_url = `https://github.com/${repo}/pull/${number}#${id}`;
+        return { id, body: w.body, user: { login: w.login }, html_url, ...(w.review ? { submitted_at: at } : { created_at: at }) };
+      };
+      if (req.method === "GET") return send(200, fake.written.filter((w) => w.repo === repo && w.pull === number && w.review === !!pull).map(rowOf));
+      let body = "";
+      req.on("data", (c: Buffer) => (body += c.toString()));
+      req.on("end", () => {
+        const author = (fake.shown[`/${repo}/pulls/${number}`] as { user?: { login?: string } } | undefined)?.user?.login;
+        if (pull && author === "ana") return send(422, { message: "Review Can not approve your own pull request" });
+        const w: Written = { ...(JSON.parse(body) as { body: string }), repo: repo!, pull: number, review: !!pull, login: "ana" };
+        fake.written.push(w);
+        if (fake.loseNext) {
+          fake.loseNext = false;
+          return void req.socket.destroy();
+        }
+        send(pull ? 200 : 201, rowOf(w));
       });
       return;
     }
@@ -201,6 +265,7 @@ export async function startFakeGithub(dir: string): Promise<FakeGithub> {
       const pullRequest = {
         state: "OPEN",
         isDraft: true,
+        headRefOid: headOf(fake.pulls.at(-1)?.head),
         ...fake.pullIs,
         reviewThreads: { nodes: fake.threads },
         reviews: { nodes: [] },

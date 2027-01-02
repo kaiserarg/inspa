@@ -19,9 +19,14 @@ let prUrl: string | undefined;
 let openedFrom: string | undefined;
 /** What happens while the design is sent: GitHub's answers can change under it. */
 let onFetch: () => void;
+/** The pull request's newest commit, as GitHub says. */
+let head: string;
+/** The step the design is at, and the one that was sent. */
+let step: { now: string; sent: string; left?: string[] };
 
 const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 const run: CommandRunner = async (cmd, args, opts) => {
+  if (cmd === "gh" && args[0] === "pr") return { code: head ? 0 : 1, stdout: JSON.stringify({ headRefOid: head }), stderr: "" };
   if (cmd === "gh") return args[1] === "view" ? { code: 0, stdout: `${visibility}\n`, stderr: "" } : { code: 1, stdout: "", stderr: "no" };
   const done = await defaultRunner(cmd, args, opts);
   if (args[0] === "fetch") onFetch();
@@ -44,6 +49,8 @@ beforeEach(async () => {
   prUrl = "https://github.com/acme/shop/pull/12";
   openedFrom = undefined;
   onFetch = () => {};
+  head = "";
+  step = { now: "a", sent: "a" };
   const share = createGithubShare({
     root,
     env: { INSPA_CONFIG_DIR: join(dir, "config") },
@@ -53,8 +60,8 @@ beforeEach(async () => {
       ({
         root,
         cur: 0,
-        checkpoints: [{ sha: "a" }],
-        ...(prUrl ? { handoff: { branch: "inspa/x", prUrl, prNumber: 12, step: 0, sha: "a", at: "" } } : {}),
+        checkpoints: [{ sha: step.now }],
+        ...(prUrl ? { handoff: { branch: "inspa/x", prUrl, prNumber: 12, step: 0, sha: step.sent, at: "", left: step.left } } : {}),
       }) as unknown as Session,
     openedFrom: async () => openedFrom,
     prReader: async (_root, ref) => ({ number: Number(/\d+$/.exec(ref)![0]), url: ref, state, approved: false }),
@@ -99,6 +106,37 @@ it("sends, updates and takes out the design, always under the pull request's own
   expect((await call("DELETE", { pullRequest: 12 })).json).toMatchObject({ link: null });
   expect([await kept(), (await now()).link]).toEqual([null, null]);
 }, 60_000);
+
+it("says which commit the pages are made from, only when they are", async () => {
+  const commit = (text: string) => {
+    writeFileSync(join(root, "about.html"), `<!doctype html><html><head></head><body>${text}</body></html>`);
+    git(root, "add", ".");
+    git(root, "-c", "user.email=a@b.invalid", "commit", "-q", "--no-gpg-sign", "-m", "x");
+    return git(root, "rev-parse", "HEAD");
+  };
+  const sent = commit("One");
+  git(root, "branch", "inspa/x");
+  const said = async () => {
+    expect((await call("POST", ask)).status).toBe(200);
+    return (await kept())!.manifest.head;
+  };
+  head = sent;
+  expect(await said()).toBe(sent);
+  // GitHub doesn't say, or somebody else pushed.
+  for (head of ["", "c".repeat(40)]) expect(await said()).toBeUndefined();
+  head = sent;
+  // The design has changes that weren't sent, or pages were left out.
+  step = { now: "b", sent: "a" };
+  expect(await said()).toBeUndefined();
+  step = { now: "a", sent: "a", left: ["/about"] };
+  expect(await said()).toBeUndefined();
+  // The pull request it was opened from: the project's folder is what counts.
+  prUrl = undefined;
+  openedFrom = "https://github.com/acme/shop/pull/12";
+  expect(await said()).toBe(sent);
+  commit("Two");
+  expect(await said()).toBeUndefined();
+}, 120_000);
 
 it("sends nothing when the repository, who can see it or the pull request is not what was shown", async () => {
   visibility = "PUBLIC";
