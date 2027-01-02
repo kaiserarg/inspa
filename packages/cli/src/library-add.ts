@@ -9,6 +9,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, uti
 import path from "node:path";
 import { type DesignLibrary, libraryById, parsePackageInput, readLibrarySettings, resolveDraftImport, shadcnFolder, writeLibrarySettings } from "@inspa/core";
 import { runInstall } from "./launcher/install.js";
+import { runsNoScripts } from "./part-packages.js";
 import { findPackage, hasComponents, missingPeers } from "./library-package.js";
 import { type DetectedPackageManager, detectPackageManager, ensurePackageManager, MANAGER_NAMES, spawnLines } from "./launcher/package-manager.js";
 
@@ -29,7 +30,7 @@ export interface PackageInstall {
   noScripts?: boolean;
 }
 
-/** Runs a package manager or a project's own command in `cwd`; resolves with why it failed, or null. */
+/** Runs a package manager or a project's own command in `cwd`, with `env` on top of the usual one; resolves with why it failed, or null. */
 export type Runner = (cmd: PackageInstall | { bin: string; args: string[]; cwd: string; env?: NodeJS.ProcessEnv }) => Promise<string | null>;
 
 export const runTool: Runner = async (cmd) => {
@@ -37,7 +38,7 @@ export const runTool: Runner = async (cmd) => {
     const last: string[] = [];
     const done = await spawnLines(cmd.bin, cmd.args, {
       cwd: cmd.cwd,
-      ...(cmd.env ? { env: cmd.env } : {}),
+      env: { ...process.env, ...cmd.env },
       timeoutMs: 5 * 60_000,
       onLine: (l) => void (l.trim() && last.push(l.trim())),
     }).done;
@@ -53,8 +54,16 @@ export const runTool: Runner = async (cmd) => {
 /** The options for {@link PackageInstall}'s `dev` and `noScripts`. `version` is the package manager's that runs. */
 export function installFlags({ pm, dev, noScripts }: Pick<PackageInstall, "pm" | "dev" | "noScripts">, version: string | null): string[] {
   // Yarn 2 and newer have no --ignore-scripts.
-  const newYarn = pm.name === "yarn" && Number.parseInt(version ?? pm.version ?? "1", 10) >= 2;
-  return [...(dev ? [pm.name === "npm" ? "--save-dev" : "-D"] : []), ...(noScripts ? [newYarn ? "--mode=skip-build" : "--ignore-scripts"] : [])];
+  const off = isNewYarn(pm, version) ? "--mode=skip-build" : "--ignore-scripts";
+  return [...(dev ? [pm.name === "npm" ? "--save-dev" : "-D"] : []), ...(noScripts ? [off] : [])];
+}
+
+const isNewYarn = (pm: DetectedPackageManager, version: string | null): boolean => pm.name === "yarn" && Number.parseInt(version ?? pm.version ?? "1", 10) >= 2;
+
+/** The same as `noScripts`, for a tool that starts the package manager itself. Each Yarn has its own, and a new one stops at the old one's. */
+export function noScriptsEnv(pm: DetectedPackageManager, version: string | null): Record<string, string> {
+  const yarn: Record<string, string> = isNewYarn(pm, version) ? { YARN_ENABLE_SCRIPTS: "false" } : { YARN_IGNORE_SCRIPTS: "true" };
+  return { npm_config_ignore_scripts: "true", ...(pm.name === "yarn" ? yarn : {}) };
 }
 
 /** Installs what `root`'s package.json lists, after a change to it landed; resolves with why it failed, or null. */
@@ -219,7 +228,7 @@ export async function addParts(root: string, names: readonly string[], runner: R
           bin: npm.bin,
           args: ["exec", "--yes", "--", "shadcn@latest", "add", ...names, "--yes", "--overwrite"],
           cwd: root,
-          env: { ...process.env, ...tool.env },
+          env: { ...tool.env, ...(runsNoScripts(root) ? noScriptsEnv(pm, tool.version) : {}) },
         })
       : `${MANAGER_NAMES[npm.ok ? pm.name : "npm"]} isn't on this computer, and Inspa couldn't download it.`;
   const added = list().filter((f) => !had.has(f));
@@ -268,6 +277,8 @@ async function named(root: string, input: string): Promise<DesignLibrary> {
 export async function addLibrary(root: string, id: string, runner: Runner = runTool): Promise<{ name: string }> {
   const lib = libraryById(id) ?? (await named(root, id));
   const pm = detectPackageManager(root);
+  const noScripts = runsNoScripts(root);
+  const install = (packages: string[]) => runner({ pm, packages, cwd: root, ...(noScripts ? { noScripts } : {}) });
   const manifest = path.join(root, "package.json");
   // Every file this may write, as it is now (null: not there), to put back when a step fails.
   const before = new Map<string, Buffer | null>();
@@ -290,7 +301,7 @@ export async function addLibrary(root: string, id: string, runner: Runner = runT
       // The project's own `@/` when it has one, else the aliases package.json gives (both are in shadcn/ui's guide).
       const at = resolveDraftImport(root, "@/components", root);
       const alias = at && path.resolve(at) === path.resolve(root, `${src}components`) ? "@/" : "#";
-      ok(await runner({ pm, packages: SHADCN_PACKAGES, cwd: root }));
+      ok(await install(SHADCN_PACKAGES));
       if (alias === "#") {
         const pkg = readJson(manifest);
         const imports = { "#components/*": `./${src}components/*.tsx`, "#lib/*": `./${src}lib/*.ts`, "#hooks/*": `./${src}hooks/*.ts` };
@@ -315,7 +326,12 @@ export async function addLibrary(root: string, id: string, runner: Runner = runT
       const parts = SHADCN_PARTS.filter((p) => !existsSync(path.join(ui, `${p}.tsx`)));
       for (const p of parts) keep(path.join(ui, `${p}.tsx`));
       const bin = path.join(root, "node_modules/.bin", process.platform === "win32" ? "shadcn.cmd" : "shadcn");
-      if (parts.length) ok(await runner({ bin, args: ["add", ...parts, "--yes"], cwd: root }));
+      if (parts.length) {
+        // It installs what the parts need by itself.
+        const tool = noScripts ? await ensurePackageManager(pm.name, { project: pm }) : null;
+        const env = tool ? { env: noScriptsEnv(pm, tool.ok ? tool.version : null) } : {};
+        ok(await runner({ bin, args: ["add", ...parts, "--yes"], cwd: root, ...env }));
+      }
     } else {
       const react = reactIs(root, lib);
       if (react) {
@@ -324,13 +340,13 @@ export async function addLibrary(root: string, id: string, runner: Runner = runT
         const field = pm.name === "npm" || pm.name === "bun" ? "overrides" : "resolutions";
         write(manifest, `${JSON.stringify({ ...pkg, [field]: { ...(pkg[field] as object | undefined), "react-is": react } }, null, 2)}\n`);
       }
-      ok(await runner({ pm, packages: [...lib.packages], cwd: root }));
+      ok(await install([...lib.packages]));
     }
     const settings = readLibrarySettings(root);
     const byName = !libraryById(lib.id);
     if (byName) {
       const peers = missingPeers(root, lib.id);
-      if (peers.length) ok(await runner({ pm, packages: peers, cwd: root }));
+      if (peers.length) ok(await install(peers));
       if (!hasComponents(root, lib.id)) throw new LibraryAddError(`${lib.name} isn't a React library: it has no components. Nothing was changed.`);
     }
     writeLibrarySettings(root, { ...settings, ...(byName ? { added: [...new Set([...(settings.added ?? []), lib.id])] } : {}), newScreens: lib.id });

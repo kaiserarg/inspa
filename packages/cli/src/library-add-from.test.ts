@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { installFlags, type PackageInstall, type Runner } from "./library-add.js";
 import { createLibraryApi } from "./library-api.js";
 import { detectPackageManager } from "./launcher/package-manager.js";
+import { notePartPackages, runsNoScripts } from "./part-packages.js";
 import { createSessionState, type SessionState } from "./session-state.js";
 
 const SITE = "https://parts.example/r";
@@ -37,6 +38,11 @@ const GLOW = {
   name: "glow",
   type: "registry:component",
   files: [{ path: "glow.tsx", type: "registry:component", content: "export const Glow = () => null;\n" }],
+};
+const BADGE = {
+  name: "badge",
+  type: "registry:component",
+  files: [{ path: "badge.tsx", type: "registry:component", content: "export const Badge = () => null;\n" }],
 };
 
 const VITE = {
@@ -112,7 +118,7 @@ async function start(files: Record<string, string>) {
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/library`;
 }
 beforeEach(() => {
-  pages = { [`${SITE}/ticker.json`]: TICKER, [`${SITE}/glow.json`]: GLOW };
+  pages = { [`${SITE}/ticker.json`]: TICKER, [`${SITE}/glow.json`]: GLOW, [`${SITE}/badge.json`]: BADGE };
   asked = [];
   installs = [];
   during = () => {};
@@ -165,9 +171,92 @@ describe.each([
       [`${src}components/glow.tsx`]: { part: "glow", from: `${SITE}/glow.json` },
       [`${src}components/ui/ticker.tsx`]: { part: "ticker", from: `${SITE}/ticker.json` },
     });
+    expect(readLibrarySettings(dir).partPackages).toEqual(["@types/ticker", "cn", "motion"]);
 
     await session.act("undo");
     expect(changes()).toEqual([]);
+  });
+});
+
+describe("a project with a part from before", () => {
+  const OLD = { "src/old.tsx": { part: "old", from: `${SITE}/old.json` } };
+  const PACKAGE = JSON.stringify({ dependencies: { react: "19.0.0", "old-motion": "1.0.0" } });
+  const LISTS = ".inspa/part-packages.json";
+  const withOld = (more: object = {}) => ({
+    ...VITE,
+    "package.json": PACKAGE,
+    [LIBRARY_FILE]: JSON.stringify({ copied: OLD, notes: {}, notComponents: [], ...more }),
+  });
+  const addPart = async (name: string) => expect((await add((await look(name)).plan)).status).toBe(200);
+  /** Whether scripts stay off when only what Git has of the project is there, on another computer. */
+  const offInClone = () => {
+    git("add", "-A");
+    git("commit", "-q", "-m", "part");
+    const clone = realpathSync(mkdtempSync(path.join(tmpdir(), "inspa-clone-")));
+    try {
+      git("clone", "-q", dir, clone);
+      expect(existsSync(path.join(clone, ".inspa"))).toBe(false);
+      return runsNoScripts(clone);
+    } finally {
+      rmSync(clone, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    }
+  };
+  /** package.json without the new part's packages, so that only the old one's can keep scripts off. */
+  const onlyOldPackages = () => put("package.json", PACKAGE);
+
+  // Ticker brings packages and glow only a file, which starts one list and not the other.
+  it.each(["ticker", "glow"])("still doesn't know its packages after %s is added to a clone that has no list", async (name) => {
+    await start(withOld());
+    expect(runsNoScripts(dir)).toBe(true);
+    await addPart(name);
+    onlyOldPackages();
+    expect(runsNoScripts(dir)).toBe(true);
+    expect(offInClone()).toBe(true);
+    await addPart(name === "glow" ? "ticker" : "badge");
+    onlyOldPackages();
+    expect(runsNoScripts(dir)).toBe(true);
+    expect(offInClone()).toBe(true);
+  });
+
+  it("still doesn't know them after undo", async () => {
+    await start(withOld());
+    await addPart("ticker");
+    await session.act("undo");
+    expect(readLibrarySettings(dir).partPackages).toBeUndefined();
+    expect(runsNoScripts(dir)).toBe(true);
+  });
+
+  it.each([
+    ["no other list", {}],
+    ["a list in the library's settings", { partPackages: ["other"] }],
+  ])("doesn't know them when .inspa's list can't be read, with %s", async (_what, more) => {
+    await start(withOld(more));
+    put(LISTS, "[");
+    put(".inspa/.gitignore", "*\n");
+    await addPart("ticker");
+    onlyOldPackages();
+    expect(read(LISTS)).toBe("[");
+    expect(runsNoScripts(dir)).toBe(true);
+    expect(offInClone()).toBe(true);
+  });
+
+  it("knows them where .inspa's list is, and passes them on", async () => {
+    await start(withOld());
+    await notePartPackages(dir, []);
+    put(LISTS, '["old-motion"]');
+    await addPart("ticker");
+    expect(readLibrarySettings(dir).partPackages).toEqual(["@types/ticker", "cn", "motion", "old-motion"]);
+    expect(JSON.parse(read(LISTS))).toEqual(["@types/ticker", "cn", "motion", "old-motion"]);
+    put("package.json", VITE["package.json"]);
+    expect(runsNoScripts(dir)).toBe(false);
+  });
+
+  it("isn't one that never had a part, whose installs run their scripts", async () => {
+    await start(VITE);
+    expect(runsNoScripts(dir)).toBe(false);
+    put("package.json", PACKAGE);
+    expect(runsNoScripts(dir)).toBe(false);
+    expect(offInClone()).toBe(false);
   });
 });
 
