@@ -1,4 +1,4 @@
-// Rejected options on the new editor's canvas (#315; master doc › E04 FR-9, E11 RN-8, Decisions › Losing options): an
+// Rejected options on the new editor's canvas (#315): an
 // explore draft that lost a pick is off the canvas unless Screens › Drafts is on; then it joins the explore row with
 // its Rejected fact (the vote's reasons and the check pass's metrics), and the options still open keep Pick.
 import type { ExploreDraftRecord } from "@inspa/protocol";

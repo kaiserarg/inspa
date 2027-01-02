@@ -1,5 +1,5 @@
 /**
- * Explore drafts over the local API (#656, master doc › Product features › Explore without Figma; E15 › FR-19): the
+ * Explore drafts over the local API (#656): the
  * designer's loose work beside a screen, kept on `refs/inspa/explore/<session>` by core's `explore-drafts.ts` and
  * never in the working tree, the session branch or a hand-off until Make it real.
  *
@@ -110,7 +110,7 @@ export const MAX_EXPLORE_FILE = 1_000_000;
 const MAX_ASKED = 2000;
 const MAX_REFERENCES = 50;
 
-/** Words the app never shows unless "I ship code" is on (master doc › Terms; Decisions › "No git words"). */
+/** Words the app never shows unless "I ship code" is on. */
 const GIT_WORDS = /\b(?:git|commits?|branch(?:es)?|push(?:ed)?|pull(?:ed)?|merges?|rebase|diffs?|refs?|HEAD|PRs?|pull requests?|worktrees?)\b/i;
 
 /** True when `text` holds a word the app does not say to a designer. */

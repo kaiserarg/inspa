@@ -1,4 +1,4 @@
-// Decision memory, engine half (#686; master doc › E15 › RN-13 Option criteria, PN-10 Decisions, P1-12): a ×3 pick
+// Decision memory, engine half (#686): a ×3 pick
 // made through the daemon's routes carries its criteria, the votes with their reasons, the pick's time and its History
 // step; Create PR (`POST /api/session/handoff`, the real handoffSession) lists the decision in the summary; and
 // `GET /api/decisions` shows the criteria, the vote and the step. Real git, the fake agent, a mocked gh and preview.

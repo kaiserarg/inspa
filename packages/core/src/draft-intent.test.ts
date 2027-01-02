@@ -20,7 +20,7 @@ import {
   type IntentRecord,
 } from "./draft-intent.js";
 
-// The master doc's record (Simple and Pro › MODE-Drafts, "An intent record"), character for character.
+// The design's record (Simple and Pro › MODE-Drafts, "An intent record"), character for character.
 const EXAMPLE = `---
 draft: welcome
 status: picked B   # sketch | draft | proposal | handed-off
@@ -127,7 +127,10 @@ B  big preview
       status: "draft",
       references: ["onboarding-ref.png"],
       asked: "Make the welcome screen calmer.",
-      takes: [{ letter: "A", summary: "stat-first", note: "meh" }, { letter: "B", summary: "big preview" }],
+      takes: [
+        { letter: "A", summary: "stat-first", note: "meh" },
+        { letter: "B", summary: "big preview" },
+      ],
       offSystem: [{ token: "--shadow-soft", value: "0 1px 2px rgba(0, 0, 0, 0.1)" }],
     });
     expect(formatIntent(r)).toBe(hand);
@@ -397,7 +400,19 @@ describe("readIntent / writeIntent", () => {
 describe("public API", () => {
   it("is exported from @inspa/core", async () => {
     const core = await import("./index.js");
-    for (const name of ["parseIntent", "formatIntent", "withTake", "withPick", "withReference", "withStatus", "readIntent", "writeIntent", "isIntentStatus", "pickedTake", "DRAFT_STAGES"]) {
+    for (const name of [
+      "parseIntent",
+      "formatIntent",
+      "withTake",
+      "withPick",
+      "withReference",
+      "withStatus",
+      "readIntent",
+      "writeIntent",
+      "isIntentStatus",
+      "pickedTake",
+      "DRAFT_STAGES",
+    ]) {
       expect(core).toHaveProperty(name);
     }
   });

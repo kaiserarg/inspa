@@ -1,5 +1,5 @@
 // Playwright project `editor-selection-bar` (derived from this file, see e2e/projects.mjs): the selection bar that follows the
-// item (master doc › E16 Draw, DR-12) in the editor on examples/ledgerly's Invoices (fake agent):
+// item in the editor on examples/ledgerly's Invoices (fake agent):
 //   1. a text element gets the text bar, a box the box bar, a component the component bar (variant, no fill), each starting
 //      with the style picker, ending Lock, Comment and the menu, and with no Ask;
 //   2. a drawn rectangle gets the shape bar (fill, stroke, weight, radius);

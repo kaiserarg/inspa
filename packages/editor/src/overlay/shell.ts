@@ -1,5 +1,5 @@
 /**
- * Shell-aware selection (master doc › Canvas screens › PM-Specs-SR, SR-4): a press on
+ * Shell-aware selection: a press on
  * a screen's blank area selects the screen, not the app shell around it. The shell is what every route draws: the
  * `<div class="app">`, the `<main>` and the Sidebar written in App.tsx or a layout. Selecting one of those by accident
  * edits every screen at once, so a plain press on one selects the screen; ⌘-click still reaches it on purpose, and its

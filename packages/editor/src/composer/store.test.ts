@@ -1,4 +1,4 @@
-// T-CM-01 (master doc › V3-08 Composer, DOM contract `composer` data-state): the composer's shape is a state machine
+// T-CM-01: the composer's shape is a state machine
 // of its own, not the input's focus: rest → open (focus) → sending (↵) → rest; Esc from open → rest keeps the draft; offline blocks sending.
 import { describe, expect, it } from "vitest";
 import { createComposerStore, nextShape } from "./store.js";

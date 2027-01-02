@@ -1,5 +1,5 @@
 /**
- * MSW handlers from states (#243, master doc › PANEL-Actions › P0-2 "States are frames"): the states `deriveStates`
+ * MSW handlers from states (#243): the states `deriveStates`
  * builds (./states.ts), written as an MSW v2 `handlers.ts`, for teams that want the same mocks in their own repo and
  * Storybook. Written only on request (`inspa fixtures export-msw`), never into the app by default.
  *

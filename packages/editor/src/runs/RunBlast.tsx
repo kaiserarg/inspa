@@ -1,6 +1,5 @@
 /**
- * The blast radius of an agent's run, before it lands (#918; master doc › E09 Inspector IN-11 Used on, PANEL-Actions
- * P0-8, E11 RN-5 and the Run context): "Changes N screens", with a snapshot tile of every canvas screen that renders a
+ * The blast radius of an agent's run, before it lands (#918): "Changes N screens", with a snapshot tile of every canvas screen that renders a
  * file the run would write, plus the screens of the page the prompt was made on (`runScreens`). It shows on
  * the approval card (the held step's files, before it is allowed).
  *

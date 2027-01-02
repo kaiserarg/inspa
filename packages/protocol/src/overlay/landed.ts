@@ -1,5 +1,5 @@
 /**
- * The landed wash inside the frame (#510, #63; master doc › Polish › Motion spec "Agent lands", "Undo, redo"): the UI
+ * The landed wash inside the frame (#510, #63): the UI
  * says a step landed, or Undo / Redo moved the session, and the overlay washes exactly the element at `src` once
  * (`.k-landed` blue, `.k-undone` grey).
  */

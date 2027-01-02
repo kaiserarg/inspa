@@ -387,7 +387,7 @@ describe("the camera runs on the kit's JS spring, not the CSS --spring-camera cu
   });
 });
 
-// V3-02 Canvas (master doc › Canvas screens › V3-02): fit, focus and first open aim at the safe area, the canvas left
+// V3-02 Canvas: fit, focus and first open aim at the safe area, the canvas left
 // between the open islands plus 24 px, computed in one place and passed to fitBox everywhere.
 describe("the safe area (V3-02 T-CV-01, T-CV-02)", () => {
   const open = { vw: 1440, vh: 900, left: { open: true, right: 304 }, inspector: { open: true, left: 1132 }, composerTop: 730 };

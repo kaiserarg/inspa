@@ -1,5 +1,5 @@
 /**
- * V3-04 Focus and keyboard, the pure half (master doc › V3-04): which of the five regions comes next on F6, which
+ * V3-04 Focus and keyboard, the pure half: which of the five regions comes next on F6, which
  * action a key means where focus is, and which one rung of the Esc ladder a press takes. No DOM here, so it is unit
  * tested directly (focus.test.ts, keys.test.ts); regions.tsx is the DOM half.
  */

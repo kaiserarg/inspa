@@ -1,6 +1,5 @@
 /**
- * Flow-level options (#232, #594, #1073; master doc › Decisions › "Losing options", Screens › C06 Options, P1-2, P0-11,
- * FR-19): when a designer asks for ×3 on a whole flow and picks one option, or mixes sections of several ("header from
+ * Flow-level options (#232, #594, #1073): when a designer asks for ×3 on a whole flow and picks one option, or mixes sections of several ("header from
  * A, table from B"), the options are not thrown away. A pick keeps every other option; a mix keeps every option (A, B
  * and C), since the mix lands as its own result and no option is in the session as it was. Each is kept as an **explore draft** on `refs/inspa/explore/<session>`
  * (`explore-drafts.ts`), Rejected, with the vote's reasons and the metrics the check pass measured. They never enter

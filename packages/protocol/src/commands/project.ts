@@ -384,7 +384,7 @@ export const AgentControlsSchema = z.object({
   /** The editor holds every landed change for Keep or Discard (an old `controls.json` with only this keeps working). */
   askFirst: z.boolean(),
   /**
-   * Visual only (#239, master doc › P0-3): every edit prompt carries the rule "classNames, styles, tokens and JSX
+   * Visual only (#239): every edit prompt carries the rule "classNames, styles, tokens and JSX
    * structure only", and a step that changes logic is flagged "Behaviour change". Default true; false turns the rule off.
    */
   visualOnly: z.boolean(),

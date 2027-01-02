@@ -1,5 +1,5 @@
 /**
- * A draft's takes (#138): the master doc's `inspa/drafts/welcome/A.tsx B.tsx C.tsx`. This module is
+ * A draft's takes (#138): as in `inspa/drafts/welcome/A.tsx B.tsx C.tsx`. This module is
  * the one take model every drafts caller uses: + New screen and "more takes" (×3 on a screen draft)
  * here, flow-level options' rejected takes (`draft-options.ts`, #232) and the canvas.
  *

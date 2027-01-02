@@ -36,7 +36,7 @@ export async function refreshDesignSystemSite(root: string): Promise<{ dir: stri
 }
 
 /**
- * The design-system site, built locally (#1509, DS-1; master doc › PF-Features › Tokens, Components):
+ * The design-system site, built locally (#1509, DS-1):
  *
  *   GET  /api/design-system   →  { built: boolean, dir, files }            the site as it is on disk
  *   POST /api/design-system   →  { ok: true, dir, files }                   "Publish design system": (re)build it from the

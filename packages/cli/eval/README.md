@@ -34,7 +34,7 @@ Each task set has its own committed baseline: the gate 11 set compares with `bas
 (`--tasks scripts/eval/tasks.json`) with `baseline-platform.json`. Another task set has none: pass
 `--baseline <file>` to compare or to write one (`--update-baseline` never writes one set's run over another's).
 
-## With a real agent (the founder's run for #613)
+## With a real agent (#613)
 
 A real agent costs a key and money, so it is never run by CI or tests: `inspa eval` refuses any agent but `fake`
 when `CI` is set, and nothing in the workflows calls it. To post the real rate on #613:
