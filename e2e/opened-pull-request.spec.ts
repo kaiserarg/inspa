@@ -255,7 +255,7 @@ test("someone else's newer changes come in first, or a new pull request is offer
   await expect(pop).toContainText("theirs are safe", { timeout: 60_000 });
   await shot(page, "moved-race");
   await pop.getByTestId("pull-get").click();
-  await expect(pop.getByTestId("pull-news")).toContainText("changed the same lines on InvoiceTable.tsx. Nothing was changed.", { timeout: 60_000 });
+  await expect(pop.getByTestId("pull-news")).toContainText("changed the same lines on Invoices. Nothing was changed.", { timeout: 60_000 });
   await shot(page, "moved-clash");
   expect(served("rev-parse", "bolder")).toBe(tip);
   await page.keyboard.press("Escape");
