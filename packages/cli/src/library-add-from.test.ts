@@ -1,7 +1,8 @@
 /** Adding a part of somebody else's library, from a registry that is an object of answers and with a stand-in for the package manager. */
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import fs, { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
+import { syncBuiltinESMExports } from "node:module";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -231,6 +232,44 @@ describe("when it can't be added", () => {
     expect(existsSync(at("src/components"))).toBe(false);
     expect(existsSync(at("src/lib"))).toBe(false);
     expect(read("src/index.css")).toBe(VITE["src/index.css"]);
+  });
+
+  describe("while it writes", () => {
+    const write = fs.writeFileSync;
+    /** What happens instead of writing the part's own file, the first of them. */
+    const instead = (fake: typeof write) => {
+      fs.writeFileSync = (file, data, options) => (String(data).includes("export const Ticker") ? fake : write)(file, data, options);
+      syncBuiltinESMExports();
+    };
+    afterEach(() => {
+      fs.writeFileSync = write;
+      syncBuiltinESMExports();
+    });
+
+    it("takes away a file that the disk had no room for", async () => {
+      const { plan } = await look();
+      let full = false;
+      instead((file, data, options) => {
+        write(file, String(data).slice(0, 20), options);
+        full = true;
+        throw Object.assign(new Error("ENOSPC: no space left on device, write"), { code: "ENOSPC" });
+      });
+      await refused(plan, /couldn't write its files\. Nothing was changed/);
+      expect(full).toBe(true);
+      expect(existsSync(at("src/components"))).toBe(false);
+    });
+
+    it("leaves a file that somebody else made just before it", async () => {
+      const { plan } = await look();
+      instead((file, data, options) => {
+        write(file, data, options);
+        put("src/lib/utils.ts", "mine");
+      });
+      const { status, body } = await add(plan);
+      expect([status, body.error]).toEqual([422, expect.stringMatching(/couldn't write its files\. Nothing was changed/)]);
+      expect(changes()).toEqual(["src/lib/utils.ts"]);
+      expect(read("src/lib/utils.ts")).toBe("mine");
+    });
   });
 
   it("knows only plans that it made, each for one time", async () => {
