@@ -10,6 +10,8 @@ let launcher: E2eLauncher;
 const projects: string[] = [];
 
 test.beforeAll(async () => {
+  // This runs once more when a worker takes this file's tests in two parts: the copies of the first part are deleted by then.
+  projects.length = 0;
   for (const n of ["a", "b"]) projects.push(realpathSync(makeDemoCopy(`.e2e-tabs-${n}-`)));
   launcher = await startLauncher();
 });
