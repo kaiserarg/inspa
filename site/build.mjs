@@ -71,7 +71,10 @@ function shot(name, label, root) {
 }
 
 function renderDoc(file) {
-  const [, head, body] = withDownloads(forVersion(read("docs", `${file}.md`), VERSION, file)).match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/) ?? [];
+  const [, head, body] =
+    withDownloads(forVersion(read("docs", `${file}.md`), VERSION, file))
+      .replaceAll("{{cloud}}", CLOUD)
+      .match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/) ?? [];
   if (!head) throw new Error(`docs/${file}.md needs a title, a description, a section and an order at the top`);
   const meta = Object.fromEntries(head.split("\n").map((line) => [line.slice(0, line.indexOf(":")), line.slice(line.indexOf(":") + 1).trim()]));
   const headings = [];

@@ -44,6 +44,7 @@ People read this site next to the version they downloaded, and `main` is ahead o
 
 - What the download can't do yet goes between `<!-- from 0.3.0 -->` and `<!-- end -->`, with the version it will first be in: in a line, or around whole lines. What stops being true then goes between `<!-- before 0.3.0 -->` and `<!-- end -->`. The build leaves out what isn't true for `VERSION`.
 - `{{version}}`, `{{windows}}`, `{{mac-apple}}` and `{{mac-intel}}` are the version and the installers' addresses.
+- `{{cloud}}` is Inspa Cloud's address, from `build.mjs`.
 - After a release: when its files download, change `VERSION` in `release.mjs`, build, and read the parts that now show.
 
 In a docs page, `[[⌘K]]` is a key, `![words](app-library)` is `media/app-library.webp` and `![words](film:hand)` is the film `media/hand.mp4`, with `hand-small.mp4` for phones and `hand.webp` as its still.

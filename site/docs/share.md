@@ -25,7 +25,7 @@ The next parts are about Inspa Cloud. For the other one, see [Keep it in your ow
 <!-- end -->
 ## Sign in once
 
-The first time<!-- from 0.2.30 --> you use Inspa Cloud<!-- end -->, press **Sign in to Inspa Cloud**, allow it on the page that opens in your browser, and come back. Accounts are by invitation.
+The first time<!-- from 0.2.30 --> you use Inspa Cloud<!-- end -->, press **Sign in to Inspa Cloud**, allow it on the page that opens in your browser, and come back. Accounts are by invitation for now. You can [join the waitlist on the sign-in page]({{cloud}}#waitlist).
 
 ## Make a link, with a password or without
 
