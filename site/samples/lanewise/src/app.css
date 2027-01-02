@@ -495,7 +495,8 @@ input {
   .me { display: none; }
   .main { padding-top: 18px; }
   .top { flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
-  .title, .board-title { width: 100%; font-size: 30px; }
+  .title { width: 100%; font-size: 30px; }
+  .board-title { width: 100%; }
   .top .button { margin-left: auto; }
   .board { grid-template-columns: repeat(4, 264px); overflow-x: auto; margin-right: calc(var(--space) * -1); }
   .lane { min-height: 0; }

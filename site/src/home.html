@@ -2,70 +2,85 @@
 <section class="top" aria-label="Introduction">
   <canvas class="sky" aria-hidden="true"></canvas>
   <div class="mark-place" role="img" aria-label="Inspa">{{lockup}}</div>
-  <h1>Design on the real app</h1>
-  <div class="top-side">
-    <p class="lede">Superpowers for design that isn't slop. Inspa is a visual editor for your real app, and what you change on its canvas is the code.</p>
+  <h1>Design on the&nbsp;real&nbsp;app</h1>
+  <div class="top-row">
+    <p class="lede">Inspa puts every page of your app on a canvas, running. Change it by hand or ask your AI. What you change is the code.</p>
     <div class="get" id="get">
       {{downloads}}
     </div>
   </div>
 </section>
 
-<section class="mid" aria-label="What you can do in Inspa">
-<div class="box">
-<div class="try">
-  <h2>Not a picture of an app. The&nbsp;app.</h2>
-  <div class="try-app">
-    <div class="try-head"><b class="try-name">Lanewise</b><span class="tag">In app</span><div class="seg" role="group" aria-label="Sample app"><button type="button" data-sample="lanewise" aria-pressed="true">Tasks</button><button type="button" data-sample="dealfold" aria-pressed="false">Sales</button><button type="button" data-sample="deskfern" aria-pressed="false">Support</button></div></div>
-    <div class="sample"><iframe src="samples/lanewise/index.html" title="Lanewise, a sample task board that really runs in this page"></iframe><svg class="ghost" viewBox="0 0 26 30" aria-hidden="true"><path d="M3 2v19l5.3-4.6 3.3 7.4 3.5-1.5-3.2-7.3H19z"/></svg></div>
-  </div>
-  <div class="tool" role="group" aria-label="What to do with the sample app">
-    <div class="verb">
-      <button type="button" data-mode="use" aria-expanded="true" aria-controls="use-it">Use it</button>
-      <div id="use-it"><p>A real React app, running in this page. Press its buttons, open its pages.</p></div>
+<div class="sheets">
+<section class="sheet play" aria-label="A small working Inspa">
+  <div class="sheet-head"><h2>Not a picture. Try&nbsp;it.</h2><p>Six pages of a sample app, all running in this page. Pick a tool and change them.</p></div>
+  <div class="stage" data-tool="use">
+    <div class="world"><svg class="sketch" aria-hidden="true"></svg><div class="pins"></div></div>
+    <div class="glass" aria-hidden="true"></div>
+    <div class="isle isle-app" role="group" aria-label="Sample app"><button type="button" data-sample="lanewise" aria-pressed="true">Tasks</button><button type="button" data-sample="dealfold" aria-pressed="false">Sales</button><button type="button" data-sample="deskfern" aria-pressed="false">Support</button></div>
+    <div class="isle isle-view" role="group" aria-label="View"><span class="isle-page"><button type="button" class="to-all">All pages</button><button type="button" data-size="desktop" aria-pressed="true">Desktop</button><button type="button" data-size="phone" aria-pressed="false">Phone</button></span><span class="isle-zoom"><button type="button" class="out" aria-label="Zoom out">−</button><output aria-label="Zoom">100%</output><button type="button" class="in" aria-label="Zoom in">+</button></span></div>
+    <div class="panel" hidden>
+      <div class="for-edit"><p class="tool-name" role="status"></p><div class="tool-fields"></div><pre class="tool-code" tabindex="0" aria-label="The rule in the sample's code"></pre>
+        <h3>Colors on every page</h3><div class="tokens"></div></div>
+      <div class="for-try"><p class="try-say" role="status"></p><button type="button" class="btn try-keep">Add to app</button></div>
     </div>
-    <div class="verb">
-      <button type="button" data-mode="edit" aria-expanded="false" aria-controls="edit-it">Edit it</button>
-      <div id="edit-it" hidden><p class="tool-name" role="status"></p><div class="tool-fields"></div><pre class="tool-code" tabindex="0" aria-label="The rule in the sample's code"></pre><button type="button" class="btn tool-undo" disabled>Undo</button></div>
-    </div>
-    <div class="verb">
-      <button type="button" data-mode="try" aria-expanded="false" aria-controls="try-it">Prototype on&nbsp;it</button>
-      <div id="try-it" hidden><p class="try-say" role="status"></p><button type="button" class="btn try-keep">Add to app</button></div>
-    </div>
+    <p class="hint" role="status"></p>
+    <div class="dock" role="group" aria-label="Tools"><button type="button" data-tool="use" aria-pressed="true"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3l12 5.5-5 1.8L9 15.500z"/></svg><span>Use</span></button><button type="button" data-tool="edit" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3H4v3M13 3h3v3M4 13v3h3M9 9l7.500 3-3.200 1.300L12 16.500z"/></svg><span>Edit</span></button><button type="button" data-tool="draw" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 16l.8-3.400L13 4.400l2.600 2.600-8.200 8.200z"/></svg><span>Draw</span></button><button type="button" data-tool="comment" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.500 9.500c0-3.300 2.900-5.500 6.500-5.500s6.500 2.200 6.500 5.500-2.900 5.500-6.500 5.500c-.8 0-1.600-.1-2.300-.3L4 16l.8-2.600c-.8-1-1.300-2.300-1.300-3.900z"/></svg><span>Comment</span></button><button type="button" data-tool="try" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 3.500l10 6.500-10 6.500z"/></svg><span>Prototype</span></button><i></i><button type="button" class="undo" disabled>Undo</button></div>
+    <svg class="ghost" viewBox="0 0 26 30" aria-hidden="true"><path d="M3 2v19l5.3-4.6 3.3 7.4 3.5-1.5-3.2-7.3H19z"/></svg>
   </div>
-</div>
-
-<div class="reel">
-  <h2>From first idea to pull&nbsp;request</h2>
-  <div class="strip" tabindex="0" role="group" aria-label="Five films, side by side">
-  <div class="row">
-    <article class="take" data-name="Prototype">
-      <header><div><h3>Prototype an idea</h3><span class="tag proto">Prototype</span></div><p>Ask for what your app doesn't have yet. It opens on your real page, and you can click through it. One button adds it to the app.</p></header>
-      {{film:prototype A button that does nothing yet gets a prototype window, and a click on the real page opens it}}
-    </article>
-    <article class="take" data-name="Versions">
-      <header><div><h3>Get three. Keep&nbsp;any.</h3></div><p>Three new pages of the real app, each at its own address. Click around in them. The taste is yours.</p></header>
-      {{film:versions Three new versions of a task board appear beside the original, one is opened and one is deleted}}
-    </article>
-    <article class="take" data-name="Edit">
-      <header><div><h3>Change it by hand</h3></div><p>Click it and change it. Two edits here are two lines in the code.</p></header>
-      {{film:hand The title of a task board is made bigger and rewritten, by hand}}
-    </article>
-    <article class="take" data-name="Ask">
-      <header><div><h3>Or just ask</h3></div><p>Your own AI edits the real app, with the components it already has. Every answer is one undo.</p></header>
-      {{film:ask The chat is asked to show who owns each deal, and the sales pipeline changes}}
-    </article>
-    <article class="take" data-name="Pull request">
-      <header><div><h3>Hand over code, not a&nbsp;spec</h3></div><p>A draft pull request with before and after. Inspa never merges it. You do.</p></header>
-      {{film:pr A pull request is created from a design, with pictures of the page before and after}}
-    </article>
-  </div>
-  </div>
-  <div class="dock" role="group" aria-label="Pick a film"></div>
-</div>
-</div>
 </section>
 
+<section class="sheet hand">
+  <div class="sheet-head"><h2>Change anything by&nbsp;hand</h2><p>No AI and no waiting. Each change is written to your code the way your code already does it: Tailwind, CSS or inline styles.</p></div>
+  <div class="clips">
+    <figure>{{film:hand The title of a task board is made bigger and rewritten, by hand}}<figcaption><b>Click it, change it.</b> Size, color, layout, shadow, motion. Double-click to rewrite.</figcaption></figure>
+    <figure>{{film:several All eleven task cards are picked at once and get rounder corners and more room}}<figcaption><b>One of them, or all.</b> Pick everything that is alike and change it together.</figcaption></figure>
+    <figure>{{film:phone The title is made smaller for phones only, and the desktop page stays as it was}}<figcaption><b>Only on phones.</b> A change goes to every size, or just the one you say.</figcaption></figure>
+    <figure>{{film:hover A button gets another color for when the mouse is over it}}<figcaption><b>Hover, pressed, focus.</b> Hold a button in a state and style that.</figcaption></figure>
+  </div>
+</section>
+
+<section class="sheet ask">
+  <div class="sheet-head"><h2>Or ask your own&nbsp;AI</h2><p>Claude Code, Codex or a key of your own. It works in your code with the components you have, and every answer is one undo.</p></div>
+  <div class="dock takes-dock" role="group" aria-label="Pick a film"></div>
+  <div class="strip" tabindex="0" role="group" aria-label="Four films, side by side"><div class="row">
+    <article class="take" data-name="Ask for a change">{{film:ask The chat is asked to show who owns each deal, and the sales pipeline changes}}<p>“Show who owns each deal.” It finds the component your app already has and uses that.</p></article>
+    <article class="take" data-name="Circle it">{{film:draw A bar in a chart is circled by hand, the chat is asked why that week was better, and a note appears beside the bar}}<p>Draw around the thing you mean. The AI knows what is under it.</p></article>
+    <article class="take" data-name="Get three">{{film:versions Three new versions of a task board appear beside the original, one is opened and one is deleted}}<p>Ask for three and get three real pages, side by side. Click around in them and keep any.</p></article>
+    <article class="take" data-name="Prototype">{{film:prototype A button that does nothing yet gets a prototype window, and a click on the real page opens it}}<p>Try what doesn't exist yet, on top of your real page. It stays out of the app until you add it.</p></article>
+  </div></div>
+  <ul class="asks">
+    <li><h3>You say what it may do</h3><p>Ask before edits, looks only, or go ahead. Lock what it shouldn't touch.</p><a class="more" href="docs/chat.html#permissions">Permissions</a></li>
+    <li><h3>It reads what you read</h3><p>Briefs, call transcripts, reference pictures and Figma links go along as context.</p><a class="more" href="docs/chat.html#context">Context</a></li>
+    <li><h3>It follows your rules</h3><p>Skills hold how your team works. MCP servers reach apps like Notion and Linear.</p><a class="more" href="docs/skills.html">Skills</a></li>
+  </ul>
+</section>
+
+<section class="sheet reuse">
+  <div class="reuse-words"><h2>One color. Every&nbsp;page.</h2><p>Inspa reads your components, colors, text styles and spacing from the code. Nothing to import, and nothing to keep in step.</p><p>Change a token once and every page that uses it follows.</p><a class="more" href="docs/library.html">Your library</a></div>
+  {{film:token The color of the sidebar is changed once, and all six pages of the app change with it}}
+</section>
+</div>
+
+<section class="send">
+  <canvas class="sky" aria-hidden="true"></canvas>
+  <h2>Hand over code, not&nbsp;a&nbsp;spec</h2>
+  <div class="send-in">
+    {{film:pr A pull request is created from a design, with pictures of the page before and after}}
+    <div class="send-words"><p>A draft pull request, with pictures of each page before and after. Inspa never merges it. Your team does.</p>
+      <h3>Or take it as</h3>
+      <ul><li><a href="docs/export.html#image">Images</a></li><li><a href="docs/export.html#the-rest">A patch</a></li><li><a href="docs/export.html#the-rest">A zip</a></li><li><a href="docs/export.html#your-app">Changes in your own files</a></li></ul>
+    </div>
+  </div>
+</section>
+
+<div class="sheets">
+<section class="sheet all" id="features">
+  <h2>Everything it&nbsp;does</h2>
+  <div class="all-in"><section><h3>See</h3><ul><li><a href="docs/canvas.html" data-shot="app-pages">Every page on one canvas<kbd>⇧1</kbd></a></li><li><a href="docs/sizes-and-themes.html" data-shot="app-sizes">Desktop, tablet, phone or any width</a></li><li><a href="docs/states-and-data.html" data-shot="app-states">Loading, empty and error states<kbd>⇧S</kbd></a></li><li><a href="docs/sizes-and-themes.html#light-and-dark">Light and dark</a></li><li><a href="docs/states-and-data.html#sample-data">Sample data when there is no backend</a></li></ul></section><section><h3>Edit</h3><ul><li><a href="docs/edit-by-hand.html#rewrite-words">Rewrite words in place</a></li><li><a href="docs/edit-by-hand.html#change-how-it-looks">Size, color, layout, shadow, motion<kbd>E</kbd></a></li><li><a href="docs/edit-by-hand.html#hover-pressed-and-focus">Hover, pressed and focus</a></li><li><a href="docs/edit-by-hand.html#several-at-once">Several things at once<kbd>⌘⇧A</kbd></a></li><li><a href="docs/edit-by-hand.html#one-of-them-or-all-of-them">One instance, or the component</a></li><li><a href="docs/edit-by-hand.html#move-copy-and-delete">Copy, paste, duplicate, reorder<kbd>⌘D</kbd></a></li><li><a href="docs/designs.html#undo">Undo everything<kbd>⌘Z</kbd></a></li></ul></section><section><h3>Ask</h3><ul><li><a href="docs/agents.html" data-shot="app-agent">Claude Code, Codex or your own key</a></li><li><a href="docs/chat.html">Change anything by asking<kbd>⌘K</kbd></a></li><li><a href="docs/versions.html" data-shot="app-versions">Three versions side by side<kbd>⌘↵</kbd></a></li><li><a href="docs/prototypes.html">Prototypes on your real pages</a></li><li><a href="docs/draw-and-comment.html" data-shot="app-draw">Circle it and ask<kbd>D</kbd></a></li><li><a href="docs/chat.html#from-figma">Build from a Figma link</a></li><li><a href="docs/chat.html#context">Calls, briefs and notes as context<kbd>⌘5</kbd></a></li><li><a href="docs/skills.html" data-shot="app-skills">Skills</a></li><li><a href="docs/mcp-servers.html" data-shot="app-mcp-servers">MCP servers</a></li><li><a href="docs/chat.html#app-prototype-or-background" data-shot="app-where">An agent in the background</a></li></ul></section><section><h3>Reuse</h3><ul><li><a href="docs/library.html" data-shot="app-library">A library read from your code</a></li><li><a href="docs/design-system.html">Your colors, text styles and spacing</a></li><li><a href="docs/design-system.html#change-a-token-everywhere">One token, every page</a></li><li><a href="docs/library.html#use-a-component">Drag a component onto a page</a></li><li><a href="docs/library.html#add-a-library">Any React library, by name or link</a></li><li><a href="docs/design-system.html#keep-your-ai-to-the-system">Rules your AI follows</a></li></ul></section><section><h3>Hand over</h3><ul><li><a href="docs/export.html#pull-request" data-shot="app-export">Draft pull request with pictures</a></li><li><a href="docs/export.html#answer-review-comments">Answer review comments</a></li><li><a href="docs/export.html#image">Images, a patch, a zip or a folder</a></li><li><a href="docs/draw-and-comment.html#comment" data-shot="app-comment">Comments that stay on the thing<kbd>C</kbd></a></li><li><a href="docs/designs.html" data-shot="app-designs">Designs and their history</a></li></ul></section></div>
+  <img class="peek" alt="" aria-hidden="true">
+</section>
+<div class="sheet plain">
 <section class="works">
   <h2>Bring your app. Bring your&nbsp;AI.</h2>
   <p class="works-say">Inspa is a visual editor and AI design tool for React, Next.js, Vite and Tailwind CSS apps, on Windows and Mac.</p>
@@ -80,6 +95,8 @@
   <h2>Inspa Cloud is&nbsp;coming</h2>
   <p>Send a design as a link that opens in any browser, for people to click through and comment on. Everything else on this page works today, without it.</p>
 </section>
+</div>
+</div>
 
 <section class="yours">
   <canvas class="sky" aria-hidden="true"></canvas>
