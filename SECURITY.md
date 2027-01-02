@@ -63,6 +63,11 @@ The Claude adapter (`packages/core/src/agent/claude.ts`) runs the Claude Agent S
   Its tool list and settings are the ones above, and every tool call is checked against the edit that is running;
   between edits every tool call is refused.
   Set `INSPA_WARM_AGENT=0` to start a new process for every edit instead (`packages/core/src/agent/claude-warm.ts`).
+- **Codex and Cursor have a shell.**
+  The limits above are the Claude adapter's. Codex and Cursor can run commands, and Inspa hears of a command only as it starts, so what confines it is the agent's own sandbox.
+  - Codex (`packages/agents/src/openai.ts`) runs in its `workspace-write` sandbox: it writes only in the project, its commands have no network, and web search is off. Codex's commands can read files outside the project, anywhere the person's user can. Left out are the running Inspa's address and token and Inspa's own key files, where the installed Codex can leave files out. On Windows, with the `unelevated` sandbox chosen in Codex's own settings, no file is left out and commands reach the network.
+  - Cursor (`packages/agents/src/cursor.ts`) runs with `--force --sandbox enabled`. Cursor and the person's settings in it decide what its commands can read and reach.
+  - A file either one reports touching outside the project (for Codex, only a change) fails the run. That is a check after the fact, and it doesn't see what a command did.
 - **No AI in tests.**
   `INSPA_AGENT=fake` uses a deterministic fake agent that never touches the network; all of Inspa's tests use it.
 

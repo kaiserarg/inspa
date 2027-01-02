@@ -46,7 +46,12 @@ The list comes from Claude Code or Codex on your computer. When your Claude Code
 
 ## What it can and can't do
 
-The AI in the chat can read and edit files inside your project, and look at the pages on your canvas. It can't run commands, browse the web or touch files outside the project. It reaches other apps only through the [MCP servers](mcp-servers.html) you add. How freely it edits is [your choice](chat.html#permissions).
+The AI in the chat can read and edit files inside your project, and look at the pages on your canvas. How freely it edits is [your choice](chat.html#permissions).
+
+- Claude, and the services that run through Claude Code, can't run commands, browse the web or touch files outside the project.
+- Codex and Cursor can run commands, inside their own sandbox. Codex's commands can read files outside your project. [What each AI can do](security.html#what-the-ai-can-do) has the details.
+
+To let it reach other apps, add [MCP servers](mcp-servers.html).
 
 ## Use the agent you already have open
 

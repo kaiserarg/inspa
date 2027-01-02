@@ -78,7 +78,9 @@ The same menu says what the AI may do.
 - **Visual only** changes looks and layout, never logic.
 - **Auto** edits without asking.
 
-In every mode the AI can read and edit files in your project and look at your pages. It can't run commands on your computer or browse the web. To let it reach another app, like Notion, add an [MCP server](mcp-servers.html).
+In every mode the AI can read and edit files in your project and look at your pages. Claude, and the services that run through Claude Code, can't run commands on your computer or browse the web. Codex and Cursor can run commands, inside their own sandbox, and Codex's commands can read files outside your project. [What each AI can do](security.html#what-the-ai-can-do) has the details.
+
+To let the AI reach another app, like Notion, add an [MCP server](mcp-servers.html).
 
 To keep the AI away from one thing, pick it and press [[L]].
 

@@ -31,7 +31,7 @@ Undo takes back your changes and the AI's, and History lists them all.
 ## Your agent
 
 Inspa has no AI of its own. The chat uses yours: Claude Code or Codex on the plan you already have, or a key of your own for another service ([set up your AI](site/docs/agents.md)). Editing by hand needs neither.
-In the chat the AI can read and edit files in your project and look at your pages. It can't run commands or browse the web, and it reaches other apps only through the MCP servers you add.
+In the chat the AI can read and edit files in your project and look at your pages. Claude, and the services that run through Claude Code, can't run commands or browse the web. Codex and Cursor can run commands, inside their own sandbox, and Codex's commands can read files outside your project ([what each AI can do](site/docs/security.md#what-the-ai-can-do)). MCP servers you add let it reach other apps.
 
 Inspa is also an MCP server, so the agent you already have open in Claude Code, Cursor or Codex can see and change the same canvas ([connect your own agent](site/docs/mcp.md)). From your app's folder:
 

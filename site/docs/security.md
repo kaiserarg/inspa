@@ -35,7 +35,18 @@ Your app itself does what it always does. If it calls your servers, it still cal
 
 ## What the AI can do
 
-In the chat it can read and edit files in your project and look at your pages. It has no terminal and no web access, and requests for files outside the project are refused. The only way out is an [MCP server](mcp-servers.html) you add yourself. A server that runs on your computer is a program with your own rights, so Inspa's limits don't hold for it.
+In the chat it can read and edit files in your project and look at your pages. What else it can do depends on which AI you use.
+
+Claude, and the services that run through Claude Code, have no terminal and no web access. Requests for files outside the project are refused.
+
+Codex and Cursor can run commands. Inspa can't check a command before it runs, so their own sandbox sets the limits:
+
+- __Codex__ can change files only in your project, but its commands can read files outside your project, anywhere your user can. What it reads goes to the AI. It can't search the web, and its commands can't reach the internet. The exception is Windows with the `unelevated` sandbox chosen in Codex's own settings: there, they can.
+- __Cursor__ runs with its sandbox turned on. Cursor and your settings in it decide which files outside your project and which websites it can reach. Inspa stops it when it reports opening or changing a file outside the project, but doesn't see what a command does.
+
+If the AI must not be able to read the rest of your computer, use Claude or a service that runs through Claude Code.
+
+An [MCP server](mcp-servers.html) you add yourself reaches further. A server that runs on your computer is a program with your own rights, so none of these limits hold for it.
 
 Your code, or a comment on a pull request, can still contain text that tries to mislead an AI, so read its changes before you merge them.
 

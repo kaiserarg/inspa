@@ -28,4 +28,4 @@ Choose **Write your own**. Give it a name, say when to use it, and write what yo
 
 In your project's `.claude/skills` folder, so they go to your team with the rest of your code, and Claude Code reads the same ones. Skills that were in the project already are listed too. Adding, changing or removing one is a step in History, so you can undo it.
 
-A skill is only words to the AI in the chat. It can't let it run commands or reach files outside your project.
+A skill is only words to the AI in the chat. It doesn't change [what that AI can do](agents.html#what-it-can-and-can-t-do).

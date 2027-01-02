@@ -47,7 +47,7 @@ The pull request holds what the design changed in your app. It leaves out:
 
 In the chat, the designer chooses how freely it edits: **Ask before edits**, **Visual only** or **Auto**.
 
-With Claude, and the services that run through Claude Code, it only reads and edits files inside the project and looks at pages. It has no terminal and no web access. Codex and Cursor can run commands, inside their own sandbox.
+With Claude, and the services that run through Claude Code, it only reads and edits files inside the project and looks at pages. It has no terminal and no web access. Codex and Cursor can run commands, inside their own sandbox. Codex's commands can read files outside the project, but change files only inside it. [What each AI can do](security.html#what-the-ai-can-do) has the details.
 
 The designer can add [MCP servers](mcp-servers.html), and can connect [an agent of their own](mcp.html). That agent follows its own settings.
 
