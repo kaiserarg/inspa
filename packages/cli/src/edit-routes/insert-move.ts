@@ -306,6 +306,7 @@ export function createInsertMoveApi(opts: EditApiOptions) {
         file: result.files[0],
         src,
         srcs: result.srcs,
+        ...(result.texts.length ? { texts: result.texts } : {}),
         files: result.files,
         diffs,
         message: prompt,

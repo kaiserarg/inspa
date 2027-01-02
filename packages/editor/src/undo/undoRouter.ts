@@ -33,6 +33,10 @@ export interface UndoRouter {
   landing: (step: Promise<unknown>) => void;
   undo: () => void;
   redo: () => void;
+  /** Whether steps were taken back or brought again since the last hand edit: the page can draw that next. */
+  wentBack: () => boolean;
+  /** Notes that steps are, not through this. */
+  goesBack: () => void;
   /** Step `n`'s own Undo, for a toast: plain Undo while it is the newest one in the files, else `or`. */
   ofStep: (n: number, or: () => void) => () => void;
   /** Reads the steps of `session`; returns the release, which forgets everything. */
@@ -71,6 +75,7 @@ export function createUndoRouter(now: () => number = () => Date.now()): UndoRout
   let group: Undoable[] | null = null;
   /** An undo or redo is running: what it changes is not a new change. */
   let running = false;
+  let back = false;
   let session: SessionReader | null = null;
   let steps: () => StepUndo = () => ({});
   let since = 0;
@@ -126,6 +131,7 @@ export function createUndoRouter(now: () => number = () => Date.now()): UndoRout
 
   /** Asks the daemon to move `e`, then puts it back where it was if it did not. */
   function move(of: Exclude<Entry, { kind: "canvas" }> | null, ask: (() => unknown) | undefined, want: boolean): void {
+    back = true;
     if (of?.kind === "step") of.moving = true;
     const settled = () => {
       if (of?.kind === "saving") of.taken = false;
@@ -239,7 +245,10 @@ export function createUndoRouter(now: () => number = () => Date.now()): UndoRout
       if (e?.kind === "canvas") e.undone = then;
       return !!e;
     },
+    wentBack: () => back,
+    goesBack: () => void (back = true),
     saving(edit) {
+      back = false;
       const e: Entry = { kind: "saving", seq: ++seq };
       push(e);
       saving.push(e);
@@ -284,6 +293,7 @@ export function createUndoRouter(now: () => number = () => Date.now()): UndoRout
         pressed = [];
         landings.clear();
         known.clear();
+        back = false;
       };
     },
   };

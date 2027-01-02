@@ -11,6 +11,9 @@ export const MarkBoxSchema = z.object({
   usage: z.string().optional(),
   /** Which of the elements written at `src` it is, counting those out of sight too (a list's rows); absent for the first. */
   copy: z.number().int().optional(),
+  /** What is written at `src` (and at `usage`), where the page can tell: the identity of the file's text and of the code there, as in a selection token's `#rev.mark`. */
+  mark: z.string().optional(),
+  usageMark: z.string().optional(),
   x: z.number(),
   y: z.number(),
   width: z.number(),

@@ -30,7 +30,7 @@ import { buildFileDiff, type FileDiff } from "./diff.js";
 import { findJsxElement } from "./text.js";
 import { MAX_SELECTED } from "./events.js";
 import { assertInDesignerScope } from "../designer-scope.js";
-import { type ResolvedSource, commitSource, readResolved, resolveSource } from "../source-resolve.js";
+import { type ResolvedSource, commitSource, hashSource, readResolved, resolveSource } from "../source-resolve.js";
 
 export type StructureOp = "duplicate" | "delete";
 export const STRUCTURE_OPS: readonly StructureOp[] = ["duplicate", "delete"];
@@ -194,6 +194,8 @@ export interface JsxDuplicateResult {
   code: string;
   /** Where each copy starts (1-based), in the order of the elements in the file. */
   copies: JsxLoc[];
+  /** Where each element itself is then (1-based): the copies of those before it moved it. */
+  now: JsxLoc[];
   /** Tag names as written, e.g. `Button`, in file order. */
   tags: string[];
   /** Where each element starts (1-based), in file order. */
@@ -222,8 +224,15 @@ export function rewriteJsxDuplicate(code: string, file: string, locs: JsxLoc[]):
     return { start: end, end, text: sep + code.slice(start, end), lead: sep.length };
   });
   const out = applySplices(code, splices);
+  let moved = 0;
+  const now = items.map(({ start }, i) => {
+    const at = start + moved;
+    moved += splices[i]!.text.length;
+    return locOf(out.code, at);
+  });
   return {
     code: out.code,
+    now,
     copies: out.leads.map((at) => locOf(out.code, at)),
     tags: items.map((i) => i.tag),
     at: items.map((i) => locOf(code, i.start)),
@@ -274,7 +283,18 @@ export interface StructureEditResult {
   srcs: string[];
   /** One entry per element, e.g. `{ tag: "Button", src: "src/App.tsx:31:13" }`, in file order. */
   elements: Array<{ tag: string; src: string }>;
+  /** Duplicate: the change of each file, so that the page can tell which element is the one that was there. */
+  texts: DuplicatedText[];
   diffs: FileDiff[];
+}
+
+/** What a duplicate did to one file. Places are `file:line:col`. */
+export interface DuplicatedText {
+  /** The identity (`hashSource`) of its text before and after. */
+  before: string;
+  after: string;
+  /** Each element's place before, its own place after, and its copy's. */
+  moved: Array<{ from: string; to: string; copy: string }>;
 }
 
 /**
@@ -301,8 +321,17 @@ export async function editJsxStructure(root: string, opts: { op: StructureOp; sr
     byFile.set(loc.file, list);
     if (!sources.has(loc.file)) sources.set(loc.file, loc);
   }
-  const planned: Array<{ file: string; abs: string; before: string; after: string; copies: JsxLoc[]; tags: string[]; at: JsxLoc[]; source: ResolvedSource }> =
-    [];
+  const planned: Array<{
+    file: string;
+    abs: string;
+    before: string;
+    after: string;
+    copies: JsxLoc[];
+    now: JsxLoc[];
+    tags: string[];
+    at: JsxLoc[];
+    source: ResolvedSource;
+  }> = [];
   for (const [file, locs] of byFile) {
     let abs: string;
     let before: string;
@@ -314,10 +343,10 @@ export async function editJsxStructure(root: string, opts: { op: StructureOp; sr
     }
     if (opts.op === "duplicate") {
       const r = rewriteJsxDuplicate(before, file, locs);
-      planned.push({ file, abs, before, after: r.code, copies: r.copies, tags: r.tags, at: r.at, source: sources.get(file)! });
+      planned.push({ file, abs, before, after: r.code, copies: r.copies, now: r.now, tags: r.tags, at: r.at, source: sources.get(file)! });
     } else {
       const r = rewriteJsxDelete(before, file, locs);
-      planned.push({ file, abs, before, after: r.code, copies: [], tags: r.tags, at: r.at, source: sources.get(file)! });
+      planned.push({ file, abs, before, after: r.code, copies: [], now: [], tags: r.tags, at: r.at, source: sources.get(file)! });
     }
   }
   assertInDesignerScope(
@@ -339,8 +368,20 @@ export async function editJsxStructure(root: string, opts: { op: StructureOp; sr
     await rm(dir, { recursive: true, force: true }).catch(() => undefined);
   }
   const elements = planned.flatMap((p) => p.tags.map((tag, i) => ({ tag, src: `${p.file}:${p.at[i]!.line}:${p.at[i]!.column}` })));
+  const place = (file: string, at: JsxLoc) => `${file}:${at.line}:${at.column}`;
   return {
     op: opts.op,
+    texts: planned.flatMap((p) =>
+      p.now.length
+        ? [
+            {
+              before: hashSource(p.before),
+              after: hashSource(p.after),
+              moved: p.now.map((to, i) => ({ from: place(p.file, p.at[i]!), to: place(p.file, to), copy: place(p.file, p.copies[i]!) })),
+            },
+          ]
+        : [],
+    ),
     files: planned.map((p) => p.file),
     from: opts.srcs,
     srcs: planned.flatMap((p) => p.copies.map((c) => `${p.file}:${c.line}:${c.column}`)),

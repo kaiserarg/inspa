@@ -278,7 +278,7 @@ export {
   type Rect,
 } from "./overlay/drawModel.js";
 export { HISTORY_MOVED_EVENT } from "./overlay/useDirectEdit.js";
-export type { NoticeOffer, OverlayCommands, OverlayFeed, OverlayRect, OverlayRedline, OverlayTarget, PasteHints } from "./overlay/commands.js";
+export type { DuplicatedText, NoticeOffer, OverlayCommands, OverlayFeed, OverlayRect, OverlayRedline, OverlayTarget, PasteHints } from "./overlay/commands.js";
 export type { ElementClip } from "./overlay/clipboard.js";
 export { showInLibrary } from "./system/libraryView.js";
 export type { KnownLibrary, LibraryApi, LibraryData, LibraryEdits, LibraryPart, Repeat } from "./system/commands.js";

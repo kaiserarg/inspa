@@ -52,6 +52,13 @@ export interface NoticeOffer {
   run: () => Promise<string>;
 }
 
+/** What a duplicate did to one file: the identity of its text before and after, and where each element and its copy are in it. */
+export interface DuplicatedText {
+  before: string;
+  after: string;
+  moved: readonly { from: string; to: string; copy: string }[];
+}
+
 export interface OverlayCommands {
   /** OV-6, OV-7: write style values (Tailwind classes or CSS) on the element; one call is one step in History. */
   setStyle?(target: OverlayTarget, values: Readonly<Record<string, string | null>>): Promise<void>;
@@ -95,8 +102,8 @@ export interface OverlayCommands {
   ): Promise<{ editable: boolean; message?: string; at?: string; offer?: NoticeOffer; where?: string }>;
   /** Commits an in-place text edit: a deterministic code edit, no agent. Resolves with the step's description. */
   editText?(frameId: string, req: { src: string; usage?: string; text: string; before: string; at?: string }): Promise<string | null>;
-  /** Duplicate or delete elements (no agent). Resolves with the step's description. */
-  structure?(frameId: string, op: "duplicate" | "delete", srcs: readonly string[]): Promise<string | null>;
+  /** Duplicate or delete elements (no agent). Resolves with the step's description; `wrote` hears before that what a duplicate did to each file. */
+  structure?(frameId: string, op: "duplicate" | "delete", srcs: readonly string[], wrote?: (texts: readonly DuplicatedText[]) => void): Promise<string | null>;
   /** Copy elements (no agent, no file changes): their code. `drawn` is how the page drew each; `cut`: they are deleted next. */
   copy?(frameId: string, srcs: readonly string[], drawn: readonly (readonly DrawnAs[] | null)[], cut: boolean): Promise<ElementClip>;
   /**

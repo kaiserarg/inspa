@@ -1,5 +1,5 @@
 // No-agent structure edits: wrap, unwrap, duplicate/delete, move, reset element (`/api/wrap`, `/api/structure`, …).
-import type { ElementClip, PasteHints } from "@inspa/editor";
+import type { DuplicatedText, ElementClip, PasteHints } from "@inspa/editor";
 import type { DrawnAs } from "@inspa/protocol";
 import { ApiError, readJson, type Http } from "./http.js";
 import type { TextEditResponse } from "./text.js";
@@ -28,6 +28,8 @@ export interface StructureResponse extends TextEditResponse {
   op: "duplicate" | "delete";
   /** Duplicate: where each copy starts (`file:line:col`); delete: empty. */
   srcs: string[];
+  /** Duplicate: what it did to each file. */
+  texts?: DuplicatedText[];
 }
 
 export interface CopyRequest {
@@ -178,6 +180,7 @@ export function structureApi({ base, fetchImpl }: Http): StructureApi {
         file: String(body.file ?? ""),
         src: String(body.src ?? req.srcs[0] ?? ""),
         srcs: strings(body.srcs),
+        ...(Array.isArray(body.texts) ? { texts: body.texts as DuplicatedText[] } : {}),
         files: strings(body.files),
         ...(body.diffs !== undefined ? { diffs: body.diffs } : {}),
         message: typeof body.message === "string" ? body.message : req.op === "delete" ? "Deleted the element" : "Duplicated the element",

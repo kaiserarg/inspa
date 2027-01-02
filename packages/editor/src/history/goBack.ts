@@ -25,11 +25,15 @@ export function useGoBack(n: number | null): { busy: boolean; does: string; run:
   /** To an undone step: one change of the window's Undo from the press on, so ⌘Z right after it takes this back. */
   const bringBack = async (to: number) => {
     let failed = false;
-    const from = gotoStep!(to);
+    const goTo = (step: number) => {
+      undoRouter.goesBack();
+      return gotoStep!(step);
+    };
+    const from = goTo(to);
     const undo = undoRouter.add({
       can: () => !failed,
-      undo: () => void from.then(gotoStep!).catch(say),
-      redo: () => void gotoStep!(to).catch(say),
+      undo: () => void from.then(goTo).catch(say),
+      redo: () => void goTo(to).catch(say),
     });
     await from.catch((e: unknown) => {
       failed = true;
@@ -44,6 +48,7 @@ export function useGoBack(n: number | null): { busy: boolean; does: string; run:
       : `Undoes ${since.length === 1 ? "the change" : `the ${since.length} changes`} after this. You can undo this`,
     run: () => {
       setBusy(true);
+      undoRouter.goesBack();
       const went = undone
         ? bringBack(n)
         : revertSteps!(since, { quiet: true }).then(() => {
