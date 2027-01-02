@@ -447,9 +447,7 @@ export function exploreOrigin(
     const m = /^started from screen (\/\S*) \((.+), version [0-9a-f]{7,64}\)$/.exec(r);
     return !!m && m[1] === route && (!rec.parent?.file || m[2] === rec.parent.file);
   });
-  return seeded
-    ? { route, name, page: true }
-    : { route, name, page: false, why: `${name} has no page of its own to replace, so this can only be a new screen` };
+  return seeded ? { route, name, page: true } : { route, name, page: false, why: `${name} has no page of its own to replace, so this can only be a new page` };
 }
 
 async function post(path: string, body: unknown): Promise<unknown> {

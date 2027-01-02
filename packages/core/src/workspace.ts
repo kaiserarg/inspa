@@ -392,7 +392,7 @@ function parseScratch(v: unknown): WorkspaceScratch[] {
       item.image = o.image as string;
       if (typeof o.text === "string" && o.text) item.text = o.text.slice(0, 300);
     } else {
-      item.name = typeof o.name === "string" && o.name.trim() ? o.name.trim().slice(0, 120) : "New screen";
+      item.name = typeof o.name === "string" && o.name.trim() ? o.name.trim().slice(0, 120) : "New page";
       const blocks: WorkspaceBlock[] = [];
       for (const b of Array.isArray(o.blocks) ? o.blocks.slice(0, MAX_BLOCKS) : []) {
         if (!b || typeof b !== "object") continue;
@@ -420,7 +420,7 @@ export function draftPrompt(d: Pick<WorkspaceScratch, "name" | "blocks">): strin
     .sort((a, b) => a.y - b.y || a.x - b.x)
     .map((b) => b.label.trim())
     .filter(Boolean);
-  const name = d.name?.trim() || "New screen";
+  const name = d.name?.trim() || "New page";
   return blocks.length
     ? `${name}: a new screen with, from top to bottom: ${blocks.join("; ")}. Use the app's existing components and tokens.`
     : `${name}: a new screen. Use the app's existing components and tokens.`;

@@ -40,7 +40,7 @@ Before your app opens, Inspa installs what it needs (**Installing what this proj
 | "was not allowed to write some files" | Check that the project folder isn't read-only or owned by someone else. |
 | "Inspa does not recognise why" | Press **Fix with AI**, or send the details to an engineer. |
 
-After Fix with AI you may see "AI tried 3 ways to install the packages, and none worked", or "No AI is ready to fix this". For the second, which mentions an Agents page, press the gear at the bottom left, then **LLM connectors**, connect an AI there and try again.
+After Fix with AI you may see "AI tried 3 ways to install the packages, and none worked", or "No AI is ready to fix this". For the second, press the gear at the bottom left, then **LLM connectors**, connect an AI there and try again.
 
 ## An old pnpm, npm or Yarn
 

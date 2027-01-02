@@ -1,8 +1,9 @@
 /**
- * Add a library: the well-known ones, what adding each does to this project, and which one new screens are made with.
+ * Add a library: the well-known ones, what adding each does to this project, and which one new pages are made with.
  * Nothing happens until Add is pressed; adding is one step that can be undone, and pages that exist are left alone.
  */
 import { useEffect, useState } from "react";
+import { namedAgent } from "../history/turns.js";
 import { PanelSearch } from "../panels/PanelParts.js";
 import { useCommands, useSession } from "../stores.js";
 import type { FoundLink, FoundPackage, KnownLibrary, LibraryEdits, LibraryKeyInfo, LinkedLibrary } from "./commands.js";
@@ -22,6 +23,7 @@ export function AddLibrary() {
   const api = useLibraryApi();
   const { library, libraryEdits } = useCommands();
   const project = useSession((s) => s.project);
+  const agent = useSession((s) => s.facts.agent);
   const parts = useLibrary((s) => s.data?.parts.length);
   const [known, setKnown] = useState<{ libraries: KnownLibrary[]; linked?: LinkedLibrary[]; newScreens: string | null } | null>(null);
   const [link, setLink] = useState<FoundLink | null>(null);
@@ -243,7 +245,10 @@ export function AddLibrary() {
                   <h4>Used for</h4>
                   <div className="ed-add-for">
                     <b>New pages and prototypes</b>
-                    <span>{current ? `Claude builds them with ${add || kept ? name : "your own components"}. ` : ""}Your existing pages don't change.</span>
+                    <span>
+                      {current ? `${namedAgent(agent, "start")} builds them with ${add || kept ? name : "your own components"}. ` : ""}Your existing pages don't
+                      change.
+                    </span>
                   </div>
                 </>
               )}

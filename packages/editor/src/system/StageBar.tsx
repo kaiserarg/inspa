@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import "../panels/library.css";
 import "../panels/commands.js";
+import { namedAgent } from "../history/turns.js";
 import { useCommands, useSession, useViewApi } from "../stores.js";
 import { Popover } from "../surfaces/Popover.js";
 import { panelLink } from "../panels/panelLink.js";
@@ -120,6 +121,7 @@ export function RepeatList({ open }: { open?: string }) {
 
 /** New: the ways a library grows. */
 function NewButton() {
+  const agent = useSession((s) => s.facts.agent);
   const api = useLibraryApi();
   const panels = useCommands().panels;
   const button = useRef<HTMLButtonElement>(null);
@@ -160,7 +162,7 @@ function NewButton() {
           >
             {open === "menu" ? (
               <>
-                {item("Ask for a component", "Claude builds it from your styles", () => setOpen("ask"))}
+                {item("Ask for a component", `${namedAgent(agent, "start")} builds it from your styles`, () => setOpen("ask"))}
                 {item("Component from a page", "Pick a part of a page to reuse", () => {
                   close(false);
                   api.setState({ making: true });
@@ -188,6 +190,7 @@ function AskForm({ onDone }: { onDone: () => void }) {
   const api = useLibraryApi();
   const view = useViewApi();
   const { libraryEdits } = useCommands();
+  const agent = useSession((s) => s.facts.agent);
   const last = useSession((s) => s.steps.at(-1)?.n ?? 0);
   const [text, setText] = useState("");
   return (
@@ -222,7 +225,7 @@ function AskForm({ onDone }: { onDone: () => void }) {
         />
       </label>
       <button type="submit" className="ed-lib-btn ed-lib-btn--ink" disabled={!text.trim()}>
-        Ask Claude
+        Ask {namedAgent(agent)}
       </button>
     </form>
   );

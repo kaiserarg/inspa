@@ -171,7 +171,7 @@ export function createDraftSceneApi(opts: EditApiOptions) {
     const root = path.resolve(opts.root);
     const targets = out.files.map((f) => ({ ...f, abs: path.resolve(root, f.path) }));
     for (const f of targets) {
-      if (!f.abs.startsWith(root + path.sep)) return sendJson(res, 400, { ok: false, error: "That screen can't be written there." });
+      if (!f.abs.startsWith(root + path.sep)) return sendJson(res, 400, { ok: false, error: "That page can't be written there." });
     }
     const taken = targets.filter((f) => existsSync(f.abs));
     if (taken.length && body.replace !== true) {

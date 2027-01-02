@@ -305,7 +305,7 @@ describe("screen draft takes (#138)", () => {
     const files = ["inspa/drafts/welcome/intent.md"];
     const reply = { ok: true, slug: "welcome", take: "B", takes: ["A", "B", "C"], files, message: "Picked take B of welcome", step: 4 };
     expect(pick.response.safeParse(reply).success).toBe(true);
-    expect(ErrorReplySchema.safeParse({ ok: false, reason: "no-take", error: "This screen has no take D." }).success).toBe(true);
+    expect(ErrorReplySchema.safeParse({ ok: false, reason: "no-take", error: "This page has no take D." }).success).toBe(true);
   });
 });
 

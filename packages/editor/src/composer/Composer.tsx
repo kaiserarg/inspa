@@ -206,11 +206,11 @@ export function targetsFor(selection: readonly string[], frames: readonly Frame[
   });
 }
 
-/** CM-4: one target reads its name; several read the count ("3 elements", "2 screens"). */
+/** CM-4: one target reads its name; several read the count ("3 elements", "2 pages"). */
 export function chipLabel(targets: readonly PromptTarget[]): string {
   if (!targets.length) return "";
   if (targets.length === 1) return targets[0]!.name;
-  return `${targets.length} ${targets.every((t) => t.element) ? "elements" : "screens"}`;
+  return `${targets.length} ${targets.every((t) => t.element) ? "elements" : "pages"}`;
 }
 
 /**
@@ -1420,7 +1420,7 @@ export function Composer({
                 aria-activedescendant={rows.length && active >= 0 ? `composer-row-${active}` : undefined}
                 placeholder={
                   s.goTo
-                    ? "A screen"
+                    ? "A page"
                     : viewingAt && !reviewer
                       ? viewingPlaceholder(viewingAt)
                       : about && s.where === "prototype" && canPrompt

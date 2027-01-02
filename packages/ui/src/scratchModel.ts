@@ -78,7 +78,7 @@ export function parseScratch(v: unknown): ScratchItem[] {
       item.image = o.image;
       if (typeof o.text === "string" && o.text) item.text = o.text;
     } else {
-      item.name = typeof o.name === "string" ? o.name : "New screen";
+      item.name = typeof o.name === "string" ? o.name : "New page";
       item.blocks = (Array.isArray(o.blocks) ? o.blocks : []).filter(
         (b): b is ScratchBlock =>
           !!b &&
@@ -96,7 +96,7 @@ export function parseScratch(v: unknown): ScratchItem[] {
 let seq = 0;
 const newId = (prefix: string) => `${prefix}${Date.now().toString(36)}${(seq++).toString(36)}`;
 
-export function addDraft(items: readonly ScratchItem[], at: { x: number; y: number }, name = "New screen"): { items: ScratchItem[]; id: string } {
+export function addDraft(items: readonly ScratchItem[], at: { x: number; y: number }, name = "New page"): { items: ScratchItem[]; id: string } {
   const id = newId("d");
   return {
     items: [...items, { id, kind: "draft", x: Math.round(at.x - DRAFT_SIZE.w / 2), y: Math.round(at.y - DRAFT_SIZE.h / 2), ...DRAFT_SIZE, name, blocks: [] }],

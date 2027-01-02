@@ -202,8 +202,8 @@ test("a component asked for shows beside the chat once it is written", async ({ 
   await page.getByRole("menuitem", { name: /Ask for/ }).click();
   await page.getByRole("textbox", { name: "What should it do?" }).fill("A card for a number that went up or down");
   hold!.hold();
-  await page.getByRole("button", { name: "Ask Claude" }).click();
-  await expect(page.getByTestId("library-new-screen")).toContainText("Claude is writing the component");
+  await page.getByRole("button", { name: "Ask Fake agent" }).click();
+  await expect(page.getByTestId("library-new-screen")).toContainText("Fake agent is writing the component");
   // The fake agent makes no component, so this writes what one would while it works, in the design the message starts.
   await expect.poll(() => designDir(app), { timeout: 60_000 }).not.toBe(app);
   await expect(page.getByTestId("chat-entry").last()).toHaveAttribute("data-status", "working", { timeout: 60_000 });
@@ -253,7 +253,7 @@ test("the chat copies a component of the library that new pages use, as part of 
   await dialog.getByTestId("library-linked-@parts").click();
   await dialog.getByRole("button", { name: "Use for new pages" }).click();
   await expect(said).toHaveText("New pages now use parts.", { timeout: 30_000 });
-  await expect(dialog).toContainText("Claude builds them with parts");
+  await expect(dialog).toContainText("Fake agent builds them with parts");
   expect(JSON.parse(read("inspa/library.json"))).toMatchObject({
     newScreens: "@parts",
     registries: { "@parts": { list: [{ name: "shine" }, { name: "glow" }] } },

@@ -318,7 +318,7 @@ export function useHostFrameOps(
             return;
           }
           captured = { id, recipe: r.recipe, route };
-          doc.getState().mirror({ pin: { frameId: id, status: "ready", name: `${f?.name ?? "Screen"} · ${r.title ?? "Pinned state"}`.slice(0, 120) } });
+          doc.getState().mirror({ pin: { frameId: id, status: "ready", name: `${f?.name ?? "Page"} · ${r.title ?? "Pinned state"}`.slice(0, 120) } });
         });
       },
       addState: async (id, name) => {

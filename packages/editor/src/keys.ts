@@ -109,7 +109,7 @@ export const SHORTCUT_GROUPS: ReadonlyArray<{
     title: "Drawing",
     region: "canvas",
     rows: [
-      { label: "Screen · rectangle · circle", keys: ["F", "R", "O"] },
+      { label: "Page · rectangle · circle", keys: ["F", "R", "O"] },
       { label: "Arrow · line", keys: ["L", "⇧L"] },
       { label: "Pencil · highlighter · eraser", keys: ["P", "⇧P", "⇧E"] },
       { label: "Text", keys: ["T"] },
