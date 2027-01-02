@@ -5,7 +5,9 @@
 //   "who owns each deal"            the owner on every card of Dealfold's pipeline
 import { copyFileSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { FakeAgent } from "../../packages/core/dist/agent/fake.js";
+
+// Inspa's own built file, so this changes the agent that the running app uses.
+const { FakeAgent } = await import(new URL("../../packages/core/dist/agent/fake.js", import.meta.url));
 
 const PACE = Number(process.env.INSPA_FILM_PACE ?? 0);
 const VERSIONS = [

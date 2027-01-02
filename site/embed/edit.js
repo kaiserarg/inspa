@@ -3,6 +3,8 @@
 // it. The two pages only talk through messages.
 import { SAMPLES } from "./rules.js";
 
+/* global __SAMPLE__ -- vite.config.mjs puts the sample's name here */
+
 const { rules: RULES, paint, first: FIRST } = SAMPLES[__SAMPLE__];
 const anyRule = Object.keys(RULES).join(",");
 
