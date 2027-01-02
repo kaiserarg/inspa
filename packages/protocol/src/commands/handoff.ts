@@ -40,6 +40,10 @@ export const SessionHandoffResultSchema = HandoffResultSchema.extend({
   steps: z.array(z.looseObject({})),
   /** The step numbers left out, sorted. */
   excluded: z.array(z.number()),
+  /** Pages (routes) left out of the branch. */
+  left: z.array(z.string()).optional(),
+  /** Pages earlier pull requests of this design have. */
+  others: z.array(z.string()).optional(),
   /** The commits the branch was built from, oldest first; the last is its tip. */
   commits: z.array(z.string()),
   /** Prototype screens promoted to real pages. */
@@ -64,6 +68,10 @@ export const handOffSessionCommand = defineCommand({
   request: z.object({
     /** Unticked steps. */
     exclude: z.array(z.number().int().positive()).nullish(),
+    /** Unticked pages: they stay in the design. Default: the ones the last hand-off to this branch left out. */
+    leave: z.array(z.string()).nullish(),
+    /** A new branch and pull request for the pages no earlier one of this design has. */
+    rest: z.boolean().optional(),
     notes: z.string().optional(),
     /** Unticked designer notes, by id. */
     excludeNotes: z.array(z.string()).optional(),
@@ -155,6 +163,38 @@ export const handoffStatusCommand = defineCommand({
   summary: "Where the session's pull request goes, how far the one being created is, and what came of it.",
   request: NoRequestSchema,
   response: HandoffStatusSchema,
+});
+
+export const handoffPagesCommand = defineCommand({
+  name: "handoff.pages",
+  group: "handoff",
+  method: "GET",
+  path: "/api/session/handoff/pages",
+  summary:
+    "The pages this design changes, which share files or can't be split, and how many files and lines go with `leave` (a query, once per page) left out. `rest=1`: for a new pull request of the others.",
+  request: NoRequestSchema,
+  response: z.object({
+    pages: z.array(
+      z.object({
+        route: z.string(),
+        /** Pages it changed the same lines as: they go together. */
+        with: z.array(z.string()),
+        /** Another change builds on it, so it can't stay out. */
+        fixed: z.boolean(),
+        /** Pages that share a changed file with it. */
+        also: z.array(z.string()),
+        /** An earlier pull request has it. */
+        sent: z.boolean(),
+      }),
+    ),
+    left: z.array(z.string()),
+    /** Pages no pull request has yet, after one that left some out. */
+    waiting: z.array(z.string()),
+    /** The steps whose changes go. */
+    steps: z.array(z.number().int().positive()),
+    files: z.number().int().nonnegative(),
+    lines: z.number().int().nonnegative(),
+  }),
 });
 
 export const handoffValuesCommand = defineCommand({
@@ -382,6 +422,7 @@ export const sendStaticHandoffCommand = defineCommand({
 export const handoffApiCommands = [
   handOffSessionCommand,
   handoffStatusCommand,
+  handoffPagesCommand,
   handoffValuesCommand,
   projectChecksCommand,
   setProjectChecksCommand,

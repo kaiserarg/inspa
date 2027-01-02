@@ -10,7 +10,7 @@ import { Swirl } from "../icons.js";
 import { DesignValues, keptValues } from "./DesignValues.js";
 import { ChecksBox, ChecksFound, ChecksRunning, useProjectChecks } from "./ProjectChecks.js";
 import { keep, linkPicks, sharePages } from "../share/store.js";
-import { useCommands, useDoc, useSession, useViewApi, type HandoffInfo, type HandoffRequest, type StaticHandoffSent } from "../stores.js";
+import { useCommands, useDoc, useSession, useViewApi, type HandoffInfo, type HandoffPages, type HandoffRequest, type StaticHandoffSent } from "../stores.js";
 import { browserNotify, inBackground, prNote, type NotifyCommand } from "../surfaces/notify.js";
 import { toast } from "../surfaces/toasts.js";
 import "@inspa/kit/handoff.css";
@@ -40,6 +40,12 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
   const [notes, setNotes] = useState("");
   const [pictures, setPictures] = useState(true);
   const [draft, setDraft] = useState(true);
+  /** The pages unticked here; null: as the last send left them. */
+  const [leave, setLeave] = useState<string[] | null>(null);
+  /** A new pull request for the pages the earlier one doesn't have. */
+  const [rest, setRest] = useState(false);
+  /** What is going; "no": it can't be worked out, and everything goes as before. */
+  const [split, setSplit] = useState<HandoffPages | "no" | null>(null);
   const link = useDesignLink();
   const checks = useProjectChecks(cur, setError);
   const inDesign = useSession((s) => !!s.designs?.open && s.designs.open !== ORIGINAL_APP);
@@ -83,6 +89,20 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
   }, [c, cur, read]);
 
   const busy = sending || status?.progress?.state === "running";
+  const sentState = status?.progress?.state;
+  useEffect(() => {
+    if (!c.handoffPages) return setSplit("no");
+    if (busy) return;
+    let live = true;
+    c.handoffPages({ ...(leave ? { leave } : {}), rest }).then(
+      (p) => live && setSplit(p),
+      () => live && setSplit("no"),
+    );
+    return () => {
+      live = false;
+    };
+  }, [c, cur, leave, rest, busy, sentState]);
+  const going = split === "no" ? null : split;
   const waiting = status?.connect?.state === "waiting";
   useEffect(() => {
     if (!busy && !waiting) return;
@@ -98,7 +118,18 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
   useEffect(keepFocus, [screen, keepFocus]);
 
   const pages = info ? [...new Set(info.routes)] : [];
-  const suggested = info ? (pages.length === 1 ? `${info.name} on ${page(pages[0]!)}` : info.name) : "";
+  const sentPages = going && going.pages.length > 1 ? going.pages.map((p) => p.route).filter((r) => !going.left.includes(r)) : pages;
+  const suggested = info ? (sentPages.length === 1 ? `${info.name} on ${page(sentPages[0]!)}` : info.name) : "";
+  /** Unticking a page unticks the ones it can't be split from. */
+  const tick = (p: HandoffPages["pages"][number], on: boolean) => {
+    const group = [p.route, ...p.with];
+    const now = going!.left.filter((r) => !group.includes(r));
+    const next = on ? now : [...now, ...group];
+    setTitle(null);
+    // Said at once, so a second click builds on the first.
+    setSplit({ ...going!, left: next });
+    setLeave(next);
+  };
   const send = async (over: Partial<HandoffRequest> = {}) => {
     if (sending) return;
     // The project's checks go first, when asked for; passing or "Send anyway" comes back here.
@@ -114,6 +145,9 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
         draft,
         ...(link.link && link.add ? { shareLink: true } : {}),
         ...(keptValues.getState()[design]?.length ? { onPurpose: [...keptValues.getState()[design]!] } : {}),
+        // A push onto the open pull request keeps its pages; anything else says what is ticked.
+        ...(going && (rest || !status?.pr?.open) ? { leave: going.left } : {}),
+        ...(rest ? { rest } : {}),
         ...over,
       };
       // An edit still being saved goes in too: it is waited for.
@@ -130,6 +164,10 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
       failed = words(e, "Couldn't create the pull request");
     }
     const done = (await read().catch(() => null))?.progress;
+    if (!failed && done?.result?.pushed) {
+      setRest(false);
+      setLeave(null);
+    }
     // The steps say why it stopped; this is for what never got that far.
     if (failed && !done && open.current) setError(failed);
     setSending(false);
@@ -140,6 +178,14 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
 
   // What was made so far is not a list of changes any more: the page is read again once this is closed.
   useEffect(() => (published ? () => window.location.reload() : undefined), [published]);
+
+  // The pull request that left pages out is over: what is left to send is those pages.
+  const over = !!status?.pr && !status.pr.open && !!going?.waiting.length;
+  useEffect(() => {
+    if (!over) return;
+    setSplit(null);
+    setRest(true);
+  }, [over]);
 
   const connected = status?.connect?.state === "connected";
   useEffect(() => {
@@ -303,7 +349,29 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
   }
 
   const pr = status!.pr;
-  const url = p?.result?.prUrl ?? (pr?.open && !pr.changed ? pr.url : null);
+  const url = rest ? null : (p?.result?.prUrl ?? (pr?.open && !pr.changed ? pr.url : null));
+  const waitingPages = !rest && going?.waiting.length ? going.waiting : null;
+  const theRest = waitingPages && (
+    <>
+      <p className="v-pr-note" data-testid="handoff-waiting">
+        Not in it: {waitingPages.map(page).join(", ")}.
+      </p>
+      <button
+        type="button"
+        className="ip-kit-btn"
+        onClick={() => {
+          setSplit(null);
+          setRest(true);
+          setLeave(null);
+          setTitle(null);
+          setNotes("");
+        }}
+        data-testid="handoff-rest"
+      >
+        Send the other pages
+      </button>
+    </>
+  );
   if (url) {
     const r = p?.result;
     const shots = !!(r?.before && r.after);
@@ -337,11 +405,12 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
           Open on GitHub
         </LinkButton>
         <p>You can keep editing and send new changes to this pull request. Inspa never merges it for you.</p>
+        {theRest}
       </>,
     );
   }
 
-  if (p?.result) {
+  if (p?.result && !rest) {
     const r = p.result;
     return frame(
       "Your branch is pushed",
@@ -353,11 +422,15 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
             Open the pull request page
           </LinkButton>
         )}
+        {theRest}
       </>,
     );
   }
 
-  const update = pr?.open ? pr : null;
+  const update = pr?.open && !rest ? pr : null;
+  const several = going && going.pages.length > 1 ? going.pages : null;
+  const none = !!several && going!.left.length === several.length;
+  const rows = going ? info.changes.filter((x) => x.n === undefined || going.steps.includes(x.n)) : info.changes;
   if (!changes)
     return frame(
       update ? `${prName(update.url)} is open` : "Nothing to send yet",
@@ -381,7 +454,7 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
     void send(update ? { push: true } : {});
   };
   return frame(
-    update ? `${prName(update.url)} is open` : "Create a pull request",
+    update ? `${prName(update.url)} is open` : rest ? "Send the other pages" : "Create a pull request",
     update ? "This design has changed since it was created." : `${info.name}, into ${into}`,
     <form className="v-pr-form" onSubmit={submit}>
       {!update && (
@@ -403,8 +476,45 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
           </label>
         </>
       )}
-      <Changes info={info} pages={pages.length} />
+      {several && !update && (
+        <div className="v-pr-card" role="group" aria-label="Pages">
+          <div className="h">Pages</div>
+          <ul>
+            {several.map((q) => {
+              const on = !going!.left.includes(q.route);
+              const also = q.also.filter((r) => !q.with.includes(r));
+              const why = [
+                rest && q.sent && !on ? "In the earlier pull request." : "",
+                q.fixed ? "Another change builds on it, so it goes too." : "",
+                q.with.length ? `Same lines as ${q.with.map(page).join(", ")}, so they go together.` : "",
+                on && also.length ? `Also changes ${also.map(page).join(", ")}.` : "",
+              ]
+                .filter(Boolean)
+                .join(" ");
+              return (
+                <li key={q.route} className="r">
+                  <label className="v-pr-ck v-pr-page">
+                    <input
+                      type="checkbox"
+                      checked={on}
+                      disabled={q.fixed || (rest && q.sent)}
+                      onChange={(e) => tick(q, e.target.checked)}
+                      data-testid="handoff-page"
+                    />
+                    <span>
+                      {page(q.route)}
+                      {why && <small>{why}</small>}
+                    </span>
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+      <Changes changes={rows} pages={going?.pages.length ? going.pages.length - going.left.length : pages.length} size={going} />
       {staysOut}
+      {theRest}
       {!update && (
         <>
           <label className="v-pr-ck">
@@ -424,7 +534,7 @@ export function HandoffSheet({ onClose, closing }: { onClose: () => void; closin
           {overlap.design} also changes {page(overlap.route)}. The second one to merge may need a small fix.
         </p>
       )}
-      <button type="submit" className="ip-kit-btn ip-kit-btn--primary v-pr-go" disabled={!update && link.updating} data-testid="handoff-send">
+      <button type="submit" className="ip-kit-btn ip-kit-btn--primary v-pr-go" disabled={!update && (link.updating || none)} data-testid="handoff-send">
         {update ? "Send the new changes" : "Create PR"}
       </button>
       {update && <LinkButton href={update.url}>Open on GitHub</LinkButton>}
@@ -783,16 +893,23 @@ function Steps({ p, bad }: { p: Progress; bad?: string }) {
   );
 }
 
-function Changes({ info, pages }: { info: HandoffInfo; pages: number }) {
+function Changes({ changes, pages, size }: { changes: HandoffInfo["changes"]; pages: number; size?: { files: number; lines: number } | null }) {
+  const much = [pages > 0 ? count(pages, "page") : "", size?.files ? count(size.files, "file") : "", size?.files ? count(size.lines, "line") : ""].filter(
+    Boolean,
+  );
   return (
     <div className="v-pr-card" role="group" aria-label="What's included">
       <div className="h">
-        {count(info.changes.length, "change")}
-        {pages > 0 && <span className="m">{count(pages, "page")}</span>}
+        {count(changes.length, "change")}
+        {much.length > 0 && (
+          <span className="m" data-testid="handoff-size">
+            {much.join(", ")}
+          </span>
+        )}
       </div>
       {/* A list longer than the card scrolls, so it is a Tab stop. */}
-      <ul tabIndex={info.changes.length > 5 ? 0 : undefined} aria-label="Changes">
-        {info.changes.map((x, i) => (
+      <ul tabIndex={changes.length > 5 ? 0 : undefined} aria-label="Changes">
+        {changes.map((x, i) => (
           <li key={i} className="r" title={x.value ? `${x.label}: ${x.value}` : x.label} data-testid="handoff-change">
             <span>{x.label}</span>
             {x.value && <span className="v-pr-mono">{x.value}</span>}
@@ -870,7 +987,7 @@ function ToEngineers({
           data-testid="handoff-to"
         />
       </label>
-      <Changes info={info} pages={pages} />
+      <Changes changes={info.changes} pages={pages} />
       <button type="submit" className="ip-kit-btn ip-kit-btn--primary v-pr-go" aria-disabled={busy || undefined} data-testid="handoff-send">
         {busy ? "Sending…" : "Send"}
       </button>

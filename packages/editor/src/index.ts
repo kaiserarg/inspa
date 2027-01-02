@@ -9,6 +9,7 @@ export type {
   ShareCommands,
   EditorCommands,
   DesignValue,
+  HandoffPages,
 } from "./stores.js";
 export type { ContextCommands, ContextItem } from "./context/context.js";
 export type { DeleteCommands } from "./deletes/deletes.js";

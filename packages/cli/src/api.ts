@@ -33,7 +33,7 @@
  * removes the old one; `more` keeps option `id` and replaces every other option with a close
  * variation that starts from its code. Retries of different options run at the same time and
  * don't hold the board lock; while any runs, Pick / Hand off / a new set / More like this answer 409.
- *   POST /api/session/handoff { exclude?: number[], notes?, excludeNotes?: noteId[], commitPerStep?, push?, flowReports? }
+ *   POST /api/session/handoff { exclude?: number[], leave?: route[], rest?, notes?, excludeNotes?: noteId[], commitPerStep?, push?, flowReports? }
  *                                                            → { handoff, kept }   (#221)
  *
  * The session handoff (#221) builds one `inspa/<session>` branch and draft PR from the
@@ -1226,8 +1226,9 @@ export function createVariantsApi(options: VariantsApiOptions): VariantsApi {
     if (handoffStatus.running(session)) throw new HttpError(409, "This design is already being sent.");
     const status = handoffStatus.begin(session, read);
     try {
-      // Read here, never taken from the request. With steps left out, what was checked isn't what is sent.
-      const checks = projectChecks.forPullRequest(exclude.length > 0);
+      // Read here, never taken from the request. With steps or pages left out, what was checked isn't what is sent.
+      const pagesOut = read.rest || (read.leave ?? session.handoff?.left ?? []).length > 0;
+      const checks = projectChecks.forPullRequest(exclude.length > 0 || pagesOut);
       // Read here, never taken from the request: only the design's own live link goes in.
       let noLink = false;
       const shareLink = read.shareLink
@@ -1249,6 +1250,8 @@ export function createVariantsApi(options: VariantsApiOptions): VariantsApi {
         ...(pinnedNotes.length ? { pinnedNotes } : {}),
         ...(flowReports.length ? { flowReports } : {}),
         exclude,
+        ...(read.leave ? { leave: read.leave } : {}),
+        ...(read.rest ? { rest: true } : {}),
         ...(read.commitPerStep ? { commitPerStep: true } : {}),
         ...(read.push ? { push: true } : {}),
         ...(read.onPurpose.length ? { onPurpose: read.onPurpose } : {}),
@@ -1271,7 +1274,8 @@ export function createVariantsApi(options: VariantsApiOptions): VariantsApi {
       // Sessions view (#1378): the session remembers its handoff (branch, PR, step), so its status
       // is read from that and the PR, never typed. A failed write only leaves the card on "Draft".
       // Only a hand-off that reached the remote is one: a failed one leaves the card as it was.
-      if (core.reachedRemote(result)) await core.recordHandoff(session, { branch: result.branch, prUrl: result.prUrl }).catch(() => undefined);
+      if (core.reachedRemote(result))
+        await core.recordHandoff(session, { branch: result.branch, prUrl: result.prUrl, left: result.left, others: result.others }).catch(() => undefined);
       await status.done(result);
       return { handoff: result, kept: result.branch, ...(designSystem ? { designSystem } : {}) };
     } catch (e) {
