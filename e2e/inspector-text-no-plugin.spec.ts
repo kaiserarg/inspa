@@ -1,5 +1,5 @@
 // Playwright project `inspector-text-no-plugin` (derived from this file, see e2e/projects.mjs): #1399, the inspector's
-// IN-5 Replace text (master doc › E09 Inspector) on a project opened without the Inspa build plugin.
+// IN-5 Replace text on a project opened without the Inspa build plugin.
 // Through the desktop launcher (`inspa desktop`, e2e/launcher-helpers.ts) with the fake agent: open a copy of the Vite
 // fixture (react-router-app, no plugin, so the editor reads its locations from the running app) → ⌘-click the page's
 // heading (Editor 2 selects through the overlay's boxes, with no `inspa:select`) → the Design tab shows Replace text

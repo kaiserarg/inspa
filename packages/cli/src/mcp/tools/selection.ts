@@ -10,7 +10,7 @@
  * source is read with the location's selection token, so a file that changes between the server's
  * answer and this read is refused by the one resolver too, not read at the wrong lines.
  *
- * In the master doc's set (#143): its input schema comes from `@inspa/protocol`.
+ * In the protocol's tool set (#143): its input schema comes from `@inspa/protocol`.
  */
 import { buildContext, PathOutsideRootError, StaleSourceError } from "@inspa/core";
 import { readServerInfo, type SharedSelection, type StaleSelection } from "../../selection-api.js";

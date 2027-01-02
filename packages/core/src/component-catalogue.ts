@@ -1,5 +1,5 @@
 /**
- * Component catalogue (#1607, DS-1's component half; master doc › PM-Specs-TK, PF-Features › Components): the repo's
+ * Component catalogue (#1607, DS-1's component half): the repo's
  * components as the design-system site (#1509) and the design system panel (#1534) show them. Built on the component
  * catalog (`components.ts`, #210: its scan, prop extraction and call sites, not a fork of them) and the route → page
  * map (`routes.ts`, SR-1).

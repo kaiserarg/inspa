@@ -1,4 +1,4 @@
-// Text attached to the composer from the canvas (master doc › E05 Flow, FR-16: a note's Turn into a prompt).
+// Text attached to the composer from the canvas.
 import { describe, expect, it, vi } from "vitest";
 import { attachToComposer, composerListening, onComposerAttach, opensComposer, watchComposerListening, withAttached } from "./attach.js";
 

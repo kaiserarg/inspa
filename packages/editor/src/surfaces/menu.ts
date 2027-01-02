@@ -1,5 +1,5 @@
 /**
- * Context menus (master doc › E12 Surfaces, SF-3): one menu, 248 px, 28 px rows, keys in mono on the right, type to
+ * Context menus: one menu, 248 px, 28 px rows, keys in mono on the right, type to
  * filter, arrow keys. Each target (the empty canvas, a rail row, an element, a frame header) registers its items;
  * the element and frame menus get their verbs with #487 and #560. An item with no handler yet is left out, never
  * shown disabled, and a menu item and its button share a name and a key.

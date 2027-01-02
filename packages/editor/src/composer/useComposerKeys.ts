@@ -1,5 +1,5 @@
 /**
- * The composer's keys (master doc › E10 Composer, Keys; E14 SY-1; keys follow focus). Two are global: ⌘K focuses the
+ * The composer's keys. Two are global: ⌘K focuses the
  * composer from anywhere and ⌘P opens it in Go to mode. The rest belong to the input and are handled on it, so the
  * canvas keeps ↵, Tab, ⇧Tab and Esc whenever the composer isn't focused. A key another handler took
  * (`defaultPrevented`) is left alone.

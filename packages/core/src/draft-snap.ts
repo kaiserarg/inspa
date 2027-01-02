@@ -1,5 +1,5 @@
 /**
- * Drafts speak the repo's tokens (#1538, master doc › PM-Specs-DX › DX-10): Make it real refuses nothing, but every
+ * Drafts speak the repo's tokens (#1538): Make it real refuses nothing, but every
  * off-token value in the draft's take is either snapped onto the project's token (a colour within ΔE 2 of a colour
  * token, a length within 2 px of a token of its scale) or reported, file and line, in what Make it real returns.
  *

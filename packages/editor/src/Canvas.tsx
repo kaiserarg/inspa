@@ -1,5 +1,5 @@
 /**
- * The infinite canvas (master doc › E00 Editor overhaul, C03 Canvas): the whole window, under the islands. Each screen
+ * The infinite canvas: the whole window, under the islands. Each screen
  * is a free frame with a header (its name and route; a draft has a Draft badge instead of a route), and flow arrows
  * join a screen to the one a person goes to next. There are no screen groups: no sections, nothing to drag a frame
  * out of.
@@ -9,8 +9,7 @@
  * the selection ring and the headers the same size on screen at any zoom. Only the zoom readout renders on a camera
  * change, and only when its rounded percentage does.
  *
- * Input (master doc › E03 Canvas, SH-1 and SH-2; docs/polish.md, "Wheel/pinch zoom: camera about the pointer,
- * direct"): the wheel pans, ⌘/Ctrl + wheel or a pinch (a ⌘-wheel in Chromium, gesture events in WebKit) zooms about
+ * Input: the wheel pans, ⌘/Ctrl + wheel or a pinch (a ⌘-wheel in Chromium, gesture events in WebKit) zooms about
  * the pointer, 4% to 400%; Space-drag and a
  * middle-button drag pan. ⌘/Ctrl + = and − step through the presets (camera.ts), ⌘/Ctrl + 0 goes to 100%, ⇧1 fits
  * every frame, ⇧2 the selection, and F flies to the selected frame on spring.camera. Past the soft bounds (the

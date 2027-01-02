@@ -1,5 +1,5 @@
 /**
- * Drafts on the new editor's canvas, host side (#838, #315, #446; master doc › MODE-Drafts, PF-Explore): a screen draft
+ * Drafts on the new editor's canvas, host side (#838, #315, #446): a screen draft
  * asked for ×3 becomes its takes as sibling frames (Take A, B, C, each with Pick), and the design's explore drafts
  * (`GET /api/explore-drafts`) join the canvas as frames with the Explore badge. Pure shaping is `modes/draftFrames.ts`;
  * this adds the layout and the three calls: pick a take, make an explore draft real, and the reads.
@@ -617,8 +617,7 @@ export type MadeOffToken = { snapped?: ReadonlyArray<{ value: string; token: str
 const OFF_TOKEN_SHOWN = 3;
 
 /**
- * What Make it real's toast adds about tokens (DX-10, master doc › PM-Specs-DX: "Make it real lands with 0 off-token
- * values"): how many values it snapped onto the project's tokens, and each value it could not snap (no token within
+ * What Make it real's toast adds about tokens (DX-10): how many values it snapped onto the project's tokens, and each value it could not snap (no token within
  * ΔE 2 / 2 px), so nothing off-token lands unsaid. Nothing when the draft was already on tokens.
  */
 export function offTokenNote(off: MadeOffToken | undefined): string {

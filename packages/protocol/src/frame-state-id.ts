@@ -1,6 +1,6 @@
 /**
  * The two frame-state constants the overlay's state recipe (`overlay/state-recipe.ts`) and the frame-state contract
- * (`frame-states.ts`) share (#440; master doc › Canvas screens › E04 Frames › FR-3, FR-10). They live here so that
+ * (`frame-states.ts`) share (#440). They live here so that
  * `frame-states.ts` can import the recipe without the two modules importing each other.
  */
 

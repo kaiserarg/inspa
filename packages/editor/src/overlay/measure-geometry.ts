@@ -1,5 +1,5 @@
 /**
- * OV-5 Measure (master doc › E06 Overlay): hold ⌥ with something selected, and pink lines run from the selection to
+ * OV-5 Measure: hold ⌥ with something selected, and pink lines run from the selection to
  * the hovered element, or to its parent's edges when nothing else is hovered. Labels show px, then the token when the
  * distance equals one ("12 · space-3").
  *
