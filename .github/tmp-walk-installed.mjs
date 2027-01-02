@@ -222,7 +222,7 @@ await step("chat", async () => {
   await shot("chat-sent");
   let d = "";
   let status = "";
-  for (const until = Date.now() + 120_000; Date.now() < until; await sleep(500)) {
+  for (const until = Date.now() + 480_000; Date.now() < until; await sleep(500)) {
     status = await entry.getAttribute("data-status");
     d = diff();
     if (d.includes("data-inspa-edit") && status !== "working") break;
@@ -230,7 +230,19 @@ await step("chat", async () => {
   const text = (await entry.innerText()).replace(/\s+/g, " ");
   console.log(d);
   if (!d.includes("data-inspa-edit")) throw new Error(`the chat changed nothing (${status}): ${text}`);
+  if (status === "working") throw new Error(`still working: ${text}`);
   return { status, text };
+});
+await step("second-message", async () => {
+  await sleep(20_000);
+  await page.getByTestId("composer-input").click();
+  await page.getByTestId("composer-input").fill("Make this louder again");
+  await page.keyboard.press("Enter");
+  const at = Date.now();
+  const entry = page.getByTestId("chat-entry").last();
+  await sleep(3000);
+  while ((await entry.getAttribute("data-status")) === "working" && Date.now() - at < 300_000) await sleep(500);
+  return { took: Date.now() - at, status: await entry.getAttribute("data-status"), text: (await entry.innerText()).replace(/\s+/g, " ") };
 });
 await sleep(3000);
 await shot("end");
