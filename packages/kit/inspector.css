@@ -76,7 +76,7 @@ button.v-sh {
   cursor: default;
 }
 button.v-sh:hover { background: var(--fill); }
-.v-sec:has(> .v-sh[aria-expanded="false"]) > :not(.v-sh) { display: none; }
+.v-sec > .v-sh[aria-expanded="false"] ~ :not(.v-sh) { display: none; }
 
 /* IN-13 Field */
 .v-f {

@@ -15,7 +15,7 @@ type Read = Awaited<ReturnType<core.ReviewReader>>;
 export function createReviews(o: {
   session: () => core.Session | undefined;
   read: core.ReviewReader | null;
-  /** The pull request the project was opened from, when the design's changes go on it. */
+  /** The pull request the project was opened from. */
   openedFrom?: () => Promise<string | undefined>;
   now?: () => number;
 }) {
@@ -41,6 +41,7 @@ export function createReviews(o: {
     if (shown && !shown.open) return none;
     return {
       pr: { number: s.handoff?.prNumber ?? Number(/\d+$/.exec(url)?.[0] ?? 0), url },
+      ...(s.handoff?.prUrl ? {} : { from: true as const }),
       ...core.reviewsNow(s, shown?.comments ?? []),
       ...(got ? {} : { error: "Couldn't load comments from GitHub. Inspa will keep trying." }),
     };

@@ -23,6 +23,7 @@ Inspa puts your changes on a branch, pushes it and opens a **draft** pull reques
 <!-- from 0.2.30 -->
 A small pull request is merged sooner. When the design changes more than one page, each page has a box, all ticked, and you see how many pages, files and lines are going. Untick a page and it stays in the design; **Send the other pages** puts it in a pull request of its own later. A file that several pages use goes with the first one that needs it, and the list says which other pages it changes. Pages that changed the same lines go together. With pages left out, Inspa builds a copy of what is going before it sends it, and sends nothing if that fails.
 
+When the project was opened from a pull request, a design you make there starts from that one, and **Chat** shows its comments. The first time you send, Inspa asks where your changes go: __Add to pull request 12__ puts them on its branch, and **Make a new pull request** makes one into that branch, with only your changes. A pull request from a fork can only be added to when its owner allows it, and a new one goes into the branch the first one goes into. Nothing leaves your computer until you send.
 <!-- end -->
 If the design has a share link you made on this computer, tick **Add the share link** to put it in the pull request, above the pictures. It is off until you tick it, because anyone who can see the pull request can see the link. When the design is newer than the link, press **Update link** first. A link's password is never added.
 

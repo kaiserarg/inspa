@@ -104,8 +104,12 @@ async function commitWork(root: string, name: string): Promise<void> {
   await must(root, [...who, "commit", "-q", "--no-verify", "--no-gpg-sign", "-m", `Save the project before ${name}`, "--", "."]);
 }
 
-/** The branch a new design's pull request goes into. */
-export const branchBase = async (root: string): Promise<string> => (await configuredBaseBranch(root)) ?? (await originalApp(root)).baseRef;
+/** The branch a new design's pull request goes into. A branch that was opened from a pull request says itself where its changes go. */
+export async function branchBase(root: string): Promise<string> {
+  const { baseRef } = await originalApp(root);
+  if ((await git(root, ["config", "--get", `branch.${baseRef}.inspaPushTo`])).out.trim()) return baseRef;
+  return (await configuredBaseBranch(root)) ?? baseRef;
+}
 
 /** Files in the user's folder with work no design has, because it is not committed: `git status` paths, relative to the root. */
 export async function uncommittedWork(root: string): Promise<string[]> {

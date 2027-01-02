@@ -87,6 +87,11 @@ export const handOffSessionCommand = defineCommand({
     pictures: z.boolean().optional(),
     /** Put the design's live share link into the pull request's text; default false. */
     shareLink: z.boolean().optional(),
+    /**
+     * Opened from a pull request (`handoff.status` `from`): `add` puts the changes on that one's branch, `new` opens one
+     * of their own. A design's first hand-off has to say which.
+     */
+    pullRequest: z.enum(["add", "new"]).optional(),
     flowReports: z.array(HandoffFlowReportSchema).nullish(),
     /** Prototype screens to promote to real pages. */
     prototypes: z.array(z.object({ slug: z.string(), file: z.string(), route: z.string() })).optional(),
@@ -97,8 +102,14 @@ export const handOffSessionCommand = defineCommand({
 });
 
 export const HandoffStatusSchema = z.object({
-  /** The branch the pull request goes into. */
+  /** The branch a new pull request goes into. */
   into: z.string(),
+  /**
+   * The open pull request the project was opened from, until the design is sent: sending asks whether to add to it or to
+   * make a new one. `canAdd`: its branch takes the changes. `fork`: its branch is in another repository, so a new one
+   * has its changes too.
+   */
+  from: z.object({ number: z.number(), url: z.string(), canAdd: z.boolean(), fork: z.boolean() }).optional(),
   /** `owner/name` on GitHub; null for another host or no remote. */
   repo: z.string().nullable(),
   /** Whether the project is on GitHub or another host at all: without one there is nowhere to send a pull request. */
@@ -113,6 +124,8 @@ export const HandoffStatusSchema = z.object({
       state: z.enum(["running", "done", "failed"]),
       step: z.enum(["check", "pictures", "push", "open"]),
       branch: z.string(),
+      /** What was chosen for a design opened from a pull request. */
+      pullRequest: z.enum(["add", "new"]).optional(),
       /** It is opened as a draft. */
       draft: z.boolean(),
       /** How many lines it changes, once counted. */

@@ -302,6 +302,8 @@ export interface HandoffRequest {
   draft: boolean;
   /** Put the design's share link into the pull request's text. */
   shareLink?: boolean;
+  /** Opened from a pull request: add to that one, or make a new one. */
+  pullRequest?: "add" | "new";
   /** Only push the branch; a pull request open on it gets the changes. */
   push?: boolean;
   /** Hard-coded values kept as they are, by id: the pull request says they are on purpose. */
