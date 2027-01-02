@@ -251,7 +251,7 @@ describe("make this over a real screen (FR-19, #775)", () => {
     const r = await post({ marks: BOXES_AND_ARROWS, parent: { route: "/invoices", file: "src/Invoices.tsx" } });
     expect(r.status).toBe(409);
     expect(r.body.reason).toBe("no-design");
-    expect(r.body.error).toBe("Open a design first to make this over a screen.");
+    expect(r.body.error).toBe("Open a design first to make this over a page.");
   });
 
   it("a screen with no file in the project falls back to the lo-fi takes and says why", async () => {

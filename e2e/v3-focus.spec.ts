@@ -83,7 +83,7 @@ const REGIONS = [
   { region: "composer", role: "region", name: "Composer" },
   { region: "banner", role: "banner", name: "Project" },
   { region: "panels", role: "navigation", name: "Panels" },
-  { region: "canvas", role: "region", name: /^Canvas, 1 screen$/ },
+  { region: "canvas", role: "region", name: /^Canvas, 1 page$/ },
 ] as const;
 
 test("T-FO-04: F6 enters the canvas (selecting the frame), then walks inspector, composer, banner, panels, canvas, with one glow on each", async ({ page }) => {
