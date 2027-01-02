@@ -52,7 +52,7 @@ export function dropText(target: DropTarget, images = false, link = false): { wh
   // isn't shown, since an address can carry any word.
   if (link) return { where: "Drop on the canvas", does: "to add the link to your message" };
   if (images) return { where: "Drop on the canvas", does: "to add an image note" };
-  return { where: "Drop on the canvas", does: "to add it to your message. A folder opens as a project" };
+  return { where: "Drop on the canvas", does: "to add it to your message. A folder opens as a project, a patch as a new design" };
 }
 
 /**

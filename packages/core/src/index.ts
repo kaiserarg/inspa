@@ -155,6 +155,7 @@ export * from "./session/designs.js";
 export * from "./session/handoff-decisions.js";
 export * from "./session/handoff.js";
 export * from "./session/notes.js";
+export * from "./session/open-patch.js";
 export * from "./session/page-split.js";
 export * from "./session/prototype-pages.js";
 export * from "./session/publish.js";

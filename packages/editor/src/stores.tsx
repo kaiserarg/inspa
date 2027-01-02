@@ -13,6 +13,7 @@ import type {
   ProjectChecksStatus,
   PublishReply,
   PutInPicks,
+  PatchPlan,
   PutInPlan,
   SendGithubShare,
   DesignLinkState,
@@ -188,6 +189,10 @@ export interface DesignCommands {
   putIn: (slug: string, picks: PutInPicks) => Promise<{ notInstalled?: string }>;
   /** Undoes the last `putIn`. */
   takeOut: (slug: string) => Promise<{ notInstalled?: string }>;
+  /** What a patch from someone else would change. Nothing of it runs yet. */
+  planPatch: (patch: File) => Promise<PatchPlan>;
+  /** Makes a design of it and opens that. */
+  openPatch: (patch: File) => Promise<void>;
 }
 
 export interface ExportInfo {

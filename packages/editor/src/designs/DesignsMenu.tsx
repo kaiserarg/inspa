@@ -10,6 +10,7 @@ import { confirm } from "../surfaces/Overlays.js";
 import { RowMenu } from "../surfaces/RowMenu.js";
 import { toast } from "../surfaces/toasts.js";
 import { capital, deleteWords, designLine, inApp, originalName, pagesOf, plural, when, why } from "./model.js";
+import { pickPatch } from "./patchFile.js";
 import "./designs.css";
 
 const crumb = () => document.querySelector<HTMLElement>('[data-testid="editor-session"]');
@@ -67,9 +68,14 @@ export function DesignsMenu() {
       <div className="ds-head">
         <b>{project ? `Designs in ${project}` : "Designs"}</b>
         {unavailable ? null : (
-          <button type="button" className="ip-kit-btn ip-kit-btn--sm" onClick={() => view.getState().openSheet("new-design")} data-testid="designs-new">
-            New design
-          </button>
+          <span className="ds-acts">
+            <button type="button" className="ds-ghost" onClick={() => pickPatch(view)} data-testid="designs-open-patch">
+              Open a patch
+            </button>
+            <button type="button" className="ip-kit-btn ip-kit-btn--sm" onClick={() => view.getState().openSheet("new-design")} data-testid="designs-new">
+              New design
+            </button>
+          </span>
         )}
       </div>
       {unavailable ? <p className="ds-quiet">{unavailable.error}</p> : null}

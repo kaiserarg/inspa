@@ -6,7 +6,17 @@
  *
  * In a tab of Inspa's window ({@link TabLink}) another design opens in a tab of its own, and this page stays as it is.
  */
-import { LIBRARY, ORIGINAL_APP, TAB_HEADER, type Design, type DesignComparison, type DesignsList, type DesignUpdates, type PutInPlan } from "@inspa/protocol";
+import {
+  LIBRARY,
+  ORIGINAL_APP,
+  TAB_HEADER,
+  type Design,
+  type DesignComparison,
+  type DesignsList,
+  type DesignUpdates,
+  type PatchPlan,
+  type PutInPlan,
+} from "@inspa/protocol";
 import { toast, type DesignCommands, type DocStore, type SessionStore } from "@inspa/editor";
 import { useEffect } from "react";
 import { createApi, type InspaApi } from "../api.js";
@@ -24,6 +34,15 @@ let leaving = false;
 const SAID_KEY = "inspa.said";
 
 const http = createHttp("", (...a) => fetch(...a));
+
+/** A file's bytes, in base64. */
+const base64 = (file: File) =>
+  new Promise<string>((done, fail) => {
+    const reader = new FileReader();
+    reader.onload = () => done(String(reader.result).split(",")[1] ?? "");
+    reader.onerror = () => fail(new Error("Couldn't read that file. Check that it's still there."));
+    reader.readAsDataURL(file);
+  });
 
 const read = () => http.call<DesignsList>("/api/designs");
 
@@ -177,6 +196,15 @@ export function designCommands(api: InspaApi, store: SessionStore, link: TabLink
       const done = await post<{ notInstalled?: string }>("/take-out", { slug });
       await refresh();
       return done;
+    },
+    planPatch: async (file) => post<PatchPlan>("/plan-patch", { file: file.name, patch: await base64(file) }),
+    openPatch: async (file) => {
+      const { design } = await post<{ design: Design }>("/open-patch", { file: file.name, patch: await base64(file) });
+      await go(design.slug, design.name).catch(async (e: unknown) => {
+        // The design is there, and may open later: a second try must not make another.
+        await refresh().catch(() => undefined);
+        throw Object.assign(new Error(`${design.name} is in your designs now, but it didn't open. ${(e as Error).message}`), { made: true });
+      });
     },
     compare: (a, b) => http.call<DesignComparison>(`/api/designs/compare?${new URLSearchParams({ a, b })}`),
   };

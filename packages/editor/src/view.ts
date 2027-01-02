@@ -27,6 +27,7 @@ export type SheetId =
   | "new-design"
   | "new-prototype"
   | "put-in"
+  | "open-patch"
   | "image"
   | "compare"
   | "route"
