@@ -139,6 +139,14 @@ test("IN-14: a long palette scrolls inside the picker, and the rows under it sta
   await expect(picker).toBeVisible();
   expect(await picker.getByTestId("editor-tokpick-token").count()).toBeGreaterThan(242);
 
+  // The raw row says all of its words and its value, however long the value is written.
+  const raw = picker.getByTestId("editor-tokpick-raw");
+  await expect(raw).toContainText("rgb(255, 51, 102) · flagged");
+  await raw.screenshot({ path: test.info().outputPath("raw-row.png") });
+  for (const part of [".n", ".r"]) {
+    expect(await raw.locator(part).evaluate((el) => el.scrollWidth - el.clientWidth), `${part} is cut off`).toBeLessThanOrEqual(0);
+  }
+
   // Everything under the swatches is inside the picker, which is inside the window.
   const inside = async () => {
     const box = (await picker.boundingBox())!;

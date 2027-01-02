@@ -296,8 +296,8 @@
 @keyframes v3-theme-out { from { opacity: 1; } to { opacity: 0; } }
 .ed-amber { width: 6px; height: 6px; border-radius: 50%; background: var(--warn); flex: none; }
 
-/* Popovers under the islands (the kit panel's placement), over the canvas: v-menu and v-pop. */
-.ed-pop { z-index: 2; max-height: calc(100% - 64px - 12px); box-shadow: var(--sh-3); }
+/* Popovers, over the canvas, the minimap and the islands (which come earlier in the page): v-menu and v-pop. */
+.ed-pop { z-index: 3; max-height: calc(100% - 64px - 12px); box-shadow: var(--sh-3); }
 .ed-pop:focus { outline: none; }
 /* A popover takes focus so Esc reaches it; blue means selected, so it draws no ring (the rows inside do). */
 .ed .ed-pop:focus-visible { box-shadow: var(--sh-3); }
@@ -719,7 +719,7 @@ div.ed-frame-note { display: block; max-width: calc(100% * var(--k-zoom, 1) - 16
 .ed-mapcard { display: contents; }
 .ed .ed-minimap {
   position: absolute;
-  /* Under the menus that open over the canvas (.ed-pop, later in the page), not over them like the islands. */
+  /* Under the islands and the menus that open over the canvas (.ed-pop). */
   z-index: 2;
   right: 12px;
   bottom: 12px;
