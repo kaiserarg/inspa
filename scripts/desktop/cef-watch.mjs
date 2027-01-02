@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 // Is Tauri's CEF runtime stable yet (#226)? The desktop shell keeps Tauri; Chromium frames on macOS
-// come through Tauri's CEF runtime once it is stable (master doc, ARCH-Target › Choices › Desktop, and
-// Designer panel P0-5). This says when that is, so the switch is one PR when it happens.
+// come through Tauri's CEF runtime once it is stable. This says when that is, so the switch is one PR when it happens.
 //
 // It reads crates.io's REST API (no token, no secret): the `tauri-runtime-cef` crate, the newest
 // non-prerelease, non-yanked version, and that version's dependencies, whose `tauri` (or `tauri-runtime`)

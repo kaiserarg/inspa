@@ -1,6 +1,5 @@
 /**
- * The prompt queue and one prompt over many targets (#14, master doc › AG-Features › Many prompts; Staying in control
- * › Stop all, Budgets per run). Core's side is the run scheduler (`packages/core/src/agent/scheduler.ts`: `enqueue`,
+ * The prompt queue and one prompt over many targets (#14). Core's side is the run scheduler (`packages/core/src/agent/scheduler.ts`: `enqueue`,
  * `stop`, `stopAll`, `reorder`, `subscribeQueue`).
  *
  * - `runs.enqueue { prompt, targets[], budget?, marks?, mentions? }`: one run per target, asked in the order given;

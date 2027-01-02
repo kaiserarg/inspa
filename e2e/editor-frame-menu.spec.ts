@@ -1,5 +1,4 @@
-// Playwright project `editor-frame-menu` (derived from this file, see e2e/projects.mjs): the frame menu (#560 FR-11;
-// master doc › E04 Frames) on examples/ledgerly, behind ?editor=2, INSPA_AGENT=fake:
+// Playwright project `editor-frame-menu` (derived from this file, see e2e/projects.mjs): the frame menu (#560 FR-11) on examples/ledgerly, behind ?editor=2, INSPA_AGENT=fake:
 //   1. hovering a header shows ⋯; right-clicking the header opens the same menu; Esc closes it and focus returns to ⋯;
 //      zoomed out until the header drops its menu chip (under 260 px of frame on screen), a right-click still opens it;
 //   2. Copy URL puts the frame's URL on the clipboard;

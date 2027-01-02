@@ -1,5 +1,5 @@
 /**
- * The frame header's rules (FR-2, FR-9; master doc › E04 Frames), pure so they test without a DOM: what the header
+ * The frame header's rules (FR-2, FR-9), pure so they test without a DOM: what the header
  * shows at a given on-screen frame width and zoom, and where a viewport-edge drag snaps (FR-1).
  *
  * "Under 120 px of frame the route hides; under 260 px every chip but the sample data one hides; under 15% zoom every chip." The route truncates before the name does (V3-02 header lane, AU-1 #1190; this replaces E04's "the name

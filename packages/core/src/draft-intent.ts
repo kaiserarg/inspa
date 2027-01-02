@@ -1,7 +1,7 @@
 /**
  * A draft's intent record (#29): `inspa/drafts/<name>/intent.md`, how the draft came to be. The
  * agent that later builds the real screen reads it first, and the hand-off shows it. The format is
- * in `docs/drafts.md` ("intent.md"), from the master doc's MODE-Drafts board:
+ * in `docs/drafts.md` ("intent.md"):
  *
  * ```
  * ---

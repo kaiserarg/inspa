@@ -133,7 +133,7 @@ export const HighlightMessageSchema = z.object({
 export type HighlightMessage = z.infer<typeof HighlightMessageSchema>;
 
 /**
- * UI → app (#63, the master doc's DS-Canvas "Agent working"): the spark comet on the element the agent is working on,
+ * UI → app (#63): the spark comet on the element the agent is working on,
  * and the agent chip under it; `src: null` clears both. `agent` is the name on the chip (e.g. "Claude Code"); without
  * it the chip says "Agent".
  */

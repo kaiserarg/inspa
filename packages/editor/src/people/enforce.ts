@@ -1,5 +1,5 @@
 /**
- * Roles, enforced (master doc › E13 People, PP-10): the editor asks the host for every change through `commands`, so a
+ * Roles, enforced: the editor asks the host for every change through `commands`, so a
  * role that can't do something simply doesn't get the command, and the fields and buttons that need it fall back to
  * their read-only state ("Left out, fields are read-only"). The host's daemon enforces the same again (Cloud's relay
  * refuses a reviewer's edit); this is what the person sees.

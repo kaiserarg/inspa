@@ -1,5 +1,5 @@
 /**
- * The frame menu (FR-11; master doc › E04 Frames, anatomy callout 5 and the "Every part, specified" row): a ⋯ chip at
+ * The frame menu (FR-11): a ⋯ chip at
  * the end of the header, shown on header hover (frame-menu.css), and a right-click anywhere on the header, at any
  * zoom (the right-click and the menu live in `FrameMenuHost`, which every header mounts even where its chips hide).
  * Both open the same rows (menuItems.ts), on the kit's .v-menu. One frame menu is open at a time.

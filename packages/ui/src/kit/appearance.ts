@@ -1,6 +1,5 @@
 /**
- * Appearance, per viewer (#596, master doc > E14 System > SY-4 "Two themes"; Decisions > Themes, 29 Nov; DS-Dark >
- * Rules > 'System by default'): the editor's theme, on the editor's own `<html>`. Three choices, two themes:
+ * Appearance, per viewer (#596): the editor's theme, on the editor's own `<html>`. Three choices, two themes:
  *
  *   System   no attribute: tokens.css's `prefers-color-scheme` block follows the OS live (Light or Dark)
  *   Light    `data-theme="light"`: Neutral light, the default look (true greys, @inspa/kit/tokens.css's :root)

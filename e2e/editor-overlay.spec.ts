@@ -1,5 +1,5 @@
 // Playwright project `editor-overlay` (derived from this file, see e2e/projects.mjs): the new editor's overlay layer
-// (#487, master doc › E06 Overlay) on examples/ledgerly's Invoices, behind `?editor=2`:
+// (#487) on examples/ledgerly's Invoices, behind `?editor=2`:
 //   1. OV-1: hovering a StatusPill draws a 1 px dashed outline in the editor's own layer whose rect matches the
 //      element's on-screen rect within 1 px, at 50% and at 150% zoom.
 //   2. OV-3 / OV-4: a click selects it and the chip reads "StatusPill"; ⇧-click adds a second, "2 elements".
@@ -325,7 +325,7 @@ test("OV-2: the selection box has handles only where the element can be resized"
   await expect(page.locator("[data-testid=editor-sel] > i")).toHaveCount(4);
 });
 
-// Direct edits on the live app (#561, master doc › E06 Overlay). These change the demo copy's code, so each puts it
+// Direct edits on the live app (#561). These change the demo copy's code, so each puts it
 // back with ⌘Z before it ends (the other tests read the same copy).
 const source = () => readFileSync(join(designDir(app), "src", "billing", "InvoicesPage.tsx"), "utf8");
 

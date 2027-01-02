@@ -1,4 +1,4 @@
-// OV-6 spacing handles (master doc › E06 Overlay): the bands and stripes of a flex or grid container, and the value
+// OV-6 spacing handles: the bands and stripes of a flex or grid container, and the value
 // a drag gives (token to token, ⇧ any px).
 import { describe, expect, it } from "vitest";
 import type { Token } from "../inspector/fieldModel.js";

@@ -1,5 +1,4 @@
-// Playwright project `route-make-page` (derived from this file, see e2e/projects.mjs): Make it a page (#1462; master
-// doc › PM-Specs-SR, SR-3's "no page of its own" state and SR-6). On the react-router fixture, with a placeholder
+// Playwright project `route-make-page` (derived from this file, see e2e/projects.mjs): Make it a page (#1462). On the react-router fixture, with a placeholder
 // route added to the copy (`/settings` draws an inline <p>, so it has no page of its own), and the fake agent:
 // - `POST /api/drafts/make-page { name, route, existing: true }` writes src/pages/Settings.tsx and points the declared
 //   /settings route at it (no second route); discovery reads it back with its page, and its frame draws it live;

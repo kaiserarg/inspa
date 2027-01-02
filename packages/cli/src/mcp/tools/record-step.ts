@@ -11,7 +11,7 @@
  * Credit (#141): the step names the agent, read from the MCP client that called (`agentOfClient`), and the model
  * when the agent passes it; the Inspa server adds the person.
  *
- * In the master doc's set (#143): its input schema comes from `@inspa/protocol`.
+ * In the protocol's tool set (#143): its input schema comes from `@inspa/protocol`.
  */
 import { readAgentControls } from "@inspa/core";
 import { readServerInfo } from "../../selection-api.js";

@@ -1,6 +1,5 @@
 /**
- * Where inspa's bundled wireframe kit is, for the dev servers inspa starts (#713; master doc › Decisions › Wireframe
- * kit, Terms › Wireframe kit: "a component library bundled with inspa").
+ * Where inspa's bundled wireframe kit is, for the dev servers inspa starts (#713).
  *
  * A draft with no design system imports `@inspa/kit/wireframe` and `@inspa/kit/wireframe.css`. @inspa/vite-plugin
  * resolves those for drafts from `kitDir`, env `INSPA_KIT_DIR`, or `@inspa/kit` as the plugin resolves it (#653). In a

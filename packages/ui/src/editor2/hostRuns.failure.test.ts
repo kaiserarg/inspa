@@ -1,5 +1,4 @@
-// E11 RN-10 (#610, master doc › Canvas screens › E11 Runs, RN-10: "Fix it, Undo the step, or Retry from the last good
-// step"): a step the server held back (#443, the edit stream's `error.failure`) takes one pick on the server's failure
+// E11 RN-10 (#610): a step the server held back (#443, the edit stream's `error.failure`) takes one pick on the server's failure
 // card through `POST /api/runs/resolve { kind: "failure" }`. Undo the step picks `undo-step` (the held step is dropped,
 // the session stays on the last good step); Retry picks `retry-from-last-good` and runs the prompt again from it.
 import { createSessionStore, type RunsStore } from "@inspa/editor";

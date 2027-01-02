@@ -5,7 +5,7 @@
 //
 //   <bundled node> <resources>/sample/setup.mjs --to <folder> [--modules <node_modules>] [--npm-cli <npm-cli.js>] [--prefer-offline]
 //
-// The bundle ships the sample's source only (founder, #1396, option b): its run dependencies are 40-45 MiB with Vite's
+// The bundle ships the sample's source only (#1396): its run dependencies are 40-45 MiB with Vite's
 // native bundler, over the 280 MiB budget. So on first use this:
 //   1. copies the template to <folder> (a folder the user can write to: the bundle's Resources is read-only, and
 //      inspa edits the sample's source and keeps .inspa/ in it),

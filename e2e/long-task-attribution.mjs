@@ -46,7 +46,7 @@ export function split(frame) {
  * its scripts (forced style and layout included) plus its render (rAF callbacks, style, layout, paint), at most its
  * duration. What is left of a frame (`split`'s `other`) is time no script or render of the page accounts for: on CI's
  * small runners, frames of 130-490 ms with 0 ms of script and ~1 ms of render, the browser or the runner stalling.
- * T-MO-08 ("no long task over 50 ms", master doc › V3-01 Motion › Tests, PerformanceObserver `longtask`) is judged on
+ * T-MO-08 ("no long task over 50 ms") is judged on
  * this. perf.spec.ts's in-page observer computes the same sum (it can't import this): keep the two in step.
  */
 export function owned(entry) {

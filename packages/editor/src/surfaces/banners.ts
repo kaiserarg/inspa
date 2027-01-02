@@ -1,5 +1,5 @@
 /**
- * Banners (master doc › E12 Surfaces, SF-6): what is true right now, as a 34 px pill at top centre between the
+ * Banners: what is true right now, as a 34 px pill at top centre between the
  * islands. One at a time, by priority: build broken, relay lost, following, viewing history. The
  * signals come from the session store (and, for viewing history, the History panel when it lands).
  */
@@ -102,8 +102,7 @@ const SYNTAX = /\bPARSE_ERROR\b|\bSyntaxError\b|Unexpected (?:token|character|"|
 const BUILD_LINE_MAX = 60;
 
 /**
- * The broken build's one line for the SF-6 banner (master doc › E12 Surfaces: "Build broken · TypeError in
- * useInvoices.ts:18"): the error's kind and where, never the dev server's whole multi-line message. The kind is the
+ * The broken build's one line for the SF-6 banner: the error's kind and where, never the dev server's whole multi-line message. The kind is the
  * first `SomethingError` the first line names, else SyntaxError for a parse error, else "Error". No file and line: the first line, cut. Null when the build
  * is fine. In Simple (a draft file) no file, no message: `true`, and the banner says {@link BUILD_SIMPLE_TEXT}.
  */
@@ -129,8 +128,7 @@ export function buildLine(build: BrokenBuild, depth: "draft" | "repo" = "repo"):
 export const BUILD_SIMPLE_TEXT = "Something broke in your app. Pages are paused until it's fixed";
 
 /**
- * What the build banner's Fix it puts into the composer (E12 SF-6; the same seam as a crashed frame's Ask to fix,
- * PM-Specs-AU AU-4): the error and its file and line, for the person to read and send. Simple: the problem only.
+ * What the build banner's Fix it puts into the composer (E12 SF-6; the same seam as a crashed frame's Ask to fix): the error and its file and line, for the person to read and send. Simple: the problem only.
  */
 export function fixBuildText(build: BrokenBuild, depth: "draft" | "repo" = "repo"): string {
   if (depth === "draft") return "Fix the problem that stops the app from showing.";

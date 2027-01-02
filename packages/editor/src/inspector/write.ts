@@ -1,5 +1,5 @@
 /**
- * Writes honour the scope chip (master doc › E09 Inspector, IN-3; #547): where a field's edit lands for the size and
+ * Writes honour the scope chip (#547): where a field's edit lands for the size and
  * theme the chip says. Pure, so it is unit tested without a DOM.
  *
  * - Tailwind: the class gets the size's prefixes (`md:`, `md:max-lg:`) and, for a dark frame or "Light and dark",

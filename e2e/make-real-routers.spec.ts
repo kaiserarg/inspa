@@ -1,4 +1,4 @@
-// Make it real on every router (SR-10, #1451; master doc › PM-Specs-SR): on SR-9's fixtures (Next App, Next Pages,
+// Make it real on every router (SR-10, #1451): on SR-9's fixtures (Next App, Next Pages,
 // TanStack file routes) with INSPA_AGENT=fake:
 //   1. An explore draft named Pricing, Make it a new screen: its page lands where the router serves /pricing
 //      (app/pricing/page.tsx, pages/pricing.tsx, src/routes/pricing.tsx with createFileRoute and its route-tree entry),
