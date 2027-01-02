@@ -41,7 +41,7 @@ export interface InspaConfig {
   /** Designer scope (#737): which files designer edits may touch (see designer-scope.ts). */
   designerScope?: DesignerScope;
   /**
-   * Wireframe kit (#649, master doc › Decisions › Wireframe kit): a project with its own component library opts in to
+   * Wireframe kit (#649): a project with its own component library opts in to
    * the kit's WF-* parts in blank drafts too. A draft with no library of its own always has them. Default false.
    */
   wireframeKit?: boolean;

@@ -166,7 +166,7 @@ export function describeApprovedPlan(plan: ApprovedPlan | undefined): string[] {
 export const HOUSE_RULES_FILE = ".inspa/rules.md";
 
 /**
- * Visual only (#239, master doc › PANEL-Actions › P0-3, Decisions › Visual only): inspa's built-in house rule,
+ * Visual only (#239): inspa's built-in house rule,
  * in every edit prompt unless the project turns it off (`.inspa/controls.json` `visualOnly: false`, see
  * `controls.ts`). What it allows is what `guardrails/visual-only.ts` reads as visual; anything else is flagged
  * "Behaviour change" on the step and in the hand-off.

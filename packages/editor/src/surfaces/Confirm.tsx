@@ -1,4 +1,4 @@
-/** The one confirm dialog (master doc › E12 Surfaces, SF-7), of the editor and of Home: `confirm()` resolves true or false. */
+/** The one confirm dialog, of the editor and of Home: `confirm()` resolves true or false. */
 import "@inspa/kit/surfaces.css";
 import "./confirm.css";
 import { liquid, originAt } from "@inspa/kit/motion";

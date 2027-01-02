@@ -1,5 +1,5 @@
 /**
- * The preview of a draft's motion on the canvas (#1600; master doc › PM-Specs-DX › DX-13, PM-Specs-MO MO-1): the
+ * The preview of a draft's motion on the canvas (#1600): the
  * stored motion of one scene (layer id → transitions and hover / press / focus states, as `GET /api/draft-scene/motion`
  * answers) as one stylesheet for the draft renderer, so hovering or pressing a draft element plays its state live.
  *

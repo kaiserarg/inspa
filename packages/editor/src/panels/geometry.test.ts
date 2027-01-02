@@ -1,4 +1,4 @@
-// Where the rail's camera moves go (#546, master doc › E02 Inventory, Geometry; E08 PN-2, PN-3): a row's click
+// Where the rail's camera moves go (#546): a row's click
 // centres its frame clear of the open panel at the zoom you're at (zooming out only when it doesn't fit), a
 // double-click fits it at most at 100% as F does, and a panel opening over the selection moves it clear by the
 // overlap plus 24 px. The camera moves themselves play on camera.ts's runFlight; the panel's ease is 220 ms in-out.

@@ -1,7 +1,7 @@
 /**
  * Commands: facts about the user's app as a whole (cli `routes/app-viewports.ts` over core `app-viewports.ts`).
  *
- * `app.viewports` (#441, master doc › E04 Frames): the app's breakpoints, read from its Tailwind config or its CSS,
+ * `app.viewports` (#441): the app's breakpoints, read from its Tailwind config or its CSS,
  * the size presets, and whether it has a dark mode. The frame's size chip (FR-5) lists the breakpoints then the
  * presets; its theme chip (FR-6) is shown only when `darkMode.has` is true. Project-wide: the element-scoped
  * `tokens.breakpoints` (`GET /api/breakpoints?src=`) is a different command and stays as it is.
@@ -57,7 +57,7 @@ export const appViewportsCommand = defineCommand({
 });
 
 /**
- * `app.status` (#1356, master doc › V3-11 Surfaces › SF-8): whether the app's dev server is up. When the dev server
+ * `app.status` (#1356): whether the app's dev server is up. When the dev server
  * inspa started exits (it crashed, or someone stopped `npm run dev`), inspa keeps running so the editor can say so with
  * the SF-8 error banner ("The app stopped responding on /invoices · Restart app"); Restart app is `POST /api/app/restart`.
  * The editor polls this; `managed` says whether inspa may restart it (it started it) or the person must (their terminal).

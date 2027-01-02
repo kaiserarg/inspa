@@ -1,5 +1,5 @@
 /**
- * The overlay store (master doc › E06 Overlay, OV-1 to OV-4, OV-14): per person and per window, never synced. It holds
+ * The overlay store: per person and per window, never synced. It holds
  * the hovered element, the selected elements (each by frame and source location, so a selection can be found again
  * after a hot reload), and whether Interact mode is on. It is its own store, not the view store: the frame selection
  * stays in `view.selected`, and selecting an element selects its frame there too.
@@ -159,7 +159,7 @@ export function chipText(sel: readonly ElementRef[], likeCount = 0): string {
   if (sel.length > 1) return `${sel.length} elements`;
   if (likeCount > 1) return `${name} · ${likeCount > 40 ? "40+" : likeCount}`;
   if (first.section) return `<${first.section}>`;
-  // SR-4 (master doc › PM-Specs-SR): a shell element's tab reads "Sidebar · on every screen".
+  // SR-4: a shell element's tab reads "Sidebar · on every screen".
   return first.shared ? sharedName(name) : name;
 }
 

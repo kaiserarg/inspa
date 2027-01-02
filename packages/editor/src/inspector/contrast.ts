@@ -1,5 +1,5 @@
 /**
- * IN-9 contrast (master doc › E09 Inspector): WCAG 2 contrast of the text colour on the nearest opaque background, from
+ * IN-9 contrast: WCAG 2 contrast of the text colour on the nearest opaque background, from
  * the facts the frame's overlay reports (`inspa:styles`' a11y: the element's `color`, then its backgrounds innermost
  * first). Pure.
  */

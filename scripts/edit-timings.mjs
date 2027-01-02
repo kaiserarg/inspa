@@ -26,7 +26,7 @@ import { pathToFileURL } from "node:url";
 import { cleanEnv, PRODUCT } from "./compat/lib/prepare.mjs";
 import { dirtyState, Ledger } from "./edit-timings-ledger.mjs";
 
-/** The four small edits of #1701, in the order the founder made them. */
+/** The four small edits of #1701, in order. */
 export const DEFAULT_PROMPTS = ["slightly larger", "a little bolder", "more space below", "slightly darker"];
 export const CONDITIONS = ["cold", "warm"];
 const AGENTS = ["fake", "claude", "openai", "cursor"];

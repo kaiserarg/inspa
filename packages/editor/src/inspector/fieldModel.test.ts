@@ -1,4 +1,4 @@
-// IN-13 Field's logic (#547, master doc › E09 Inspector): stepping token to token, ⇧ by 10 px, scrubbing, typed-name
+// IN-13 Field's logic (#547): stepping token to token, ⇧ by 10 px, scrubbing, typed-name
 // completion, off-token and Mixed; and the scope chip's prefixes on writes (IN-3).
 import { describe, expect, it } from "vitest";
 import {
@@ -117,7 +117,7 @@ describe("tokens", () => {
   });
 });
 
-// T-INS-01 (master doc › V3-07 Inspector › Value resolution): var(--x) is the token named x, an unknown variable shows
+// T-INS-01: var(--x) is the token named x, an unknown variable shows
 // its name and computed value, a raw value with a near token says which; nothing displays a `--` name or `var(`.
 // The board's example token is `text-lg` for var(--font-size-lg); this project's tokens are named by their variable
 // (`/api/tokens` lists `--font-size-lg`), so the token is `--font-size-lg`, shown as `font-size-lg`.

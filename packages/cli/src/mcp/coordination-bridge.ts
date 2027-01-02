@@ -1,6 +1,5 @@
 /**
- * `inspa mcp`'s bridge to the daemon's scope coordinator (#556, master doc › AG-Runtime "MCP tools agents get for
- * working together"). `inspa mcp` is a process of its own, started by the coding agent in the user's terminal; the
+ * `inspa mcp`'s bridge to the daemon's scope coordinator (#556). `inspa mcp` is a process of its own, started by the coding agent in the user's terminal; the
  * leases its agent asks for must be on the daemon's run scheduler, beside inspa's own runs. So its coordination tools
  * (`claim_scope`, `release_scope`, `report_progress`, `post_comment`, `list_runs`) are these: the same names,
  * descriptions and input schemas as the daemon's (coordination-tools.ts), each call forwarded to the daemon's

@@ -1,5 +1,5 @@
 /**
- * RN-7 (master doc › E11 Runs, Merge card): the words on a clash card. Both versions side by side, "Yours" and the other
+ * RN-7: the words on a clash card. Both versions side by side, "Yours" and the other
  * one by whose it is, then Keep yours, Keep Maya's, Combine (an agent merges them) or Send back. Never "merge" or any
  * other git word (Terms, Decisions 29 Nov): the run's own version is "yours", the other is named by who made it.
  */

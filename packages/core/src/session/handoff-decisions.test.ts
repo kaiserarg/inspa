@@ -50,7 +50,7 @@ describe("decisionsSection (#686)", () => {
     expect(text).toContain("  - Not picked: B, pill only: “too quiet” (kept as an explore draft)");
     expect(text).toContain("  - Not picked: A, stat first (kept in the draft)");
     expect(text).toContain("  - Picked by Maya, with Claude Code");
-    // No git words (master doc › Decisions › No git words), whoever reads it.
+    // No git words, whoever reads it.
     expect(text).not.toMatch(/\b(?:git|commits?|branch(?:es)?|push|pull|merge|diff|refs?|PRs?|pull requests?)\b/i);
   });
 

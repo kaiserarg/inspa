@@ -1,6 +1,5 @@
 /**
- * History as a conversation (#879, master doc › Canvas screens › C11 · History and changes, C11 · One change opened;
- * E12 SF-10's rules still hold). The session's History, read as entries the History and changes sheet lists, newest
+ * History as a conversation (#879). The session's History, read as entries the History and changes sheet lists, newest
  * first and grouped by day:
  *
  * - a **prompt turn**: a prompt, the agent's reply and the changes its run made (every step of one run, plus the

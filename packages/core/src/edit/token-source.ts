@@ -1,5 +1,5 @@
 /**
- * Token edits land in the source, not the build output (TK-4, #1693; master doc › PM-Specs-TK).
+ * Token edits land in the source, not the build output (TK-4, #1693).
  *
  * When a token is declared in a generated CSS file (../token-generated.ts) and a tokens JSON source
  * defines the same token (`--a-b-c` ↔ `a.b.c`, per mode), a value edit is a **dual write**: the JSON

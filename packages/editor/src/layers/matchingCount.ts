@@ -1,5 +1,5 @@
 /**
- * Select matching count (#279; master doc › E08 Panels › PN-4 Layers, E06 OV-3 chip "3 like this"), moved from
+ * Select matching count (#279), moved from
  * `packages/ui/src/matchingCount.ts` (closed PR #286) with no behaviour change. Select matching card (C04 Layers pane): how far "Select matching" (#445) reaches before you
  * click it, "3 StatusPills on this screen, 11 across the app".
  *
@@ -103,8 +103,7 @@ export function matchingText(c: MatchingCount, filePaths = true): string {
 }
 
 /**
- * The one like-this count (#1191, master doc › V3-03 Selection, T-SEL-08; audit #1156 saw 11 in the bar, 12 in the
- * inspector): how many elements a Like this edit changes, so "Like this · n" in the selection bar, the ⌘⇧A tab count,
+ * The one like-this count (#1191, #1156): how many elements a Like this edit changes, so "Like this · n" in the selection bar, the ⌘⇧A tab count,
  * the overlay's announcement and the inspector's Applies to all say the same number.
  *
  * It includes the selected element, and counts every instance on the screen with the selection's source location

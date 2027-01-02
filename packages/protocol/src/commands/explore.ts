@@ -1,5 +1,5 @@
 /**
- * Commands: the explore project (#448, master doc › PF-Explore, P0-12), served by cli `proposals-api.ts` over core
+ * Commands: the explore project (#448), served by cli `proposals-api.ts` over core
  * `exploreDesignSystem` (prototypes.ts). An explore project starts from the design system before any route exists:
  * the repo's components and tokens when it has a component library, else the inspa starter kit.
  *
