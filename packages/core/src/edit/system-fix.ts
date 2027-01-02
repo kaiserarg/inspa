@@ -5,8 +5,9 @@
  * - **snap**: hand-written values become their token: `padding: 13px` → `padding: var(--space-3)` on exactly the
  *   lines given. A line that no longer holds the value is left alone (reported in `stale`).
  * - **merge**: `--from` is folded into `--into`: every use of `--from` becomes `--into` and the declarations of
- *   `--from` (one per line, every theme) are deleted. Refused when `--into` is itself defined from `--from`.
- * - **remove**: an unused token's declarations are deleted. Refused while anything still uses it.
+ *   `--from` (one per line, every theme) are deleted. Refused when `--into` is itself defined from `--from`, and when a
+ *   Tailwind class is made from `--from` (`text-title` for `--text-title`): the same word can be an id or plain text.
+ * - **remove**: an unused token's declarations are deleted. Refused while anything still uses it, a Tailwind class too.
  * - **make-token**: a value repeated by hand becomes a new token in the CSS tokens file, and the given lines use it.
  *
  * Text edits on whole lines, like Rename (./rename-token.ts): `var()` fallbacks are never touched, `--space-1` never
@@ -20,7 +21,9 @@ import { writeFileAtomic } from "../atomic-write.js";
 import { discoverTokens, loadConfig } from "../context.js";
 import { assertInDesignerScope } from "../designer-scope.js";
 import { maskVars } from "../system-audit.js";
+import { isTailwindV4Css, parseTailwindTheme } from "../tailwind-tokens.js";
 import { tokenSourceFiles } from "../token-refs.js";
+import { classTokenReader } from "../token-usage.js";
 import { addTokenToCss, parseNewToken, tokensWriteFile, TokenWriteError } from "../tokens-write.js";
 
 export type SystemFixReason = "invalid" | "not-found" | "in-use" | "unsupported" | "too-many" | "nothing";
@@ -164,6 +167,17 @@ export function snapLine(line: string, value: string, token: string, file = ""):
 const soleDeclaration = (line: string, name: string) => new RegExp(`^\\s*${esc(name)}\\s*:[^;{}]*;?\\s*(/\\*.*\\*/)?\\s*$`).test(line);
 const declares = (line: string, name: string) => new RegExp(`(?<![${NAME_CHARS}])["']?${esc(name)}["']?\\s*:`).test(line);
 
+/**
+ * Finds the lines that use `name` through a Tailwind class, or null when it isn't a `@theme` token. Only `name` is looked
+ * for, so a class that two tokens could make (`text-x` for `--text-x` and `--color-x`) counts as a use of either.
+ */
+function classLines(name: string, sources: ReadonlyArray<{ text: string }>): ((text: string, file: string) => ReadonlySet<number>) | null {
+  if (!sources.some((s) => isTailwindV4Css(s.text) && parseTailwindTheme(s.text).some((t) => t.name === name))) return null;
+  // `text-title` sets `--text-title--line-height` too.
+  const read = classTokenReader([name.replace(/^(--text-.+?)--(?:line-height|letter-spacing|font-weight)$/, "$1")], []);
+  return (text, file) => new Set(read(text, file).keys());
+}
+
 interface Planned extends SystemFixPlan {
   writes: Array<{ abs: string; text: string; original: string }>;
 }
@@ -260,9 +274,19 @@ function plan(root: string, fix: SystemFix): Planned {
     if (fix.kind === "merge" && !defined.has(fix.into)) throw new SystemFixError(`The design system has no ${fix.into}`, "not-found");
     const has = nameRe(name, "");
     let uses = 0;
-    for (const src of tokenSourceFiles(root)) {
-      if (!has.test(src.text)) continue;
+    const sources = [...tokenSourceFiles(root)];
+    const byClass = classLines(name, sources);
+    for (const src of sources) {
+      const classes = byClass?.(src.text, src.rel);
+      if (!classes?.size && !has.test(src.text)) continue;
       src.text.split("\n").forEach((line, i) => {
+        if (classes?.has(i + 1)) {
+          if (fix.kind === "merge") {
+            throw new SystemFixError(`A Tailwind class in ${src.rel}:${i + 1} is made from ${name}, and Inspa can't rename it. Ask your agent.`, "unsupported");
+          }
+          uses++;
+          return;
+        }
         if (!has.test(line)) return;
         if (declares(line, name)) {
           if (!soleDeclaration(line, name) || src.rel.endsWith(".json")) {

@@ -225,6 +225,63 @@ describe("system fixes", () => {
     expect(read("tokens.css")).not.toContain("--unused");
   });
 
+  describe("a token used only through a Tailwind class", () => {
+    const THEME = `@import "tailwindcss";
+@theme {
+  --text-title: 32px;
+  --text-title--line-height: 1.1;
+  --text-b: 30px;
+  --color-title: #111;
+  --color-brand: #2b59ff;
+  --spacing: 0.25rem;
+  --spacing-gutter: 1.5rem;
+}
+`;
+    const app = (cls: string) => ({ "src/app.css": THEME, "src/App.tsx": `export const App = () => (\n  <h1 className="${cls}">Hi</h1>\n);\n` });
+
+    it.each([
+      ["--text-title", "text-title"],
+      ["--text-title", "text-title/tight"],
+      ["--text-title", "group-hover/row:text-title"],
+      ["--text-title", "[&_p]:text-title"],
+      ["--text-title", "[&>p]:text-title"],
+      // The class sets its line height too, and with two tokens of that name either may be the one in use.
+      ["--text-title--line-height", "text-title"],
+      ["--color-title", "text-title"],
+      ["--color-brand", "hover:bg-brand/50"],
+      ["--color-brand", "bg-brand/(--dim)"],
+      ["--color-brand", "inset-ring-brand"],
+      ["--spacing-gutter", "-scroll-mt-gutter!"],
+      ["--spacing", "p-4"],
+    ])("%s by %s: not removed, not merged", async (name, cls) => {
+      const root = project(app(cls));
+      await expect(applySystemFix(root, { kind: "remove", name })).rejects.toThrow(`${name} is still used on 1 line`);
+      await expect(applySystemFix(root, { kind: "merge", from: name, into: "--text-b" })).rejects.toThrow(/class in src\/App\.tsx:2 is made from/);
+      expect(read("src/app.css")).toBe(THEME);
+    });
+
+    it.each([
+      ["@apply", { "src/app.css": `${THEME}.card {\n  @apply p-2\n    text-title;\n}\n` }],
+      ["class= without quotes", { "src/app.css": THEME, "index.html": `<h1 class=text-title>Hi</h1>\n` }],
+      ["Svelte's class:", { "src/app.css": THEME, "src/App.svelte": `<h1 class:text-title={big}>Hi</h1>\n` }],
+    ])("in %s", (_where, files) => {
+      const root = project(files);
+      expect(() => planSystemFix(root, { kind: "remove", name: "--text-title" })).toThrow(/still used on 1 line/);
+      expect(() => planSystemFix(root, { kind: "merge", from: "--text-title", into: "--text-b" })).toThrow(/Ask your agent/);
+    });
+
+    it("still removes and merges when no class is made from it", () => {
+      const root = project(app("text-title-extra text-b w-1/2"));
+      expect(planSystemFix(root, { kind: "remove", name: "--text-title" }).changes).toHaveLength(1);
+      expect(planSystemFix(root, { kind: "merge", from: "--text-title", into: "--text-b" }).summary).toMatch(/\(0 uses\)/);
+    });
+
+    it("a class named like a token outside @theme is not made from it", () => {
+      const root = project({ "tokens.css": `:root {\n  --color-brand: #2b59ff;\n}\n`, "a.html": `<p class="bg-brand">Hi</p>\n` });
+      expect(planSystemFix(root, { kind: "remove", name: "--color-brand" }).changes).toHaveLength(1);
+    });
+  });
+
   it("makes a token from a repeated value and uses it", async () => {
     const root = project({ "tokens.css": TOKENS, "a.css": `.x { padding: 20px; }\n.y { margin: 20px; }\n` });
     const fix = parseSystemFix({
