@@ -14,9 +14,12 @@ This folder is not one of the repo's npm workspaces: it has its own small `packa
 | Path | What |
 | --- | --- |
 | `docs/*.md` | One file per docs page: see "Add a docs page" below |
-| `src/home.html`, `home.css`, `home.js` | The home page: a first screen with how to get inspa, then a box with a canvas that scrolling flies over |
+| `src/home.html`, `home.css`, `home.js` | The home page: a first screen with how to get inspa, then a canvas with a sample app to use, edit and prototype on, and a row of films |
 | `src/logos` | The framework and AI logos, from Simple Icons (CC0) and LobeHub Icons (MIT). Add one to `LOGOS` in `build.mjs` |
-| `shop` | Pollen, the flower shop that runs in the home page, with the bridge that edits it |
+| `src/download.html`, `download.js` | The download page every Download button leads to. Its look is in `home.css` |
+| `samples` | The sample apps: Lanewise (a task board), Dealfold (a sales pipeline) and Deskfern (a support desk). Each is a plain Vite and React app that also runs by itself and opens in Inspa. Every name in them is made up |
+| `embed` | What puts a sample in the home page: it builds it, and adds the bridge that edits it. `rules.js` says what can be edited |
+| `shots.mjs`, `filming` | Takes the pictures in the docs, and the prepared AI replies for them and for the films |
 | `src/site.css` | The styles every page shares. Colors, type and motion follow `brand/README.md` and the master doc |
 | `media` | Films and screenshots of the real app |
 
@@ -44,7 +47,7 @@ People read this site next to the version they downloaded, and `main` is ahead o
 
 - What the download can't do yet goes between `<!-- from 0.3.0 -->` and `<!-- end -->`, with the version it will first be in: in a line, or around whole lines. What stops being true then goes between `<!-- before 0.3.0 -->` and `<!-- end -->`. The build leaves out what isn't true for `VERSION`.
 - `{{version}}`, `{{windows}}`, `{{mac-apple}}` and `{{mac-intel}}` are the version and the installers' addresses.
-- `{{cloud}}` is Inspa Cloud's address, from `build.mjs`.
+- `{{cloud}}` is Inspa Cloud's address, from `build.mjs`. Inspa Cloud isn't open to everyone yet, so the docs say it is coming and the home page doesn't link to it.
 - After a release: when its files download, change `VERSION` in `release.mjs`, build, and read the parts that now show.
 
 In a docs page, `[[⌘K]]` is a key, `![words](app-library)` is `media/app-library.webp` and `![words](film:hand)` is the film `media/hand.mp4`, with `hand-small.mp4` for phones and `hand.webp` as its still.

@@ -24,8 +24,8 @@ const build = () => spawnSync(process.execPath, [join(HERE, "build.mjs")], { std
 build();
 
 let timer;
-for (const dir of ["src", "docs", "media"]) {
-  watch(join(HERE, dir), () => {
+for (const dir of ["src", "docs", "media", "samples", "embed"]) {
+  watch(join(HERE, dir), { recursive: true }, () => {
     clearTimeout(timer);
     timer = setTimeout(build, 150);
   });

@@ -11,7 +11,7 @@ const initFiles = {
   ".claude/skills/inspa-ui-edit/SKILL.md": skill("inspa-ui-edit"),
   ".claude/commands/design-screen.md": "Design a screen.\n",
 };
-const meta = { version: "0.2.0", license: "FSL-1.1-ALv2" };
+const meta = { version: "0.2.0", license: "Apache-2.0" };
 
 describe("Claude Code plugin build (#1479)", () => {
   it("maps what init --agent claude writes into the plugin layout", () => {

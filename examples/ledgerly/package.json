@@ -2,7 +2,7 @@
   "name": "ledgerly",
   "version": "0.0.0",
   "description": "Inspa demo app: a small React + Vite invoices app.",
-  "license": "UNLICENSED",
+  "license": "Apache-2.0",
   "private": true,
   "type": "module",
   "scripts": {

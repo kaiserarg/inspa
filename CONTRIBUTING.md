@@ -63,8 +63,14 @@ cd apps/desktop/src-tauri && cargo run      # uses this repository's build and t
 | `examples/ledgerly` | the demo app and end-to-end test target |
 | `e2e` | Playwright tests |
 | `brand` | the logo files and how to use them |
-| `site` | the website and docs |
+| `site` | the website and docs, with the sample apps in `site/samples` |
 | `docs` | the changelog and notes for contributors |
+
+## License and credits
+
+Inspa is under the [Apache License 2.0](LICENSE), and so is what you contribute.
+
+Code from another project needs a license that allows it, such as MIT or Apache 2.0. Keep its copyright and license notice with the code, and add the project to Credits in the [README](README.md#credits). Name it there too when you only take an idea from it.
 
 ## Security
 

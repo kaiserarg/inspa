@@ -1,0 +1,53 @@
+.share-over {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  background: color-mix(in srgb, var(--ink) 45%, transparent);
+}
+.share-window {
+  display: grid;
+  gap: 22px;
+  width: 520px;
+  padding: var(--space);
+  border-radius: calc(var(--radius) * 2);
+  background: var(--white);
+  font-size: 18px;
+}
+.share-window h1 {
+  font-size: 30px;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+.share-invite {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+}
+.share-invite input {
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--ink);
+  font: inherit;
+}
+.share-window ul {
+  display: grid;
+  gap: 14px;
+  list-style: none;
+}
+.share-window li {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+}
+.share-window p {
+  display: flex;
+  justify-content: space-between;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+.share-window li > :last-child,
+.share-window p span {
+  color: var(--quiet);
+}

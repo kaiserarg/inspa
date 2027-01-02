@@ -22,7 +22,7 @@ export const homeData = ({ site, repo, version }) =>
         applicationCategory: "DesignApplication",
         operatingSystem: "Windows, macOS 12 or later",
         softwareVersion: version,
-        downloadUrl: `${site}docs/install.html`,
+        downloadUrl: `${site}download.html`,
         image: `${site}media/social.jpg`,
         screenshot: `${site}media/app-overview.webp`,
         license: `${repo}/blob/main/LICENSE`,
@@ -81,8 +81,8 @@ Inspa is a desktop app for Windows and Mac, made for product designers and desig
 - It opens an app you already have and shows all its pages live on one canvas. There is no separate design file.
 - You change a page by hand, or ask your own AI in the chat. Each change is written to the app's own code.
 - You hand the work over as a pull request, a patch or a zip.
-- It is free and source-available under the Functional Source License. Each release becomes Apache 2.0 after two years.
-- It needs no Inspa account and sends no analytics. Inspa Cloud, which keeps designs at a link, is optional.
+- It is free and open source, under the Apache License 2.0.
+- It needs no Inspa account and sends no analytics. Inspa Cloud, which keeps designs at a link, is coming: accounts are by invitation for now.
 
 ${sections.map((s) => `## ${s.title}\n\n${s.pages.map((p) => `- [${p.title}](${site}docs/${p.file}.md): ${p.description}`).join("\n")}`).join("\n\n")}
 

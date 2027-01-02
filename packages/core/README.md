@@ -1,9 +1,6 @@
 # @inspa/core
 
-Copyright (c) 2026 Bradley Huang.
-All rights reserved.
-Proprietary and confidential.
-Use is governed by the licence in [LICENSE](LICENSE).
+Copyright 2026 Bradley Huang. Open source under the [Apache License 2.0](LICENSE).
 
 Shared Inspa logic.
 Today: source locations, the **context builder**, the **agent adapter** layer, and **snapshot + undo**.

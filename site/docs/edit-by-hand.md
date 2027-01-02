@@ -6,7 +6,7 @@ about: Click an element in your running app and change its text, size, color or 
 section: Design
 order: 20
 ---
-![A heading in a flower shop app is made bigger and its last word rewritten](film:hand)
+![The title of a task board is made bigger and its first word rewritten, by hand](film:hand)
 
 Choose **Edit** at the bottom, or press [[E]], and click anything on a page.
 

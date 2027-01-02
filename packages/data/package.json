@@ -3,7 +3,7 @@
   "version": "0.2.0",
   "private": true,
   "description": "inspa's data layer without a backend: the fixture matcher (pure, service-worker safe) and the node reader, writer and migration for inspa/fixtures/.",
-  "license": "SEE LICENSE IN LICENSE",
+  "license": "Apache-2.0",
   "type": "module",
   "engines": {
     "node": ">=20.19.0"

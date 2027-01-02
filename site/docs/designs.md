@@ -6,7 +6,7 @@ order: 70
 ---
 ## Designs
 
-![The list of designs in the project Pollen, with New design and the original app](app-designs)
+![The list of designs in the project Lanewise, with New design and the original app](app-designs)
 
 The first change to an app you open starts a **design**: a full copy to work in. Your original stays as it was, and so does any work you had in progress.
 

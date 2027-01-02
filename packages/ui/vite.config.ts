@@ -41,7 +41,7 @@ function launcherPage(): Plugin {
 /**
  * The bundle carries third-party code (React and the rest) whose licences require their notices to travel with it,
  * and the minifier drops the licence comments: Vite writes them, one entry per bundled package, next to the bundle
- * (#1671). Inspa itself is under the repository's proprietary LICENSE, shipped beside dist/.
+ * (#1671). Inspa itself is under the Apache License 2.0, in the LICENSE shipped beside dist/.
  */
 export default defineConfig({
   plugins: [react(), launcherPage()],

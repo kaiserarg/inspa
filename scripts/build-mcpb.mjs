@@ -63,7 +63,7 @@ export function mcpbManifest({ version }) {
       "Connects Claude to inspa in one project folder: read the canvas, tokens and components, resolve elements to source, take screenshots, make options and record steps. Needs Node.js and inspa installed in the project; it runs the project's own inspa.",
     author: { name: "inspa", url: "https://inspa.app" },
     homepage: "https://inspa.app",
-    license: "FSL-1.1-ALv2",
+    license: "Apache-2.0",
     keywords: ["design", "ui", "canvas", "react"],
     server: {
       type: "node",

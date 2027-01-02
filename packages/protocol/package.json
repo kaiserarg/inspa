@@ -2,7 +2,7 @@
   "name": "@inspa/protocol",
   "version": "0.2.0",
   "description": "inspa's contracts as zod schemas: the editor-overlay postMessage protocol first; commands, events, MCP tools and the canvas doc follow.",
-  "license": "SEE LICENSE IN LICENSE",
+  "license": "Apache-2.0",
   "type": "module",
   "engines": {
     "node": ">=20.19.0"

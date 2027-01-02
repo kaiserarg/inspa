@@ -3,7 +3,7 @@
   "version": "0.2.0",
   "private": true,
   "description": "The inspa editor, rebuilt (master doc › E00 Editor overhaul): the canvas is the whole window and the chrome floats over it as islands. On a session store (a read-only mirror of the daemon), a view store and @inspa/kit. Behind Settings › New editor while the old shell in @inspa/ui stays.",
-  "license": "SEE LICENSE IN LICENSE",
+  "license": "Apache-2.0",
   "type": "module",
   "engines": {
     "node": ">=20.19.0"
