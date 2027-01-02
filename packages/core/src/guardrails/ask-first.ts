@@ -1,7 +1,6 @@
 /**
- * Ask first (#142, master doc › Agentic features › Staying in control): runs over N files, new dependencies or
- * locked elements stop for approval before they land; with Visual only on (#239, master doc › PANEL-Actions › P0-3:
- * "logic changes need approval"), so does a step that changes behaviour. This file is the decision only, and pure:
+ * Ask first (#142): runs over N files, new dependencies or
+ * locked elements stop for approval before they land; with Visual only on (#239), so does a step that changes behaviour. This file is the decision only, and pure:
  * the edit runner (`edit/run.ts`) gathers a step's change set, asks {@link askFirst}, and holds the step on its own
  * ref when the answer is yes (`edit/held-runs.ts`).
  */

@@ -1,6 +1,5 @@
 /*
- * The new editor's own layout (master doc › E07 Islands and E01 Editor; the visual spec is project/editor2.css, its
- * v- classes, over project/editor.css). The surfaces themselves (island, floating panel, sheet) are the kit's
+ * The new editor's own layout. The surfaces themselves (island, floating panel, sheet) are the kit's
  * (@inspa/kit/islands.css); this sheet sizes the islands to E07 and lays out their controls and popovers, then the
  * infinite canvas under them: its frames, flow arrows and the zoom island (C03 Canvas, #312 part 2). Islands (z 3) and
  * popovers (z 2) sit above the frames. Colours come only from the inspa tokens. Prefix ed-.
@@ -16,7 +15,7 @@
   font: var(--fw-regular) var(--fs-ui) / var(--lh-ui) var(--sans);
 }
 /*
- * The ground (master doc › E03, SH-1): one flat colour and a dot grid, nothing else (no gradient, texture or logo).
+ * The ground: one flat colour and a dot grid, nothing else (no gradient, texture or logo).
  * Warm --canvas by default; Neutral when Settings › Appearance › Canvas says so (<html data-canvas="neutral">, which
  * re-points --canvas); the dark editor's ground in dark, with its dots at 6% white. The dots are 1 px, 9% ink; their
  * spacing follows the zoom (Canvas.tsx writes data-grid and the size: 20 px from 50%, 40 px from 25%, none below).
@@ -406,7 +405,7 @@
  *   snapshot  the tile from the frame's last load, edge to edge
  *   live      the app, hidden until it has loaded, then a 120 ms linear crossfade over the snapshot (or, with no
  *             snapshot, over the skeleton that shows only after 300 ms): never a white flash. Opacity only, so the
- *             crossfade stays with reduced motion (master doc › E14, SY-2: "crossfades only").
+ *             crossfade stays with reduced motion.
  */
 .ed-app { position: absolute; left: 0; top: 0; display: block; border: 0; pointer-events: none; opacity: 0; transition: opacity var(--dur-fade) linear; }
 /* White as in a browser: under a page with no background of its own, the picture of how it was would show through. */

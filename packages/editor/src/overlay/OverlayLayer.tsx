@@ -1,5 +1,5 @@
 /**
- * The overlay layer (master doc › E06 Overlay; E02 "What sits on top of what": layer 3, its chip layer 4): one layer
+ * The overlay layer: one layer
  * above every frame, in screen space, so its lines are one device pixel whatever the zoom. Frames stay shielded in
  * Select: the pointer reaches the canvas, and the editor hit-tests each frame's cached box tree (hit.ts), which the
  * in-frame overlay sends on `inspa:get-boxes` (bridge.ts) when the frame loads, renders, hot-updates or reloads.

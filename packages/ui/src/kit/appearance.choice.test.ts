@@ -1,4 +1,4 @@
-// Appearance, three choices and two themes (#596, master doc > E14 System > SY-4 "Two themes"; Decisions > Themes):
+// Appearance, three choices and two themes (#596):
 // System, Light (neutral) and Dark on the editor's <html>, remembered per viewer under one key, every older stored value
 // (Warm light, Neutral light, the old canvas tone) migrated, and never inside a frame's document.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

@@ -29,8 +29,7 @@
 # `required: false` in budgets.json whose cell passes): an issue that says which to take off. A PR run only shows its
 # table in the job summary and uploads its results.
 #
-# WebKit-only bugs (master doc, Designer panel, P0-5: Tauri stays and "the compat matrix tracks
-# WebKit-only differences"; gate test 10: "no open WebKit-only bug older than a week"): every report
+# WebKit-only bugs: every report
 # ends with the open WebKit-only bugs and their age (scripts/compat/lib/webkit-only.mjs says what
 # counts): the open issues labelled `webview-rendering`, aged from when they were opened, and the
 # WebKit cells that do not pass (an expected failure, a failing run, an excuse in budgets.json), one
@@ -58,7 +57,7 @@ run-name: "${{ github.event_name == 'schedule' && 'compat matrix main' || format
 
 on:
   schedule:
-    # Weekly (Sunday) since the company setup (docs/company.md, CI targets): daily runs held PR runners for 2 h.
+    # Weekly (Sunday): daily runs held PR runners for 2 h.
     - cron: "23 5 * * 0"
   workflow_dispatch:
     inputs:

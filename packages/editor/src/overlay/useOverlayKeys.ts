@@ -1,5 +1,5 @@
 /**
- * The overlay's keys (master doc › E14 SY-1, "Tools" and "Selection and edits"; E06 OV-2, OV-4, OV-14):
+ * The overlay's keys:
  *   ↵ the first child, ⇧↵ the parent, Tab and ⇧Tab the next and previous sibling, walking the frame's cached box tree;
  *   ⌘⇧A every element written at the same place as the selection ("all like this");
  * They act only when the canvas has the keyboard: not in a text field, not on a focused control or island, never with

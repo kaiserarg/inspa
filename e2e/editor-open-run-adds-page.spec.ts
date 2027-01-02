@@ -1,5 +1,5 @@
 // Playwright project `editor-open-run-adds-page` (derived from this file, see e2e/projects.mjs): Screens are routes,
-// SR-6 in the editor host (#1386, #1142 acceptance 2; master doc › PM-Specs-SR): an open prompt ("Add a pricing page",
+// SR-6 in the editor host (#1386, #1142 acceptance 2): an open prompt ("Add a pricing page",
 // nothing selected) that adds a page gets a frame for that page on the canvas, labelled from its route.
 //
 // The fake agent adds no routes (an open run appends one line to the file it planned), so `GET /api/routes` goes

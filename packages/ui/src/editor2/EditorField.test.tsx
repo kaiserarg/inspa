@@ -1,4 +1,4 @@
-// The new editor's inspector field (#547, master doc › E09 Inspector IN-13) under jsdom: its states (rest, off-token,
+// The new editor's inspector field (#547) under jsdom: its states (rest, off-token,
 // Mixed), ↑ ↓ token to token with the preview on the same input, ⇧ by 10 px, ↵ commits, Esc reverts, a typed name
 // completes, scrubbing the label, ⌥-click for the picker, and a failed write springing back with a note.
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";

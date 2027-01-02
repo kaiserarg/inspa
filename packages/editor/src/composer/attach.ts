@@ -1,6 +1,5 @@
 /**
- * Text from elsewhere in the editor put into the composer's input (master doc › E05 Flow, FR-16: a canvas note's
- * Turn into a prompt "attaches its text to the composer"). The composer owns its store, so the canvas reaches it
+ * Text from elsewhere in the editor put into the composer's input. The composer owns its store, so the canvas reaches it
  * through this one seam instead: the mounted composer listens, appends the text to what is already typed, opens and
  * takes the keyboard. Nothing is sent; the person reads it and sends it.
  */

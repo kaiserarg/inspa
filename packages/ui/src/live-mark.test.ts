@@ -1,4 +1,4 @@
-// The live mark is the inspa mark (#133, master doc › DS-Canvas › The live mark): the brand's small cut, its frame still
+// The live mark is the inspa mark (#133): the brand's small cut, its frame still
 // and its spiral in ink at rest; while an agent works the spiral turns in the spark colours, and stays still in them
 // under reduced motion. Dark uses the on-dark art. These read the stylesheet and the art in assets/live-mark/.
 import { readFileSync } from "node:fs";
@@ -71,7 +71,7 @@ describe("the live mark is the inspa mark (#133)", () => {
     const origin = numbers(/transform-origin: ([^;]+);/.exec(rule(css, ".ip-live::after"))![1]!);
     expect(origin).toHaveLength(2);
     for (const pct of origin) expect(at(art("spiral.svg"), pct)).toBeCloseTo(50, 1);
-    // The master doc's 47.5% 47.5% (POL-Motion › Agent working) names the same point in the large cut's viewBox.
+    // The design's 47.5% 47.5% (POL-Motion › Agent working) names the same point in the large cut's viewBox.
     const large = readFileSync(join(here, "../../../brand/inspa-spiral-working.svg"), "utf8");
     expect(at(large, 47.5)).toBeCloseTo(50, 1);
   });

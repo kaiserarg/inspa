@@ -1,5 +1,5 @@
 /**
- * Build broken (FR-8, #442; master doc › E04 Frames › FR-8: "Every frame dims to 40% and one banner explains (SF-6)"):
+ * Build broken (FR-8, #442):
  * the project's build status read from what the dev server tells the page on its hot-reload socket. One status for
  * the project, never one per frame; ./frame-status.ts publishes it as `project.build.changed` when it changes.
  *

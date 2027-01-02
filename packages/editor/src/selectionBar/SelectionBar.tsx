@@ -1,5 +1,5 @@
 /**
- * The selection bar (master doc › E16 Draw, DR-12 "Click a component: a bar that follows it"): a dark pill 8 px above the
+ * The selection bar: a dark pill 8 px above the
  * selection, at screen size at any zoom, with the quick styling for the kind of layer picked. It is a shortcut to what the
  * inspector writes: a live element's edits go through the host's `writeStyle` (the inspector's own write), a drawn
  * layer's through scene ops. Prompting stays in the composer (the selection rides there as a chip), so the bar has no Ask.

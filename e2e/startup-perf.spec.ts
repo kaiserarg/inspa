@@ -7,7 +7,7 @@
 //   ui       → the browser has the UI's HTML (page.goto, waitUntil "commit")
 //   overlay  → a canvas frame's app overlay posted `inspa:ready` to the UI (the editor can select)
 // The copy has a saved canvas of one `/` screen (seedWorkspace), so every run opens the same project: one frame,
-// fitted at a zoom where it is the live app (master doc › SH-3). Without one, the first run lays the canvas out from
+// fitted at a zoom where it is the live app. Without one, the first run lays the canvas out from
 // the app's routes (four pages, #1374) and the later runs open at a fit zoom below 40% where the frames are
 // snapshots, so no app loads and nothing is ready to time. Only a message from a canvas frame's iframe counts.
 // Budgets (e2e/startup-budget.json) = the median measured when this spec landed + 25% (1000 ms floor). A failure names the slow

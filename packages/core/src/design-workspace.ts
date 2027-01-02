@@ -81,7 +81,7 @@ export function screenDraftFile(slug: string): string {
 
 /**
  * The draft folder name of component proposal `name` (PascalCase): kebab case, so `StatCardDense`
- * is `stat-card-dense` (the master doc's example) and `HTMLBox` is `html-box`. Undefined when
+ * is `stat-card-dense` and `HTMLBox` is `html-box`. Undefined when
  * `name` is not a PascalCase identifier or the result is not a draft name (over 64 characters).
  * Two names can share a folder (`HtmlBox`, `HTMLBox`); the sidecar says whose it is.
  */
