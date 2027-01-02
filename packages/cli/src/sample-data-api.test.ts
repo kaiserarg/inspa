@@ -154,10 +154,10 @@ describe("sample data", () => {
 
 describe("the page's script", () => {
   /** Runs the script in a made-up page whose network answers `net`, and returns that page's fetch and what it told the editor. */
-  function page(script: string, net: (url: string, init?: any) => Promise<Response>, text = "") {
+  function page(script: string, net: (url: string, init?: any) => Promise<Response>, text = "", search = "") {
     const told: any[] = [];
     const w: any = {
-      location: new URL("http://localhost:5000/"),
+      location: new URL(`http://localhost:5000/${search}`),
       document: { baseURI: "http://localhost:5000/", body: { innerText: text } },
       navigator: { sendBeacon: () => false },
       history: { pushState: () => {}, replaceState: () => {} },
@@ -209,4 +209,49 @@ describe("the page's script", () => {
     expect(asked.every((u) => u.startsWith("http://localhost:5000/__inspa/sample?"))).toBe(true);
     expect(told.at(-1).used).toEqual(["/v1/customers"]);
   }, 60_000);
+
+  describe("on a page shown loading or failed", () => {
+    const at = "http://localhost:5000/api/orders";
+    /** The page with its overlay still on its way; `arrive` is the overlay taking over the page's requests. */
+    async function held(search: string) {
+      const { handler } = await setup();
+      const sent: string[] = [];
+      const { w } = page(
+        handler.script(),
+        async (url) => (String(url).startsWith("/__inspa/") || sent.push(String(url)), Response.json(["an order"])),
+        "",
+        search,
+      );
+      w.setTimeout = (fn: () => void, ms: number) => setTimeout(fn, ms);
+      const arrive = () => {
+        w.fetch = async () => Response.json({ error: "forced" }, { status: 500 });
+        w.__INSPA_OVERLAY__ = {};
+      };
+      return { w, sent, arrive };
+    }
+
+    it.each(["error", "loading"])("keeps a request that is there before the overlay for the overlay (%s)", async (mode) => {
+      const { w, sent, arrive } = await held(`?__inspa_requests=${mode}`);
+      const answer = w.fetch(at);
+      await new Promise((r) => setTimeout(r, 50));
+      expect(sent).toEqual([]);
+      arrive();
+      expect((await answer).status).toBe(500);
+      expect(sent).toEqual([]);
+    });
+
+    it("lets what the overlay lets through go out", async () => {
+      const { w, sent } = await held("?__inspa_requests=error&__inspa_requests_match=/api/users");
+      const answer = w.fetch(at);
+      w.__INSPA_OVERLAY__ = {};
+      expect((await answer).status).toBe(200);
+      expect(sent).toEqual([at]);
+    });
+
+    it("waits for nothing on a page shown as it is", async () => {
+      const { w, sent } = await held("");
+      expect((await w.fetch(at)).status).toBe(200);
+      expect(sent).toEqual([at]);
+    });
+  });
 });
