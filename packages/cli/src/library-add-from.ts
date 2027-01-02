@@ -7,7 +7,7 @@
  * it builds on is gone, a style name is taken), and the person has to look again.
  */
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { LIBRARY_FILE, readLibrarySettings, type RunWriter, writeLibrarySettings } from "@inspa/core";
 import { LibraryAddError, restartBundler, type Runner, runTool } from "./library-add.js";
@@ -146,9 +146,15 @@ export async function addFrom(root: string, { plan, site, again }: SeenPlan, run
       const file = path.join(root, rel);
       run?.before(rel);
       folderOf(file);
-      // `wx` fails when the file is there, and then it isn't ours to take away again.
-      writeFileSync(file, content, { flag: "wx" });
+      // `wx` fails when the file is there, and then it isn't ours to take away again. Once it is open it is ours, also
+      // when the disk has no room for the rest.
+      const fd = openSync(file, "wx");
       before.set(file, null);
+      try {
+        writeFileSync(fd, content);
+      } finally {
+        closeSync(fd);
+      }
       changed.push(rel);
     }
     if (styles) {
