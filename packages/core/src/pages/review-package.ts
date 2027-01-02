@@ -47,6 +47,12 @@ export interface ReviewManifest {
   note?: string;
   /** When it was made, as an ISO date. */
   at: string;
+  /**
+   * The newest commit of the design's pull request, when that is the code these pages were built from. Only then can a
+   * verdict on them be a review of the code. Any other value is left out when it is read, as an Inspa that doesn't know
+   * this does.
+   */
+  head?: string;
   kind: SnapshotKind;
   /** `src` is relative to {@link reviewPackagePath}, and its file is in the package. */
   pages: SnapshotPage[];
@@ -115,7 +121,7 @@ function problemInText(m: Record<string, unknown>): string | undefined {
 function manifestOf(value: unknown, files: ReadonlySet<string>): ReviewManifest | undefined {
   const m = value as Record<string, unknown>;
   if (problemInText(m)) return undefined;
-  const { id, version, title, by, note, at, kind, pages } = m as unknown as ReviewManifest;
+  const { id, version, title, by, note, at, head, kind, pages } = m as unknown as ReviewManifest;
   if (typeof at !== "string" || Number.isNaN(Date.parse(at)) || new Date(at).toISOString() !== at) return undefined;
   if (typeof kind !== "string" || !Object.hasOwn(KINDS, kind)) return undefined;
   if (!Array.isArray(pages) || !pages.length || pages.length > MAX_PAGES) return undefined;
@@ -132,6 +138,7 @@ function manifestOf(value: unknown, files: ReadonlySet<string>): ReviewManifest 
     by,
     ...(note === undefined ? {} : { note }),
     at,
+    ...(typeof head === "string" && /^[0-9a-f]{40}$/.test(head) ? { head } : {}),
     kind,
     pages: pages.map(({ name, src, width, height }) => ({ name, src, width, height })),
   };
@@ -146,6 +153,8 @@ export interface WriteReviewPackageOptions extends Omit<BuildSnapshotOptions, "s
   note?: string;
   /** Default: now. */
   at?: Date;
+  /** See {@link ReviewManifest.head}. Asked when the pages are built. */
+  head?: () => Promise<string | undefined>;
 }
 
 export type WriteReviewPackageResult =
@@ -172,7 +181,7 @@ function keysInText(opts: WriteReviewPackageOptions, env: ReadonlyMap<string, st
  * {@link buildSnapshot}; everything else that stops it throws an error whose message is for the person.
  */
 export async function writeReviewPackage(opts: WriteReviewPackageOptions): Promise<WriteReviewPackageResult> {
-  const { id, version, title, by, note, at = new Date(), ...build } = opts;
+  const { id, version, title, by, note, at = new Date(), head, ...build } = opts;
   const problem = problemInText({ id, version, title, by, note });
   if (problem) throw new ExportError(problem);
   if (opts.frames.length > MAX_PAGES) throw new ExportError(`Pick up to ${MAX_PAGES} pages.`);
@@ -198,7 +207,8 @@ export async function writeReviewPackage(opts: WriteReviewPackageOptions): Promi
   const files = made.files.map((f) => ({ path: f.path, data: typeof f.data === "string" ? Buffer.from(f.data) : f.data }));
   const outside = files.find((f) => !staysInside(f.path));
   if (outside) throw new ExportError(`A file's name doesn't work on every computer: ${outside.path.slice("app/".length)}. Rename it, then try again.`);
-  const manifest = manifestOf({ id, version, title, by, note, at: at.toISOString(), kind: made.kind, pages: made.pages }, new Set(files.map((f) => f.path)));
+  const value = { id, version, title, by, note, at: at.toISOString(), head: await head?.(), kind: made.kind, pages: made.pages };
+  const manifest = manifestOf(value, new Set(files.map((f) => f.path)));
   if (!manifest) throw new ExportError("A page's size or address doesn't work in a package.");
   files.push({ path: REVIEW_MANIFEST_FILE, data: Buffer.from(JSON.stringify(manifest, null, 2)) });
   if (files.length > REVIEW_PACKAGE_LIMITS.files || files.reduce((n, f) => n + f.data.length, 0) > REVIEW_PACKAGE_LIMITS.bytes)

@@ -4,7 +4,7 @@
  *
  * As in the editor's canvas, the camera is written to the page from the store, not through React.
  */
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { boundCamera, type Camera, fitFrames, gridSpacing, stepCamera, toCanvas, zoomCameraTo } from "../camera.js";
 import { canvasSafeArea, createCameraMotion, listenPinch, openPageCamera } from "../canvasCamera.js";
 import { chromeScale, type Frame, frameBounds, zoomAt } from "../doc.js";
@@ -13,6 +13,8 @@ import { sizeText } from "../frames/sizes.js";
 import { isTextField } from "../keys.js";
 import { Navigator } from "../Navigator.js";
 import { useDoc, useDocApi, useView, useViewApi } from "../stores.js";
+import { Pins } from "./comments/Pins.js";
+import { CommentsContext } from "./comments/store.js";
 import { DesignFrame } from "./DesignFrame.js";
 import { runningPages } from "./place.js";
 
@@ -21,7 +23,7 @@ const CLICK_SLOP = 4;
 /** The camera has to rest this long before the pages it came to start. */
 const REST_MS = 150;
 
-export function ReviewCanvas({ starts }: { starts: Readonly<Record<string, number>> }) {
+export function ReviewCanvas({ starts, version }: { starts: Readonly<Record<string, number>>; version: number }) {
   const view = useViewApi();
   const doc = useDocApi();
   const frames = useDoc((s) => s.frames);
@@ -75,7 +77,7 @@ export function ReviewCanvas({ starts }: { starts: Readonly<Record<string, numbe
         {/* biome-ignore lint/a11y/useSemanticElements: placed on the canvas as the editor's pages are, which are this too */}
         <div className="ed-frames" role="list" aria-label="Pages">
           {frames.map((f) => (
-            <Page key={f.id} frame={f} open={open === f.id} runs={running.includes(f.id)} start={starts[f.id] ?? 0} />
+            <Page key={f.id} frame={f} open={open === f.id} runs={running.includes(f.id)} start={starts[f.id] ?? 0} version={version} />
           ))}
         </div>
       </div>
@@ -84,8 +86,9 @@ export function ReviewCanvas({ starts }: { starts: Readonly<Record<string, numbe
   );
 }
 
-const Page = memo(function Page({ frame: f, open, runs, start }: { frame: Frame; open: boolean; runs: boolean; start: number }) {
+const Page = memo(function Page({ frame: f, open, runs, start, version }: { frame: Frame; open: boolean; runs: boolean; start: number; version: number }) {
   const view = useViewApi();
+  const comments = useContext(CommentsContext);
   return (
     // biome-ignore lint/a11y/useSemanticElements: see the list
     <div
@@ -110,6 +113,7 @@ const Page = memo(function Page({ frame: f, open, runs, start }: { frame: Frame;
           <div className="ed-frame-note">Open this page to see it</div>
         )}
       </div>
+      {comments && <Pins page={f} version={version} />}
     </div>
   );
 });

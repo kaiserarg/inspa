@@ -239,6 +239,13 @@ describe("reading a stranger's file", () => {
     expect(read.files.map((f) => [f.path, f.data.toString()])).toEqual([["app/index.html", index.data]]);
   });
 
+  it("knows the commit it was made from when it says one, and opens without", async () => {
+    const head = "0123456789".repeat(4);
+    expect((await readReviewPackage(zip([index, manifest({ head })]))).manifest).toEqual({ ...good, head });
+    for (const no of ["main", "A".repeat(40), "a".repeat(41), `${head}\n`, [head], null])
+      expect((await readReviewPackage(zip([index, manifest({ head: no })]))).manifest).toEqual(good);
+  });
+
   it.each([
     "../evil.html",
     "app/../../evil.html",

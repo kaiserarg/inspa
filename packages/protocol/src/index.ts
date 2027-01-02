@@ -33,6 +33,7 @@ export * from "./published.js";
 export * from "./token-usage.js";
 export * from "./draft-motion-preview.js";
 export * from "./said.js";
+export * from "./pinned-comments.js";
 export * from "./drawing.js";
 export * from "./model-services.js";
 export * from "./figma.js";

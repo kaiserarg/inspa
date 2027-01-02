@@ -6,7 +6,8 @@
  * works for a public repository, and otherwise with Inspa's own GitHub sign-in, as the pull request itself is read.
  */
 import { MAX_REVIEW_PACKAGE, readReviewArchive, type ReviewPackage, ReviewPackageError, reviewRef } from "@inspa/core";
-import { type Reviewer, startReviewer } from "../reviewer/server.js";
+import { type ReviewComments, type Reviewer, startReviewer } from "../reviewer/server.js";
+import { pullComments } from "./pull-comments.js";
 import { askGithub, type GithubDeps, PullError, type PullLink } from "./pull-request.js";
 
 const ANSWER_MS = 15_000;
@@ -65,6 +66,9 @@ export interface OpenReviewOptions {
   /** Asked each time, as somebody may sign in or out meanwhile. */
   github: () => GithubDeps;
   uiDir: string;
+  signIn: ReviewComments["signIn"];
+  /** Inspa's settings folder, where comments are kept until they are sent. */
+  folder?: string;
   /** The launcher's port. */
   framedBy: number;
   /** Aborted when nobody waits for it any more. */
@@ -75,15 +79,17 @@ export interface OpenReviewOptions {
 /** Gets the design and serves it, until it is closed. Throws {@link PullError}. */
 export async function openReview(
   link: PullLink,
-  { github, uiDir, framedBy, left, now = Date.now }: OpenReviewOptions,
+  { github, signIn, folder, uiDir, framedBy, left, now = Date.now }: OpenReviewOptions,
 ): Promise<{ reviewer: Reviewer; title: string }> {
   let commit = "";
   let last = { commit: "", at: 0 };
+  let shown: { version: number; head: string | null } = { version: 0, head: null };
   const get = async (signal?: AbortSignal) => {
     const newest = await reviewCommit(link, github());
     if (!newest) throw new PullError(404, "This design isn't in the repository any more. Ask the person who sent you the link.");
     const design = await downloadReview(link, newest, github(), signal);
     commit = newest;
+    shown = { version: design.manifest.version, head: design.manifest.head ?? null };
     last = { commit, at: now() };
     return design;
   };
@@ -97,6 +103,10 @@ export async function openReview(
     return last.commit !== commit;
   };
   const design = await get(left);
-  const reviewer = await startReviewer({ design, uiDir, port: 0, framedBy, source: { newer, get: () => get() } });
+  const comments =
+    link.pr === undefined
+      ? undefined
+      : pullComments({ link: { ...link, pr: link.pr }, github, shown: () => shown, newer, signIn, ...(folder ? { folder } : {}), now });
+  const reviewer = await startReviewer({ design, uiDir, port: 0, framedBy, source: { newer, get: () => get() }, comments });
   return { reviewer, title: design.manifest.title };
 }

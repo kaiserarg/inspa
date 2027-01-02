@@ -338,15 +338,17 @@ function fromLink(link: PullLink, notice: string, problem: PullProblem = "unreac
   };
 }
 
+export const githubHeaders = (token: string | null): Record<string, string> => ({
+  accept: "application/vnd.github+json",
+  "user-agent": "inspa",
+  "x-github-api-version": "2022-11-28",
+  ...(token ? { authorization: `Bearer ${token}` } : {}),
+});
+
 /** GitHub's answer to `GET /repos/<the link's><path>`. A redirect is refused, except to the host GitHub keeps its zips on. */
 export function askGithub(link: PullLink, path: string, deps: GithubDeps, signal: AbortSignal = AbortSignal.timeout(15_000)): Promise<Response> {
   return (deps.fetch ?? fetch)(`${deps.api}/repos/${link.owner}/${link.repo}${path}`, {
-    headers: {
-      accept: "application/vnd.github+json",
-      "user-agent": "inspa",
-      "x-github-api-version": "2022-11-28",
-      ...(deps.token ? { authorization: `Bearer ${deps.token}` } : {}),
-    },
+    headers: githubHeaders(deps.token),
     // Another host never gets the token: fetch leaves it out there.
     redirect: path.startsWith("/zipball/") ? "follow" : "error",
     signal,

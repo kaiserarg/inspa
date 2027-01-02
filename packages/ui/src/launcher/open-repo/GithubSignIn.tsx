@@ -24,6 +24,7 @@ export function GithubSignIn({
   failed,
   focus = false,
   pollMs = POLL_MS,
+  login = LOGIN,
   onSignedIn,
   onUnavailable,
 }: {
@@ -35,6 +36,8 @@ export function GithubSignIn({
   /** Something the person did brought them here: the button takes the focus. */
   focus?: boolean;
   pollMs?: number;
+  /** Where this page's server has the sign-in. */
+  login?: string;
   onSignedIn: (login: string | null) => void;
   /** GitHub sign-in is not part of this build. */
   onUnavailable: (message: string) => void;
@@ -56,7 +59,7 @@ export function GithubSignIn({
     let timer: ReturnType<typeof setTimeout> | undefined;
     const ask = async () => {
       try {
-        const s = await request<GithubStatus>("GET", LOGIN);
+        const s = await request<GithubStatus>("GET", login);
         if (!live) return;
         // While a new sign-in waits, an account signed in before is still the one that is signed in.
         if (s.signedIn && !s.pending && !s.error) return signedIn.current(s.login);
@@ -76,7 +79,7 @@ export function GithubSignIn({
       live = false;
       clearTimeout(timer);
     };
-  }, [kind, pollMs]);
+  }, [kind, pollMs, login]);
 
   useEffect(() => {
     if (!follow.current) return;
@@ -89,7 +92,7 @@ export function GithubSignIn({
     setPhase({ kind: "start", busy: true });
     setCopied(null);
     try {
-      const code = await request<DeviceCode>("POST", LOGIN);
+      const code = await request<DeviceCode>("POST", login);
       follow.current = true;
       setPhase({ kind: "code", userCode: code.userCode, verificationUri: code.verificationUri });
     } catch (e) {
@@ -102,7 +105,7 @@ export function GithubSignIn({
     follow.current = true;
     setPhase({ kind: "start", note: SIGN_IN_STOPPED });
     try {
-      await request("DELETE", LOGIN);
+      await request("DELETE", login);
     } catch {
       /* the launcher forgets a waiting sign-in when it closes; the page has already dropped the code */
     }

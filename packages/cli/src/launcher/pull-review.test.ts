@@ -12,6 +12,7 @@ afterAll(() => rmSync(dir, { recursive: true, force: true }));
 mkdirSync(path.join(dir, "ui"));
 writeFileSync(path.join(dir, "ui", "reviewer.html"), "the reviewer");
 
+const rest = { signIn: async () => ({ body: {} }), folder: path.join(dir, "settings") };
 const link = parsePullLink({ owner: "acme", repo: "site", pr: 7 });
 const sha = (c: string) => c.repeat(40);
 
@@ -117,7 +118,7 @@ describe("a design that is open", () => {
     let ref: () => Answer = at(sha("a"));
     const second = zipOf("second", { "review.json": manifest(2), "app/index.html": "Shop 2" });
     const { deps, asked } = github({ [REF]: () => ref(), [`/zipball/${sha("a")}`]: zip(first), [`/zipball/${sha("b")}`]: zip(second) });
-    const { reviewer, title } = await openReview(link, { github: () => deps, uiDir: path.join(dir, "ui"), framedBy: 4400, now: () => now });
+    const { reviewer, title } = await openReview(link, { ...rest, github: () => deps, uiDir: path.join(dir, "ui"), framedBy: 4400, now: () => now });
     try {
       expect(title).toBe("Calmer checkout");
       const shown = () => new URL(reviewer.designOrigin).host;
@@ -157,7 +158,7 @@ describe("a design that is open", () => {
     }
   });
   it("is not served when there is none", async () => {
-    const o = { uiDir: path.join(dir, "ui"), framedBy: 4400 };
+    const o = { ...rest, uiDir: path.join(dir, "ui"), framedBy: 4400 };
     await expect(openReview(link, { ...o, github: () => github({}).deps })).rejects.toThrow(/isn't in the repository any more/);
   });
 });
