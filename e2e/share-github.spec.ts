@@ -1,15 +1,18 @@
 // Playwright project `share-github`: Share with the design kept in the project's own GitHub, against the GitHub of
 // fake-github.ts. It offers the pull request it needs, sends, updates and deletes the design there, copies the address of
 // the website's page that opens it, and remembers the choice. The Inspa Cloud of fake-cloud.ts never hears of any of it.
+// Then somebody else opens that link, with a fresh Inspa and nothing else on their computer: they sign in to GitHub, look
+// around in reviewer mode, and get the newer version on a press.
 import { execFileSync, type ChildProcess } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page, test } from "@playwright/test";
+import { type Browser, expect, type Page, test } from "@playwright/test";
 import { startFakeCloud, type FakeCloud } from "./fake-cloud.ts";
 import { startFakeGithub, type FakeGithub } from "./fake-github.ts";
 import { killTree, makeDemoCopy, openDesign, removeDir, startInspa } from "./helpers.js";
+import { startLauncher, tabInFront, type E2eLauncher } from "./launcher-helpers.js";
 
 const REPO = "ana/private-notes";
 const ADDRESS = `https://kaiserarg.github.io/inspa/open.html#${REPO}/pull/1`;
@@ -19,6 +22,7 @@ let fake: FakeGithub | undefined;
 let cloud: FakeCloud | undefined;
 let inspa: ChildProcess | undefined;
 let url = "";
+let reviewer: E2eLauncher | undefined;
 
 const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 
@@ -55,6 +59,7 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
+  await reviewer?.close();
   if (inspa) await killTree(inspa);
   await fake?.close();
   cloud?.close();
@@ -70,14 +75,48 @@ function kept(): { manifest: { id: string; version: number; note?: string; by: s
   return { manifest: JSON.parse(git(bare, "show", `${ref}:review.json`)), files: git(bare, "ls-tree", "-r", "--name-only", ref).split("\n") };
 }
 
-async function look(page: Page, name: string): Promise<void> {
+/** The link, in an Inspa that was never used, on a computer without git. Its window, with the design in a tab. */
+async function openLink(browser: Browser): Promise<Page> {
+  const pull = { title: "Louder header", state: "open", merged_at: null, user: { login: "ana" }, base: { ref: "main", repo: { full_name: REPO } } };
+  fake!.shown[`/${REPO}/pulls/1`] = { ...pull, head: { ref: "louder", sha: "a".repeat(40), repo: { full_name: REPO } } };
+  const nothing = join(scratch, "no-programs");
+  mkdirSync(nothing);
+  reviewer = await startLauncher({
+    env: { PATH: nothing, INSPA_GITHUB_CLIENT_ID: "e2e-client-id", INSPA_GITHUB_API: `${fake!.url}/api`, INSPA_PROJECTS_DIR: join(scratch, "projects") },
+  });
+  const page = await (await browser.newContext()).newPage();
+  // What the link's page gives the app (site/src/open-link.js).
+  const [owner, repo, , pr] = new URL(ADDRESS).hash.slice(1).split("/");
+  await page.goto(`${reviewer.url}?pull=1&owner=${owner}&repo=${repo}&pr=${pr}`);
+  const dialog = page.getByTestId("open-pull");
+  await expect(dialog.getByRole("alert")).toContainText("it may be private");
+  await dialog.getByRole("button", { name: "Sign in to GitHub" }).click();
+  await expect(dialog).toContainText("Louder header", { timeout: 30_000 });
+  await expect(dialog.getByRole("button")).toHaveText(["Cancel", "Review", "Edit"]);
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await look(page, "open-link", "open-pull");
+  const git = fake!.gitAsked.length;
+  await dialog.getByRole("button", { name: "Review" }).click();
+  await expect(dialog).toHaveCount(0, { timeout: 30_000 });
+  await expect(page.getByTestId("tab")).toContainText(REPO);
+  expect(fake!.gitAsked).toHaveLength(git);
+  expect(existsSync(join(scratch, "projects"))).toBe(false);
+  return page;
+}
+
+async function look(page: Page, name: string, part = "editor-share-pop"): Promise<void> {
   await page.screenshot({ path: test.info().outputPath(`${name}.png`) });
-  const axe = await new AxeBuilder({ page }).include("[data-testid=editor-share-pop]").analyze();
+  const axe = await new AxeBuilder({ page }).include(`[data-testid=${part}]`).analyze();
   expect(axe.violations.map((v) => v.id)).toEqual([]);
 }
 
-test("a design is shared through the project's GitHub, and nothing reaches Inspa Cloud", async ({ page, context, request }) => {
-  test.setTimeout(240_000);
+test("a design is shared through the project's GitHub and reviewed from its link, and nothing reaches Inspa Cloud", async ({
+  page,
+  context,
+  request,
+  browser,
+}) => {
+  test.setTimeout(300_000);
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   const call = async (path: string, data: unknown) => {
     const res = await request.fetch(new URL(path, url).toString(), { method: "POST", headers: { origin: new URL(url).origin }, data, timeout: 0 });
@@ -135,6 +174,16 @@ test("a design is shared through the project's GitHub, and nothing reaches Inspa
   expect(first.files).toContain("app/index.html");
   await look(page, "link");
 
+  // Somebody else opens it.
+  const theirs = await openLink(browser);
+  const design = tabInFront(theirs).contentFrame();
+  await expect(design.getByTestId("reviewer-title")).toContainText("Version 1 by Ana");
+  await expect(design.getByTestId("editor-frame")).toHaveCount(first.manifest.pages.length);
+  const running = design.getByTestId("reviewer-page").first().contentFrame().locator("main").first();
+  await expect(running).toBeVisible({ timeout: 30_000 });
+  await expect(design.getByTestId("reviewer-newer")).toHaveCount(0);
+  await theirs.screenshot({ path: test.info().outputPath("review.png") });
+
   // The choice and the link are there again, and an update keeps the address and the pages picked.
   await page.reload();
   await expect(page.getByTestId("editor-frame").first()).toBeVisible({ timeout: 60_000 });
@@ -150,6 +199,29 @@ test("a design is shared through the project's GitHub, and nothing reaches Inspa
   expect(second.manifest.pages).toHaveLength(first.manifest.pages.length - 1);
   await expect(page.getByTestId("share-url")).toHaveAttribute("href", ADDRESS, { timeout: 30_000 });
   await expect(page.getByTestId("share-update-count")).toContainText(`${second.manifest.pages.length} of`);
+
+  // They are told when they come back to it, and it opens on a press.
+  const newer = design.getByTestId("reviewer-newer");
+  await expect(async () => {
+    await design.locator("body").evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(newer).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 30_000 });
+  await expect(design.getByTestId("reviewer-title")).toContainText("Version 1 by Ana");
+  await theirs.screenshot({ path: test.info().outputPath("review-newer.png") });
+  await newer.getByRole("button", { name: "Open it" }).click();
+  await expect(design.getByTestId("reviewer-title")).toContainText("Version 2 by Ana", { timeout: 30_000 });
+  await expect(design.getByTestId("editor-frame")).toHaveCount(second.manifest.pages.length);
+  await expect(running).toBeVisible({ timeout: 30_000 });
+  await expect(newer).toHaveCount(0);
+  // A reload of the window keeps it, and closing its tab ends it.
+  await theirs.reload();
+  await expect(design.getByTestId("reviewer-title")).toContainText("Version 2 by Ana", { timeout: 30_000 });
+  const open = () => theirs.evaluate(() => fetch("/api/launcher/pull/review").then((r) => r.json() as Promise<{ open: string[] }>));
+  expect((await open()).open).toHaveLength(1);
+  await theirs.getByTestId("tab-close").click();
+  await expect(theirs.getByTestId("tab-frame")).toHaveCount(0);
+  await expect.poll(async () => (await open()).open).toEqual([]);
+  await theirs.context().close();
 
   await page.getByTestId("share-delete").click();
   await page.getByTestId("share-delete-yes").click();
