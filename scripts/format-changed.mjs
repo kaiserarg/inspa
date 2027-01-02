@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Format-on-touch with Biome (#228, #8): format and check only the files a branch changes, never the whole repo.
 //
-// The founder's call on #8: Biome formats the files a PR touches; there is no repo-wide reformat PR, because the code
+// #8: Biome formats the files a PR touches; there is no repo-wide reformat PR, because the code
 // isn't formatted consistently today and one big reformat would conflict with every PR in flight. ESLint stays the
 // linter (boundary and raw-hex rules); biome.json turns Biome's linter off.
 //

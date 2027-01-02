@@ -1,5 +1,5 @@
 /**
- * Decision memory's route (#657, master doc › E15 › PN-10 Decisions): `GET /api/decisions?q=&screen=&component=`
+ * Decision memory's route (#657): `GET /api/decisions?q=&screen=&component=`
  * answers `{ decisions }`, every pick with its losers, criteria, votes and reasons, newest first (core
  * `listDecisions` then `searchDecisions`). Read only: building the index writes nothing. The Decisions panel (⌘6)
  * and the hand-off read it. Described as `canvas.decisions` in `@inspa/protocol`.

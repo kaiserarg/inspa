@@ -1,5 +1,5 @@
 /**
- * MCP tools: the master doc's set of what agents can do in inspa (PF-Integrations "What agents can do in inspa"),
+ * MCP tools: the protocol's tool set of what agents can do in inspa,
  * one zod input and output schema per tool. The CLI's MCP server is to register each tool with
  * {@link mcpToolJsonSchema} and check its arguments with {@link mcpToolInput}, so there is one shape per tool.
  *
@@ -51,7 +51,7 @@ function spec<I extends z.ZodType>(kind: McpToolKind, input: I): McpToolSpec<I> 
   return { kind, input, output: McpToolResultSchema };
 }
 
-/** The master doc's tools, reads first, in the doc's order. */
+/** the protocol's tools, reads first, in the doc's order. */
 export const MCP_TOOLS = {
   get_canvas: spec("reads", NoInput),
   get_selection: spec("reads", NoInput),
@@ -158,7 +158,7 @@ export type McpToolName = keyof typeof MCP_TOOLS;
 export type McpToolInput<N extends McpToolName> = z.output<(typeof MCP_TOOLS)[N]["input"]>;
 export type McpToolResultShape = z.infer<typeof McpToolResultSchema>;
 
-/** The master doc's tool names, in its order. */
+/** the protocol's tool names, in its order. */
 export const MCP_TOOL_NAMES = Object.keys(MCP_TOOLS) as McpToolName[];
 
 export function isMcpToolName(name: string): name is McpToolName {

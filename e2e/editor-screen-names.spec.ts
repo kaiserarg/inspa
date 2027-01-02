@@ -1,5 +1,5 @@
 // Playwright project `editor-screen-names` (derived from this file, see e2e/projects.mjs): readable screen names
-// (#1190 AU-1; master doc › V3-02 header lane, V3-03 announce) on examples/ledgerly, behind ?editor=2,
+// (#1190 AU-1) on examples/ledgerly, behind ?editor=2,
 // INSPA_AGENT=fake:
 //   1. a fresh copy with no saved canvas: every route frame's header reads its name then its route in mono
 //      ("Invoices /invoices"), never the route twice; at 24% the route truncates before the name does;

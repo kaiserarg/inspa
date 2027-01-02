@@ -1,6 +1,5 @@
 /**
- * OV-8 reorder, neighbours make room (master doc › E06 Overlay; POL-Motion's "Drag to reorder": 180 ms, --ease-out,
- * neighbours FLIP). The editor draws the drag over the frame (its ReorderDrag) and posts `inspa:reorder-room` on every
+ * OV-8 reorder, neighbours make room. The editor draws the drag over the frame (its ReorderDrag) and posts `inspa:reorder-room` on every
  * drop change: the dragged element (`src` + `usage` + `nth`, as the editor's box tree names it) would land before or
  * after `target`. The frame's own elements are the app's, so only the overlay can move them: it slides the element and
  * its siblings into the order the drop would make, with the CSS `translate` property only (it composes with the app's

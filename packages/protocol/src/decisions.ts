@@ -1,6 +1,5 @@
 /**
- * Decision memory (#657, master doc › Canvas screens › E15 › PN-10 Decisions, RN-13 Option criteria; Terms ›
- * Decision): every pick between options, with its losers, criteria, metrics, reasons and votes, gathered from the
+ * Decision memory (#657): every pick between options, with its losers, criteria, metrics, reasons and votes, gathered from the
  * intent records into one index (`packages/core/src/decisions.ts`). The Decisions panel (⌘6) and the hand-off read
  * it. Plain data; every string is fit for any file (no git words: a loser lives in a "draft" or an "explore draft").
  */

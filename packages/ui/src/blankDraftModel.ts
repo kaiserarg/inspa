@@ -1,5 +1,5 @@
 /**
- * Blank-canvas drafts (#236, master doc › MODE-Drafts and C03-Canvas, Designer panel P0-7): an empty draft frame on the
+ * Blank-canvas drafts (#236): an empty draft frame on the
  * canvas that library components are dragged into and arranged freely. Each placed item is the real component (its
  * Library harness render) with its default props, at a free position and size inside the draft. What is left of the
  * feature is the saved shape and the frame geometry; arranging items and "Make code" are gone (E16).

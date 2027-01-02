@@ -1,4 +1,4 @@
-// SR-4 Shell-aware click selection (master doc › Canvas screens › PM-Specs-SR),
+// SR-4 Shell-aware click selection,
 // on examples/ledgerly with the fake agent and two screens (Dashboard, Invoices), so the shell (what every route draws:
 // the app's root, <main>, the Sidebar) is known from the frames' own sources:
 //   1. The first e2e for a press on a frame's body: a click on the blank area of Invoices (its <main>, outside the

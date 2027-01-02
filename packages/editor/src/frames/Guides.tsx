@@ -1,5 +1,5 @@
 /**
- * Alignment guides on the canvas (OV-13; master doc › E06 Overlay): while a frame is dragged by its header, pink
+ * Alignment guides on the canvas (OV-13): while a frame is dragged by its header, pink
  * one-pixel lines show the edges and centres it snapped to, and an "80" label on the house gap (the kit's `.k-guide`
  * and `.k-measure.k-readout`, @inspa/kit/overlay.css). They live in the world layer, so they follow the camera with
  * the frames; `--k-px` keeps them one device pixel at any zoom, and the label is scaled back to screen size.

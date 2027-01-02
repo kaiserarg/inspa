@@ -1,4 +1,4 @@
-// T-MO-03 (master doc › Canvas screens › V3-01 Motion, M3 "Compositor only"): parses every .css file under
+// T-MO-03: parses every .css file under
 // packages/editor/src and packages/kit. No transition or @keyframes touches width, height, top, left, right, bottom,
 // margin, padding, filter or box-shadow; no transition tweens a colour (V3-12 MO-TH-1: colour transitions are banned); every timing function (the -timing-function longhands and the ones inside the
 // transition and animation shorthands) is a var(--spring-*), a var(--ease-*) or linear.

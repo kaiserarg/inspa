@@ -1,5 +1,5 @@
 /**
- * Commands: connectors found in the code (FR-12, master doc › E05 Connectors and flows), for the editor's arrows
+ * Commands: connectors found in the code (FR-12), for the editor's arrows
  * between frames (cli `routes/connectors.ts` over core `connectors.ts`).
  *
  * `project.connectors`: every link (`<Link>`, `href`, `to`, a form `action`, a `{ href, label }` nav item) and

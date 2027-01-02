@@ -1,5 +1,4 @@
-// The first frame on a COLD start (#1454; master doc › E14-System › SY-6 "first frame after opening Ledgerly: 1.5 s",
-// E03-Canvas › SH-6 "a skeleton appears at 300 ms if it hasn't"), for perf.spec.ts's `firstFrameCold` and
+// The first frame on a COLD start (#1454), for perf.spec.ts's `firstFrameCold` and
 // `whiteBoxCold` rows. The warm `firstFrame` row opens the demo that its test's `inspa` has already served for minutes
 // (Vite's dependency cache and transforms warm, the daemon's snapshot tiles rendered, one saved `/` screen), so the
 // path a new user hits never ran there: audit #1417 saw every frame body stay a white box for 6+ s on a fresh start

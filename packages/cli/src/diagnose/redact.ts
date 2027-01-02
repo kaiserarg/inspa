@@ -18,7 +18,7 @@
  *   system, the shell, the terminal and the package manager (`HOME`, `USER`, `LANG`, `TERM_*`, `npm_package_*`,
  *   ...: `STANDARD_ENV`) whose name does not look secret. A name that looks secret (`*KEY*`, `*TOKEN*`,
  *   `*SECRET*`, `*PASS*`, `*PW`, `*AUTH*`, `*DSN*`, `*CREDENTIAL*`, `*_URL`, `PIN`, `OTP`, ...) is never standard.
- * - Where it is masked (the founder's bar for #1652, #1575): a value of 6 characters or more is masked wherever
+ * - Where it is masked (#1652, #1575): a value of 6 characters or more is masked wherever
  *   it appears, whatever its case (`DB_PASSWORD=xqzvbnwrtkpl`). Two exceptions are masked only where shown as the
  *   variable's value: a value under 6 characters (`DB_PIN=42`, `API_SECRET=src`, `OWNER=Users`), and a common path
  *   or setting word from the fixed list `COMMON_WORDS` (`public`, `assets`, `components`, `production`, ...) held
@@ -91,12 +91,66 @@ export const MIN_SECRET_LENGTH = 6;
  * Words under 6 characters (`src`, `keys`, `Users`, `dist`, `true`) need no entry: every short value is treated so.
  */
 export const COMMON_WORDS: ReadonlySet<string> = new Set([
-  "public", "assets", "static", "source", "sources", "build", "builds", "output", "dist", "users", "home", "library",
-  "applications", "documents", "desktop", "downloads", "projects", "project", "workspace", "workspaces", "packages",
-  "package", "components", "component", "modules", "node_modules", "vendor", "scripts", "styles", "images", "fonts",
-  "config", "configs", "settings", "examples", "example", "fixtures", "templates", "server", "client", "frontend",
-  "backend", "website", "webapp", "default", "defaults", "enabled", "disabled", "development", "production",
-  "staging", "testing", "preview", "localhost", "verbose", "warning", "silent", "always", "never", "manual",
+  "public",
+  "assets",
+  "static",
+  "source",
+  "sources",
+  "build",
+  "builds",
+  "output",
+  "dist",
+  "users",
+  "home",
+  "library",
+  "applications",
+  "documents",
+  "desktop",
+  "downloads",
+  "projects",
+  "project",
+  "workspace",
+  "workspaces",
+  "packages",
+  "package",
+  "components",
+  "component",
+  "modules",
+  "node_modules",
+  "vendor",
+  "scripts",
+  "styles",
+  "images",
+  "fonts",
+  "config",
+  "configs",
+  "settings",
+  "examples",
+  "example",
+  "fixtures",
+  "templates",
+  "server",
+  "client",
+  "frontend",
+  "backend",
+  "website",
+  "webapp",
+  "default",
+  "defaults",
+  "enabled",
+  "disabled",
+  "development",
+  "production",
+  "staging",
+  "testing",
+  "preview",
+  "localhost",
+  "verbose",
+  "warning",
+  "silent",
+  "always",
+  "never",
+  "manual",
 ]);
 
 function isCommonWord(value: string): boolean {
@@ -391,7 +445,10 @@ const PATTERNS: [RegExp, string | ((match: string, ...groups: string[]) => strin
         .map((line, i) => (i === 0 ? line.replace(/(-----BEGIN [A-Z ]*PRIVATE KEY-----).*/, "$1 ***") : "***"))
         .join("\n"),
   ],
-  [new RegExp(`\\b((?:proxy-)?authorization["']?\\s*[:=]\\s*["']?)(?:(Bearer|Basic|Token|Digest)\\s+)?[^\\s"',;]+`, "gi"), (_m, head, scheme) => `${head}${scheme ? `${scheme} ` : ""}***`],
+  [
+    new RegExp(`\\b((?:proxy-)?authorization["']?\\s*[:=]\\s*["']?)(?:(Bearer|Basic|Token|Digest)\\s+)?[^\\s"',;]+`, "gi"),
+    (_m, head, scheme) => `${head}${scheme ? `${scheme} ` : ""}***`,
+  ],
   [new RegExp(`\\b(Bearer|Basic)\\s+${VALUE_CHAR}{8,}`, "g"), "$1 ***"],
   [/\b((?:set-)?cookie|x-api-key|x-auth-token|api-key)(["']?\s*:\s*["']?)[^\r\n"']+/gi, "$1$2***"],
   [/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*/g, "***"],
@@ -415,7 +472,9 @@ const PATTERNS: [RegExp, string | ((match: string, ...groups: string[]) => strin
       const call = (whole as unknown as string)[(offset as unknown as number) + match.length] === "(";
       // A PIN or one-time code is digits: a number is only a non-secret word for other names (`token=1`).
       const digits = /(?<![a-z])(?:pin|otp|cvv|cvc)(?![a-z])/i.test(head as unknown as string);
-      const word = /^(?:true|false|yes|no|on|off|ok|null|undefined|none|\*+|is|was|not|has|must|required|missing|expired|invalid)$/i.test(value) || (!digits && /^\d{1,3}$/.test(value));
+      const word =
+        /^(?:true|false|yes|no|on|off|ok|null|undefined|none|\*+|is|was|not|has|must|required|missing|expired|invalid)$/i.test(value) ||
+        (!digits && /^\d{1,3}$/.test(value));
       return call || word ? match : `${head}${quote}***`;
     },
   ],

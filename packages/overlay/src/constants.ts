@@ -52,7 +52,7 @@ export const CHIP_LABEL = "chiplabel";
 /** How long the chip's label crossfades when one selection follows another (docs/polish.md: 80 ms, linear). */
 export const CHIP_FADE_MS = 80;
 /**
- * OV-8 (master doc › E06, POL-Motion's "Drag to reorder"): neighbours make room in 180 ms with --ease-out. The same
+ * OV-8: neighbours make room in 180 ms with --ease-out. The same
  * numbers as @inspa/kit/reorder's REORDER_MS and the kit's --ease-out (the overlay carries no kit import).
  */
 export const REORDER_MS = 180;
@@ -79,8 +79,7 @@ export const MOTION_CSS = `[${OVERLAY_ATTRIBUTE}="${CHIP_LABEL}"][data-out] { po
 /** The selection chip's height (the kit's `.k-selchip`, #63). */
 export const SELCHIP_HEIGHT = 20;
 /**
- * How far above the selection box the chip's top sits (#63, the master doc's DS-Canvas and C04: a 20 px chip, 4 px
- * clear of the box). The editor's element bar must keep at least this clear above the selection.
+ * How far above the selection box the chip's top sits (#63). The editor's element bar must keep at least this clear above the selection.
  */
 export const SELCHIP_ABOVE = 24;
 /** Marks the selected element while Selection colours (#515) previews a swap inside it. */

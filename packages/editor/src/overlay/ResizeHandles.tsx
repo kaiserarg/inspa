@@ -1,5 +1,5 @@
 /**
- * OV-7 resize handles (master doc › E06 Overlay, "Direct edits you can feel"; the math in resize.ts): drag a corner
+ * OV-7 resize handles: drag a corner
  * or an edge of the one selected element for a fixed W or H, with a live label ("W Hug → 160"; "Width 160" in
  * Simple); ⌥ resizes from the centre; Esc cancels. Only size styles are written.
  *

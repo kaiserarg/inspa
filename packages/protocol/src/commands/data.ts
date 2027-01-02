@@ -1,5 +1,5 @@
 /**
- * Commands: sample data for the fixtures (master doc › Architecture 3 › DA-4 "Where fixtures come from"), served by
+ * Commands: sample data for the fixtures, served by
  * the CLI's `data-api.ts` (the contract is written at the top of that file). Group `fixtures`.
  */
 

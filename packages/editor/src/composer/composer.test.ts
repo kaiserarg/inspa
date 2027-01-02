@@ -1,4 +1,4 @@
-// The composer's pure parts (#609, master doc › E10 Composer): the store (what the agent may do, where it goes, drafts and
+// The composer's pure parts (#609): the store (what the agent may do, where it goes, drafts and
 // the last prompt), the command list (CM-3b) and the suggestions (CM-11, SY-6 under 50 ms), and no git words.
 import { describe, expect, it } from "vitest";
 import type { Frame } from "../doc.js";

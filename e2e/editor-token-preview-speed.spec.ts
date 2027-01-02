@@ -1,6 +1,5 @@
 // Playwright project `editor-token-preview-speed` (derived from this file, see e2e/projects.mjs): the instant token
-// preview's speed budget on Ledgerly (TK-2, #1534, line 6; master doc › PM-Specs-TK, E14-System › SY-6, ARCH-Target's
-// 'direct edit visible (optimistic) ≤ 100 ms'). With two live screens of a copy of examples/ledgerly and the fake
+// preview's speed budget on Ledgerly (TK-2, #1534, line 6). With two live screens of a copy of examples/ledgerly and the fake
 // agent:
 // - picking a new --color-accent in the Library's color picker shows it on every live frame (the
 //   active sidebar link's background, on every page) before anything is written;
@@ -20,7 +19,7 @@ import { median, p95 } from "./perf-stats.mjs";
 // A trace snapshots both pages around every action, inside the measured window (see perf in e2e/projects.mjs).
 test.use({ trace: "off" });
 
-/** ARCH-Target › Budgets: direct edit visible (optimistic) ≤ 100 ms; PM-Specs-TK TK-2: instant preview under 100 ms. */
+/** Budgets: direct edit visible (optimistic) ≤ 100 ms; instant preview under 100 ms (TK-2). */
 const BUDGET_MS = 100;
 const WARMUP = 2;
 const SAMPLES = 10;

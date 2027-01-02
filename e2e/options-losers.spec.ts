@@ -1,6 +1,5 @@
 // Playwright project `options-losers` with `--project options-losers`, else part of the shared `e2e` project (see
-// e2e/projects.mjs): losing options kept as explore drafts (#594; master doc › Decisions › "Losing options", P1-2,
-// FR-19, RN-8, RN-13). On a throwaway git copy of the demo, a session runs ×3 on the invoices page the way engine
+// e2e/projects.mjs): losing options kept as explore drafts (#594). On a throwaway git copy of the demo, a session runs ×3 on the invoices page the way engine
 // does (one branch per option, each from its own worktree), picks B, and hands the run to the built
 // `keepRejectedOptions`. The losers A and C are on `refs/inspa/explore/<session>` (`git for-each-ref`) with their
 // reasons and metrics, not in the working tree or `inspa/drafts/`; Make it real brings back exactly C.

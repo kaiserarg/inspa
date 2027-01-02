@@ -1,4 +1,4 @@
-// The check pass in runEdit (#444, master doc › E15 › RN-11, RN-12), with the FakeAgent on a real git repo: a step
+// The check pass in runEdit (#444), with the FakeAgent on a real git repo: a step
 // that writes a raw hex is checked, sent back once with the finding, and lands on-system; a step that still fails
 // lands marked; never more than one retry; the score reaches the run events.
 import { execFileSync } from "node:child_process";
