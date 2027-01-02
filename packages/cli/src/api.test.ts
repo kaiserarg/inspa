@@ -393,7 +393,7 @@ describe("POST /api/variants/continue (#208)", () => {
       "B picked, reads best",
       "C rejected · explore/summary-c",
     ]);
-    // Never in the working tree, the pick's step or the session branch (master doc › Decisions › "Losing options").
+    // Never in the working tree, the pick's step or the session branch.
     expect(git(repo, "status", "--porcelain", "--untracked-files=all")).toBe("M src/App.tsx");
     expect(existsSync(path.join(repo, "inspa"))).toBe(false);
     expect(git(repo, "branch", "--list", "inspa/*")).toBe("");

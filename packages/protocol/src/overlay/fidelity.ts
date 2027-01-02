@@ -1,5 +1,5 @@
 /**
- * The fidelity dial's message (#447, FR-18; master doc › E15): the UI tells a frame's overlay to draw the app at Lo-fi,
+ * The fidelity dial's message (#447, FR-18): the UI tells a frame's overlay to draw the app at Lo-fi,
  * Mid or Real. A view only: nothing in the app's code changes. The layer's stylesheet (`@inspa/kit/fidelity.css`) comes
  * in the message because the overlay runs in the user's app and carries no copy of its own.
  */

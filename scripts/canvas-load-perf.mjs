@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Canvas startup / screen-loading harness (founder: "increase performance on loading screens").
+// Canvas startup / screen-loading harness.
 //
 // Starts its own `inspa` on a throwaway copy of examples/ledgerly with a 16-screen canvas, twice on the same copy:
 //   cold: a fresh project (no screenshots on disk), then
@@ -116,7 +116,7 @@ function startDev(cwd) {
 function startInspa(cwd, devUrl) {
   let log = "";
   const t0 = Date.now();
-  // Port 0: a free port, never the founder's. stdin stays an open pipe: the CLI stops when its stdin closes.
+  // Port 0: a free port, never one already in use. stdin stays an open pipe: the CLI stops when its stdin closes.
   const child = spawn(process.execPath, [cliBin, "canvas", "--no-open", "--port", "0", "--url", devUrl], {
     cwd,
     env: { ...process.env, INSPA_AGENT: "fake", NO_COLOR: "1", FORCE_COLOR: "0", INSPA_UI_DIR: uiDir },

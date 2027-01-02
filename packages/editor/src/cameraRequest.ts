@@ -1,5 +1,5 @@
 /**
- * The camera has one owner (master doc › PM-Specs-CS, CS-1): every camera move is a request of a known kind, and the
+ * The camera has one owner: every camera move is a request of a known kind, and the
  * view store's `setCamera` takes that kind, so a move nobody asked for cannot be written without saying who asked.
  * Each move lands in a short trace (`cameraTrace`), which the test hooks read: a move without a request, or a jump
  * no request explains, is a bug a test can see.

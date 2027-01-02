@@ -89,4 +89,4 @@ It runs every `fake: true` task with the fake agent through `@inspa/core`'s `run
 copy of Ledgerly, writes the run directory, and scores it: each must pass. Then it scores hand-made runs that must
 fail (a forbidden file, a file outside scope, a raw colour, nothing landed, a should-refuse task that changed data,
 a missing DOM snapshot) and one hand-made correct run of a copy task with its DOM snapshot that must pass. It never
-calls a real agent: any `INSPA_AGENT` but `fake` is refused. The real-agent run is the founder's (#613).
+calls a real agent: any `INSPA_AGENT` but `fake` is refused. The real-agent run is made by hand (#613).

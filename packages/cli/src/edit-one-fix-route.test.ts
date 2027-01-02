@@ -1,4 +1,4 @@
-// RN-10 one fix through the daemon (#443, master doc › E11 › RN-10: "The agent tries one fix itself first"): `POST
+// RN-10 one fix through the daemon (#443): `POST
 // /api/edit { oneFix: true }` sends a failed step back to the agent once with the error before the failure card. A fix
 // that works lands as the run's one step (no failure card); one that fails too reaches the card with `triedFix: true`,
 // the files back as they were. Without `oneFix`, the first failure is the card.

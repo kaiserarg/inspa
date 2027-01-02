@@ -1,5 +1,5 @@
 /**
- * SF-3 popover placement (master doc › V3-11 Surfaces): anchored to what opened it, 8 px away, 12 px inside the
+ * SF-3 popover placement: anchored to what opened it, 8 px away, 12 px inside the
  * window. Places below, flips above, then sideways; the arrow points at the anchor's centre (±2 px).
  */
 import type { Rect } from "./tips.js";

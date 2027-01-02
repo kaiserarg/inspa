@@ -1,4 +1,4 @@
-// The new editor's token picker (#547, master doc › E09 Inspector IN-14) under jsdom: search by name lists the
+// The new editor's token picker (#547) under jsdom: search by name lists the
 // matches with their uses, the current token is checked, ↑ ↓ preview, ↵ applies, Esc closes, an off-token value gets
 // Suggested first and "Use a raw value…" (flagged), and "Propose a new token…" is disabled.
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
@@ -26,7 +26,7 @@ function mount(value: FieldValue) {
 
 const names = () => screen.getAllByTestId("editor-tokpick-token").map((o) => o.querySelector(".n")!.textContent);
 
-// V3-07 Token picker (1 Dec, over E09): a colour field's tokens are swatches, 8 to a row, named as people read them (no
+// V3-07 Token picker (over E09): a colour field's tokens are swatches, 8 to a row, named as people read them (no
 // dashes); the focused swatch is the option that is aria-selected (it starts on the current token, or on the nearest
 // one for an off-token value); ← → move by one and ↑ ↓ by a row; the focused token's name and value read under the grid.
 describe("TokenPicker", () => {

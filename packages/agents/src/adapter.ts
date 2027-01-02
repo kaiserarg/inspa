@@ -151,7 +151,7 @@ export interface EditTask {
    */
   attempt?: number;
   /**
-   * The check pass (#444, master doc › E15 › RN-11): this call is the one retry of a step inspa checked and found
+   * The check pass (#444): this call is the one retry of a step inspa checked and found
    * wanting. `findings` are the blocking ones, also written into the prompt; `shots` are the frames it rendered. Not
    * `attempt`, which is a variant's regenerate.
    */

@@ -1,5 +1,5 @@
 /**
- * Settings › Appearance › Theme (#586, master doc › E14 System › SY-4 "Two themes"; Decisions › Themes, 29 Nov):
+ * Settings › Appearance › Theme (#586):
  * System, Light or Dark, on the editor's own <html> (never on a frame: the user's app is not themed).
  *
  * The same storage contract as the host's appearance module (packages/ui/src/kit/appearance.ts, #596), so the boot

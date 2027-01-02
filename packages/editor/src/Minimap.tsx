@@ -1,12 +1,12 @@
 /**
- * The minimap (master doc › E03 Canvas, SH-5; V3-05 Islands): a 220 × 140 card under the share island. M or the zoom menu's row opens
+ * The minimap: a 220 × 140 card under the share island. M or the zoom menu's row opens
  * it, and it stays open until closed. It draws every frame at its place (drafts hatched, crashed screens outlined in
  * danger), your view in ink and teammates' views in their colours (`views`, fed by presence later, PP), and it never
  * scrolls: it scales to the whole content box (map-geometry.ts). A press jumps the camera there; dragging pans.
  *
  * The frames render in React (they change rarely). The view box follows the camera on every wheel event, so it is
  * written to the DOM from a store subscription, never through React (docs/polish.md). A drag is held to one camera
- * write per frame (master doc › E14 System, SY-6: no main-thread task over 50 ms during a drag or a camera move):
+ * write per frame:
  * pointer moves only record where the pointer is, and the frame's callback moves the camera once.
  */
 import { memo, useEffect, useMemo, useRef, type RefObject } from "react";

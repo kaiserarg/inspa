@@ -1,6 +1,5 @@
 /**
- * Per-frame states (#314, #440; master doc › Canvas screens › E04 Frames › FR-3 State chip and menu, FR-10 Pinned
- * state; IDs from E02 Inventory): how one frame's report is built. The shapes, the kinds, the cap and the commands
+ * Per-frame states (#314, #440): how one frame's report is built. The shapes, the kinds, the cap and the commands
  * are the contract in `@inspa/protocol` (`FrameStatesSchema`, `FRAME_STATE_COMMANDS`); this is the engine's policy
  * for filling them, which the daemon's `frames.states` route serves. The editor never computes a report: it asks
  * the daemon.

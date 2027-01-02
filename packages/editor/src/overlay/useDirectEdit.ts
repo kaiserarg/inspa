@@ -1,5 +1,5 @@
 /**
- * Direct edits on the selection, no agent (master doc › E06 Overlay; classic useTextEditing.ts, useStructureEdits.tsx):
+ * Direct edits on the selection, no agent:
  *
  * - ↵ on a text element, or a double-click on it: edit its text in place. The host says whether the text is a literal
  *   in the source (`readText`); if so the frame's overlay makes the element editable (`inspa:text-begin`) and the

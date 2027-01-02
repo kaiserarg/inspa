@@ -1,5 +1,5 @@
 /**
- * A list whose items leave on the 120 ms fade (master doc › V3-01 Motion › M4, the exit recipe): an item its store
+ * A list whose items leave on the 120 ms fade: an item its store
  * drops stays rendered, `closing`, for SHEET_CLOSE_MS in its old place, then goes. Back in the list before then, it is
  * simply open again (liquid reverses the exit from where it is). New items join at the end (toasts: newest last).
  * Reduced motion keeps the fade (M8). Used by the toasts and the banner, whose own stores own their life.

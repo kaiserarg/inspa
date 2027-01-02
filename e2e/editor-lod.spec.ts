@@ -1,5 +1,5 @@
 // Playwright project `editor-lod` (derived from this file, see e2e/projects.mjs): the new editor's level of detail
-// (#407, master doc › E03 Canvas, SH-3) on examples/ledgerly, with the fake snapshot source (`?snapshots=fake`):
+// (#407) on examples/ledgerly, with the fake snapshot source (`?snapshots=fake`):
 //   1. Below 40%, however far out, every frame is its snapshot tile under its header (name and route), and nothing is
 //      live: a real app's overview opens under 15%.
 //      Opening there starts no app either, not even before the view is set.
@@ -9,7 +9,7 @@
 //      in the page that checks every animation frame that no live frame shows its iframe below full opacity without a
 //      snapshot under it. Screenshots of the frame while it changes are a second, weaker check (a fast load can fall
 //      between two of them): no sample may be mostly #fff.
-//   5. With reduced motion the crossfade stays (opacity only; master doc › E14, SY-2: "crossfades only"), still with
+//   5. With reduced motion the crossfade stays (opacity only), still with
 //      no white.
 //   6. Without `?snapshots=fake` the host's default source is the daemon's shots (`/api/canvas/shot`).
 // The zoom is read from the world layer's transform and reached by ⌘/Ctrl + wheel about the window's centre, so the

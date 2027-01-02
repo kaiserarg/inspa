@@ -1,4 +1,4 @@
-// RN-10 one fix (#443, master doc › E11 › RN-10: "The agent tries one fix itself first"): with `oneFix`, a step whose
+// RN-10 one fix (#443): with `oneFix`, a step whose
 // agent throws is sent back once with the error, on the files as it left them, before any failure shows.
 import { execFileSync } from "node:child_process";
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";

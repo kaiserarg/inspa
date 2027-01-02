@@ -1,5 +1,5 @@
 /**
- * Commands: a run's questions to the designer (#443, master doc › Canvas screens › E11 Runs › RN-6), served by the CLI's
+ * Commands: a run's questions to the designer (#443), served by the CLI's
  * run desk (`packages/cli/src/runs-desk.ts`). The answer is `runs.answer` (`./runs.ts`).
  *
  * - `POST /api/runs/ask { text, quickAnswers?, target?, runId? }`: what the MCP tool `ask_designer` sends. The call is
