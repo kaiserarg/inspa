@@ -3,6 +3,7 @@
  * hosted project in Inspa Cloud) and `inspa pull` (a hosted project's files written back) stay for one version to
  * say so, then go. Everything else about Cloud stays: sign-in, review files and packets, comments, presence.
  */
+import { docsUrl } from "@inspa/protocol";
 
 // `inspa open` takes a pull request address only (launcher/open-pr.ts).
 export const NO_PROJECT_HOSTING_MESSAGE = `Inspa doesn't host whole projects: push to GitHub and run \`inspa open <pull request url>\`.
@@ -11,7 +12,7 @@ export const NO_PROJECT_HOSTING_MESSAGE = `Inspa doesn't host whole projects: pu
   - Anyone opens a pull request's branch on their own computer:
       inspa open https://github.com/<owner>/<repo>/pull/<number>
   - Sharing a design session for review still works: inspa share
-See https://inspa.app/docs/no-project-hosting.html.
+See ${docsUrl("no-project-hosting")}.
 `;
 
 /** Print the notice for a removed whole-project hosting command; exit 1. Nothing is sent anywhere. */

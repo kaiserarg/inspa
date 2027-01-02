@@ -214,7 +214,7 @@ delete the file to hold the next run again.
 A cancel ends the hold at once, like the delay.
 Still held after `holdTimeoutMs` (default `FAKE_HOLD_TIMEOUT_MS`, 120 s),
 the run fails with `FakeAgent: still held after 120 s: the hold file <path> was never created (INSPA_FAKE_HOLD_FILE; create the file to let the edit go on)`.
-The e2e specs use it through `e2e/fake-hold.ts` (the [Testing and CI](https://inspa.app/docs/testing.html) docs page, "Holding the fake agent").
+The e2e specs use it through `e2e/fake-hold.ts` (see that file).
 Right before every file it writes it calls `RunOptions.beforeWrite(file)`, as an adapter that can tell does (#1592), so Inspa knows what the file held when the agent wrote over it.
 When the task carries a planned `direction` (#188), the summary is prefixed with `<direction name>: `.
 Its `headline` (#334) is always `New background colour on the selected element` (`Restyled the selected element` with style lines; `New <state> style` with only state lines),
