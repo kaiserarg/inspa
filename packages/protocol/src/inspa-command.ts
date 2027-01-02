@@ -1,7 +1,7 @@
 /**
  * The one place that decides how a line inspa prints names the inspa command (ON-7).
  *
- * P-03 (npm vs the desktop shim, #1397) is the founder's call. Whichever wins, `inspa` ends up on
+ * Whether npm or the desktop shim provides the command is open (#1397). Either way, `inspa` ends up on
  * PATH, so {@link INSPA_PUBLISHED_COMMAND} is the single switch: change it here (say to the npx form
  * once the CLI is on npm and that is the form we want to print). Lines built with these helpers
  * follow; a few published-form lines still spell `inspa` literally (the overlay's runtime-source

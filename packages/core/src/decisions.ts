@@ -1,6 +1,5 @@
 /**
- * Decision memory (#657, master doc › Canvas screens › E15 › PN-10 Decisions and RN-13 Option criteria; Designer
- * panel › P0-11; Decisions › "Losing options"; Terms › Decision). No pick is ever lost: every pick between options,
+ * Decision memory (#657). No pick is ever lost: every pick between options,
  * with its losers, criteria, metrics, reasons and votes, is gathered here into one index from the intent records
  * that already hold the facts:
  *

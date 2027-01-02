@@ -1,5 +1,5 @@
 /**
- * RN-9 the landed wash (#610, master doc › Canvas screens › E11 Runs): when a run lands, exactly what it changed washes
+ * RN-9 the landed wash (#610): when a run lands, exactly what it changed washes
  * blue and settles over 600 ms, once per landing. These are the pure reads: which runs just landed, and which elements
  * on the canvas are theirs.
  *

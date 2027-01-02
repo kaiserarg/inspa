@@ -1,4 +1,4 @@
-// T-CM-03 (master doc › V3-08 Composer, Anatomy › Selection chip): the chip names what the prompt targets: a component
+// T-CM-03: the chip names what the prompt targets: a component
 // and its count ("StatusPill · 3"), a frame by its name (a frame root is the frame, never "App" or a tag), "1 mark" for
 // sketches. Its glyph (◇ component, ▢ frame, ✎ marks) is its kind, drawn by CSS, so the words are only the name.
 import { describe, expect, it } from "vitest";

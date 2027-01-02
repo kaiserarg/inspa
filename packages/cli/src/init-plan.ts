@@ -571,7 +571,7 @@ const paint = (line: string): string => {
 /**
  * The plan as shown before anything is written: per file, the git note (if any) and the unified diff.
  * With `git: false` (#1866) the notes about a file's git state are left out, so the text is the change only: what the
- * launcher's open answer shows a designer, who never reads git words (master doc › Terms). A file the plan creates keeps
+ * launcher's open answer shows a designer, who never reads git words. A file the plan creates keeps
  * its "does not exist yet" note, which says what the change is.
  */
 export function renderInitPlan(plan: InitPlan, color = false, options: { git?: boolean } = {}): string {

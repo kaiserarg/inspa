@@ -1,5 +1,5 @@
 /**
- * States per frame in the proxy (#243, master doc › PANEL-Actions › P0-2 "States are frames"): a request that names a
+ * States per frame in the proxy (#243): a request that names a
  * state is answered from that state's fixtures, so one frame shows Empty or Error while the others keep theirs.
  *
  * A request names its state (a frame state id) by, in order:

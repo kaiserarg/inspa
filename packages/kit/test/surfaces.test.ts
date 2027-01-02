@@ -1,5 +1,5 @@
 // Surfaces (#462, #313): @inspa/kit/surfaces.css draws the v2 editor's popover (SF-2), banners (SF-6), toasts (SF-4),
-// tooltip (SF-5), confirm (SF-7), drop overlay (SF-8) and the share-link popover (FR-17) with the master doc's sizes
+// tooltip (SF-5), confirm (SF-7), drop overlay (SF-8) and the share-link popover (FR-17) with the design's sizes
 // (project/editor2.css "banners, toasts, menus", project/inspa.css i-toast / i-tip / i-dialog; E12 Surfaces, E15
 // Trust), on the inspa tokens only, with text at 4.5:1 in light, the OS dark block and .e-dark. Only the popover,
 // toast, tooltip and confirm move, on the motion tokens (docs/polish.md), and only without reduced motion. Parses the

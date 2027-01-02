@@ -1,5 +1,5 @@
 /**
- * Frame status in the frame (FR-8; master doc › Canvas screens › E04 Frames › "FR-8 Frame status"): a frame that can't
+ * Frame status in the frame (FR-8): a frame that can't
  * show its screen says so inside itself, in inspa's own voice, with the next step. The words are status.ts's; this file
  * draws them on the kit's `.v-fstat` card (@inspa/kit/frame.css) over the frame's body, puts the status chip in the
  * header (`.v-chip--err` "Crashed", "Sign in", "Snapshot · 2 h"), and says a change in a polite live region (SY-2).

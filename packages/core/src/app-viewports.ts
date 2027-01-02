@@ -1,5 +1,5 @@
 /**
- * The app's viewports (#441, master doc › E04 Frames › FR-5 Size chip, FR-6 Theme chip): the breakpoints the
+ * The app's viewports (#441): the breakpoints the
  * user's app declares and whether it has a dark mode, project-wide. The size chip lists the breakpoints, then
  * the presets; the theme chip is shown only when `darkMode.has` is true.
  *

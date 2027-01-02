@@ -1,5 +1,5 @@
 /**
- * Explore drafts (#446, master doc › Product features › Explore without Figma; E15 › FR-19): loose work beside a
+ * Explore drafts (#446): loose work beside a
  * screen that commits no code, so a team can explore here instead of in Figma.
  *
  * - Kept on `refs/inspa/explore/<session>` ({@link exploreRef}), one commit per change, written through plumbing on
@@ -1301,7 +1301,7 @@ const oneLineText = (s: string) =>
     .trim();
 
 /**
- * Pick one explore draft over the others, with a reason (#656; master doc › Decisions › "Losing options"): each
+ * Pick one explore draft over the others, with a reason (#656): each
  * loser stays on the explore ref, Rejected, with the pick it lost, what won and its reasons (#594's model), and the
  * pick's intent record (every take, the winner and why each lost) is kept beside them at `_picks/<name>/intent.md`.
  * The winner is left as it is, ready for Make it real. Nothing in the working tree or the session changes.

@@ -15,8 +15,7 @@
 //    and removes source maps and type declarations, which nothing runs. Then slim-app.mjs packs what is left: the
 //    code that runs, in few files.
 // 2b. Stages the sample app (#1396, ON-5) in resources/sample/: examples/ledgerly's source, a setup.mjs that installs
-//    its run dependencies on first use, and sample.json (scripts/sample.mjs). Source only, by the founder's call on
-//    #1396 (option b): the dependencies are 40-45 MiB of Vite's native bundler, over the budget, and unsigned.
+//    its run dependencies on first use, and sample.json (scripts/sample.mjs). Source only (#1396): the dependencies are 40-45 MiB of Vite's native bundler, over the budget, and unsigned.
 // 3. Lists every Mach-O file in resources/macho.txt (the inventory the signed build, #1486, signs), prints the size
 //    of each top-level folder and fails over the budget (165 MiB for runtime/, app/ and sample/ together).
 // 4. Copies the result to a folder OUTSIDE the repo and runs it there with `env -i PATH=/usr/bin:/bin`: inside

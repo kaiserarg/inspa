@@ -1,6 +1,5 @@
 /**
- * The hand-off's Decisions section (#686; master doc › Canvas screens › E15 › PN-10 Decisions: "Hand-off: the PR
- * description gets a Decisions section from the picks it contains, in the designer's words (P1-12)").
+ * The hand-off's Decisions section (#686).
  *
  * Which picks a hand-off contains, from decision memory's index (`listDecisions`, #657):
  * - a flow-level pick (×3 over a screen) of this design whose History step is one the hand-off carries: a pick
@@ -8,8 +7,7 @@
  * - a draft's pick only when that draft becomes a page in this hand-off: hand-offs leave unpromoted drafts out.
  *
  * The section is written for anyone: what was asked, the chosen take and why, each loser with its reasons and where it
- * is kept, the criteria and the votes, in the designer's words. It never uses a git word (master doc › Decisions ›
- * No git words), whatever "I ship code" is, because the daemon doesn't know who reads it. Designer text is made safe
+ * is kept, the criteria and the votes, in the designer's words. It never uses a git word, whatever "I ship code" is, because the daemon doesn't know who reads it. Designer text is made safe
  * for markdown (no mentions, tags or code spans).
  */
 import type { Decision } from "@inspa/protocol";

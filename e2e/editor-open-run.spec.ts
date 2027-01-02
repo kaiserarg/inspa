@@ -1,5 +1,5 @@
 // Playwright project `editor-open-run` (derived from this file, see e2e/projects.mjs): a prompt with nothing selected
-// (#1134, the editor half of open runs; engine #1133; master doc › V3-08 composer, V3-09 Runs), on examples/ledgerly
+// (#1134, the editor half of open runs; engine #1133), on examples/ledgerly
 // with two screens (Dashboard, Invoices):
 //   1. Nothing selected: a prompt and Enter start a run: one `POST /api/edit`
 //      with target kind `open`, the canvas's screens and no selection, and no refusal card.

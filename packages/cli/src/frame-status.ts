@@ -1,5 +1,5 @@
 /**
- * Frame status in the daemon (FR-8, #442; master doc › Canvas screens › E04 Frames › FR-8 Frame status): what the
+ * Frame status in the daemon (FR-8, #442): what the
  * proxy sees of the app (./proxy/app-signals.ts) turned into `@inspa/protocol`'s `frames.status.changed` and
  * `project.build.changed` on the event bus (./event-bus.ts). The engine sends the raw facts; the editor words them.
  *

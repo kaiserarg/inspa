@@ -1,4 +1,4 @@
-// The check pass and the on-system score (#444, master doc › E15 › RN-11, RN-12): the pure parts.
+// The check pass and the on-system score (#444): the pure parts.
 import { CheckResultSchema, StepCheckSchema } from "@inspa/protocol";
 import { describe, expect, it } from "vitest";
 import { fakeCheckFix, parseFakeBlocks, parseFakeStyles } from "../agent/fake.js";

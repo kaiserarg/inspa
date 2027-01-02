@@ -1,6 +1,5 @@
 /**
- * Where the canvas gets each frame's snapshot tile (master doc › E03 Canvas, SH-3: "a snapshot tile from its last
- * load, refreshed after each hot reload"). The engine takes the pictures (#314); the editor only asks for them through
+ * Where the canvas gets each frame's snapshot tile. The engine takes the pictures (#314); the editor only asks for them through
  * this interface, so the host wires the engine's source when it exists and the editor never knows how a tile is made.
  *
  * `get` answers at once (a URL the browser can show in an <img>: http(s), blob: or data:), or null while the frame has

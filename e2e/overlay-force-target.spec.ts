@@ -1,6 +1,5 @@
 // Playwright project `overlay-force-target` (derived from this file, see e2e/projects.mjs): pinning an interaction
-// state on the element the editor names (#1685, master doc › PM-Specs-MO › MO-2 "state forcing in the overlay", for
-// MO-1's state pins). Editor 2 keeps the selection itself, so the frame's overlay has none: `inspa:force-state`
+// state on the element the editor names (#1685). Editor 2 keeps the selection itself, so the frame's overlay has none: `inspa:force-state`
 // carries the element's stamps (`src`, `usage`) and the overlay forces that element, on examples/ledgerly behind `?editor=2`.
 //   1. Press pinned on the Sidebar, then `.sidebar:active { scale: 0.97 }` written to Sidebar.css: after hot reload
 //      the frame's .sidebar computes scale 0.97 (the pointer is nowhere near it); unpinning puts it back to none.

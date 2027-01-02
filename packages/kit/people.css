@@ -1,5 +1,5 @@
 /*
- * @inspa/kit/people.css: other people on the canvas (#637; master doc › Canvas screens › E13 People, PP-1 to PP-9).
+ * @inspa/kit/people.css: other people on the canvas (#637).
  * Load it after tokens.css and canvas.css (it builds on .k-cursor and its --k-color); the thread is a .v-pop
  * (surfaces.css), the cards are .v-card (runs.css), the follow banner is .v-banner (surfaces.css) and presence is
  * .v-av / .v-avs (shell.css). Every colour, size step and motion is an inspa token. Behaviour (relay, leases, who may

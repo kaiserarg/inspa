@@ -1,5 +1,4 @@
-// Playwright project `data-worker` (derived from this file, see e2e/projects.mjs): the data service worker (DA-1,
-// master doc › Architecture 3 · Data without a backend) on a throwaway copy of examples/ledgerly, INSPA_AGENT=fake.
+// Playwright project `data-worker` (derived from this file, see e2e/projects.mjs): the data service worker (DA-1) on a throwaway copy of examples/ledgerly, INSPA_AGENT=fake.
 //
 // The copy's `invoices-api` plugin is removed from ITS vite.config.ts, so `GET /api/invoices` has no API (the app's
 // code is untouched), and three hand-written fixtures stand in for it: inspa/fixtures/{data,empty,error}/GET api.invoices.json.
