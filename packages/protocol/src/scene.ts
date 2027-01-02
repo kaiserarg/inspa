@@ -1,5 +1,5 @@
 /**
- * The draft scene (master doc › E16 "Draw anywhere", DR-1; Decisions › "Drafts are drawn"): a draft is a tree of
+ * The draft scene: a draft is a tree of
  * layers drawn anywhere on the canvas, stored in the canvas document, not a file per drop. Frames, shapes, text, pen
  * paths, images, component instances and notes are all layers with one box, one style and one tree.
  *

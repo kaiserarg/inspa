@@ -1,4 +1,4 @@
-# Install to first change on macOS, Windows and Linux (#1611, ON-9; master doc › PM-Specs-ON; founder v1 item 6).
+# Install to first change on macOS, Windows and Linux (#1611, ON-9).
 # Each OS installs inspa the way a user does, on a fresh profile, opens an app, lands a direct edit and a fake-agent
 # prompt, and is timed in ON-8's phases. It measures nothing of its own: the flows, phases and budgets are ON-6's
 # e2e/first-change.spec.ts (direct edit) and ON-8's e2e/first-accepted.spec.ts (#1530, PR #1592: prompt landed and

@@ -1,4 +1,4 @@
-// Option metrics (#456; master doc › E15 › RN-13 Option criteria, Build order P0-11): a fake ×3 run through the
+// Option metrics (#456): a fake ×3 run through the
 // daemon's options route returns three options, each with the check pass's numbers (on-system, contrast and
 // accessibility findings) stored with the option and served on the route; the bundle size change is there only when
 // the app could be built, and left out (never 0) when it couldn't. Real git, the fake agent, a stub dev server.

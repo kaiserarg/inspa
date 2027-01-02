@@ -1,5 +1,5 @@
 /**
- * The daemon's comment and review endpoints, as the people area uses them (master doc › E13 People): pins with their
+ * The daemon's comment and review endpoints, as the people area uses them: pins with their
  * threads (`/api/session/notes*`), @agent asks (`/api/session/asks*`) and guest runs waiting for the host
  * (`/api/guest/runs`, `/api/runs/approve|reject`). Plain fetches on the page's own origin; every call rejects with the
  * daemon's own words.

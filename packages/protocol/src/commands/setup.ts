@@ -96,7 +96,7 @@ export const setupCommand = defineCommand({
 });
 
 /**
- * Sign the agent in (#1442, PM-Specs-ON › ON-4: "a Sign in button that runs the agent's own login"). inspa never mints,
+ * Sign the agent in (#1442). inspa never mints,
  * stores or proxies tokens: the daemon runs the agent's own login (a browser login, the agent writes its own
  * credentials), or hands the agent the user's API key on its stdin so the agent stores it. The key is never written to
  * inspa's files or logs and never echoed back. Progress goes out as `agent.signin` events; the reply is the sign-in

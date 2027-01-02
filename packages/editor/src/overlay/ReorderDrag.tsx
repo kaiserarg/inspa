@@ -1,5 +1,5 @@
 /**
- * OV-8 reorder (master doc › E06 Overlay): drag the selected child within its parent. A 2 px blue insertion line (the
+ * OV-8 reorder: drag the selected child within its parent. A 2 px blue insertion line (the
  * kit's .k-insert) shows where it will land; on release the host writes the JSX in the new order (`reorder`, the
  * daemon's `/api/move`, no agent, one History step). Within one parent only; Esc cancels. ⌘↑ ⌘↓ (useDirectEdit.ts) move
  * one place. A press on an element that is not selected selects it, as always; only a selected one drags.

@@ -1,5 +1,5 @@
 /**
- * Run events into run cards (#314, master doc › Canvas screens › E00 Editor overhaul and C05 Agent): the engine's
+ * Run events into run cards (#314): the engine's
  * policy for the run cards above the command bar and the inspector's run view. The events and the card are the
  * contract in `@inspa/protocol` (`RunEventSchema`, `RunCardSchema`); this is how they are made and folded.
  *

@@ -1,5 +1,5 @@
 /**
- * What Inspa says about a project's stack when it opens (#1532, master doc › PM-Specs-ON: ON-2): one sentence derived
+ * What Inspa says about a project's stack when it opens (#1532): one sentence derived
  * from the support matrix (./doctor-support.ts), so the CLI's start line, the launcher's open answer and `inspa doctor`
  * never disagree. Nothing is said for a stack the matrix calls supported.
  *

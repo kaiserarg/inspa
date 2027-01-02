@@ -1,4 +1,4 @@
-# Install to first accepted change, measured from the desktop bundle (#1530, master doc › PM-Specs-ON: ON-8). The
+# Install to first accepted change, measured from the desktop bundle (#1530). The
 # e2e shards run e2e/first-accepted.spec.ts on Linux with the repo's built CLI, because there is no desktop bundle on
 # Linux (apps/desktop/scripts/bundle-runtime.mjs builds one for macOS and Windows). This job builds the bundle's
 # resources on a Mac, the bundled Node runtime and the app installed from the packed workspace packages, exactly what

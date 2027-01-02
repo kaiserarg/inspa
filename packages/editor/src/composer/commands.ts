@@ -1,6 +1,6 @@
 /**
- * The composer's built-in commands (master doc › E10 Composer, CM-3b): a list other slices add to with
- * `registerCommand`, so a command and its button share a name and a key. No git words (Decisions 29 Nov): /compare
+ * The composer's built-in commands: a list other slices add to with
+ * `registerCommand`, so a command and its button share a name and a key. No git words: /compare
  * reads "with the live version", never "with main" as the E10 board still draws it.
  */
 

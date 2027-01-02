@@ -1,5 +1,5 @@
 /**
- * The wireframe kit in a blank draft with no repo (#639, master doc › Decisions › Wireframe kit; PANEL-Actions P0-7):
+ * The wireframe kit in a blank draft with no repo (#639):
  * on the real Inspa server, in an empty folder that is not a git repository and has no components of its own, a blank
  * draft is made, 3 WF-* components go in through `PUT /api/drafts/<name>/arrangement`, and `A.tsx` imports them from
  * `@inspa/kit/wireframe` and its stylesheet once, with no import warning and 0 off-token values: the layout snaps to the

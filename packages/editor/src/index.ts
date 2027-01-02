@@ -1,5 +1,5 @@
 /**
- * @inspa/editor: the editor rebuilt for the overhaul (docs/architecture.md › Packages; master doc › E01 Editor). The
+ * @inspa/editor: the editor rebuilt for the overhaul (docs/architecture.md › Packages). The
  * host mounts `<Editor session={store} commands={...} />` and feeds `store` from the daemon.
  */
 export { Editor, type EditorProps } from "./Editor.js";

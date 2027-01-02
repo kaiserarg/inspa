@@ -1,6 +1,5 @@
 /**
- * More takes and the pick on a screen draft (#138, master doc › Decisions › "Defaults": one result
- * by default, ×3 a tap away): the cli write path's letters, refusals, routes, prompts, and the pick.
+ * More takes and the pick on a screen draft (#138): the cli write path's letters, refusals, routes, prompts, and the pick.
  */
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

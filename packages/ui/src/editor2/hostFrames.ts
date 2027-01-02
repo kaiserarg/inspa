@@ -1,5 +1,5 @@
 /**
- * The new editor's frames, host side (#486; master doc › E04 Frames, FR-1, FR-2, FR-9): feeds the editor's frame
+ * The new editor's frames, host side (#486): feeds the editor's frame
  * facts and app viewports, and turns its frame commands into writes of the canvas layout.
  *
  * Writes go through the existing `api.saveWorkspace` (packages/ui/src/api/canvas.ts), the smallest safe write path

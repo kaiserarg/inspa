@@ -1,6 +1,5 @@
 /**
- * Overlay protocol: capture and restore a pinned state (#440; master doc › Canvas screens › E04 Frames › FR-10
- * Pinned state, FR-3 State chip and menu).
+ * Overlay protocol: capture and restore a pinned state (#440).
  *
  * A pinned state is an open modal, drawer or wizard step the designer saved with ⌘⇧S in Interact mode. The overlay
  * records the clicks and keys since the page loaded; on capture it answers a **recipe** (the route, the fixture or

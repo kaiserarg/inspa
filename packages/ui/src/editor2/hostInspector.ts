@@ -1,5 +1,5 @@
 /**
- * The inspector's actions, host side (#547, master doc › E09 Inspector): Add label, Reset element, Create component,
+ * The inspector's actions, host side (#547): Add label, Reset element, Create component,
  * Detach instance and the Code tab's diff, each over the daemon's direct-edit endpoints (no agent). Each is one History
  * step the daemon records itself; a refusal rejects with the daemon's own words.
  */

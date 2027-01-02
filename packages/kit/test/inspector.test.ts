@@ -1,6 +1,6 @@
 // The inspector (#313): @inspa/kit/inspector.css draws the E09 v2 inspector (#419: frame, header, scope chip, tabs,
 // sections, field, Applies to, Used on, token picker; IN-1 to IN-4, IN-11 to IN-14) and keeps the E00 pieces (#369:
-// scope chip, token row, "Used on" thumbnails, Behaviour change flag) with the master doc's sizes (project/editor2.css,
+// scope chip, token row, "Used on" thumbnails, Behaviour change flag) with the design's sizes (project/editor2.css,
 // project/editor.css), on the inspa tokens only, readable in light and dark, with the kit focus ring on keyboard focus.
 // Parses the stylesheet: vitest stubs CSS imports.
 import { readFileSync } from "node:fs";

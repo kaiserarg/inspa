@@ -1,5 +1,5 @@
 // Playwright project `editor-html-make-real` (derived from this file, see e2e/projects.mjs): Make it real from the
-// canvas in an HTML/CSS project (C07, #1452 AC1; master doc › Archive › C07, Terms › Make it real). On a copy of the
+// canvas in an HTML/CSS project (C07, #1452 AC1). On a copy of the
 // built-in html-css template (its Pricing page removed), with the fake agent, driven from the UI:
 // - a screen drawn as Pricing (a blank draft) has Make it real in its frame menu; it writes pricing.html beside the
 //   other pages, linking the project's stylesheet and its shared header and footer;
