@@ -2,7 +2,6 @@
  * Draw on the page (#734): the visible stamped elements and their viewport rects, so the UI
  * can tell which element each drawn mark is on. Pure DOM reading, so it is unit tested directly.
  */
-import { boxMarks } from "./box-marks.js";
 import type { MarkBox } from "./protocol.js";
 
 /** At most this many boxes are sent (document order); the rest is cut and `truncated` set. */
@@ -35,7 +34,6 @@ export function* visibleStamped(doc: Document): Generator<{ el: Element; r: DOMR
 export function collectMarkBoxes(doc: Document, max = MAX_MARK_BOXES): { boxes: MarkBox[]; truncated: boolean } {
   const boxes: MarkBox[] = [];
   let truncated = false;
-  const marksOf = boxMarks(doc.defaultView);
   for (const { el, r, copy } of visibleStamped(doc)) {
     if (boxes.length >= max) {
       truncated = true;
@@ -43,40 +41,17 @@ export function collectMarkBoxes(doc: Document, max = MAX_MARK_BOXES): { boxes: 
     }
     const component = el.getAttribute("data-inspa-component");
     const usage = el.getAttribute("data-inspa-usage");
-    const src = el.getAttribute("data-inspa-src") ?? "";
-    const { mark, usageMark } = marksOf(el, src, usage);
-    const round = (n: number) => Math.round(n * 100) / 100;
-    // Filled in, not spread together: there can be thousands, several times a second.
-    const box: MarkBox = { src, tag: el.tagName.toLowerCase(), x: round(r.left), y: round(r.top), width: round(r.width), height: round(r.height) };
-    if (component) box.component = component;
-    if (usage) box.usage = usage;
-    if (copy) box.copy = copy;
-    if (mark) box.mark = mark;
-    if (usageMark) box.usageMark = usageMark;
-    boxes.push(box);
+    boxes.push({
+      src: el.getAttribute("data-inspa-src") ?? "",
+      tag: el.tagName.toLowerCase(),
+      ...(component ? { component } : {}),
+      ...(usage ? { usage } : {}),
+      ...(copy ? { copy } : {}),
+      x: Math.round(r.left * 100) / 100,
+      y: Math.round(r.top * 100) / 100,
+      width: Math.round(r.width * 100) / 100,
+      height: Math.round(r.height * 100) / 100,
+    });
   }
   return { boxes, truncated };
-}
-
-/** Whether two looks at the page saw the same. On a page that scrolls the first box tells, so this costs nothing there. */
-export function sameBoxes(a: readonly MarkBox[], b: readonly MarkBox[]): boolean {
-  return (
-    a.length === b.length &&
-    a.every((x, i) => {
-      const y = b[i]!;
-      return (
-        x.x === y.x &&
-        x.y === y.y &&
-        x.width === y.width &&
-        x.height === y.height &&
-        x.src === y.src &&
-        x.mark === y.mark &&
-        x.usage === y.usage &&
-        x.usageMark === y.usageMark &&
-        x.copy === y.copy &&
-        x.tag === y.tag &&
-        x.component === y.component
-      );
-    })
-  );
 }

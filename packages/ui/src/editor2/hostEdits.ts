@@ -162,7 +162,7 @@ export function withEdits<T extends OverlayCommands>(api: InspaApi, doc: DocStor
     };
   }
   if (api.structureEdit)
-    out.structure = (frameId, op, srcs, wrote) =>
+    out.structure = (frameId, op, srcs) =>
       atPlaces(srcs, async (check) => {
         const asked = srcs[0] ? await reachOf(api, srcs[0]) : null;
         if (asked?.to === "here")
@@ -174,9 +174,7 @@ export function withEdits<T extends OverlayCommands>(api: InspaApi, doc: DocStor
             route(frameId).route,
           );
         const write = () => (check(), api.structureEdit!({ op, srcs: [...srcs], ...route(frameId) }));
-        const { message, texts } = await inTurn(write);
-        if (texts) wrote?.(texts);
-        return message;
+        return (await inTurn(write)).message;
       });
   if (api.copyElements) out.copy = (_frameId, srcs, drawn, cut) => api.copyElements!({ srcs: [...srcs], drawn: [...drawn], ...(cut ? { cut } : {}) });
   if (api.pasteElements) {

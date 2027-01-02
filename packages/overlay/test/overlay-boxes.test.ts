@@ -1,11 +1,9 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { collectMarkBoxes, sameBoxes } from "../src/boxes.js";
+import { collectMarkBoxes } from "../src/boxes.js";
 import { installOverlay, type OverlayHandle } from "../src/client.js";
 import { NO_REACT_AFTER_MS } from "../src/features/runtime-source.js";
-import { PROTOCOL_VERSION, type BoxesMessage, type MarkBox, type OverlayToUiMessage } from "../src/protocol.js";
-import { noteMarks } from "../src/runtime-source/marks.js";
-import { setSourceVersions, type SourceVersions } from "../src/runtime-source/versions.js";
+import { PROTOCOL_VERSION, type BoxesMessage, type OverlayToUiMessage } from "../src/protocol.js";
 
 const PAGE = `
   <main id="main" data-inspa-src="src/App.tsx:3:5" data-inspa-component="App">
@@ -46,75 +44,6 @@ describe("collectMarkBoxes (#734)", () => {
       { src: "src/Table.tsx:15:11", tag: "h2", component: "Table", x: 10, y: 20, width: 100, height: 30 },
       { src: "src/ui/Button.tsx:5:3", tag: "button", component: "Button", usage: "src/App.tsx:9:7", x: 200, y: 40, width: 80, height: 32 },
     ]);
-  });
-
-  it("says what is written at each place, where the page knows its text", () => {
-    const [rev, mark] = ["a".repeat(16), "b".repeat(16)];
-    const w = window as unknown as Record<string, unknown>;
-    w.__INSPA_REVS__ = { "src/App.tsx": rev };
-    w.__INSPA_MARKS__ = { "src/App.tsx": { [`r${rev}`]: { "3:5": ["main", mark], "9:7": ["Button", mark] } } };
-    const at = `${rev}.${mark}`;
-    expect(collectMarkBoxes(document).boxes.map((b) => [b.mark, b.usageMark])).toEqual([
-      [at, undefined],
-      [undefined, undefined],
-      [undefined, at],
-    ]);
-    // Asked again, and after the file's module ran a new text.
-    expect(collectMarkBoxes(document).boxes[0]!.mark).toBe(at);
-    const next = "c".repeat(16);
-    w.__INSPA_REVS__ = { "src/App.tsx": next };
-    w.__INSPA_MARKS__ = { "src/App.tsx": { [`r${next}`]: { "3:5": ["main", rev] } } };
-    expect(collectMarkBoxes(document).boxes.map((b) => [b.mark, b.usageMark])).toEqual([
-      [`${next}.${rev}`, undefined],
-      [undefined, undefined],
-      [undefined, undefined],
-    ]);
-    delete w.__INSPA_REVS__;
-    delete w.__INSPA_MARKS__;
-    expect(collectMarkBoxes(document).boxes[0]!.mark).toBeUndefined();
-  });
-
-  it("says what the runtime lookup found at each place, of the text its file has now", () => {
-    let rev: string | undefined = "a".repeat(16);
-    const main = document.getElementById("main")!;
-    const marks = () => collectMarkBoxes(document).boxes[0]!.mark;
-    const text = (c: string) => ({ mark: { tag: "main", text: c.repeat(16) } });
-    setSourceVersions(window, { current: (file: string) => (file === "src/App.tsx" ? rev : undefined), available: true } as unknown as SourceVersions);
-    try {
-      expect(marks()).toBeUndefined();
-      noteMarks(main, text("b"));
-      expect(marks()).toBe(`${"a".repeat(16)}.${"b".repeat(16)}`);
-      noteMarks(main, text("d"));
-      rev = "c".repeat(16);
-      expect(marks()).toBe(`${"c".repeat(16)}.${"d".repeat(16)}`);
-      // A changed file whose new text isn't known yet.
-      rev = undefined;
-      expect(marks()).toBeUndefined();
-    } finally {
-      setSourceVersions(window, null);
-      noteMarks(main, null);
-    }
-  });
-
-  it("tells the same boxes from others", () => {
-    const { boxes } = collectMarkBoxes(document);
-    const other = (change: Partial<MarkBox>) => boxes.map((b, i) => (i === 1 ? { ...b, ...change } : b));
-    expect(sameBoxes(boxes, other({}))).toBe(true);
-    const changes: Partial<MarkBox>[] = [
-      { x: 1 },
-      { y: 1 },
-      { width: 1 },
-      { height: 1 },
-      { src: "a" },
-      { tag: "a" },
-      { component: "a" },
-      { usage: "a" },
-      { copy: 1 },
-      { mark: "a" },
-      { usageMark: "a" },
-    ];
-    for (const change of changes) expect(sameBoxes(boxes, other(change)), JSON.stringify(change)).toBe(false);
-    expect(sameBoxes(boxes, boxes.slice(1))).toBe(false);
   });
 
   it("stops at the cap and says so", () => {

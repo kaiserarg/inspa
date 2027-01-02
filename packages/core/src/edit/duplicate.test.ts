@@ -3,7 +3,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { editJsxStructure, rewriteJsxDelete, rewriteJsxDuplicate, StructureEditError, structureStepPrompt } from "./duplicate.js";
-import { hashSource } from "../source-resolve.js";
 
 /** 1-based line/column of the first occurrence of `needle` (after `from`, if given). */
 function at(code: string, needle: string, from = 0): { line: number; column: number } {
@@ -92,11 +91,7 @@ describe("rewriteJsxDuplicate", () => {
         `      <Button variant="secondary">Export</Button>\n      <Button variant="secondary">Export</Button>\n`,
       ).replace(`      <hr />\n`, `      <hr />\n      <hr />\n`),
     );
-    // Where the elements themselves are, and the copies.
-    expect(out.now).toEqual([
-      { line: 4, column: 7 },
-      { line: 9, column: 7 },
-    ]);
+    // The copies' positions in the new text.
     expect(out.copies).toEqual([
       { line: 5, column: 7 },
       { line: 10, column: 7 },
@@ -197,10 +192,8 @@ describe("editJsxStructure", () => {
     const dup = await editJsxStructure(root, { op: "duplicate", srcs: [`src/Page.tsx:${loc.line}:${loc.column}`] });
     expect(dup).toMatchObject({ op: "duplicate", files: ["src/Page.tsx"], srcs: ["src/Page.tsx:5:7"], elements: [{ tag: "Button", src: "src/Page.tsx:4:7" }] });
     expect(dup.diffs[0]).toMatchObject({ file: "src/Page.tsx", added: 1, removed: 0 });
-    const after = hashSource(await readFile(join(root, "src/Page.tsx"), "utf8"));
-    expect(dup.texts).toEqual([{ before: hashSource(PAGE), after, moved: [{ from: "src/Page.tsx:4:7", to: "src/Page.tsx:4:7", copy: "src/Page.tsx:5:7" }] }]);
     const del = await editJsxStructure(root, { op: "delete", srcs: dup.srcs });
-    expect(del).toMatchObject({ op: "delete", files: ["src/Page.tsx"], srcs: [], texts: [] });
+    expect(del).toMatchObject({ op: "delete", files: ["src/Page.tsx"], srcs: [] });
     expect(await readFile(join(root, "src/Page.tsx"), "utf8")).toBe(PAGE);
   });
 

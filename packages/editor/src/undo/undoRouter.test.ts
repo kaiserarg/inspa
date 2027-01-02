@@ -74,23 +74,6 @@ describe("one Undo", () => {
     expect(c.there).toEqual(["drawn"]);
   });
 
-  it("says whether the code went back since the last hand edit, and not for the canvas", () => {
-    const t = setup();
-    const c = canvas(t.router);
-    t.land();
-    c.do("drawn");
-    t.router.undo();
-    expect(t.router.wentBack()).toBe(false);
-    t.router.undo();
-    expect(t.router.wentBack()).toBe(true);
-    t.router.saving(Promise.resolve());
-    expect(t.router.wentBack()).toBe(false);
-    t.router.goesBack();
-    expect(t.router.wentBack()).toBe(true);
-    t.detach();
-    expect(t.router.wentBack()).toBe(false);
-  });
-
   it("takes back the last thing done, on the canvas or in the code, and Redo brings each back", async () => {
     const t = setup();
     const c = canvas(t.router);

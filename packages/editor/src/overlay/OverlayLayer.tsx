@@ -25,13 +25,11 @@ import { toolOf } from "../view.js";
 import { BoundaryMark } from "./Boundary.js";
 import { boundaryAnnounce, boundaryOf, canEnter, confine, insideChip } from "./boundary-geometry.js";
 import { createBridge, frameOrigin, type Bridge } from "./bridge.js";
-import { type DuplicatedText, type NoticeOffer, useOverlayCommands } from "./commands.js";
+import { type NoticeOffer, useOverlayCommands } from "./commands.js";
 import { offPage, onPage } from "./onPage.js";
-import { textChanged, textUnknown, whereNow, type Written } from "./follow.js";
 import { buildTree, chipPlacement, EMPTY_TREE, hitTest, holds, isBlank, movedSource, refOf, type BoxTree, type ChipAvoid, TUCK_PX } from "./hit.js";
 import type { Rect } from "../selectionBar/barModel.js";
 import { announce } from "../regions.js";
-import { undoRouter } from "../undo/undoRouter.js";
 import { openMenu } from "../surfaces/Surfaces.js";
 import {
   announceText,
@@ -91,8 +89,6 @@ interface FrameBoxes {
 
 /** How long the selected element may be missing from its page (a hot update between two renders) before it is gone. */
 const GONE_MS = 500;
-/** So many duplicates can be undone and the element picked is still known from its copy. */
-const KEPT_DUPLICATES = 20;
 
 /**
  * A plain press on a live frame, in the frame's px, and what it selected (`ref`; null: no element was known there). The
@@ -116,14 +112,9 @@ const sameElement = (a: ElementRef, b: ElementRef) => a.frameId === b.frameId &&
 
 /**
  * The same element in a new tree (after a hot update or a reload): the `nth` element written at its source, which an edit
- * can have moved to another line since `was`, the last tree it was in. Null when nothing tells it from a neighbour.
- * `written`: see follow.ts.
+ * can have moved to another line since `was`, the last tree it was in.
  */
-function findAgain(tree: BoxTree, last: ElementRef, was?: BoxTree, written?: Written): ElementRef | null {
-  const before = was?.nodes.filter((n) => n.box.src === last.src)[last.nth];
-  const to = before && whereNow(was!, tree, before, written);
-  if (to === null) return null;
-  if (to !== undefined) return { ...refOf(last.frameId, tree, to), ...(last.shared && { shared: true }), ...(last.section && { section: last.section }) };
+function findAgain(tree: BoxTree, last: ElementRef, was?: BoxTree): ElementRef | null {
   const e = was ? { ...last, src: movedSource(was, tree, last.src) } : last;
   let nth = 0;
   for (const n of tree.nodes) {
@@ -286,30 +277,14 @@ function OverlayDraw({ store }: { store: OverlayStore }) {
       },
     }),
   );
-  /** What the last duplicates wrote, and the places of those on their way: only the answer tells an element from its copy. */
-  const duplicates = useRef<{ wrote: readonly DuplicatedText[]; asked: Set<readonly string[]> }>({ wrote: [], asked: new Set() });
   const edits = useMemo<typeof commands>(() => {
     const { structure } = commands;
     if (!structure) return commands;
     return {
       ...commands,
       structure: (frameId, op, srcs) => {
-        if (op === "delete") {
-          const done = structure(frameId, op, srcs);
-          deletes.ask(srcs, done);
-          return done;
-        }
-        const { asked } = duplicates.current;
-        asked.add(srcs);
-        const done = structure(frameId, op, srcs, (texts) => {
-          duplicates.current.wrote = [...duplicates.current.wrote, ...texts].slice(-KEPT_DUPLICATES);
-        });
-        // The page can have drawn it before the answer: then its boxes are looked at again.
-        const over = () => {
-          asked.delete(srcs);
-          void bridges.current.get(frameId)?.bridge.request({ type: "inspa:get-boxes" }, "inspa:boxes");
-        };
-        done.then(over, over);
+        const done = structure(frameId, op, srcs);
+        if (op === "delete") deletes.ask(srcs, done);
         return done;
       },
     };
@@ -401,7 +376,7 @@ function OverlayDraw({ store }: { store: OverlayStore }) {
   const restore = useRef<{ frameId: string; src: string; nth: number } | null>(null);
   // Several picked, and some not on the page: all of them, and the ones left picked. A page that loads again can draw
   // some of them well after the others.
-  const parted = useRef<{ all: readonly ElementRef[]; left: readonly ElementRef[]; was?: BoxTree } | null>(null);
+  const parted = useRef<{ all: readonly ElementRef[]; left: readonly ElementRef[] } | null>(null);
   useEffect(() => {
     try {
       const raw = localStorage.getItem("inspa:last-selection");
@@ -760,20 +735,8 @@ function OverlayDraw({ store }: { store: OverlayStore }) {
       store.setState({ selection: left });
       foundIn.current = { frameId: id, tree };
     };
-    /**
-     * As `findAgain`, which goes by what is written at each place. While a delete is on its way, deleting.ts decides: it
-     * moved the selection along by itself (`follow`), or can't tell, and then nothing does.
-     */
-    const findNow = (id: string, tree: BoxTree, e: ElementRef, was?: BoxTree) =>
-      deletes.unclear(id) ? null : findAgain(tree, e, was, { duplicated: duplicates.current.wrote, wentBack: undoRouter.wentBack() });
-    /** Whether what is at the places of `sel` can only be told later: a duplicate of it is drawn and not answered, or the page is still asking what its files say. */
-    const untold = (sel: readonly Pick<ElementRef, "src" | "usage" | "sites">[], tree: BoxTree, was: BoxTree | undefined) =>
-      !!was &&
-      sel.some((e) =>
-        [e.src, e.usage, ...(e.sites ?? [])].some(
-          (at) => at && (textUnknown(was, tree, at) || (textChanged(was, tree, at) && [...duplicates.current.asked].some((srcs) => srcs.includes(at)))),
-        ),
-      );
+    /** As `findAgain`; with a delete that may be drawn or not, nothing tells which element is at a place now. */
+    const findNow = (id: string, tree: BoxTree, e: ElementRef, was?: BoxTree) => (deletes.unclear(id) ? null : findAgain(tree, e, was));
     /** The boxes of frame `id` as its page has them now: an answer, or sent by the page because they changed. */
     const onBoxes = (id: string, m: BoxesMessage) => {
       const tree = buildTree(m.boxes);
@@ -805,18 +768,18 @@ function OverlayDraw({ store }: { store: OverlayStore }) {
       const apart = parted.current;
       if (apart && apart.all[0]!.frameId === id) {
         const now = store.getState().selection;
-        const back = apart.all.map((e) => findNow(id, tree, e, apart.was)).filter((e): e is ElementRef => !!e);
+        const back = apart.all.map((e) => findAgain(tree, e)).filter((e): e is ElementRef => !!e);
         if (now.length !== apart.left.length || !now.every((e, i) => sameElement(e, apart.left[i]!))) parted.current = null;
         else if (back.length > now.length) {
-          parted.current = back.length < apart.all.length ? { ...apart, left: back } : null;
+          parted.current = back.length < apart.all.length ? { all: apart.all, left: back } : null;
           store.getState().setSelection(back, true);
         }
       }
       const s = store.getState();
       const was = foundIn.current?.frameId === id ? foundIn.current.tree : undefined;
       const want = restore.current;
-      if (want && want.frameId === id && !s.selection.length && !untold([want], tree, was)) {
-        const found = findNow(id, tree, { ...want, box: { x: 0, y: 0, width: 0, height: 0 }, name: "", isComponent: false }, was);
+      if (want && want.frameId === id && !s.selection.length && !deletes.unclear(id)) {
+        const found = findAgain(tree, { ...want, box: { x: 0, y: 0, width: 0, height: 0 }, name: "", isComponent: false }, was);
         if (found) {
           restore.current = null;
           s.setSelection([found], true);
@@ -824,11 +787,7 @@ function OverlayDraw({ store }: { store: OverlayStore }) {
       }
       // OV-2: the selection survives a hot reload by source location; if the element stays gone, it clears.
       if (!going && s.selection.length && s.selection[0]!.frameId === id) {
-        // Until it can be told, what is picked is where it was, and is still looked for from there.
-        const later = untold(s.selection, tree, was);
-        const again = s.selection
-          .map((e) => (later && untold([e], tree, was) ? findAgain(tree, e) : findNow(id, tree, e, was)))
-          .filter((e): e is ElementRef => !!e);
+        const again = s.selection.map((e) => findNow(id, tree, e, was)).filter((e): e is ElementRef => !!e);
         const found = again.length === s.selection.length;
         // While the page's elements still wait for their source, one that is missing may only be waiting too.
         if (found || m.pending) {
@@ -836,23 +795,21 @@ function OverlayDraw({ store }: { store: OverlayStore }) {
           gone.current = undefined;
           if (found) foundIn.current = { frameId: id, tree };
           if (found && JSON.stringify(again) !== JSON.stringify(s.selection)) store.setState({ selection: again });
-          if (later && was) foundIn.current = { frameId: id, tree: was };
         } else
           gone.current ??= setTimeout(() => {
             gone.current = undefined;
             const last = trees.current.get(id)?.tree;
             const sel = store.getState().selection;
             if (!last || sel[0]?.frameId !== id || isGoing(sel)) return;
-            const from = foundIn.current?.tree;
-            const left = sel.map((e) => (untold([e], last, from) ? null : findNow(id, last, e, from))).filter((e): e is ElementRef => !!e);
+            const left = sel.map((e) => findNow(id, last, e, foundIn.current?.tree)).filter((e): e is ElementRef => !!e);
             if (!left.length) {
               lost.current = true;
               // The whole page may have loaded again and still be drawing: found then, unless the person pressed elsewhere.
               const { frameId, src, nth } = sel[0]!;
               restore.current = { frameId, src, nth };
             }
-            const before = parted.current ?? { all: sel, was: from };
-            parted.current = before.all.length > 1 ? { ...before, left } : null;
+            const all = parted.current?.all ?? sel;
+            parted.current = all.length > 1 ? { all, left } : null;
             store.setState({ selection: left });
           }, GONE_MS);
       }

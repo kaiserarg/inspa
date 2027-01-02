@@ -5,12 +5,12 @@
  * The editor hit-tests and outlines on those boxes, so from the first ask on they are also sent, unasked, whenever the
  * page changed them: its data arrived, its stamps came in, a hot update or a preview was drawn, text was typed.
  */
-import { collectMarkBoxes, sameBoxes } from "../boxes.js";
+import { collectMarkBoxes } from "../boxes.js";
 import { OVERLAY_ATTRIBUTE } from "../constants.js";
 import { groundOf } from "../ground.js";
 import type { OverlayContext } from "../context.js";
 import type { OverlayFeature } from "../features.js";
-import { PROTOCOL_VERSION, type MarkBox } from "../protocol.js";
+import { PROTOCOL_VERSION } from "../protocol.js";
 
 /** Changed boxes are sent at most this often (a page that animates changes them on every frame). */
 export const BOXES_EVERY_MS = 100;
@@ -23,8 +23,8 @@ export function installDraw(ctx: OverlayContext): OverlayFeature {
   const { win, doc, post } = ctx;
   /** Who asked, and so hears of changes; null before the first ask. */
   let origin: string | null = null;
-  /** What was last sent, to stay quiet when a change moved nothing. */
-  let sent: { boxes: MarkBox[]; pending: boolean; ground: string } | null = null;
+  /** The boxes last sent, to stay quiet when a change moved nothing. */
+  let sent = "";
   let sentAt = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let again: ReturnType<typeof setTimeout> | undefined;
@@ -33,12 +33,13 @@ export function installDraw(ctx: OverlayContext): OverlayFeature {
     const { boxes, truncated } = collectMarkBoxes(doc);
     const pending = ctx.stampsPending;
     const ground = groundOf(win, doc);
+    const now = JSON.stringify([boxes, pending, ground]);
     sentAt = Date.now();
     // The wait can end with nothing changing on the page.
     clearTimeout(again);
     if (pending) again = setTimeout(changed, PENDING_AGAIN_MS);
-    if (!requestId && sent && sent.pending === pending && sent.ground === ground && sameBoxes(sent.boxes, boxes)) return;
-    sent = { boxes, pending, ground };
+    if (!requestId && now === sent) return;
+    sent = now;
     post(
       {
         type: "inspa:boxes",
