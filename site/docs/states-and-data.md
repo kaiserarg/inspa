@@ -1,6 +1,7 @@
 ---
 title: States and sample data
 description: See a page loading, empty or broken, and fill it when there's no backend.
+search: Design loading, empty and error states
 section: Design
 order: 15
 ---

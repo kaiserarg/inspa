@@ -1,6 +1,8 @@
 ---
 title: Quickstart
 description: From nothing to your first change in an app you already have.
+search: Quickstart: edit your React app visually
+about: Download Inspa, open your React, Next.js or Vite app, and make your first visual change in its real code.
 section: Start here
 order: 20
 ---

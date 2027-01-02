@@ -1,6 +1,8 @@
 ---
 title: Privacy and security
 description: What Inspa can touch, and what leaves your computer.
+search: Privacy and security
+about: What Inspa can touch on your computer, what leaves it and where that goes. No analytics, and no Inspa account needed.
 section: Reference
 order: 40
 ---

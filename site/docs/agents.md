@@ -1,6 +1,8 @@
 ---
 title: Set up your AI
 description: Use the plan you already have, or a key of your own. Editing by hand needs neither.
+search: Set up your AI: Claude Code, Codex or your own key
+about: Use Inspa with the AI plan you already have, such as Claude Code or Codex, or with a key of your own.
 section: Your AI
 order: 10
 ---

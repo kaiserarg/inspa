@@ -1,6 +1,8 @@
 ---
 title: Several versions
 description: Ask for three ideas and get three pages, side by side.
+search: Get several AI design versions side by side
+about: Ask your AI for three ideas and Inspa puts three real pages of your app side by side.
 section: Design
 order: 40
 ---

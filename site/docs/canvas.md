@@ -1,6 +1,8 @@
 ---
 title: The canvas and pages
 description: Every page of your app next to each other, live.
+search: See every page of your app on one canvas
+about: Inspa puts every page of your app on one canvas, next to each other and live.
 section: Design
 order: 10
 ---

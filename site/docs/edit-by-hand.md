@@ -1,6 +1,8 @@
 ---
 title: Edit by hand
 description: Click it, change it. No AI, and no waiting for one.
+search: Edit a React app by hand, without code
+about: Click an element in your running app and change its text, size, color or layout. Inspa writes the change to your code, with no AI.
 section: Design
 order: 20
 ---

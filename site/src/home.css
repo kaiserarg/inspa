@@ -107,6 +107,7 @@
 .belts:hover .belt, .belts.stopped .belt { animation-play-state: paused; }
 @keyframes pass { to { transform: translateX(calc(-50% - var(--gap) / 2)); } }
 .cloud { grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); align-items: end; padding-top: 0; } .cloud p { font-size: 21px; line-height: 1.42; } .cloud p + p { margin-top: 14px; }
+.works-say { font-size: 21px; line-height: 1.42; max-width: 34em; }
 .works-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 28px; }
 .belt-stop { min-height: 44px; font-size: 16px; text-decoration: underline; text-underline-offset: 3px; }
 

@@ -1,6 +1,8 @@
 ---
 title: Ask in the chat
 description: Say what you want, and your own AI changes the real code.
+search: Change your app with AI in the chat
+about: Say what you want in Inspa's chat, and your own AI changes the real code of your React app.
 section: Design
 order: 30
 ---

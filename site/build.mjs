@@ -6,6 +6,7 @@ import { dirname, join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Marked } from "marked";
 import { build as buildShop } from "vite";
+import { ABOUT, docData, homeData, llms, plainMarkdown, robots } from "./machines.mjs";
 import { menuOf } from "./menu.mjs";
 import { forVersion, VERSION, withDownloads } from "./release.mjs";
 
@@ -105,7 +106,7 @@ function renderDoc(file) {
   });
   // [[⌘K]] is a key.
   const html = marked.parse(body.replace(/\[\[(.+?)\]\](?!\])/g, "<kbd>$1</kbd>"));
-  return { file, ...meta, html, headings };
+  return { file, ...meta, body, html, headings };
 }
 
 /** The logo as parts the home page can move and recolor: the ink, the blue frame, its handles, the spiral and the name. */
@@ -202,12 +203,11 @@ writeFileSync(
   // It has its own colors, so it is the same page in the dark.
   page({
     path: "index.html",
-    title: "Inspa: design on the real app",
-    description:
-      "Superpowers for design that isn't slop. Inspa puts your running app on a canvas: change it by hand or with your own AI, and what you change is the code.",
+    title: "Inspa: visual editor and AI design tool for React apps",
+    description: ABOUT,
     body: home,
     bodyClass: "home",
-    head: '\n<link rel="stylesheet" href="home.css">',
+    head: `\n<link rel="stylesheet" href="home.css">${homeData({ site: SITE_URL, repo: REPO, version: VERSION })}`,
     root: "",
   })
     .replace("<html ", '<html data-theme="light" ')
@@ -251,6 +251,7 @@ const docs = new Map(
 const sections = menuOf(SECTIONS, [...docs.values()]);
 const order = sections.flatMap((s) => s.pages);
 
+const markdownOf = (file) => plainMarkdown({ ...docs.get(file), site: SITE_URL });
 const docShell = read("src/doc.html");
 const search = [];
 for (const [file, doc] of docs) {
@@ -280,8 +281,18 @@ for (const [file, doc] of docs) {
   });
   writeFileSync(
     join(OUT, "docs", `${file}.html`),
-    page({ path: `docs/${file}.html`, title: `${doc.title} · Inspa docs`, description: doc.description, body, bodyClass: "docs", root: "../" }),
+    page({
+      path: `docs/${file}.html`,
+      // `search` and `about` are for search results, where a page is read without the rest of the docs around it.
+      title: `${doc.search ?? doc.title} · Inspa docs`,
+      description: doc.about ?? doc.description,
+      body,
+      bodyClass: "docs",
+      root: "../",
+      head: `\n<link rel="alternate" type="text/markdown" href="${file}.md">${docData({ site: SITE_URL, file, title: doc.title, description: doc.about ?? doc.description })}`,
+    }),
   );
+  writeFileSync(join(OUT, "docs", `${file}.md`), markdownOf(file));
   if (i < 0) continue;
   // One entry for the page, one for each part of it.
   const parts = doc.html.split(/(?=<h[23] id=")/);
@@ -304,6 +315,13 @@ writeFileSync(
     .map((u) => `  <url><loc>${SITE_URL}${u}</loc></url>`)
     .join("\n")}\n</urlset>\n`,
 );
+
+writeFileSync(join(OUT, "robots.txt"), robots(SITE_URL));
+writeFileSync(
+  join(OUT, "llms.txt"),
+  llms({ site: SITE_URL, repo: REPO, version: VERSION, sections: sections.map((s) => ({ title: s.title, pages: s.pages.map((p) => docs.get(p)) })) }),
+);
+writeFileSync(join(OUT, "llms-full.txt"), order.map(markdownOf).join("\n---\n\n"));
 
 // The check: every relative link, picture and film exists, and so does the part of the page it points at.
 const pages = ["index.html", "404.html", "open.html", ...[...docs.keys()].map((f) => `docs/${f}.html`)];

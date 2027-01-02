@@ -1,6 +1,8 @@
 ---
 title: Welcome to Inspa
 description: A design tool where your running app is the canvas. What you change is the code.
+search: What is Inspa? A visual editor for React apps
+about: Inspa is a design tool where your running React app is the canvas. Change it by hand or with your own AI, and what you change is the code.
 section: Start here
 order: 10
 ---
