@@ -1,5 +1,5 @@
 // Unit tests of the compat harness (#1457): scripts/compat/. No browser and no dev server here;
-// the real run is `node scripts/compat/run.mjs examples/ledgerly` (https://inspa.app/docs/testing.html, "Compat harness").
+// the real run is `node scripts/compat/run.mjs examples/ledgerly`.
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
