@@ -1,6 +1,5 @@
 /**
- * The new editor's composer, from the host (#609, part 3; master doc › Canvas screens › E10 Composer, CM-8, CM-10,
- * CM-3c, state 5 "No agent yet"). It gives the composer what only the host knows:
+ * The new editor's composer, from the host (#609, part 3). It gives the composer what only the host knows:
  *
  * - `prompt` (CM-10), only while an agent is connected: the fake agent, or a signed-in one (EditorHost's `GET /api/setup`). Left
  *   out, `signedOut` says so: sending offers to sign in, and commands and Go to still work.

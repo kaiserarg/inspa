@@ -1,5 +1,5 @@
 // The frame (#518, #313 slice 2): @inspa/kit/frame.css draws the app frame (FR-1) with the frame shadow tokens, frame
-// status inside it (FR-8), the viewport edge (E04 anatomy 8) and the Spread bracket (FR-7), with the master doc's
+// status inside it (FR-8), the viewport edge (E04 anatomy 8) and the Spread bracket (FR-7), with the design's
 // sizes (project/editor2.css .v-frame and the E04 Frames board), on the inspa tokens only. Parses the stylesheet:
 // vitest stubs CSS imports.
 import { readFileSync } from "node:fs";

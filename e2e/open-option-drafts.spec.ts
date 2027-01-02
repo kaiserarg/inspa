@@ -1,5 +1,5 @@
 // Playwright project `open-option-drafts` (derived from this file, see e2e/projects.mjs): ×3 with nothing selected
-// (#1309, OP-3 drafts; master doc › PM-Specs-OP OP-3, PF-Explore Decide), on examples/ledgerly with INSPA_AGENT=fake,
+// (#1309, OP-3 drafts), on examples/ledgerly with INSPA_AGENT=fake,
 // over the real daemon's routes (the decide strip across screens is the editor's #1270):
 //   1. Nothing selected, ×3 "Make overdue louder everywhere": three options, each listing its screens with their takes;
 //      each is an explore draft on the explore ref, and B's draft holds B's version of every screen it changed.

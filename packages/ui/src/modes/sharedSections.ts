@@ -1,5 +1,5 @@
 /**
- * Shared sections on the canvas (#1413, master doc › C07-HtmlCss; Decisions › HTML/CSS projects, P2-5): what the
+ * Shared sections on the canvas (#1413): what the
  * host needs to show an HTML/CSS project's partials as sections. The list comes from `GET /api/sections` (the
  * core model, `sharedSections`); these helpers resolve a selection to its section and hold C07's words.
  *

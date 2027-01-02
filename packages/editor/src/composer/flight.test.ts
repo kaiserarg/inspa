@@ -1,4 +1,4 @@
-// T-CM-04 (master doc › V3-08 Composer, MO-CM-10 the send drop): flightPath(from, to, reduced) starts at the text box's
+// T-CM-04: flightPath(from, to, reduced) starts at the text box's
 // centre, ends at the target's centre, peaks above both (an arc, never a straight line); returns null under reduced
 // motion; a target off the canvas ends on the canvas edge nearest it.
 import { describe, expect, it } from "vitest";

@@ -1,5 +1,5 @@
 /**
- * The host side of OV-11, the lock mark (#561, master doc › E06 Overlay): the new editor's locks from agents, over the
+ * The host side of OV-11, the lock mark (#561): the new editor's locks from agents, over the
  * existing agent-controls API (`GET /api/controls`, `PUT /api/controls { lock | unlock }`). It feeds the editor a
  * read-only list of lock keys (`file:line`, the server's `lockKey`, `lockKeyOf` here) and implements
  * `OverlayCommands.setLock`. Core refuses an agent edit on a locked element; nothing here enforces it.

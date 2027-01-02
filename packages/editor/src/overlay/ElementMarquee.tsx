@@ -1,5 +1,5 @@
 /**
- * OV-4 / OV-9 marquee (master doc › E06 Overlay; V3-03 Selection, "Marquee follows pointer, then snap"): a drag
+ * OV-4 / OV-9 marquee: a drag
  * inside a frame draws a box and selects the elements it holds (the outermost ones, not their insides). A plain drag
  * replaces the selection; ⇧-drag adds to what was selected before the press. A drag that starts on the one selected
  * element stays that element's drag (ReorderDrag.tsx); a click with no movement is the canvas's (SR-4). The result is

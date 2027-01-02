@@ -1,5 +1,5 @@
 /**
- * An MCP tool from the master doc's set (#143), built on its `@inspa/protocol` schema: the JSON Schema the
+ * An MCP tool from the protocol's tool set (#143), built on its `@inspa/protocol` schema: the JSON Schema the
  * server lists is `mcpToolJsonSchema(name)`, and every call's arguments are checked with `mcpToolInput(name, …)`
  * before the tool runs, so a tool in the set has one shape and no hand-written copy of it. The tool's own `run`
  * gets the parsed arguments (defaults filled in) and keeps only the checks a schema can't say (non-empty,

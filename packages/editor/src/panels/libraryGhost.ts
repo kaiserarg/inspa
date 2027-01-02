@@ -1,5 +1,5 @@
 /**
- * The feel of dragging a component onto a page (master doc › E08 PN-5): the component itself, drawn live and
+ * The feel of dragging a component onto a page: the component itself, drawn live and
  * see-through, leaves its tile and follows the pointer, as big over the canvas as it will be on the page. The page under
  * it is outlined and the others dim, the container is outlined, and a bar (stack) or a marker (free layout) shows
  * exactly where it lands. Near the canvas edge the camera pans. A drop settles it into place; a cancel flies it back to

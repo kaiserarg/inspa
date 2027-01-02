@@ -1,5 +1,5 @@
 /**
- * Pins on the canvas and their thread (master doc › E13 People, PP-5 and PP-6). A pin is the 26 px Note teardrop,
+ * Pins on the canvas and their thread. A pin is the 26 px Note teardrop,
  * numbered, on the top-right corner of the element it is about: it sticks to the element, so it follows the camera and
  * the page. If the element goes the pin moves to its frame's header as detached. A click opens the 330 px thread:
  * the pin's note and its replies, @people and @agent and Resolve. @agent starts a run with the thread as its

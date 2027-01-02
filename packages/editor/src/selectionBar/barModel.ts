@@ -1,5 +1,5 @@
 /**
- * The selection bar's pure parts (master doc › E16 Draw, DR-12 "Click a component: a bar that follows it"): where the
+ * The selection bar's pure parts: where the
  * bar sits, which controls a kind of layer gets, and the keys inside it. No DOM, so all of it tests without one.
  */
 import { isSafeHref, type Layer } from "@inspa/protocol";

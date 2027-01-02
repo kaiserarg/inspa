@@ -1,4 +1,4 @@
-// People on the canvas (#637; master doc › E13 People, PP-1 to PP-9): @inspa/kit/people.css draws E13's sizes from
+// People on the canvas (#637): @inspa/kit/people.css draws E13's sizes from
 // editor2.css on the inspa tokens only, and moves only opacity, on the motion tokens, inside no-preference.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

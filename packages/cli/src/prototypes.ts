@@ -227,7 +227,7 @@ export interface PrototypeAsk {
 }
 
 /**
- * + New screen's intent record (#564, master doc › MODE-Drafts › "An intent record"): writes
+ * + New screen's intent record (#564): writes
  * `inspa/drafts/<slug>/intent.md` with `## Asked` = the typed description, `by`, take A, and the
  * sketch as a reference. Recording never fails the run: a bad slug, an empty prompt or a write
  * error is logged and undefined comes back.
@@ -290,7 +290,7 @@ export function reloadTailwind(root: string): void {
 }
 
 /**
- * The on-write draft import check (#392, master doc › MODE-Drafts › "Rules that keep drafts honest"):
+ * The on-write draft import check (#392):
  * what goes back on a run or step after a draft is written, when the draft crosses the boundary.
  */
 export interface DraftImportWarning {
@@ -342,7 +342,7 @@ export function prototypeImportWarning(root: string, slug: string, status: strin
 }
 
 /**
- * More takes (#138, master doc › Decisions › "Defaults": one result by default, ×3 a tap away). A new
+ * More takes (#138). A new
  * screen's ask writes one take, `A.tsx`. Asking for ×3 (or "more takes") on a screen draft writes the
  * next letters beside it in the same folder, from the same ask: on a one-take draft `B.tsx` and
  * `C.tsx`, so the draft then holds three takes; asked again, `D.tsx` and `E.tsx`. The letters come
@@ -696,7 +696,7 @@ export function prototypePrompt(
 }
 
 /**
- * The inspa starter kit inside an explore draft (#448, master doc › PF-Explore, P0-12): when the repo has no
+ * The inspa starter kit inside an explore draft (#448): when the repo has no
  * component library, an explore project starts from the kit, and each explore draft carries its own copy of it in
  * this folder (`kit/tokens.css`, `kit/Button.tsx`, `kit/Card.tsx`). The copy lives with the draft's other files, so
  * it is never in the working tree while the draft is an explore draft (#446 keeps those on
@@ -824,7 +824,7 @@ export function exploreStarterSketchDraft(root: string, marks: readonly SketchMa
   }
 }
 
-// ---- Blank-canvas drafts: the local API (#227, master doc › PANEL-Actions P0-7) ----
+// ---- Blank-canvas drafts: the local API (#227) ----
 
 /**
  * Blank-canvas drafts, part 3 (#227): the editor makes an empty draft and sends it placements; core's
@@ -879,7 +879,7 @@ export interface BlankLibraryEntry {
   id?: string;
 }
 
-/** The module a draft imports the wireframe kit from (master doc › Decisions › Wireframe kit, #569). */
+/** The module a draft imports the wireframe kit from (#569). */
 export const WIREFRAME_IMPORT = WIREFRAME_KIT_IMPORT;
 /** The design workspace folder (`inspa/`): drafts, scratch and proposals, never the project's own library. */
 const WORKSPACE_DIR = DRAFTS_PATH.split("/")[0]!;
@@ -909,7 +909,7 @@ export function wireframeKitOptIn(root: string): boolean {
  * What a blank draft may place: the project's library, as core's `componentCatalog` finds it (empty when it can't
  * be read). A draft with no library of its own (no repo, or no components) gets the wireframe kit instead, each part
  * imported from {@link WIREFRAME_IMPORT}; a project with its own library gets the kit too only when it opts in
- * ({@link wireframeKitOptIn}). Master doc › Decisions › Wireframe kit: a draft linked to a repo swaps to its components.
+ * ({@link wireframeKitOptIn}). A draft linked to a repo swaps to its components.
  */
 export function blankDraftLibrary(root: string): BlankLibraryEntry[] {
   let own: BlankLibraryEntry[];
@@ -933,7 +933,7 @@ export function blankDraftLibrary(root: string): BlankLibraryEntry[] {
 }
 
 /**
- * Which library the agent's draft prompt names (#569 on #565, master doc › Decisions › Wireframe kit): the wireframe
+ * Which library the agent's draft prompt names (#569 on #565): the wireframe
  * kit while the draft has no repo (no library of its own), the repo's components once one is linked.
  */
 export type DraftPromptLibrary = "kit" | "repo";
@@ -944,7 +944,7 @@ export function draftPromptLibrary(root: string): DraftPromptLibrary {
 }
 
 /**
- * The fact the editor's depth follows (master doc › Decisions › "Files, not modes"; E14 SY-3): is the canvas served
+ * The fact the editor's depth follows: is the canvas served
  * from `root` linked to a repo? A canvas opened from a repo (a git work tree at `root` or above) is a repo file; any
  * other canvas is a draft. Never a choice a person makes, and never remembered.
  */
