@@ -22,6 +22,8 @@ If the design has a share link you made on this computer, tick **Add the share l
 
 If the lines you changed hold values that aren't from your design system, one line under the button says how many. Open it to see each value, where it is and the nearest token. **Use it** writes the token, and you can undo it. **Show on the page** selects the element. **Keep as it is** leaves the value, and the pull request says it was on purpose. You can create the pull request either way.
 
+When your `package.json` has a lint or type check script, tick **Run your project's checks first**. It is off until you do, shows the commands it runs, and is remembered for the project. They run on a copy of your design, for two minutes each at most, and you can press **Cancel**. Nothing is installed and no other script runs. Errors the project had before your changes don't count. When there are new ones, **Ask to fix** puts them in the chat box for you to send, and **Send anyway** creates the pull request. Its text says which checks ran and how they ended, or that they were skipped.
+
 Inspa never merges it. Never opened one? Start with [your first pull request](first-pull-request.html). Send your engineer [the page for engineers](for-engineers.html): it answers what they tend to ask.
 
 Your project has to be on GitHub (see below), and Inspa uses GitHub's own tool: install [gh](https://cli.github.com) and sign in with `gh auth login`. The branch it compares with is under **Settings**, **Pull requests go into**.

@@ -56,6 +56,7 @@ import {
   type PrototypePromotion,
 } from "../prototypes.js";
 import { appTree, designContents, mustLeave } from "./contents.js";
+import { projectChecksSection } from "../project-checks.js";
 import { designerNotesSection, type DesignerNote } from "./notes.js";
 import type { DesignerScope } from "../context.js";
 import { designerScope, designerScopeSection } from "../designer-scope.js";
@@ -70,7 +71,7 @@ import {
   type CheckpointKind,
   type Session,
 } from "./session.js";
-import { MODEL_SERVICE_NAMES, type Decision, type OnSystemScore } from "@inspa/protocol";
+import { MODEL_SERVICE_NAMES, type Decision, type OnSystemScore, type ProjectCheck } from "@inspa/protocol";
 import { threeWay } from "../agent/scheduler.js";
 import { repoPaths } from "../edit/git.js";
 import { routePath } from "./status.js";
@@ -129,6 +130,8 @@ export interface SessionHandoffOptions {
   shots?: SessionShot[];
   /** Off-system values the designer kept as they are (`findingId`): the PR says they are on purpose. */
   onPurpose?: readonly string[];
+  /** The project's lint and type check scripts: how they ended, or that they were skipped. */
+  checks?: ProjectCheck[];
   /** `false` takes no screenshots; the PR body says so. */
   pictures?: boolean;
   /** Open the PR as a draft. Default true. */
@@ -417,6 +420,8 @@ export interface SessionPrBodyInput extends PrBodyParts {
   explored?: string[];
   /** The design's share link (`share.designLink`): one line above the pictures. */
   shareLink?: ShareLinkLine;
+  /** The project's own checks: adds "## Project checks". */
+  checks?: ProjectCheck[];
 }
 
 /** A link to click through the changes. Only whether it asks for a password is known here, never the password. */
@@ -565,6 +570,7 @@ export function sessionPrBody(input: SessionPrBodyInput): string {
   lines.push(...decisionsSection(input.decisions));
   if (input.explored?.length) lines.push(...input.explored);
   lines.push(...designCheckSection(input.designCheck), "");
+  lines.push(...projectChecksSection(input.checks));
   lines.push(...flowReportSection(input.flowReports));
   if (input.shareLink) lines.push(shareLinkLine(input.shareLink), "");
   lines.push("## Before / after", "");
@@ -893,6 +899,7 @@ export async function handoffSession(session: Session, opts: SessionHandoffOptio
         steps,
         excluded,
         notes: opts.notes,
+        ...(opts.checks?.length ? { checks: opts.checks } : {}),
         pinnedNotes: opts.pinnedNotes,
         ...(opts.shareLink ? { shareLink: opts.shareLink } : {}),
         shots,
