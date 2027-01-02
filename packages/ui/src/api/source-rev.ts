@@ -95,14 +95,41 @@ let picked: string | null | undefined;
  * What the designer has picked in the editor. Only this is selected in the page when its location is proven; any
  * other location a request names is proven without (see `proveLocations`).
  */
-export function notePicked(src: string | null): void {
+export function notePicked(src: string | null, places: readonly string[] = src === null ? [] : [src]): void {
   // With nothing picked, no place is known anew.
   if (src !== null) pickedAt = ++clock;
+  hold(src, places);
+}
+
+/**
+ * The same as before is picked, found again on a page that changed: now at `src`, and known by `places`. Nobody picked
+ * it there, so that says nothing of any other place. It is known there if it was known where it was.
+ */
+export function noteFoundAgain(src: string | null, places: readonly string[]): void {
+  const moved = places.some((place) => !pickedPlaces.includes(bare(place)));
+  if (moved && pickedPlaces.length && pickedPlaces.every(mayAsk)) noteFollowed(places);
+  hold(src, places);
+}
+
+/** What is picked is at `places` on the page, which has drawn every delete written so far. Only these are known by that. */
+export function noteFollowed(places: readonly string[]): void {
+  followed = { at: ++clock, places: new Set(places.map(bare)) };
+}
+
+function hold(src: string | null, places: readonly string[]): void {
+  pickedPlaces = places.map(bare);
   if (src === picked) return;
   picked = src;
   // Held only as a place around an earlier pick: proven again with the next request, which selects it in the page.
   if (src !== null && src !== selectedSrc) tokens.delete(src);
 }
+
+/** Every place what is picked is known by: where it is written, and where the components around it are used. */
+let pickedPlaces: readonly string[] = [];
+/** Where the last selection that moved by itself is, and when it was found there. */
+let followed: { at: number; places: ReadonlySet<string> } = { at: 0, places: new Set() };
+
+const bare = (place: string): string => TOKEN.exec(place)?.[1] ?? place;
 
 /** Orders what is pressed, picked and written: each gets the next number. */
 let clock = 0;
@@ -143,11 +170,14 @@ function mayAsk(src: string): boolean {
   const lostAt = lost.get(src) ?? 0;
   const at = Math.max(lostAt, deletedAt(src));
   if (at <= knownAt) return true;
-  if ([...handEdits].some((made) => made < Math.max(at, pickedAt))) return false;
+  const followedAt = followed.places.has(src) ? followed.at : 0;
+  // An edit still on its way from before that means what was there then.
+  if ([...handEdits].some((made) => made < Math.max(at, pickedAt, followedAt))) return false;
   if (pickedAt > at) {
     knownAt = pickedAt;
     return true;
   }
+  if (followedAt > at) return true;
   // With nothing picked, a place a delete only moved others into is one the editor has just read from the page (the page
   // itself, to paste on).
   return lostAt <= knownAt && picked == null;
@@ -416,6 +446,8 @@ export function resetSelection(): void {
   asking.clear();
   selectedSrc = undefined;
   picked = undefined;
+  pickedPlaces = [];
+  followed = { at: 0, places: new Set() };
   textAt = undefined;
   typingSince = undefined;
 }
@@ -582,7 +614,7 @@ function deletedAt(src: string): number {
  * moved (it can draw that one in the same node), so no proof is waited for there: the place is lost at once.
  */
 function noteDelete(wrote: Set<string>, body: unknown, at: number): void {
-  const named = (typeof body === "string" ? (JSON.parse(body) as { srcs: string[] }).srcs : []).map((src) => TOKEN.exec(src)?.[1] ?? src);
+  const named = (typeof body === "string" ? (JSON.parse(body) as { srcs: string[] }).srcs : []).map(bare);
   for (const file of wrote) {
     const [first = { line: 0, column: 0 }] = named
       .filter((src) => plainFile(fileOf(src)) === file)
