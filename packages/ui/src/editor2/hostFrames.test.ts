@@ -1,4 +1,4 @@
-// The new editor's frames, host side (#486, master doc › E04 Frames, FR-1, FR-2): the layout change one frame
+// The new editor's frames, host side (#486): the layout change one frame
 // command makes (`withFrame`), and the write path: the frame moves at once, is saved through `saveWorkspace`, and goes
 // back where it was when the read or the save fails (docs/polish.md: optimistic edits roll back visibly).
 import { act, renderHook, waitFor } from "@testing-library/react";

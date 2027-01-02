@@ -1,5 +1,5 @@
 /**
- * Explore drafts (#446, master doc › Product features › Explore without Figma; Canvas screens › E15 › FR-19): loose
+ * Explore drafts (#446): loose
  * work beside a screen that commits no code. An explore draft is kept on `refs/inspa/explore/<session>`, outside the
  * working tree, the session branch and every hand-off, until Make it real moves it into `inspa/drafts/` or onto a
  * route. This is its record; the files are kept beside it (`packages/core/src/explore-drafts.ts`, `docs/drafts.md`).
@@ -66,7 +66,7 @@ export const OptionMetricsSchema = z.object({
 export type OptionMetrics = z.infer<typeof OptionMetricsSchema>;
 
 /**
- * An option that lost a pick (master doc › Decisions › "Losing options", P1-2, RN-8): which pick it lost to, the
+ * An option that lost a pick: which pick it lost to, the
  * reasons from the vote, and its metrics. The canvas shows such a draft with a Rejected chip.
  */
 export const ExploreRejectedSchema = z.object({

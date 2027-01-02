@@ -1,10 +1,10 @@
 /**
- * The sheet (master doc › E12 Surfaces, SF-1): the one modal surface for big tasks, on the kit's .e-scrim and
+ * The sheet: the one modal surface for big tasks, on the kit's .e-scrim and
  * .e-sheet (@inspa/kit/islands.css). One anatomy in three sizes: a 56 px header (title, a one-line subtitle, Close), a
  * body that scrolls, an optional footer with the primary action on the right. Medium is 720 px wide and at most 80% of
  * the window tall, Large stands 48 px from every edge, Full is the whole window (the islands stay above it).
  *
- * Motion (master doc › V3-01 Motion): every sheet enters on the kit's liquid glide and leaves on the 120 ms fade
+ * Motion: every sheet enters on the kit's liquid glide and leaves on the 120 ms fade
  * (the liquid recipes, which own data-state and data-motion; V3-11 MO-SF-11: it grows from the button that opened it); closing takes no input meanwhile. Esc is never delayed: focus
  * goes back to the opener at once and the fade only plays out. The scrim keeps the kit's starting/ending pose fade.
  * Reduced motion turns the glide into the fade and keeps the exit fade. `liquid={false}` keeps the old CSS pose (no sheet uses it today).

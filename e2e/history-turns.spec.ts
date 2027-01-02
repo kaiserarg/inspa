@@ -1,5 +1,4 @@
-// Playwright project `history-turns` (derived from this file, see e2e/projects.mjs): History as a conversation (#879,
-// master doc › C11 · History and changes) on a real `inspa` with the fake agent, on a copy of Ledgerly:
+// Playwright project `history-turns` (derived from this file, see e2e/projects.mjs): History as a conversation (#879) on a real `inspa` with the fake agent, on a copy of Ledgerly:
 //  1. Two prompts land, each a turn in `GET /api/session/history`, and each sends `history.entry` on the event socket
 //     within 1 s of the edit's reply.
 //  2. Revert one change (`POST /api/session/revert { n }`), then the other turn (`{ steps }` from its entry): each adds

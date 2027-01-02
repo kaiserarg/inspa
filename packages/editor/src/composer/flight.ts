@@ -1,5 +1,5 @@
 /**
- * The send gesture (master doc › V3-08 Composer, MO-CM-10; T-CM-04): your words gather into one drop of ink and fly to
+ * The send gesture: your words gather into one drop of ink and fly to
  * the thing you selected, landing as a ring as the agent's aura breathes in.
  *
  * - (b) A `composer-flight` element copies the text's box; its clip-path rounds to a 26 px circle (snap) while the real

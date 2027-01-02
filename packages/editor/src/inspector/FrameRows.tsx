@@ -1,5 +1,5 @@
 /**
- * IN-15 Frame rows (master doc > E09 Inspector): Size, Theme, Height and Links out, read from the
+ * IN-15 Frame rows: Size, Theme, Height and Links out, read from the
  * frame facts and written through FrameCommands (the same commands the header chips call). A row whose command the host
  * leaves out is disabled.
  */

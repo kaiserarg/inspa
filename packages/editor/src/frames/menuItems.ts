@@ -1,5 +1,5 @@
 /**
- * The frame menu's items (FR-11; master doc › E04 Frames, the "Every part, specified" row and anatomy callout 5), pure
+ * The frame menu's items (FR-11), pure
  * so they test without a DOM: which rows show for a frame, in which order, and which are live.
  *
  * Every row calls a `FrameCommands` slot. A slot the host leaves out still shows its row, with `aria-disabled` and

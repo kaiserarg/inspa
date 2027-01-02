@@ -1,5 +1,5 @@
 /**
- * The state chip's host half (FR-3, #560; master doc › E04 Frames): which states each route frame can show, and
+ * The state chip's host half (FR-3, #560): which states each route frame can show, and
  * `FrameCommands.switchState`.
  *
  * - The states are the app's fixture states: what its overlay declares in `inspa:ready` (`dataStates`, #291: a query

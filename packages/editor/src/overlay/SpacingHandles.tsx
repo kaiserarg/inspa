@@ -1,5 +1,5 @@
 /**
- * OV-6 spacing handles (master doc › E06 Overlay): on the one selected flex or grid container, its padding bands and
+ * OV-6 spacing handles: on the one selected flex or grid container, its padding bands and
  * the stripes in its gaps (the kit's .k-pad and .k-gap) that you drag. The value snaps token to token (⇧ lets any px
  * through, which Checks then flags as off-token); the label says it ("12 · space-3"). Mid-drag the frame previews the
  * value (`inspa:style-preview`); on release it is written through the inspector's direct style write

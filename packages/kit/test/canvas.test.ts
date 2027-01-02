@@ -1,5 +1,5 @@
-// The canvas kit (#24): @inspa/kit/canvas.css draws the master doc's canvas and agent kit (selection with four handles,
-// the component chip, hover, measure, the agent's aura, teammate cursors, comment pins) with the master doc's sizes, on
+// The canvas kit (#24): @inspa/kit/canvas.css draws the design's canvas and agent kit (selection with four handles,
+// the component chip, hover, measure, the agent's aura, teammate cursors, comment pins) with the design's sizes, on
 // the inspa tokens only, and moves only per docs/polish.md: transform and opacity, inside no-preference, with a still
 // aura under reduced motion. Parses the stylesheet: vitest stubs CSS imports.
 import { readFileSync } from "node:fs";

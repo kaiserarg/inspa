@@ -14,10 +14,10 @@ import { endGesture, enterDraw, leaveDraw, toggleLock } from "./scene/mode.js";
 import type { Depth } from "./session.js";
 import { chromeWindow } from "./settings/interfaceSize.js";
 
-/** A popover hung off an island (master doc › E07 Islands; V3-05: project/zoom; V3-12: more ⋯). One at a time. */
+/** A popover hung off an island. One at a time. */
 export type Popover = "menu" | "project-menu" | "project" | "status" | "designs" | "zoom" | "more" | "export" | "share";
 
-/** A sheet (master doc › E12 SF-1): one at a time, over the canvas. */
+/** A sheet: one at a time, over the canvas. */
 export type SheetId =
   | "shortcuts"
   | "settings"
@@ -134,7 +134,7 @@ export interface ViewData {
   reducedMotion: boolean;
   /** The minimap (SH-5): open until M or the zoom menu closes it; closed at first in a narrow window, where it covers a page. */
   minimap: boolean;
-  /** ⌘\ hid all chrome (master doc › E14 System, SY-1): the islands, the navigator and the minimap read it. */
+  /** ⌘\ hid all chrome: the islands, the navigator and the minimap read it. */
   chromeHidden: boolean;
   /** The open file's depth (SY-3): "draft" or "repo", a fact of the file (`fileDepth` adds "I ship code"). The host sets it; nobody switches it. */
   depth: Depth;

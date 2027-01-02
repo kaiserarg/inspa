@@ -1,5 +1,5 @@
 /**
- * The editor's side of the overlay protocol for one frame (master doc › E06 Overlay; @inspa/protocol › overlay): it
+ * The editor's side of the overlay protocol for one frame: it
  * posts to the frame's window at the frame's origin, and takes a message only when it comes from that window and that
  * origin and parses as an overlay message. A request carries a fresh `requestId` and resolves with the answer that
  * carries it back (or null after `timeout` ms, or once the bridge is closed).

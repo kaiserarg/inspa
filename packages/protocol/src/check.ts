@@ -1,6 +1,5 @@
 /**
- * The check pass and the on-system score (#444, master doc › Canvas screens › E15 › RN-11 Check pass, RN-12 On-system
- * score; Build order › P0-9). inspa ships no model, so it checks the agent's work itself: after every agent step that
+ * The check pass and the on-system score (#444). inspa ships no model, so it checks the agent's work itself: after every agent step that
  * writes files, before it lands, it looks at what changed and sends the agent back once if it missed.
  *
  * - {@link CheckFindingSchema}: one thing the check found. Kinds are the board's "Look" list: an off-token value, a
@@ -17,7 +16,7 @@
 
 import { z } from "zod";
 
-/** What the check looks for (master doc › E15 › RN-11 › Look). */
+/** What the check looks for. */
 export const CHECK_FINDING_KINDS = ["off-token", "contrast", "overflow", "console", "layout-shift", "critic"] as const;
 export const CheckFindingKindSchema = z.enum(CHECK_FINDING_KINDS);
 

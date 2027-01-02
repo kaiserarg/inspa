@@ -1,5 +1,5 @@
 // Playwright project `handoff-push` (derived from this file, see e2e/projects.mjs): the session hand-off's push-only
-// mode (#1067; master doc › Terms › "I ship code", classic SH-17.push). On Ledgerly with the fake agent and a local bare remote: a step, Push (the branch is on the remote, no
+// mode (#1067). On Ledgerly with the fake agent and a local bare remote: a step, Push (the branch is on the remote, no
 // PR, the PR's page one click away), another step, Push again (one new commit on top, so an open PR picks it up; the
 // session card has no changes left since the hand-off); starts `inspa` itself.
 //

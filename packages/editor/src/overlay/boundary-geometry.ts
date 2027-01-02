@@ -1,5 +1,5 @@
 /**
- * The component boundary (master doc › E06 Overlay, OV-10): ↵ or double-click on a selected component instance enters
+ * The component boundary: ↵ or double-click on a selected component instance enters
  * it, and the edits made inside change the component's file, so every use. Per person and per window, never synced:
  * a small store of its own, next to the overlay store it reads. `inside` is exposed for slice 3's inspector (Applies to,
  * IN-4; Used on, IN-11) and for the overlay's edit commands (OV-6 to OV-9), which read it as their scope.
