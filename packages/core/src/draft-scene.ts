@@ -1,5 +1,5 @@
 /**
- * Where a draft's drawing is kept (#1150; master doc › E16 › DR-1 and DR-7 "Stored", Terms › Draft): the scene lives
+ * Where a draft's drawing is kept (#1150): the scene lives
  * in the draft's canvas document, `inspa/canvas.json`, never in one browser's localStorage or in the git-ignored
  * `.inspa/workspace.json` cache.
  *
@@ -125,7 +125,7 @@ export async function writeDraftScene(home: SceneHome, scene: unknown, frame?: s
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Motion on draft elements (#1600; master doc › PM-Specs-MO MO-1/MO-2, PM-Specs-DX › DX-13). A draft element's hover,
+// Motion on draft elements (#1600). A draft element's hover,
 // press, focus and enter states and its transitions are kept in the same canvas document, under `motion`, keyed by the
 // scene (`_canvas` for the canvas-level scene, else the draft frame's id) and then the layer id. The shape follows
 // MO-2's `MotionPatch` (`transition`, `states.hover|active|focusVisible`, a declaration `""` removes it) so the

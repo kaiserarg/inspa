@@ -1,5 +1,5 @@
 /**
- * The run record (master doc › AG-Runtime › "The run record"): `id, sessionId, author, prompt, targets, marks,
+ * The run record: `id, sessionId, author, prompt, targets, marks,
  * mentions, scope, lane, base, head, state, budget, usage, needsApproval`, plus the fields that came with later slices
  * (`parentRunId`, `stopReason`) and what the run scheduler records on each run (`reads`, `landed`, `conflict`,
  * `question`, `failure`, `heldStep`, `error`, `merge`, `waitingOn` and its times). Core's run scheduler
@@ -74,7 +74,7 @@ export const RunMergeSchema = z.object({
 });
 
 /**
- * The sandbox a run asks for (#240, master doc › PANEL-Actions › P0-4 "Safe guest runs"). `guest`: a guest of a
+ * The sandbox a run asks for (#240). `guest`: a guest of a
  * shared session asked for it, so it runs on the host's machine with edit tools only (no shell, network or env),
  * never touching secret files; an agent that can't sandbox it refuses the run. Absent: the host's own run.
  * Same values as core's `RunSandbox` (`guest-sandbox.ts`).
@@ -85,7 +85,7 @@ export type RunSandbox = z.infer<typeof RunSandboxSchema>;
 /** The run record's `sandbox` field, optional like every field the host's own runs leave out. */
 export const RunSandboxFieldShape = { sandbox: RunSandboxSchema.optional() };
 
-/** A run's states (master doc › AG-Runtime › "The run record"). */
+/** A run's states. */
 export const RunStateSchema = z.enum(["queued", "waiting", "running", "landing", "landed", "conflict", "failed", "stopped"]);
 
 /** What `@name` mentions in a prompt resolved to (core `MentionRefs`). */
@@ -115,7 +115,7 @@ export const RunLandingSchema = z.object({
   how: z.enum(["fast-forward", "merge"]),
 });
 
-/** The run record (master doc › AG-Runtime › "The run record"; runs, leases and lanes). */
+/** The run record. */
 export const RunRecordSchema = z.object({
   id: RunIdSchema,
   sessionId: z.string().optional(),

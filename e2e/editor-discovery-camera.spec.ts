@@ -1,5 +1,5 @@
 // Playwright project `editor-discovery-camera` (derived from this file, see e2e/projects.mjs): opening never moves
-// the camera twice (#1230; product on #1526, CS-1; master doc › V3-02, E03 Canvas SH-3 live from 40%). A fresh Ledgerly
+// the camera twice (#1230; product on #1526, CS-1). A fresh Ledgerly
 // whose routes are cut to one page (/invoices), behind ?editor=2, INSPA_AGENT=fake, in a 1280 × 800 window.
 // 1. Cold first open: the first open fits the one screen at a live zoom, and what the canvas loads after
 //    leaves the camera exactly where the person first saw it.

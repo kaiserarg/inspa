@@ -1,6 +1,6 @@
 // Frames (#313): @inspa/kit/frames.css draws a frame's header with its chips (v2, E04: FR-2, FR-3, FR-5, FR-6, FR-8 to
 // FR-11), the frame's other states stacked behind it with the count of the rest (FR-4), and E00's state switcher and
-// flow arrows, with the master doc's sizes (project/editor2.css on project/editor.css), on the inspa tokens only.
+// flow arrows, with the design's sizes (project/editor2.css on project/editor.css), on the inspa tokens only.
 // Nothing in it moves (docs/polish.md: hover and press are instant). Parses the stylesheet: vitest stubs CSS imports.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

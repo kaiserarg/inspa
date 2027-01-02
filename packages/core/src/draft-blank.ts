@@ -1,5 +1,5 @@
 /**
- * Blank-canvas drafts, part 2 (#222, master doc › PANEL-Actions P0-7, gate test 5): the layout tree
+ * Blank-canvas drafts, part 2 (#222): the layout tree
  * from part 1 ({@link inferDraftLayout}, `draft-layout.ts`) written as the draft's real code,
  * `inspa/drafts/<name>/A.tsx`, in the project's own styling system with 0 off-token values.
  *
@@ -10,8 +10,7 @@
  * - Styling follows the project ({@link blankDraftStyling}): Tailwind classes when it uses Tailwind;
  *   else a co-located `A.module.css` (CSS Modules) or `A.css` (plain CSS) using `var(--space-*)`.
  *   No inline styles, no px, no colours: every space is a token name from the tree.
- * - A draft with no design system places the wireframe kit's parts ({@link WIREFRAME_KIT_IMPORT}, master doc ›
- *   Decisions › Wireframe kit): its take imports the kit's stylesheet once ({@link WIREFRAME_KIT_CSS}), and when the
+ * - A draft with no design system places the wireframe kit's parts ({@link WIREFRAME_KIT_IMPORT}): its take imports the kit's stylesheet once ({@link WIREFRAME_KIT_CSS}), and when the
  *   project has no spacing tokens its layout snaps to the kit's scale ({@link WIREFRAME_KIT_SPACING}, #649).
  * - {@link createBlankDraft} makes an empty draft; {@link writeBlankDraft} stores the arrangement as
  *   `arrangement.json` (so a later edit re-derives the code from it) and rewrites `A.tsx`.
@@ -36,8 +35,7 @@ export const WIREFRAME_KIT_IMPORT = "@inspa/kit/wireframe";
 /** The wireframe kit's stylesheet: a take that places a kit part imports it once, or the parts render unstyled (#649). */
 export const WIREFRAME_KIT_CSS = "@inspa/kit/wireframe.css";
 /**
- * The wireframe kit's spacing scale (`WIREFRAME_SPACING` in `@inspa/kit/wireframe`, #648; master doc ›
- * DS-Foundations › Space), which `wireframe.css` declares on `:root`. Copied, not imported: the kit's module
+ * The wireframe kit's spacing scale (`WIREFRAME_SPACING` in `@inspa/kit/wireframe`, #648), which `wireframe.css` declares on `:root`. Copied, not imported: the kit's module
  * loads React, which core doesn't. `draft-blank.test.ts` checks this copy against the kit's.
  */
 export const WIREFRAME_KIT_SPACING: ReadonlyArray<{ readonly name: string; readonly value: string }> = Object.freeze(

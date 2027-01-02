@@ -1,5 +1,5 @@
 /**
- * History as a conversation (#879, master doc › C11 · History and changes; `@inspa/protocol` history-turns.ts).
+ * History as a conversation (#879).
  *
  * Maps what the session already records to the sheet's entries; nothing else is stored:
  * - a run's steps (`runId`, stamped by the edit API) and the held runs of that run the designer skipped

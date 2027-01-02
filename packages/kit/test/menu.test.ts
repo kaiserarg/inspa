@@ -1,5 +1,5 @@
 // Menus and lists (#418, #313): @inspa/kit/menu.css draws the v2 editor's shared menu (.v-menu), its group headers
-// (.v-gh), rows (.v-li), state thumbnails (.v-tn) and separators (.v-sep), with the master doc's sizes
+// (.v-gh), rows (.v-li), state thumbnails (.v-tn) and separators (.v-sep), with the design's sizes
 // (project/editor2.css; E04 Frames draws the state menu, FR-3), on the inspa tokens only. Rows change fill at once on
 // hover and press; only the menu's open and close move (docs/polish.md, "Menus, popovers"), and only without reduced
 // motion. Parses the stylesheet: vitest stubs CSS imports.

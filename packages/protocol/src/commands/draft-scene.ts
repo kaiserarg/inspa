@@ -1,6 +1,5 @@
 /**
- * Commands: a draft's drawing (cli `draft-scene-api.ts` over core `draft-scene.ts`, #1150; master doc › E16 › DR-1,
- * DR-7 "Stored", Terms › Draft). The scene is kept in the draft's canvas document, `inspa/canvas.json`: in the draft's
+ * Commands: a draft's drawing (cli `draft-scene-api.ts` over core `draft-scene.ts`, #1150). The scene is kept in the draft's canvas document, `inspa/canvas.json`: in the draft's
  * own folder for a draft with no repo, on `refs/inspa/explore/<session>` for drawn frames in a repo design, so the
  * working tree stays clean. No `frame` is the canvas-level scene; a `frame` is one draft frame's own scene.
  *

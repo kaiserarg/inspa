@@ -1,5 +1,5 @@
 /*
- * The rail and its panel, placed in the window (master doc › E08 Panels, PN-1 and PN-2; E02 Inventory, Geometry).
+ * The rail and its panel, placed in the window.
  * The surfaces, buttons, rows and states are the kit's (@inspa/kit/rail.css on shell.css and menu.css); this sheet
  * only places the dock, gives it its height while a panel is open, and hides it with the rest of the chrome on ⌘\.
  * Prefix ed-.

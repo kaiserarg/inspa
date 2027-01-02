@@ -1,5 +1,5 @@
 /**
- * Where the rail sits and where the camera goes from it (master doc › E02 Inventory, Geometry; E08 PN-2, PN-3), pure
+ * Where the rail sits and where the camera goes from it, pure
  * so it can be tested without a DOM:
  *
  * - The side island is 12 px from the left and 64 px from the top: the 44 px rail, and with a panel open a 1 px

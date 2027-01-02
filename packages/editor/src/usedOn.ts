@@ -1,5 +1,5 @@
 /**
- * Used on and the blast radius (#233; master doc › E09 Inspector IN-11, Designer panel P0-8, C04 select and edit): which
+ * Used on and the blast radius (#233): which
  * canvas screens an edit of shared code changes, before it lands. Each screen's live frame reports every
  * `data-inspa-src` on its page (`inspa:page-srcs`); the screens whose page renders what the edit writes to are the ones
  * it changes.

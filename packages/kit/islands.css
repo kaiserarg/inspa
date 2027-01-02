@@ -1,5 +1,5 @@
 /*
- * inspa editor islands (#313): the surfaces of the E00 editor overhaul, from the master doc's project/editor.css
+ * inspa editor islands (#313): the surfaces of the E00 editor overhaul, from the design's stylesheet
  * (Canvas screens › E00 Editor overhaul). The canvas is the whole window; chrome floats over it.
  *
  *   .e-isl          an island: 12 px radius, sh-2, a row of controls; .e-tl / .e-tr pin it 12 px from the top corners
@@ -24,7 +24,7 @@
  *   [data-starting-style]  just mounted: drawn from the hidden pose, then slide in
  *   [data-ending-style]    unmounting: slide out to the hidden pose
  *
- * v2 (#417): the top islands' parts are redrawn in @inspa/kit/shell.css (master doc › E07 Top islands, E03 navigator).
+ * v2 (#417): the top islands' parts are redrawn in @inspa/kit/shell.css.
  * These E00 classes stay as they are while packages/editor uses them (their box sizes do not change); each one's
  * replacement: .e-isl -> .v-isl (40 px, 4 px inset, 2 px gap), .e-tl / .e-tr -> .v-tl / .v-tr, .e-mark -> .v-mark
  * (32 px), .e-name (as a button) -> .v-tb, .e-sep -> .v-div, .e-live -> .v-status--live (and the other SH-10 states).

@@ -1,8 +1,8 @@
 /**
- * Flow-level options, engine half (#258, the master doc's P1-2 and C06): after "Continue with this
+ * Flow-level options, engine half (#258): after "Continue with this
  * option" lands one option, or a combined option (a mix of sections from several), the options that
  * lost stay as explore drafts on `refs/inspa/explore/<session>`, marked Rejected, and the pick's intent
- * record on the same ref lists every take and why it lost (master doc › Decisions › "Losing options").
+ * record on the same ref lists every take and why it lost.
  * They never enter the working tree, the session branch or a hand-off. The keeping itself is drafts'
  * `keepRejectedOptions` (`draft-options.ts`); this module turns the live set of options into its
  * input, so it must run before `cleanupVariants` removes their branches.
