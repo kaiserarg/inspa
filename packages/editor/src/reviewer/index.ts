@@ -1,2 +1,2 @@
 export { designAddress } from "./DesignFrame.js";
-export { type ReviewedDesign, Reviewer } from "./Reviewer.js";
+export { type NewerVersion, type ReviewedDesign, Reviewer } from "./Reviewer.js";

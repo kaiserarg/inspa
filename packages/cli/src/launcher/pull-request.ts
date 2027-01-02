@@ -338,6 +338,21 @@ function fromLink(link: PullLink, notice: string, problem: PullProblem = "unreac
   };
 }
 
+/** GitHub's answer to `GET /repos/<the link's><path>`. A redirect is refused, except to the host GitHub keeps its zips on. */
+export function askGithub(link: PullLink, path: string, deps: GithubDeps, signal: AbortSignal = AbortSignal.timeout(15_000)): Promise<Response> {
+  return (deps.fetch ?? fetch)(`${deps.api}/repos/${link.owner}/${link.repo}${path}`, {
+    headers: {
+      accept: "application/vnd.github+json",
+      "user-agent": "inspa",
+      "x-github-api-version": "2022-11-28",
+      ...(deps.token ? { authorization: `Bearer ${deps.token}` } : {}),
+    },
+    // Another host never gets the token: fetch leaves it out there.
+    redirect: path.startsWith("/zipball/") ? "follow" : "error",
+    signal,
+  });
+}
+
 /** The pull request as GitHub has it. GitHub's answer wins over the link: a link can be made by anyone. */
 export async function readPull(link: PullLink, deps: GithubDeps): Promise<PullInfo> {
   if (link.pr === undefined) {
@@ -345,17 +360,7 @@ export async function readPull(link: PullLink, deps: GithubDeps): Promise<PullIn
     return info;
   }
   if (!deps.api) return fromLink(link, "Inspa could not check this pull request with GitHub.");
-  const ask = (path: string) =>
-    (deps.fetch ?? fetch)(`${deps.api}/repos/${link.owner}/${link.repo}${path}`, {
-      headers: {
-        accept: "application/vnd.github+json",
-        "user-agent": "inspa",
-        "x-github-api-version": "2022-11-28",
-        ...(deps.token ? { authorization: `Bearer ${deps.token}` } : {}),
-      },
-      redirect: "error",
-      signal: AbortSignal.timeout(15_000),
-    });
+  const ask = (path: string) => askGithub(link, path, deps);
   let res: Response;
   try {
     res = await ask(`/pulls/${link.pr}`);
@@ -373,7 +378,11 @@ export async function readPull(link: PullLink, deps: GithubDeps): Promise<PullIn
       ));
     if (repoShown) return fromLink(link, `There is no pull request #${link.pr} in ${link.fullName}. It may have been deleted, or the link is wrong.`, "gone");
     return deps.token
-      ? fromLink(link, "GitHub says you can't see this pull request with the account you signed in with. It may also have been deleted.", "no-access")
+      ? fromLink(
+          link,
+          `The GitHub account you signed in with can't see ${link.fullName}, or this pull request was deleted. Ask the person who sent you the link, or an owner of the repository, to give you access on GitHub.`,
+          "no-access",
+        )
       : fromLink(link, "GitHub did not show this pull request: it may be private, or deleted. Sign in with GitHub to open it.", "sign-in");
   }
   // GitHub's pull request object: only the fields read below, each checked where it is read.
