@@ -288,7 +288,19 @@ export interface PullInfo {
   checked: boolean;
   /** Why GitHub could not be asked, in words. */
   notice?: string;
+  /** The same for the screen, which offers what helps: a sign-in, another account, nothing, or trying again. */
+  problem?: PullProblem;
 }
+
+export type PullProblem =
+  /** It may be private and nobody is signed in, or GitHub no longer takes the sign-in. */
+  | "sign-in"
+  /** The account that is signed in can't see it. */
+  | "no-access"
+  /** The repository is there and the pull request isn't. */
+  | "gone"
+  /** GitHub gave no useful answer. */
+  | "unreachable";
 
 export interface GithubDeps {
   /** e.g. https://api.github.com */
@@ -302,7 +314,7 @@ const str = (v: unknown): string | null => (typeof v === "string" && v ? v : nul
 const shown = (v: unknown, max: number): string | null => (typeof v === "string" ? cleanText(v).slice(0, max) || null : null);
 
 /** What the link alone says, for when GitHub cannot be asked. */
-function fromLink(link: PullLink, notice: string): PullInfo {
+function fromLink(link: PullLink, notice: string, problem: PullProblem = "unreachable"): PullInfo {
   const fork = !!link.headRepo && link.headRepo.toLowerCase() !== link.fullName.toLowerCase();
   return {
     owner: link.owner,
@@ -322,19 +334,19 @@ function fromLink(link: PullLink, notice: string): PullInfo {
     canPush: !fork && !!link.branch,
     checked: false,
     notice,
+    problem,
   };
 }
 
 /** The pull request as GitHub has it. GitHub's answer wins over the link: a link can be made by anyone. */
 export async function readPull(link: PullLink, deps: GithubDeps): Promise<PullInfo> {
   if (link.pr === undefined) {
-    const { notice: _none, ...info } = fromLink(link, "");
+    const { notice: _none, problem: _no, ...info } = fromLink(link, "");
     return info;
   }
   if (!deps.api) return fromLink(link, "Inspa could not check this pull request with GitHub.");
-  let res: Response;
-  try {
-    res = await (deps.fetch ?? fetch)(`${deps.api}/repos/${link.owner}/${link.repo}/pulls/${link.pr}`, {
+  const ask = (path: string) =>
+    (deps.fetch ?? fetch)(`${deps.api}/repos/${link.owner}/${link.repo}${path}`, {
       headers: {
         accept: "application/vnd.github+json",
         "user-agent": "inspa",
@@ -344,16 +356,25 @@ export async function readPull(link: PullLink, deps: GithubDeps): Promise<PullIn
       redirect: "error",
       signal: AbortSignal.timeout(15_000),
     });
+  let res: Response;
+  try {
+    res = await ask(`/pulls/${link.pr}`);
   } catch {
     return fromLink(link, "Inspa could not reach GitHub to check this pull request.");
   }
+  if (res.status === 401 && deps.token) return fromLink(link, "GitHub no longer accepts your sign-in. Sign in again to open this pull request.", "sign-in");
   if (res.status === 404 || res.status === 403 || res.status === 401) {
-    return fromLink(
-      link,
-      deps.token
-        ? "GitHub says you can't see this pull request with the account you signed in with."
-        : "GitHub did not show this pull request: it may be private. Sign in with GitHub to open it.",
-    );
+    // GitHub answers 404 for what is private too. When it shows the repository, only the pull request is missing.
+    const repoShown =
+      res.status === 404 &&
+      (await ask("").then(
+        (r) => r.ok,
+        () => false,
+      ));
+    if (repoShown) return fromLink(link, `There is no pull request #${link.pr} in ${link.fullName}. It may have been deleted, or the link is wrong.`, "gone");
+    return deps.token
+      ? fromLink(link, "GitHub says you can't see this pull request with the account you signed in with. It may also have been deleted.", "no-access")
+      : fromLink(link, "GitHub did not show this pull request: it may be private, or deleted. Sign in with GitHub to open it.", "sign-in");
   }
   // GitHub's pull request object: only the fields read below, each checked where it is read.
   interface GithubPull {
@@ -699,7 +720,8 @@ export async function preparePull(opts: PrepareOptions): Promise<PullStep> {
     if (tip.code !== 0 || !SHA.test(tip.stdout)) return fail("Inspa downloaded the branch but could not read its newest commit. Try again.");
 
     const branch = localBranchOf(link, info);
-    const notes: string[] = [];
+    let notes: string[] = [];
+    const kept = "This pull request's folder has work of yours that is not handed off, so Inspa kept it as it was instead of moving it to the newest commit.";
     let folder: string;
     if (opts.mode === "checkout") {
       // 3a. The designer asked for their own checkout: only when nothing in it would be lost.
@@ -716,10 +738,7 @@ export async function preparePull(opts: PrepareOptions): Promise<PullStep> {
         onStep({ phase: "worktree", text: "Updating the pull request's folder" });
         // Never reset: a fast-forward only, so the designer's unsent work there is kept.
         const ff = await git(["merge", "--ff-only", "--quiet", ref], { cwd: folder });
-        if (ff.code !== 0)
-          notes.push(
-            "This pull request's folder has work of yours that is not handed off, so Inspa kept it as it was instead of moving it to the newest commit.",
-          );
+        if (ff.code !== 0) notes.push(kept);
       } else {
         onStep({ phase: "worktree", text: "Making a folder for the pull request" });
         // Nothing is ever removed here: `place` said the path is free (absent, or an empty folder).
@@ -756,6 +775,12 @@ export async function preparePull(opts: PrepareOptions): Promise<PullStep> {
     if (changed) {
       notes.unshift(
         `This pull request changed after you confirmed it: the confirmation showed commit ${short(confirmed)}, and GitHub now has ${short(tip.stdout)}. Nothing has been installed or run yet.`,
+      );
+    } else if (confirmed && sha !== confirmed) {
+      // A folder that is ahead of the pull request (the merge above has nothing to do then), or one that was kept.
+      notes = notes.filter((n) => n !== kept);
+      notes.unshift(
+        `This pull request's folder is at commit ${short(sha)}, not ${short(confirmed)}, which the confirmation showed. It may hold work of yours, or commits that were since taken off the pull request, so Inspa kept it as it was. Nothing has been installed or run yet.`,
       );
     } else if (moved && sha === tip.stdout)
       notes.unshift(`This pull request has new commits since the link was made: Inspa opened the newest one (${short(sha)}).`);
