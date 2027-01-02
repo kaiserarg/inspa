@@ -17,6 +17,11 @@
 // prefers an existing node_modules over the lockfile, which would make the result depend on the machine. The pnpm
 // version is PNPM_VERSION below, run through `npx`, so every machine writes the same file.
 //
+// The import isn't always the same: a package that lists one package as a dependency and as a peer (vitest and vite)
+// gets its peers from whichever workspace package asks for it first, and that is a race. So the workspace packages that
+// use such a package must all list the peer, or none (`peerRaces`, checked by scripts/lockfile-pnpm.test.mjs), and
+// `--check` imports again before it calls a file stale.
+//
 // package.json's `packageManager` names npm, not pnpm. Turborepo runs every task through the binary that field names,
 // and CI, the release and compat runners and a contributor following the README have npm but no pnpm ("Unable to find
 // package manager binary", PR #122's first CI run). Without the field turbo guesses from the lockfiles and, with
@@ -142,6 +147,66 @@ export function firstDifference(a, b) {
   return 0;
 }
 
+/** The lines where two texts differ, `-` for `a` and `+` for `b`, each with its number, at most `max` of them. */
+export function differingLines(a, b, max = 20) {
+  const al = a.split("\n");
+  const bl = b.split("\n");
+  // Lines both have at the start and the end say nothing.
+  let from = 0;
+  while (from < al.length && from < bl.length && al[from] === bl[from]) from++;
+  let tail = 0;
+  while (tail < al.length - from && tail < bl.length - from && al[al.length - 1 - tail] === bl[bl.length - 1 - tail]) tail++;
+  const out = [];
+  if (al.length === bl.length) {
+    for (let i = from; i < al.length - tail; i++) if (al[i] !== bl[i]) out.push(`- ${i + 1}: ${al[i]}`, `+ ${i + 1}: ${bl[i]}`);
+  } else {
+    // Lines came or went: show those only one of the two has.
+    const inA = new Set(al);
+    const inB = new Set(bl);
+    for (let i = from; i < al.length - tail; i++) if (!inB.has(al[i])) out.push(`- ${i + 1}: ${al[i]}`);
+    for (let i = from; i < bl.length - tail; i++) if (!inA.has(bl[i])) out.push(`+ ${i + 1}: ${bl[i]}`);
+  }
+  return out.length > max ? [...out.slice(0, max), `… and ${out.length - max} more`] : out;
+}
+
+/**
+ * Whether `current` is what the import makes: [] when it is, else what to print. An import that differs is made again,
+ * up to `tries` in all, since one import can come out differently from the next; a stale file matches none of them.
+ */
+export function checkLock(current, make, tries = 3) {
+  let next = "";
+  for (let i = 0; i < tries; i++) {
+    next = make();
+    if (next === current) return [];
+  }
+  return [
+    `${PNPM_LOCK} is not what \`pnpm import\` makes of package-lock.json, in ${tries} tries (first difference at line ${firstDifference(current, next)}).`,
+    `- is ${PNPM_LOCK}, + is the import:`,
+    ...differingLines(current, next),
+  ];
+}
+
+/**
+ * The packages whose peers in pnpm-lock.yaml depend on a race. pnpm drops a dependency that is also a peer when the
+ * package that asks has the peer itself, and the first of the workspace packages to ask decides for all of them.
+ * `lock` is package-lock.json.
+ */
+export function peerRaces(lock) {
+  const users = Object.entries(lock.packages).filter(([path, p]) => !path.includes("node_modules/") && !p.link);
+  const lists = (p) => ({ ...p.dependencies, ...p.devDependencies, ...p.optionalDependencies });
+  const out = [];
+  for (const name of new Set(users.flatMap(([, p]) => Object.keys(lists(p))))) {
+    const pkg = lock.packages[`node_modules/${name}`];
+    for (const peer of Object.keys(pkg?.peerDependencies ?? {})) {
+      if (!pkg.dependencies?.[peer]) continue;
+      const using = users.filter(([, p]) => lists(p)[name]);
+      const without = using.filter(([, p]) => !lists(p)[peer]).map(([path]) => path || "the root");
+      if (without.length && without.length < using.length) out.push(`${name} needs ${peer}: add ${peer} to ${without.join(", ")}`);
+    }
+  }
+  return out;
+}
+
 function checkWorkspaces() {
   const manifest = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
   const drift = workspaceDrift(manifest, readFileSync(join(ROOT, "pnpm-workspace.yaml"), "utf8"));
@@ -171,19 +236,17 @@ function main(argv) {
   }
 
   checkWorkspaces();
-  const next = generate();
   if (argv.includes("--check")) {
-    const current = existsSync(lockPath) ? readFileSync(lockPath, "utf8") : "";
-    const line = firstDifference(current, next);
-    if (line) {
-      console.error(`${PNPM_LOCK} is not what \`pnpm import\` makes of package-lock.json (first difference at line ${line}).`);
+    const problems = checkLock(existsSync(lockPath) ? readFileSync(lockPath, "utf8") : "", () => generate());
+    if (problems.length) {
+      console.error(problems.join("\n"));
       console.error("Run `npm run lockfile:pnpm` (or `npm install`, which runs it) and commit pnpm-lock.yaml.");
       process.exit(1);
     }
     console.log(`${PNPM_LOCK}: up to date with package-lock.json`);
     return;
   }
-  writeFileSync(lockPath, next);
+  writeFileSync(lockPath, generate());
   console.log(`${PNPM_LOCK}: written from package-lock.json`);
 }
 

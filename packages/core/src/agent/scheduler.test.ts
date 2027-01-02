@@ -422,6 +422,48 @@ describe("RunScheduler (#13)", () => {
     expect(session.checkpoints).toHaveLength(1);
   });
 
+  it("settles after close only once git has stopped writing: a run stopped while it was starting, or committing", async () => {
+    // Starting: the session it asked for is still being made.
+    const opened = gate();
+    let made = false;
+    const starting = scheduler({
+      session: async () => {
+        await opened.promise;
+        await checkpoint(session, { kind: "user", summary: "made late" });
+        made = true;
+        return session;
+      },
+    });
+    starting.submit(ask("A", fakeWork("A")));
+    starting.close();
+    let settled = false;
+    const wait = starting.settled().then(() => (settled = true));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(starting.list()[0]!.state).toBe("stopped");
+    expect(settled).toBe(false);
+    opened.open();
+    await wait;
+    expect(made).toBe(true);
+
+    // Committing: the run is stopped while its step is on its way to git. The work itself is not waited for.
+    const committing = scheduler();
+    let ended = false;
+    committing.submit(
+      ask("B", async (ctx) => {
+        writeFileSync(join(root, "src/B.tsx"), component("Changed"));
+        void ctx
+          .commit("half")
+          .catch(() => undefined)
+          .finally(() => (ended = true));
+        committing.close();
+        await new Promise(() => undefined);
+      }),
+    );
+    await until(() => committing.list()[0]!.state === "stopped", "the run to stop");
+    await committing.settled();
+    expect(ended).toBe(true);
+  });
+
   it("lands nothing for a run that changed nothing, and tells listeners each state", async () => {
     const seen: string[] = [];
     const s = scheduler({ onChange: (r) => seen.push(r.state) });

@@ -1,7 +1,7 @@
 // p95 for the speed budgets (#794), and the rules that keep a busy machine from failing them without loosening them (#1601).
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { allowedMs, finalVerdict, fitness, median, NOT_MEASURED, p95, roundsVerdict } from "./perf-stats.mjs";
+import { allowedMs, benchSlow, finalVerdict, fitness, median, NOT_MEASURED, p95, roundsVerdict, settledBench } from "./perf-stats.mjs";
 
 const range = (n) => Array.from({ length: n }, (_, i) => i + 1);
 
@@ -74,6 +74,24 @@ describe("e2e/perf-stats.mjs: a metric is the median of its rounds against the b
   });
 
   const limits = { maxOthersShare: 0.2, maxLoadPerCore: 1.5, maxBenchRatio: 1.3, reference: { benchMs: 40 } };
+
+  it("the benchmark runs again while the page's own work slows it, so a runner that runs only the test reads as fit", async () => {
+    const read = async (...times) => {
+      let pauses = 0;
+      const benchMs = await settledBench(
+        async () => times.shift(),
+        (ms) => benchSlow(ms, limits),
+        3,
+        async () => void pauses++,
+      );
+      return { benchMs, pauses, fit: fitness({ loadPerCore: 0.5, othersShare: 0.06, benchMs }, limits).fit };
+    };
+    expect(await read(41, 99)).toEqual({ benchMs: 41, pauses: 0, fit: true });
+    // Over ×1.3 right after the round, then as fast as ever: a slowdown in that round is the product's.
+    expect(await read(63.5, 41, 99)).toEqual({ benchMs: 41, pauses: 1, fit: true });
+    // A machine that is really slow stays slow.
+    expect(await read(63.5, 60, 61, 41)).toEqual({ benchMs: 60, pauses: 2, fit: false });
+  });
 
   it("the machine is fit by load per core and by the CPU benchmark, and says why when it is not", () => {
     expect(fitness({ loadPerCore: 0.4, benchMs: 41 }, limits)).toEqual({ fit: true, why: [] });

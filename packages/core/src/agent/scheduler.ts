@@ -360,6 +360,8 @@ export class RunScheduler {
   /** Removing lanes a crash left behind: new lanes wait for it. */
   private readonly laneSweep: Promise<void>;
   private readonly entries = new Map<string, Entry>();
+  /** What may still be writing with git (a run being driven, a commit): see {@link settled}. */
+  private readonly writing = new Set<Promise<unknown>>();
   private readonly order: string[] = [];
   private readonly listeners = new Set<(run: RunRecord) => void>();
   private readonly queueListeners = new Set<(queued: string[], paused: boolean) => void>();
@@ -632,9 +634,22 @@ export class RunScheduler {
     return this.stop(id, "Cancelled");
   }
 
-  /** Settles once every run asked so far has ended and its end is done (a lane's worktree and dev server gone). */
-  settled(): Promise<void> {
-    return Promise.all([...this.entries.values()].map((e) => e.done)).then(() => undefined);
+  /**
+   * Settles once every run asked so far has ended and its end is done: a lane's worktree and dev server gone, and git
+   * no longer writing for it. A stopped run ends at once, but what it had asked of git (the session it starts on, a
+   * step's commit) still goes on for a moment. Its own work isn't waited for: that may not listen to the abort.
+   */
+  async settled(): Promise<void> {
+    await Promise.all([...this.entries.values()].map((e) => e.done));
+    await Promise.allSettled([...this.writing]);
+  }
+
+  /** Counts `work` among what {@link settled} waits for, until it ends. */
+  private track<T>(work: Promise<T>): Promise<T> {
+    const gone = () => void this.writing.delete(work);
+    this.writing.add(work);
+    work.then(gone, gone);
+    return work;
   }
 
   /** Stop every run and the lease sweep. */
@@ -850,7 +865,7 @@ export class RunScheduler {
     e.run.state = "running";
     e.run.startedAt = new Date().toISOString();
     this.changed(e);
-    void this.drive(e);
+    void this.track(this.drive(e));
   }
 
   /** Expired leases end their runs as failed; runs in this process that are still working renew theirs. */
@@ -975,7 +990,7 @@ export class RunScheduler {
         signal: e.controller.signal,
         heartbeat: () => void this.heartbeat(run.id),
         commit: async (summary, usage) => {
-          const sha = await this.commitStep(e, summary);
+          const sha = await this.track(this.commitStep(e, summary));
           if (usage) {
             run.usage = addUsage(run.usage, usage);
             this.changed(e);

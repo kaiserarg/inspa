@@ -2,7 +2,20 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { firstDifference, generate, importInputs, PNPM_VERSION, pnpmEnv, ROOT, workspaceDirs, workspaceDrift, workspacePatterns } from "./lockfile-pnpm.mjs";
+import {
+  checkLock,
+  differingLines,
+  firstDifference,
+  generate,
+  importInputs,
+  peerRaces,
+  PNPM_VERSION,
+  pnpmEnv,
+  ROOT,
+  workspaceDirs,
+  workspaceDrift,
+  workspacePatterns,
+} from "./lockfile-pnpm.mjs";
 
 const temps = [];
 const tempRepo = (files) => {
@@ -98,6 +111,44 @@ describe("pnpm-lock.yaml from package-lock.json (#8)", () => {
     expect(firstDifference("a\nb\n", "a\nb\n")).toBe(0);
     expect(firstDifference("a\nb\n", "a\nc\n")).toBe(2);
     expect(firstDifference("a\n", "a\nb\n")).toBe(2);
+  });
+
+  it("shows the lines that differ", () => {
+    expect(differingLines("a\nb\nc\n", "a\nx\nc\n")).toEqual(["- 2: b", "+ 2: x"]);
+    expect(differingLines("a\nc\n", "a\nb\nc\n")).toEqual(["+ 2: b"]);
+    expect(differingLines("a\nb\n", "c\nd\n", 3)).toEqual(["- 1: a", "+ 1: c", "- 2: b", "… and 1 more"]);
+  });
+
+  it("the check imports again when one comes out differently, and fails a stale file with its differing lines", () => {
+    const makes = (...texts) => {
+      const left = [...texts];
+      return Object.assign(() => left.shift(), { left });
+    };
+    const once = makes("same\n", "never asked for\n");
+    expect(checkLock("same\n", once)).toEqual([]);
+    expect(once.left).toHaveLength(1);
+    expect(checkLock("vitest(jiti)\n", makes("vitest(vite)\n", "vitest(jiti)\n"))).toEqual([]);
+    const stale = checkLock("old\n", makes("new\n", "new\n", "new\n"));
+    expect(stale[0]).toMatch(/is not what .* in 3 tries \(first difference at line 1\)/);
+    expect(stale.slice(2)).toEqual(["- 1: old", "+ 1: new"]);
+  });
+
+  it("finds a package whose peers depend on which workspace package asks for it first", () => {
+    const lock = (root, a) => ({
+      packages: {
+        "": { devDependencies: root },
+        "packages/a": { devDependencies: a },
+        "node_modules/a": { link: true },
+        "node_modules/vitest": { dependencies: { vite: "^8" }, peerDependencies: { vite: "^8", jsdom: "*" } },
+      },
+    });
+    expect(peerRaces(lock({ vitest: "^4" }, { vitest: "^4", vite: "^8" }))).toEqual(["vitest needs vite: add vite to the root"]);
+    expect(peerRaces(lock({ vitest: "^4", vite: "^8" }, { vitest: "^4", vite: "^8" }))).toEqual([]);
+    expect(peerRaces(lock({ vitest: "^4" }, { vitest: "^4" }))).toEqual([]);
+  });
+
+  it("this repo: no package's peers in pnpm-lock.yaml depend on a race", () => {
+    expect(peerRaces(JSON.parse(readFileSync(join(ROOT, "package-lock.json"), "utf8")))).toEqual([]);
   });
 
   it("this repo: both workspace definitions list the same globs, and npm stays turbo's package manager", () => {
