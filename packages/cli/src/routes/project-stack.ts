@@ -1,6 +1,5 @@
 /**
- * What the app is built with, for the editor's Design tab › Project rows (#165; master doc › C03 Canvas,
- * right pane "Design" › Project): `framework` ("Vite + React") and `styling` ("Tailwind v4").
+ * What the app is built with, for the editor's Design tab › Project rows (#165): `framework` ("Vite + React") and `styling` ("Tailwind v4").
  *
  * Both answer from files alone and never throw. A value that can't be told is undefined, and
  * `GET /api/config` then leaves its field out (the editor leaves the row out).

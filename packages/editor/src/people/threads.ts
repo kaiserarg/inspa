@@ -1,6 +1,5 @@
 /**
- * The pins and their threads, shared by the canvas (pins, the thread popover) and the Comments panel (master doc › E13
- * People, PP-5 to PP-7). One store per page: the daemon's notes, who you are in them, the open thread and the
+ * The pins and their threads, shared by the canvas (pins, the thread popover) and the Comments panel. One store per page: the daemon's notes, who you are in them, the open thread and the
  * @agent asks waiting for an editor. Every write answers with the notes as the daemon now has them.
  */
 import { useEffect } from "react";

@@ -1,6 +1,5 @@
 /**
- * MCP tool `pick_option` (#1082; was `pick_variant`, renamed to the master doc's set in #143 with no alias kept,
- * its input schema from `@inspa/protocol`): "take B" from inside the agent, closing the loop the
+ * MCP tool `pick_option` (#1082; was `pick_variant`, renamed to, #143): "take B" from inside the agent, closing the loop the
  * `make_options` tool opens. Applies one option branch `inspa/<slug>-<letter>` to the working
  * tree exactly like the board's "Continue with this option" (`continueWithVariant`: a 3-way
  * apply as a `variant` step of the design session, refusing cleanly on clashing edits), then

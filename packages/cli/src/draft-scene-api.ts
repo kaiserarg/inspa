@@ -1,5 +1,5 @@
 /**
- * A draft's drawing, read and saved where the master doc says drafts live (#1150; E16 › DR-1, DR-7 "Stored"):
+ * A draft's drawing, read and saved where drafts live (#1150):
  *
  *   GET /api/draft-scene[?frame=<id>]   → { scene: SceneJson | null, where: "folder" | "explore", warning? }
  *   PUT /api/draft-scene  { scene, frame? } → { ok: true, where }

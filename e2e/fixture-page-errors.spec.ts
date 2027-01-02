@@ -1,5 +1,5 @@
 // Playwright project `fixture-page-errors` (derived from this file, see e2e/projects.mjs): the sample app loads with no
-// page errors (AU-16c, #1674; master doc › PM-Audit, E08–E10 row; audit #1647). On a copy of examples/ledgerly,
+// page errors (AU-16c, #1674, #1647). On a copy of examples/ledgerly,
 // INSPA_AGENT=fake, with one screen per route GET /api/routes finds (e2e/page-errors.ts):
 //   1. every frame loads, then every state in each screen's state menu (Data, Empty, Error, Loading, Request error, and
 //      any pinned state) is shown in turn;

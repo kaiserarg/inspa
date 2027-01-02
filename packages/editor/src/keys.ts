@@ -1,5 +1,5 @@
 /**
- * The shell's keys (master doc › E14 System, SY-1, "Chrome"): ⌘\ hides all chrome, ⇧H toggles History, ⌘⇧↵ hands off. ⌘ is Ctrl on Windows and Linux. Keys are matched on `code`, so a layout or a held
+ * The shell's keys: ⌘\ hides all chrome, ⇧H toggles History, ⌘⇧↵ hands off. ⌘ is Ctrl on Windows and Linux. Keys are matched on `code`, so a layout or a held
  * Shift doesn't change them. Everything but ⌘\ stays quiet while a text field has focus, so typing never fires a
  * command; ⌘\ works everywhere, it changes nothing in the project.
  */

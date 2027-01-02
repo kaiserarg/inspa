@@ -1,5 +1,5 @@
 /**
- * IN-5 + variant (master doc › E09 Inspector, #455): a new value for one of the component's variant props. The form asks
+ * IN-5 + variant (#455): a new value for one of the component's variant props. The form asks
  * for the value's name, the existing value to start from and a few words on the look; the daemon writes the structured
  * instruction and the agent makes the edit on the component's own files, as one run in the runs queue (one History step).
  */

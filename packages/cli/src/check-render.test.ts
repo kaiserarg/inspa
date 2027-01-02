@@ -1,5 +1,4 @@
-// The sizes the check pass renders a step at (#444, master doc › E15 › RN-11 › Render: "the frames the step touched,
-// in the states and sizes on the canvas"). The render itself, on a real browser and app, is in e2e/check-pass.spec.ts.
+// The sizes the check pass renders a step at (#444). The render itself, on a real browser and app, is in e2e/check-pass.spec.ts.
 import { describe, expect, it } from "vitest";
 import { checkViews, MAX_CHECK_VIEWS, overlayLine, screenUrl, stateUrl } from "./check-render.js";
 import { parseViewStates } from "./edit-routes/request.js";
