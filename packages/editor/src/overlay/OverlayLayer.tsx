@@ -61,6 +61,7 @@ import { useLockKeys, useLocks } from "./useLockKeys.js";
 import { useCopyPaste } from "./useCopyPaste.js";
 import { layersAt, selectLayerItem } from "./selectLayer.js";
 import { useDirectEdit } from "./useDirectEdit.js";
+import { isGoing } from "./deleting.js";
 import { caretPresses } from "./caretPresses.js";
 import { EDITING_TEXT_CHIP, FINDING_TEXT_CHIP, textEditingOf } from "./text-editing.js";
 import { useStore } from "zustand";
@@ -664,6 +665,9 @@ function OverlayDraw({ store }: { store: OverlayStore }) {
       const { ground } = m;
       if (ground && ground !== store.getState().grounds[id]) store.setState((s) => ({ grounds: { ...s.grounds, [id]: ground } }));
       el.dataset.boxes = String([...trees.current.values()].reduce((n, t) => n + t.tree.nodes.length, 0));
+      // Being deleted: what is written at its place now can be the next element, so it isn't looked for.
+      const going = isGoing(store.getState().selection);
+      if (going) pressed.current = null;
       const press = pressed.current?.frameId === id ? pressed.current : null;
       if (press) {
         // Pressed again if it still holds: the row the person sees, not the loading text (or nothing) that was known.
@@ -695,7 +699,7 @@ function OverlayDraw({ store }: { store: OverlayStore }) {
         }
       }
       // OV-2: the selection survives a hot reload by source location; if the element stays gone, it clears.
-      if (s.selection.length && s.selection[0]!.frameId === id) {
+      if (!going && s.selection.length && s.selection[0]!.frameId === id) {
         const again = s.selection.map((e) => findAgain(tree, e, was)).filter((e): e is ElementRef => !!e);
         const found = again.length === s.selection.length;
         // While the page's elements still wait for their source, one that is missing may only be waiting too.
@@ -709,7 +713,7 @@ function OverlayDraw({ store }: { store: OverlayStore }) {
             gone.current = undefined;
             const last = trees.current.get(id)?.tree;
             const sel = store.getState().selection;
-            if (!last || sel[0]?.frameId !== id) return;
+            if (!last || sel[0]?.frameId !== id || isGoing(sel)) return;
             const left = sel.map((e) => findAgain(last, e, foundIn.current?.tree)).filter((e): e is ElementRef => !!e);
             if (!left.length) {
               lost.current = true;
