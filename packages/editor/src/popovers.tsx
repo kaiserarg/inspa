@@ -1,5 +1,5 @@
 /**
- * What each island opens (master doc › E07 Islands), one at a time, as kit floating panels (`.e-panel`) under the
+ * What each island opens, one at a time, as kit floating panels (`.e-panel`) under the
  * islands:
  *
  * - **inspa menu** (the gear at the bottom of the left panel): Settings, LLM connectors, Keyboard shortcuts, Help, Report

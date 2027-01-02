@@ -1,5 +1,5 @@
 // Playwright project `onboarding-fixtures` (derived from this file, see e2e/projects.mjs): the onboarding fixtures
-// (#1389, master doc › PM-Specs-ON: ON-1, ON-2, ON-6) open through the CLI's zero-config proxy and the overlay says
+// (#1389) open through the CLI's zero-config proxy and the overlay says
 // it is ready. Each fixture has a shell, two screens (/invoices, /clients) and `<h1 className="page-title">`.
 // - cra-app (react-scripts 5), webpack-app (webpack-dev-server + Babel) and next16-app (Next 16, App Router,
 //   Turbopack) bring their own lockfile: installed once in the compat harness cache (scripts/compat/lib/prepare.mjs,

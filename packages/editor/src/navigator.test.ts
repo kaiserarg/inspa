@@ -1,4 +1,4 @@
-// The navigator, minimap and empty canvas's pure parts (#406; master doc › E03 Canvas, SH-4 to SH-6): the zoom
+// The navigator, minimap and empty canvas's pure parts (#406): the zoom
 // presets and their step, the minimap's scale and placement (content box → 232 × 168), click-to-camera and
 // drag-to-pan, the canvas's empty-state choice and the first-open stagger, the minimap's key (M) and ⌘\ with it.
 // The presets and stepZoom themselves are camera.ts's (#405), tested in camera.test.ts.

@@ -1,4 +1,4 @@
-// V3-11 Surfaces (master doc › Canvas screens › V3-11 Surfaces; #1089 P9): menus, popovers, tooltips, toasts, dialogs
+// V3-11 Surfaces (#1089): menus, popovers, tooltips, toasts, dialogs
 // and sheets are one family. This spec holds the board's e2e rows built so far: menus have ONE gliding highlight and
 // type-ahead (T-SF-07), tooltips wait 300 ms once and then the same element glides to the next control (T-SF-08), and
 // every surface says what it is (`data-surface`). T-SF-04 and T-SF-05 are unit tests (surfaces/tips.test.ts,

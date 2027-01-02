@@ -1,6 +1,5 @@
 #!/usr/bin/env node
-// The render-diff check of the compat matrix (#225, master doc P0-5: "the compat matrix tracks
-// WebKit-only differences"): does a fixture's page look the same in WebKit as in Chromium?
+// The render-diff check of the compat matrix (#225): does a fixture's page look the same in WebKit as in Chromium?
 //
 //   node scripts/compat/render-diff.mjs <fixture> [--out <dir>] [--tolerance <share>] [--timeout <s>]
 //

@@ -1,4 +1,4 @@
-// CS-1 camera solidity (master doc › PM-Specs-CS; V3-02 MO-CV-3; #1526): the camera never moves unless someone asked.
+// CS-1 camera solidity (#1526): the camera never moves unless someone asked.
 // A scripted session on the ledgerly demo with the fake agent reads the camera trace (window.__inspaCameraTrace, every
 // move with its request kind) after each step and checks the rules:
 // - no move breaks a rule: a panel or chrome request never zooms;

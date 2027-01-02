@@ -13,7 +13,7 @@
  * - `POST /api/frames/live/renew { leaseId }`: keep it live another keep-alive. 409 `expired` when it already ended.
  * - `POST /api/frames/live/release { leaseId }`: give the slot back at once.
  *
- * Commands: frame status (FR-8, #442; master doc › Canvas screens › E04 Frames › FR-8 Frame status), cli
+ * Commands: frame status (FR-8, #442), cli
  * `frame-status-api.ts` over `frame-status.ts`.
  *
  * - `GET /api/frames/status`: the state the `frames.status.changed` and `project.build.changed` events left, for an

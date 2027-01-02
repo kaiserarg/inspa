@@ -1,5 +1,5 @@
 /**
- * IN-5 Props (#547, master doc › E09 Inspector): the commands the Props section reads and writes through, added to
+ * IN-5 Props (#547): the commands the Props section reads and writes through, added to
  * `EditorCommands` from here (not stores.tsx or commands.ts, which other slices are changing). Props.tsx imports this
  * file. The host builds every row from the component's TypeScript types (`/api/components/:id`) and what the call
  * site writes (`/api/props`), and turns a row's input into the attribute it writes (`/api/prop-edit`): the editor only

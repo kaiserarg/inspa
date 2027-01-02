@@ -1,5 +1,5 @@
 // Playwright project `tokens-generated-source` (derived from this file, see e2e/projects.mjs): token edits land in the
-// source, not the build output (TK-4, #1693, master doc › PM-Specs-TK). On #1529's tokens-json fixture
+// source, not the build output (TK-4, #1693). On #1529's tokens-json fixture
 // (src/tokens.css is built from tokens/tokens.json by `npm run tokens`), with the fake agent:
 // - a dark-mode edit of color.brand.500 (`POST /api/tokens/value { mode: "dark" }`) changes one line of
 //   tokens/tokens.json and the matching line of src/tokens.css, and the live frame shows it without a reload;

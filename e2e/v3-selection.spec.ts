@@ -1,4 +1,4 @@
-// V3-03 Selection (master doc › Canvas screens › V3-03), the e2e half on the ledgerly demo with the fake agent, one
+// V3-03 Selection, the e2e half on the ledgerly demo with the fake agent, one
 // Invoices frame: T-SEL-05 (one ring, the bar 8 px below it, off the header), T-SEL-06 (the frame's root: the tab
 // inside the ring, the bar below the frame's top), T-SEL-07 (motion on: Tab puts the same ring round the next element at once, fading in there,
 // and the bar never replays its enter), T-SEL-08 (⌘⇧A selects every pill like this one), T-SEL-09 (measure is magenta, never

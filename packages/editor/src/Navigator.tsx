@@ -1,6 +1,5 @@
 /**
- * Zoom, fit and the minimap (master doc › Canvas screens › V3-05 Islands, state 6 and 7; replaces E03 SH-4's
- * bottom-right navigator island, which is gone). The zoom % lives in the share island (PeopleIsland.tsx); it opens the
+ * Zoom, fit and the minimap. The zoom % lives in the share island (PeopleIsland.tsx); it opens the
  * zoom menu, which this renders because its rows move the camera: Zoom in ⌘+, Zoom out ⌘−, 100% ⌘0, Fit all ⇧1, Fit
  * selection ⇧2, and Minimap M. The minimap is a 220 × 140 card under the share island (8 px gap, right edges
  * aligned); M, or the menu's row, opens and closes it.

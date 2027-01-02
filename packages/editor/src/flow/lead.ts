@@ -1,5 +1,5 @@
 /**
- * The hover lead (master doc › E05 Flow, FR-12 › Source): hovering a connector draws a dashed blue lead from its
+ * The hover lead: hovering a connector draws a dashed blue lead from its
  * source dot to the element that navigates, and outlines that element. The engine finds links statically, so it knows
  * the element's file and line but not where it is (engine #314: "the element's rect has to come from the overlay at
  * runtime"). This finds it among the frame's visible stamped elements (`inspa:boxes`), testable without a DOM.

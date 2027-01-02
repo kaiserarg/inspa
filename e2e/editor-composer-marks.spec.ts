@@ -1,5 +1,5 @@
 // Playwright project `editor-composer-marks` (derived from this file, see e2e/projects.mjs): drawn marks reach the prompt
-// (#1515; master doc › E10 Composer CM-6, PM-Specs-OP OP-3), in the editor over the real daemon on examples/ledgerly with
+// (#1515), in the editor over the real daemon on examples/ledgerly with
 // the fake agent. A mark is a shape drawn on the canvas over a live screen (E16, an annotation).
 //   1. A box drawn over /invoices, nothing selected: the composer's chip reads "1 drawing"; the prompt's
 //      `POST /api/edit` is an open run carrying `marks[1]` (its box in the screen's own px), and the fake agent's summary

@@ -1,5 +1,4 @@
-// Make this ×3 on a drawing (#1314; master doc › PF-Explore 02 Sketch "one lo-fi draft; ×3 when you ask", Decisions ›
-// Losing options): the three takes land as one explore set A, B, C side by side in the explore row, each with Pick, and a
+// Make this ×3 on a drawing (#1314): the three takes land as one explore set A, B, C side by side in the explore row, each with Pick, and a
 // Pick decides only between the takes of its own set, never an older draft drawn on the same canvas.
 import type { ExploreDraftRecord } from "@inspa/protocol";
 import { describe, expect, it } from "vitest";

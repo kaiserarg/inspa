@@ -1,5 +1,5 @@
 /**
- * The transient surfaces of the new editor (master doc › E12 Surfaces), drawn with the kit's classes
+ * The transient surfaces of the new editor, drawn with the kit's classes
  * (@inspa/kit/surfaces.css, menu.css):
  *
  * - **Banner** (SF-6): the one banner that is true right now, top centre between the islands, from the session's
@@ -10,7 +10,7 @@
  * - **Context menu** (SF-3): opened by `openMenu` at the pointer with a registered target's items; type to filter,
  *   arrows walk, ↵ runs, Esc closes it alone (it stops there, so an open island popover stays) and focus goes back.
  *
- * Motion (master doc › V3-01 Motion): a toast and the banner arrive on their own, so they enter on liquid's soft spring
+ * Motion: a toast and the banner arrive on their own, so they enter on liquid's soft spring
  * (`useLiquid`, data-state/data-motion), except the Viewing banner, which comes down from the top edge on glide
  * (V3-10 MO-HI-5); reduced motion makes that the 120 ms fade. Both leave on the 120 ms fade
  * (useLeaving), reduced motion included. The menu scales .97 → 1 and fades

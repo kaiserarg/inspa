@@ -1,5 +1,4 @@
-// Playwright project `editor-draw` (derived from this file, see e2e/projects.mjs): draw anywhere on the canvas (master doc ›
-// E16, DR-1, DR-7) in the editor over the real daemon on examples/ledgerly, with the fake agent. There is no Move tool: select
+// Playwright project `editor-draw` (derived from this file, see e2e/projects.mjs): draw anywhere on the canvas in the editor over the real daemon on examples/ledgerly, with the fake agent. There is no Move tool: select
 // mode owns the layers.
 //   1. the strip is Frame, Note, then the shapes, with Pencil, and has no Move;
 //   2. a Pencil stroke is a layer with no box, not picked; the tool stays (Pencil is sticky); V leaves;

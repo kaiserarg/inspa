@@ -1,5 +1,5 @@
 // Playwright project `editor-frame-states` (derived from this file, see e2e/projects.mjs): the open page's state menu
-// (#560 FR-3; master doc › E04 Frames, anatomy callout 2) on examples/ledgerly, behind ?editor=2, INSPA_AGENT=fake:
+// (#560 FR-3) on examples/ledgerly, behind ?editor=2, INSPA_AGENT=fake:
 //   1. there is a state menu only on a page open alone;
 //   2. it lists the states the page has, fixtures first, with the current one marked;
 //   3. picking Empty changes only that frame (its neighbour is unchanged), and it survives a reload;

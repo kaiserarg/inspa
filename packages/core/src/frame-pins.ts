@@ -1,5 +1,5 @@
 /**
- * Pinned states kept on the canvas workspace (#440; master doc › Canvas screens › E04 Frames › FR-10 Pinned state):
+ * Pinned states kept on the canvas workspace (#440):
  * `screens[].pinned`, each `{ id, name, kind, route, recipe }`. A pin is an open modal, drawer or wizard step the
  * designer pinned with ⌘⇧S; the overlay reopens it by replaying `recipe` (`StateRecipeSchema` in `@inspa/protocol`).
  *

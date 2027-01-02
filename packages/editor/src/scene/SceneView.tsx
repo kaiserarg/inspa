@@ -285,7 +285,7 @@ function Body({ layer, ground }: { layer: Layer; ground: Ground }) {
   }
 }
 
-// allow-raw-hex: the sticky-note palette is data the master doc fixes (E16 › DR-13), not editor chrome
+// allow-raw-hex: the sticky-note palette is fixed data, not editor chrome
 export const NOTE_FILL = { yellow: "#fde9a8", blue: "#cfe3fb", green: "#d6f0dc", pink: "#f7d4e2", grey: "#e3e1da" } as const;
 
 /** What each layer is drawn over, for the color it shows in. */

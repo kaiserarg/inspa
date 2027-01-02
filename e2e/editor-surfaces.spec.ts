@@ -1,4 +1,4 @@
-// Playwright project `editor-surfaces`: the transient surfaces of the editor (#585, master doc › E12 Surfaces) on the
+// Playwright project `editor-surfaces`: the transient surfaces of the editor (#585) on the
 // demo:
 //   1. SF-5 tooltips: name and key after a 300 ms rest, below a top-island control; the next one along the toolbar
 //      shows at once; a key or a press hides it; Esc still closes the open popover, not just the tooltip.

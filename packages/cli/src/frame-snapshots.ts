@@ -1,5 +1,5 @@
 /**
- * Frame snapshots and the live-frame lease (#439, the engine half of SH-3 Level of detail; master doc › E03 Canvas).
+ * Frame snapshots and the live-frame lease (#439, the engine half of SH-3 Level of detail).
  * The schemas are `@inspa/protocol`'s `frame-snapshots.ts` and `commands/frames.ts`; the editor's level of detail
  * (#407) shows a frame as a block, a snapshot tile or a live iframe, and asks here for the tiles and the live slots.
  *
