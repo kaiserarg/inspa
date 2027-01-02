@@ -241,6 +241,99 @@ describe("where a project's designs are kept", () => {
   });
 });
 
+describe("a project that allows GitHub only", () => {
+  const project = () => join(dir, "shop");
+  const allow = (share: unknown, at = project()) => writeFileSync(join(at, "inspa.config.json"), JSON.stringify({ share }));
+  /** Everything that puts something on Inspa Cloud, or changes what is there. */
+  const SENDS: Array<[method: string, path: string, body: unknown]> = [
+    ["POST", "/links", { pages: [page("/")] }],
+    ["POST", "/links", { pages: [page("/")], link: LINK, note: "Newer" }],
+    ["PATCH", `/links/${LINK}`, { title: "Renamed" }],
+    ["PATCH", `/links/${LINK}`, { off: false }],
+    ["PATCH", `/links/${LINK}`, { off: true, about: "Look here" }],
+    ["PATCH", `/links/${LINK}`, { version: 1 }],
+    ["POST", `/links/${LINK}/comments`, { parent: "c1", body: "Thanks" }],
+    ["PATCH", `/links/${LINK}/comments/c1`, { resolved: true }],
+  ];
+  const sent = () => cloud.asked.filter((a) => !a.startsWith("GET "));
+
+  it("sends nothing to Inspa Cloud, whatever is asked; earlier links can be read, turned off and deleted", async () => {
+    await signIn();
+    await call("POST", "/links", { pages: [page("/")] });
+    await call("POST", "/place", { place: "cloud" });
+    // In the project's own file: this design was made before, so its copy doesn't say it.
+    allow("github");
+    cloud.asked.length = 0;
+    for (const [method, path, body] of SENDS) {
+      const r = await call(method, path, body);
+      expect([method, path, r.status, r.json.error]).toEqual([method, path, 409, expect.stringContaining("allows GitHub only. Nothing was sent")]);
+    }
+    expect((await call("POST", "/place", { place: "cloud" })).status).toBe(409);
+    expect((await call("GET", "/design-link")).json.link).toBeNull();
+    expect(cloud.asked).toEqual([]);
+
+    expect(await state()).toMatchObject({
+      place: "github",
+      githubOnly: "inspa.config.json allows GitHub only.",
+      account: { name: "Bo" },
+      links: [{ id: LINK }],
+    });
+    expect((await call("GET", `/links/${LINK}`)).status).toBe(200);
+    expect(sent()).toEqual([]);
+    expect((await call("PATCH", `/links/${LINK}`, { off: true })).status).toBe(200);
+    expect((await call("DELETE", `/links/${LINK}`, {})).json).toEqual({ ok: true });
+    expect(sent()).toEqual([`PATCH /api/shares/${LINK}`, `DELETE /api/shares/${LINK}`]);
+    expect(cloud.changed).toEqual([{ off: true }]);
+  }, 60_000);
+
+  it.each([
+    ["while the app is built", "GET /api/me", []],
+    ["before the files go", "POST /api/versions", ["POST /api/versions"]],
+  ])(
+    "holds from the moment the file says so: %s",
+    async (_, when, went) => {
+      await signIn();
+      cloud.asked.length = 0;
+      const push = cloud.asked.push.bind(cloud.asked);
+      cloud.asked.push = (at: string) => {
+        if (at === when) allow("github");
+        return push(at);
+      };
+      expect((await call("POST", "/links", { pages: [page("/")] })).status).toBe(409);
+      expect(sent()).toEqual(went);
+      expect([cloud.blobs.size, cloud.published]).toEqual([0, []]);
+    },
+    60_000,
+  );
+
+  it.each([
+    ["a value it doesn't know", '{ "share": "cloud" }', 'is "cloud", which Inspa doesn\'t know'],
+    ["no value", '{ "share": null }', "is null, which Inspa doesn't know"],
+    ["a file that is broken", '{ "share": "github", }', "can't read this project's inspa.config.json"],
+    ["a file that isn't an object", "[]", "can't read this project's inspa.config.json"],
+  ])("takes %s as GitHub only, and says so", async (_, text, why) => {
+    await signIn();
+    writeFileSync(join(project(), "inspa.config.json"), text);
+    cloud.asked.length = 0;
+    expect(await state()).toMatchObject({ place: "github", githubOnly: expect.stringContaining(why) });
+    const r = await call("POST", "/links", { pages: [page("/")] });
+    expect([r.status, r.json.error]).toEqual([409, expect.stringContaining(why)]);
+    expect(sent()).toEqual([]);
+  });
+
+  it("counts the design's own file and the one at the top of the repository, and no file outside it", async () => {
+    allow("github", root);
+    expect((await state()).githubOnly).toBeDefined();
+    rmSync(join(root, "inspa.config.json"));
+    allow("github", dir);
+    expect(await state()).not.toHaveProperty("githubOnly");
+    mkdirSync(join(dir, ".git"));
+    expect((await state()).githubOnly).toBeDefined();
+    writeFileSync(join(dir, "inspa.config.json"), '{ "tokens": [] }');
+    expect(await state()).not.toHaveProperty("githubOnly");
+  });
+});
+
 describe("the design's link, for its pull request", () => {
   const git = (...args: string[]) =>
     execFileSync("git", args, {

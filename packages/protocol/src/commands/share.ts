@@ -76,6 +76,11 @@ export type SharePlace = z.infer<typeof SharePlaceSchema>;
 export const ShareStateSchema = z.object({
   /** What the person chose for this project; absent until then. With `github`, Inspa Cloud isn't asked anything. */
   place: SharePlaceSchema.optional(),
+  /**
+   * Why it can only be `github`: the project's inspa.config.json says so. Links made on Inspa Cloud before are still in
+   * `links`, to read, turn off or delete.
+   */
+  githubOnly: z.string().optional(),
   /** What a new link is called: the project's folder. */
   project: z.string().min(1),
   /** Its pages are made while the app is built, with whatever data they load then: that is in the link too. */

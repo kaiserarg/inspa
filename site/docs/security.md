@@ -24,6 +24,8 @@ The desktop app asks GitHub if there is a newer Inspa, when it opens and every f
 
 That's all. Inspa sends no analytics and no crash reports. You only need an account to keep links or context on Inspa Cloud, and those are by invitation for now.
 
+To rule out Inspa Cloud for a project, for everyone who works on it, see [Allow GitHub only](share.html#allow-github-only).
+
 Your app itself does what it always does. If it calls your servers, it still calls them on the canvas.
 
 ## On your computer

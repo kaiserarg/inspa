@@ -82,7 +82,21 @@ What a link holds, and what is left out of it, is the same as on Inspa Cloud. Yo
 
 There are no comments or passwords on these links: who can see the repository can open them, and people comment on the pull request. Projects of plain HTML and CSS can't be kept this way.
 
-While this is chosen, Inspa doesn't look for comments on links you made on Inspa Cloud before.
+While you choose this yourself, Inspa doesn't look for comments on links you made on Inspa Cloud before.
+
+## Allow GitHub only
+
+If nothing from a project may go to Inspa Cloud, open **Settings** and turn on **Share through GitHub only**. Inspa writes `"share": "github"` in `inspa.config.json`, next to your app's `package.json`:
+
+```json
+{ "share": "github" }
+```
+
+Commit that file, so that it holds for everyone who works on the project. In a repository with several apps, the file can also be at the top of the repository, for all of them.
+
+Share then offers only __This project's GitHub__ and says why, and [context](chat.html#keep-it-in-inspa-cloud) can't be kept in Inspa Cloud. If you are signed in, Share lists links you made there before. You can open them, turn them off and delete them, but not update them. Context that is there already can be brought to your computer or deleted.
+
+If the file has another value for `share`, or can't be read, Inspa allows GitHub only and says what is wrong.
 
 ## If someone sent you a link
 

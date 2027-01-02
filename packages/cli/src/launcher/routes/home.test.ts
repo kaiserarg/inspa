@@ -1,6 +1,6 @@
 /** Home reads projects and their designs from disk; Settings and Agents write only what was chosen. */
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createDesign, listDesigns } from "@inspa/core";
@@ -137,5 +137,36 @@ describe("Settings", () => {
     await expect(send({ branch: "gone" })).rejects.toMatchObject({ status: 400 });
     await expect(setupReply(root, "POST", "/agents", async () => ({ agent: "nope" }))).rejects.toMatchObject({ status: 400 });
     await expect(setupReply(null, "POST", "", async () => ({}))).rejects.toMatchObject({ status: 400 });
+  });
+
+  it("writes GitHub only in inspa.config.json beside what is there, and takes it out again", async () => {
+    const file = path.join(root, "inspa.config.json");
+    const config = () => JSON.parse(readFileSync(file, "utf8")) as unknown;
+    writeFileSync(file, '{ "tokens": ["a.css"] }');
+    const is = (on: boolean, problem: string | null = null) => ({ body: { project: { githubOnly: { on, problem } } } });
+    expect(await send({})).toMatchObject(is(false));
+    expect(await send({ githubOnly: true })).toMatchObject(is(true));
+    expect(config()).toEqual({ tokens: ["a.css"], share: "github" });
+    expect(await send({ githubOnly: false })).toMatchObject(is(false));
+    expect(config()).toEqual({ tokens: ["a.css"] });
+    await expect(send({ githubOnly: "yes" })).rejects.toMatchObject({ status: 400 });
+
+    writeFileSync(file, '{ "share": "cloud" }');
+    expect(await send({})).toMatchObject(is(true, expect.stringContaining("doesn't know") as string));
+    expect(await send({ githubOnly: true })).toMatchObject(is(true));
+    writeFileSync(file, "{ oops");
+    await expect(send({ githubOnly: false })).rejects.toMatchObject({ status: 409 });
+    expect(readFileSync(file, "utf8")).toBe("{ oops");
+  });
+
+  it("doesn't say off while a file at the top of the repository says GitHub only", async () => {
+    const app = path.join(root, "apps", "web");
+    mkdirSync(app, { recursive: true });
+    writeFileSync(path.join(app, "package.json"), '{"name":"web","scripts":{"dev":"vite"},"dependencies":{"react":"19","vite":"7"}}');
+    writeFileSync(path.join(root, "inspa.config.json"), '{ "share": "github" }');
+    await expect(setupReply(app, "POST", "", async () => ({ githubOnly: false }))).rejects.toMatchObject({
+      status: 409,
+      message: expect.stringContaining("above this project"),
+    });
   });
 });

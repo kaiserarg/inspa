@@ -1,9 +1,12 @@
 /** What Share shows wherever a design is kept: where that is, which pages go, and what people will see of them. */
 import { useState, type FormEvent, type ReactNode } from "react";
-import type { SharedPages, SharePage, SharePlace, ShareState } from "@inspa/protocol";
+import type { SharedLink, SharedPages, SharePage, SharePlace, ShareState } from "@inspa/protocol";
+import { useStore } from "zustand";
 import { Seg } from "../designs/Seg.js";
+import { relativeTime } from "../history/turns.js";
 import { useDoc, type ShareCommands } from "../stores.js";
 import { toast } from "../surfaces/toasts.js";
+import { newsStore } from "./news.js";
 import { linkPicks, sharePages, shareStore, show, whyNot } from "./store.js";
 
 export function Head({ title, back }: { title: string; back?: boolean }) {
@@ -28,6 +31,35 @@ export const Problem = ({ children }: { children: ReactNode }) =>
     </p>
   ) : null;
 
+export const plural = (n: number, one: string) => (n === 1 ? `1 ${one}` : `${n} ${one}s`);
+
+export const aboutLink = (l: SharedLink) =>
+  [
+    l.off ? "Off" : l.password ? "With a password" : "Anyone with the link",
+    l.views ? `opened by ${plural(l.views, "person").replace("persons", "people")}` : "not opened yet",
+    `updated ${relativeTime(l.updatedAt)}`,
+  ].join(" · ");
+
+/** The links on Inspa Cloud, to open one. */
+export function LinkRows({ links }: { links: readonly SharedLink[] }) {
+  const fresh = useStore(newsStore, (s) => s.fresh);
+  return (
+    <div className="ds-list">
+      {links.map((l) => (
+        <button key={l.id} type="button" className="ex-row" onClick={() => show({ is: "link", id: l.id })} data-testid="share-link-row">
+          <span>
+            <b>{l.title}</b>
+            <span className="ex-why">{aboutLink(l)}</span>
+          </span>
+          {fresh[l.id] ? <span className="sh-count">New</span> : null}
+          {l.changes ? <span className="sh-count">Needs changes</span> : null}
+          {l.openComments ? <span className="sh-count">{plural(l.openComments, "comment")}</span> : null}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 const WHERE: Record<SharePlace, string> = {
   cloud: "Opens in any browser.",
   github: "Opens in Inspa, for people who can see the repository.",
@@ -43,6 +75,13 @@ export function PlaceChoice({ cmd, state }: { cmd: ShareCommands; state: ShareSt
         shareStore.setState({ state: next });
       },
       (e: unknown) => toast(whyNot(e)),
+    );
+  if (state.githubOnly)
+    return (
+      <div className="ds-lab" data-testid="share-github-only">
+        {"Kept in this project's GitHub"}
+        <p className="ds-quiet">{state.githubOnly}</p>
+      </div>
     );
   return (
     <div className="ds-lab">

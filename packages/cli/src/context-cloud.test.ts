@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -108,4 +108,28 @@ it("shows what was kept under the folder's name alone, and brings and takes out 
   expect(await items()).toContainEqual(["Old.md", expect.not.stringMatching("missing")]);
   await call("POST", "/cloud", { do: "take-out", name: "Old.md" });
   expect([...cloud.context.keys()].sort()).toEqual(["Brief.md", "Theirs.md"]);
+});
+
+it("a project that allows GitHub only sends no context, and what is there can be brought back and deleted", async () => {
+  await add("Brief.md", "Keep it calm.");
+  await add("Notes.md", "More.");
+  await signIn();
+  await call("POST", "/cloud", { do: "keep", name: "Brief.md" });
+  mkdirSync(path.join(dir, "shop"), { recursive: true });
+  writeFileSync(path.join(dir, "shop/inspa.config.json"), '{ "share": "github" }');
+  cloud.asked.length = 0;
+  for (const name of ["Brief.md", "Notes.md"])
+    expect(await call("POST", "/cloud", { do: "keep", name })).toMatchObject({
+      status: 409,
+      json: { reason: "github-only", error: expect.stringContaining("Nothing was sent") },
+    });
+  expect(cloud.asked).toEqual([]);
+
+  expect((await call("GET", "/cloud")).json).toMatchObject({ githubOnly: expect.stringContaining("GitHub only"), items: [{ name: "Brief.md", here: "same" }] });
+  await call("DELETE", "?in=project&name=Brief.md");
+  await call("POST", "/cloud", { do: "bring", name: "Brief.md" });
+  expect(await items()).toEqual([["Brief.md", "same"]]);
+  expect(cloud.asked.filter((a) => !a.startsWith("GET "))).toEqual([]);
+  await call("POST", "/cloud", { do: "take-out", name: "Brief.md" });
+  expect(cloud.context.size).toBe(0);
 });

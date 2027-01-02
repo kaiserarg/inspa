@@ -10,6 +10,8 @@ export interface ProjectSetup {
   base: { branch: string; choices: string[] } | null;
   /** A change that adds a package waits for a yes before it is installed. */
   askPackages: boolean;
+  /** Its inspa.config.json allows sharing through GitHub only; `problem`: what is wrong with how it says so. */
+  githubOnly: { on: boolean; problem: string | null };
 }
 
 export type OwnAgent = "claude" | "codex" | "cursor";
@@ -73,7 +75,7 @@ export interface LicenseEntry {
 
 export interface SetupApi {
   project(): Promise<{ project: ProjectSetup | null }>;
-  save(patch: { script?: string; branch?: string; askPackages?: boolean }): Promise<{ project: ProjectSetup }>;
+  save(patch: { script?: string; branch?: string; askPackages?: boolean; githubOnly?: boolean }): Promise<{ project: ProjectSetup }>;
   agents(): Promise<AgentsSetup>;
   addAgent(agent: OwnAgent): Promise<AgentsSetup>;
   licenses(): Promise<{ packages: LicenseEntry[] }>;

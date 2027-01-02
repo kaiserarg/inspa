@@ -8,7 +8,7 @@ import { useStore } from "zustand";
 import { relativeTime } from "../history/turns.js";
 import { useCommands, useSession, useViewApi, type ShareCommands } from "../stores.js";
 import { toast } from "../surfaces/toasts.js";
-import { Head, LeftOut, PlaceChoice, Problem, Update, usePagePick, WhatPeopleSee } from "./parts.js";
+import { Head, LeftOut, LinkRows, PlaceChoice, Problem, Update, usePagePick, WhatPeopleSee } from "./parts.js";
 import { copyLink, sendToGithub, shareStore, whyNot } from "./store.js";
 
 export function GithubShare({ cmd, state }: { cmd: ShareCommands; state: ShareState }) {
@@ -52,9 +52,24 @@ export function GithubShare({ cmd, state }: { cmd: ShareCommands; state: ShareSt
           <Sent cmd={cmd} state={state} pr={pr} to={to} link={link} onSend={send} onRemoved={setNow} setFailed={setFailed} />
         ) : null}
         {now && !now.problem && to && pr?.open && !link ? <New state={state} pr={pr} to={to} onSend={send} /> : null}
-        {now && !now.problem && !pr?.open ? <NeedsPullRequest closed={pr?.number} /> : null}
+        {now && !now.problem && !pr?.open ? <NeedsPullRequest closed={pr?.number} only={!!state.githubOnly} /> : null}
       </div>
+      {state.githubOnly ? <Earlier state={state} /> : null}
     </>
+  );
+}
+
+/** What was made on Inspa Cloud before the project allowed GitHub only. */
+function Earlier({ state: { account, links, problem } }: { state: ShareState }) {
+  if (!account || !(links.length || problem)) return null;
+  return (
+    <section aria-label="Earlier links on Inspa Cloud" data-testid="share-earlier">
+      <div className="sh-body">
+        <div className="ds-lab">Earlier links on Inspa Cloud</div>
+      </div>
+      <Problem>{problem}</Problem>
+      <LinkRows links={links} />
+    </section>
   );
 }
 
@@ -167,7 +182,7 @@ function Sent({
 }
 
 /** `closed`: the number of the one it had. */
-function NeedsPullRequest({ closed }: { closed: number | undefined }) {
+function NeedsPullRequest({ closed, only }: { closed: number | undefined; only: boolean }) {
   const { loadHandoff } = useCommands();
   const view = useViewApi();
   const ready = useSession((s) => s.handoff.ready);
@@ -182,7 +197,10 @@ function NeedsPullRequest({ closed }: { closed: number | undefined }) {
   // An HTML/CSS project is handed to its engineers another way.
   if (engineers || !loadHandoff || !available)
     return (
-      <p data-testid="share-needs-pr">A design on GitHub goes with a pull request, and this project can't have one in Inspa. Choose Inspa Cloud to share it.</p>
+      <p data-testid="share-needs-pr">
+        {`A design on GitHub goes with a pull request, and this project can't have one in Inspa${only ? ", so it can't be shared here" : ""}.`}
+        {only ? null : " Choose Inspa Cloud to share it."}
+      </p>
     );
   const create = () => {
     // Focus comes back to the button when the sheet closes.

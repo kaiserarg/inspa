@@ -20,13 +20,16 @@ import { chooseLink, designLink, linkChoice } from "../design-link.js";
 import { BadJsonError, BodyTooLargeError, bodyErrorStatus, readJsonBody, sendJson } from "../http.js";
 import { projectName } from "../project-key.js";
 import { choosePlace, sharePlace } from "../share-place.js";
+import { githubOnly, mayUseCloud, SharePolicyError } from "../share-policy.js";
 import { createLink, onLink, readLinks, ShareError } from "../share.js";
 import { reply, type RouteFactory } from "./types.js";
 
 async function stateOf(deps: CloudDeps, root: string): Promise<ShareState> {
   const place = await sharePlace(deps.env, root);
+  const only = githubOnly(root);
   const state: ShareState = {
     ...(place ? { place } : {}),
+    ...(only ? { githubOnly: only.why } : {}),
     project: projectName(root),
     buildsWithData: ["next", "react-router", "tanstack-start"].includes(snapshotKindOf(root)),
     account: null,
@@ -34,8 +37,9 @@ async function stateOf(deps: CloudDeps, root: string): Promise<ShareState> {
     problem: null,
     links: [],
   };
-  // Cloud isn't asked anything, not even for the links from before.
-  if (place === "github") return state;
+  // Cloud isn't asked anything, not even for the links from before. A project that leaves no choice still lists those, so
+  // that they can be turned off.
+  if (place === "github" && !only) return state;
   const signedIn = await signInState(deps);
   Object.assign(state, signedIn);
   if (!signedIn.account) return state;
@@ -56,6 +60,7 @@ export function shareRoutes(deps: CloudDeps = {}): RouteFactory {
       if (path === "/api/share" && req.method === "GET") return stateOf(deps, root!);
       if (path === "/api/share/place" && req.method === "POST") {
         const { place } = sharePlaceCommand.request.parse(await read());
+        if (place === "cloud") mayUseCloud(root!);
         // A sign-in that still waits is for nothing now.
         if (place === "github") await changeSignIn(deps, "cancel");
         await choosePlace(deps.env, root!, place);
@@ -79,6 +84,7 @@ export function shareRoutes(deps: CloudDeps = {}): RouteFactory {
       }
       if (path === "/api/share/links" && req.method === "POST") {
         const asked = createLinkCommand.request.parse(await read());
+        mayUseCloud(root!);
         // Another window may still show what was chosen before.
         if ((await sharePlace(deps.env, root!)) === "github")
           throw new ShareError("This project's designs are kept in its GitHub, so nothing was sent. To use Inspa Cloud, choose it under Share.");
@@ -105,7 +111,7 @@ export function shareRoutes(deps: CloudDeps = {}): RouteFactory {
       answer(req, path).then(
         (body) => (body === undefined ? sendJson(res, 404, { error: "not found" }) : sendJson(res, 200, body)),
         (e: unknown) => {
-          if (e instanceof ShareError) return sendJson(res, e.status, { error: e.message });
+          if (e instanceof ShareError || e instanceof SharePolicyError) return sendJson(res, e.status, { error: e.message });
           if (e instanceof BodyTooLargeError || e instanceof BadJsonError || (e as Error).name === "ZodError")
             return sendJson(res, bodyErrorStatus(e), { error: "Inspa couldn't read that request." });
           console.error("Share failed:", (e as Error).message);

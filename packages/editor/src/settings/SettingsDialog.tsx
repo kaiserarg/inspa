@@ -109,7 +109,7 @@ export function SettingsDialog({
         </p>
       ) : null}
       <div className="st-groups">
-        {project && (project.start || project.base) ? (
+        {project ? (
           <section>
             <h3 className="st-h3">{project.name}</h3>
             {project.start ? (
@@ -142,6 +142,19 @@ export function SettingsDialog({
                 </select>
               </Row>
             ) : null}
+            <Row title="Share through GitHub only" line={project.githubOnly.problem ?? "Nothing from this project can be sent to Inspa Cloud"}>
+              <Segments
+                label="Share through GitHub only"
+                value={project.githubOnly.on ? "on" : "off"}
+                choices={[
+                  { id: "on", label: "On" },
+                  { id: "off", label: "Off" },
+                ]}
+                onChange={(v) =>
+                  save({ githubOnly: v === "on" }, "Saved in inspa.config.json. Commit that file, so that it holds for everyone on the project.")
+                }
+              />
+            </Row>
             <p className="st-muted st-small" role="status">
               {saved}
             </p>

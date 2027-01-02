@@ -334,6 +334,8 @@ const ProjectSetupSchema = z.object({
   name: z.string(),
   start: z.object({ script: z.string(), choices: z.array(z.object({ script: z.string(), command: z.string() })) }).nullable(),
   base: z.object({ branch: z.string(), choices: z.array(z.string()) }).nullable(),
+  /** Whether inspa.config.json allows sharing through GitHub only, and what is wrong with how it says so. */
+  githubOnly: z.object({ on: z.boolean(), problem: z.string().nullable() }),
 });
 const AgentsSetupSchema = z.object({
   chat: z.object({ name: z.string(), state: z.enum(["ready", "sign-in", "missing"]), detail: z.string(), fix: z.string().optional() }),
@@ -359,8 +361,8 @@ export const saveSetupCommand = defineCommand({
   group: "launcher",
   method: "POST",
   path: "/api/launcher/setup",
-  summary: "Save them, in the project's `.inspa/settings.json`.",
-  request: z.object({ script: z.string().optional(), branch: z.string().optional() }),
+  summary: "Save them, in the project's `.inspa/settings.json`; `githubOnly` goes in its `inspa.config.json`, to be committed.",
+  request: z.object({ script: z.string().optional(), branch: z.string().optional(), githubOnly: z.boolean().optional() }),
   response: z.object({ project: ProjectSetupSchema }),
 });
 

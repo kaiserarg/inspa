@@ -4,7 +4,7 @@
  * answering what people wrote on it, which can go into the chat as the next thing to do.
  */
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { ABOUT_MAX, LINK_PASSWORD_MIN, type LinkComment, type SharedLink, type SharedLinkDetail, type ShareState } from "@inspa/protocol";
+import { ABOUT_MAX, LINK_PASSWORD_MIN, type LinkComment, type SharedLinkDetail, type ShareState } from "@inspa/protocol";
 import { useStore } from "zustand";
 import { compose } from "../composer/compose.js";
 import { Seg } from "../designs/Seg.js";
@@ -15,15 +15,14 @@ import { goToPage } from "../runs/RunBlast.js";
 import { useCommands, useDoc, useSession, useViewApi, type LinkChange, type ShareCommands } from "../stores.js";
 import { toast } from "../surfaces/toasts.js";
 import { askAbout, askedStore, forget, workedOn } from "./askComments.js";
-import { newsStore, watchComments } from "./news.js";
+import { watchComments } from "./news.js";
 import { GithubShare } from "./GithubShare.js";
-import { Head, LeftOut, PlaceChoice, Problem, Update, usePagePick, WhatPeopleSee } from "./parts.js";
+import { aboutLink, Head, LeftOut, LinkRows, PlaceChoice, plural, Problem, Update, usePagePick, WhatPeopleSee } from "./parts.js";
 import { copyLink, holdsAbout, keep, loadShare, makeLink, pageOf, shareStore, show, whyNot } from "./store.js";
 import "./share.css";
 
 const SIGN_IN_MS = 1500;
 const COMMENTS_MS = 15_000;
-const plural = (n: number, one: string) => (n === 1 ? `1 ${one}` : `${n} ${one}s`);
 
 export function ShareMenu() {
   const { share: cmd } = useCommands();
@@ -40,6 +39,8 @@ export function ShareMenu() {
         <p className="ds-quiet">This can take a minute. You can close this while it works.</p>
       </div>
     );
+  // Made before the project allowed GitHub only.
+  if (state.githubOnly && state.account && view.is === "link") return <OneLink key={view.id} cmd={cmd} id={view.id} />;
   if (state.place === "github") return <GithubShare cmd={cmd} state={state} />;
   // Links made before the question was there go on as they were; a new one asks.
   if (!state.place && !(state.account && state.links.length)) return <WhereFirst cmd={cmd} state={state} />;
@@ -114,7 +115,6 @@ function SignIn({ cmd, state }: { cmd: ShareCommands; state: ShareState }) {
 
 function Links({ cmd, state }: { cmd: ShareCommands; state: ShareState }) {
   const { account, links, problem } = state;
-  const fresh = useStore(newsStore, (s) => s.fresh);
   const signOut = () =>
     cmd.signIn("sign-out").then(
       (next) => shareStore.setState({ state: next }),
@@ -124,19 +124,7 @@ function Links({ cmd, state }: { cmd: ShareCommands; state: ShareState }) {
     <>
       <Head title="Your links" />
       <Problem>{problem}</Problem>
-      <div className="ds-list">
-        {links.map((l) => (
-          <button key={l.id} type="button" className="ex-row" onClick={() => show({ is: "link", id: l.id })} data-testid="share-link-row">
-            <span>
-              <b>{l.title}</b>
-              <span className="ex-why">{about(l)}</span>
-            </span>
-            {fresh[l.id] ? <span className="sh-count">New</span> : null}
-            {l.changes ? <span className="sh-count">Needs changes</span> : null}
-            {l.openComments ? <span className="sh-count">{plural(l.openComments, "comment")}</span> : null}
-          </button>
-        ))}
-      </div>
+      <LinkRows links={links} />
       <div className="ds-foot sh-foot">
         <button type="button" className="ds-ghost" onClick={() => void signOut()} title={account?.email ?? undefined}>
           Sign out
@@ -148,13 +136,6 @@ function Links({ cmd, state }: { cmd: ShareCommands; state: ShareState }) {
     </>
   );
 }
-
-const about = (l: SharedLink) =>
-  [
-    l.off ? "Off" : l.password ? "With a password" : "Anyone with the link",
-    l.views ? `opened by ${plural(l.views, "person").replace("persons", "people")}` : "not opened yet",
-    `updated ${relativeTime(l.updatedAt)}`,
-  ].join(" · ");
 
 function NewLink({ cmd, state }: { cmd: ShareCommands; state: ShareState }) {
   const view = useViewApi();
@@ -249,6 +230,9 @@ function NewLink({ cmd, state }: { cmd: ShareCommands; state: ShareState }) {
   );
 }
 
+/** The project allows GitHub only: a link from before can be read, turned off and deleted, and nothing else. */
+const useGithubOnly = () => useStore(shareStore, (s) => !!s.state?.githubOnly);
+
 type Act = (work: Promise<SharedLinkDetail>) => Promise<void>;
 
 function OneLink({ cmd, id }: { cmd: ShareCommands; id: string }) {
@@ -298,7 +282,7 @@ function OneLink({ cmd, id }: { cmd: ShareCommands; id: string }) {
             Copy link
           </button>
         </div>
-        <p className="ds-quiet">{about(link)}</p>
+        <p className="ds-quiet">{aboutLink(link)}</p>
         {link.byNameOnly ? (
           <p
             className="ds-quiet"
@@ -306,11 +290,15 @@ function OneLink({ cmd, id }: { cmd: ShareCommands; id: string }) {
           >{`An earlier link: every folder called ${state?.project} lists it, so check it is this project's before you update it.`}</p>
         ) : null}
         <Verdicts link={link} />
-        <Update
-          key={link.version}
-          has={link.pages}
-          onSend={(pages, note) => void makeLink(cmd, { link: link.id, pages, ...(note ? { note } : {}) }, () => view.getState().popover === "share")}
-        />
+        {state?.githubOnly ? (
+          <p className="ds-quiet" data-testid="share-only-back">{`${state.githubOnly} You can turn this link off or delete it under Settings.`}</p>
+        ) : (
+          <Update
+            key={link.version}
+            has={link.pages}
+            onSend={(pages, note) => void makeLink(cmd, { link: link.id, pages, ...(note ? { note } : {}) }, () => view.getState().popover === "share")}
+          />
+        )}
         <Seg
           label="About this link"
           value={tab}
@@ -354,6 +342,7 @@ function Verdicts({ link }: { link: SharedLinkDetail }) {
 }
 
 function Comments({ link, act, cmd }: { link: SharedLinkDetail; act: Act; cmd: ShareCommands }) {
+  const githubOnly = useGithubOnly();
   const threads = link.thread.filter((c) => !c.parent);
   const open = threads.filter((c) => !c.resolved);
   const done = threads.filter((c) => c.resolved);
@@ -387,7 +376,7 @@ function Comments({ link, act, cmd }: { link: SharedLinkDetail; act: Act; cmd: S
   );
   return (
     <section className="sh-talk" aria-label="Comments" data-testid="share-comments">
-      <Worked link={link} act={act} cmd={cmd} />
+      {githubOnly ? null : <Worked link={link} act={act} cmd={cmd} />}
       {open.length ? (
         <div className="sh-line sh-picks">
           <label className="sh-tick">
@@ -460,6 +449,7 @@ function Worked({ link, act, cmd }: { link: SharedLinkDetail; act: Act; cmd: Sha
 }
 
 function Versions({ link, act, cmd }: { link: SharedLinkDetail; act: Act; cmd: ShareCommands }) {
+  const githubOnly = useGithubOnly();
   return (
     <ul className="sh-talk sh-rows" aria-label="Versions" data-testid="share-versions">
       {link.versions.map((v) => (
@@ -472,7 +462,7 @@ function Versions({ link, act, cmd }: { link: SharedLinkDetail; act: Act; cmd: S
           </div>
           {v.number === link.version ? (
             <span className="sh-now">What people see</span>
-          ) : (
+          ) : githubOnly ? null : (
             <button type="button" className="ip-kit-btn" onClick={() => void act(cmd.change(link.id, { version: v.number }))}>
               Show this one
             </button>
@@ -490,6 +480,7 @@ function dayOf(at: number): string {
 }
 
 function Settings({ link, act, cmd, setFailed }: { link: SharedLinkDetail; act: Act; cmd: ShareCommands; setFailed: (why: string) => void }) {
+  const githubOnly = useGithubOnly();
   const [asking, setAsking] = useState<"password" | "delete" | null>(null);
   const change = (to: LinkChange) => void act(cmd.change(link.id, to));
   const remove = () =>
@@ -515,8 +506,8 @@ function Settings({ link, act, cmd, setFailed }: { link: SharedLinkDetail; act: 
   const lookAt = (text: string) => {
     if (text.trim() !== link.about) change({ about: text.trim() });
   };
-  return (
-    <div className="sh-body sh-settings" data-testid="share-settings">
+  const fields = (
+    <>
       <label className="ds-lab">
         Name
         <input
@@ -598,6 +589,11 @@ function Settings({ link, act, cmd, setFailed }: { link: SharedLinkDetail; act: 
           </button>
         </form>
       ) : null}
+    </>
+  );
+  return (
+    <div className="sh-body sh-settings" data-testid="share-settings">
+      {githubOnly ? null : fields}
       {asking === "delete" ? (
         <div className="sh-line">
           <span className="ds-quiet">The link will stop working and its comments will be deleted.</span>
@@ -611,9 +607,11 @@ function Settings({ link, act, cmd, setFailed }: { link: SharedLinkDetail; act: 
         </div>
       ) : (
         <div className="sh-line">
-          <button type="button" className="ip-kit-btn" onClick={() => change({ off: !link.off })} data-testid="share-off">
-            {link.off ? "Turn the link on" : "Turn the link off"}
-          </button>
+          {githubOnly && link.off ? null : (
+            <button type="button" className="ip-kit-btn" onClick={() => change({ off: !link.off })} data-testid="share-off">
+              {link.off ? "Turn the link on" : "Turn the link off"}
+            </button>
+          )}
           <button type="button" className="ds-ghost" data-danger="" onClick={() => setAsking("delete")} data-testid="share-delete">
             Delete link
           </button>
@@ -647,6 +645,7 @@ function Comment({
     useDoc((s) => s.frames),
     c.page,
   );
+  const githubOnly = useGithubOnly();
   const [answering, setAnswering] = useState(false);
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -706,12 +705,16 @@ function Comment({
               Show
             </button>
           ) : null}
-          <button type="button" className="ds-ghost" onClick={() => setAnswering(true)} data-testid="share-answer">
-            Answer
-          </button>
-          <button type="button" className="ds-ghost" onClick={() => void act(cmd.resolve(link.id, c.id, !c.resolved))} data-testid="share-done">
-            {c.resolved ? "Open again" : "Done"}
-          </button>
+          {githubOnly ? null : (
+            <>
+              <button type="button" className="ds-ghost" onClick={() => setAnswering(true)} data-testid="share-answer">
+                Answer
+              </button>
+              <button type="button" className="ds-ghost" onClick={() => void act(cmd.resolve(link.id, c.id, !c.resolved))} data-testid="share-done">
+                {c.resolved ? "Open again" : "Done"}
+              </button>
+            </>
+          )}
         </div>
       )}
     </article>

@@ -33,7 +33,7 @@ interface Kept {
 }
 
 /** The project's folder, also when `root` is a design's own copy of it. */
-function projectFolder(root: string): string {
+export function projectFolder(root: string): string {
   const at = path.resolve(root);
   const copy = at.lastIndexOf(`${path.sep}${SCRATCH_DIR}${path.sep}worktrees${path.sep}`);
   return copy < 0 ? at : at.slice(0, copy);

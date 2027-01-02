@@ -1,7 +1,7 @@
 // Playwright project `share` (derived from this file, see e2e/projects.mjs): the Share menu, against the stand-in Inspa
 // Cloud of fake-cloud.ts. Sign in, make a link of the running app, answer a comment, hand it to the chat, turn it off.
 import type { ChildProcess } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
@@ -256,4 +256,63 @@ test("what people should look at is asked only of a server that keeps it", async
   await page.getByTestId("share-create").click();
   await expect.poll(() => cloud!.published[sent], { timeout: 90_000 }).toMatchObject({ about: "The prices" });
   cloud!.about = undefined;
+});
+
+test("a project that allows GitHub only, from the switch in Settings", async ({ page, context }) => {
+  test.setTimeout(150_000);
+  const file = join(app, "inspa.config.json");
+  await keepOnCloud(url);
+  // A link made before.
+  if (!cloud!.published.length) cloud!.published.push({});
+  cloud!.off = false;
+  await page.goto(url);
+  await expect(page.getByTestId("editor-frame").first()).toBeVisible({ timeout: 60_000 });
+  const share = page.getByTestId("editor-share");
+  await share.click();
+  const signIn = page.getByTestId("share-sign-in");
+  const row = page.getByTestId("share-link-row").first();
+  await expect(signIn.or(row).first()).toBeVisible();
+  if (await signIn.isVisible()) {
+    const allow = context.waitForEvent("page");
+    await signIn.click();
+    await (await allow).close();
+    cloud!.allowed = true;
+  }
+  await expect(row).toBeVisible({ timeout: 20_000 });
+  await page.keyboard.press("Escape");
+
+  await page.getByTestId("rail-settings").click();
+  await page.getByTestId("editor-menu-settings").click();
+  const settings = page.getByTestId("settings");
+  const only = settings.getByRole("group", { name: "Share through GitHub only" });
+  await only.getByRole("button", { name: "On", exact: true }).click();
+  await expect(settings.getByRole("status")).toContainText("Commit that file");
+  expect(JSON.parse(readFileSync(file, "utf8"))).toMatchObject({ share: "github" });
+  await page.screenshot({ path: test.info().outputPath("settings.png") });
+  expect((await new AxeBuilder({ page }).include("[data-testid=settings]").analyze()).violations.map((v) => v.id)).toEqual([]);
+  await settings.getByRole("button", { name: "Close" }).click();
+
+  cloud!.asked.length = 0;
+  await share.click();
+  await expect(page.getByTestId("share-github-only")).toContainText("inspa.config.json allows GitHub only.");
+  await expect(page.getByTestId("share-place")).toHaveCount(0);
+  await expect(page.getByTestId("share-earlier")).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath("share.png") });
+  expect((await new AxeBuilder({ page }).include("[data-testid=editor-share-pop]").analyze()).violations.map((v) => v.id)).toEqual([]);
+  await row.click();
+  await expect(page.getByTestId("share-only-back")).toBeVisible();
+  await expect(page.getByTestId("share-update")).toHaveCount(0);
+  await expect(page.getByTestId("share-answer")).toHaveCount(0);
+  await page.getByTestId("share-tabs").getByRole("radio", { name: "Settings" }).click();
+  await page.screenshot({ path: test.info().outputPath("link.png") });
+  await page.getByTestId("share-off").click();
+  await expect(page.getByTestId("share-off")).toHaveCount(0);
+  await expect(page.getByTestId("share-delete")).toBeVisible();
+  expect(cloud!.asked.filter((a) => !a.startsWith("GET "))).toEqual([expect.stringMatching(/^PATCH /)]);
+  await page.keyboard.press("Escape");
+
+  await page.getByTestId("rail-settings").click();
+  await page.getByTestId("editor-menu-settings").click();
+  await only.getByRole("button", { name: "Off", exact: true }).click();
+  await expect.poll(() => JSON.parse(readFileSync(file, "utf8"))).not.toHaveProperty("share");
 });

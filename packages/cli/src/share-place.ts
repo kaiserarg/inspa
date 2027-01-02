@@ -7,6 +7,7 @@ import { dirname, join } from "node:path";
 import { GithubShareSchema, type GithubShare, type SharePlace } from "@inspa/protocol";
 import { configDir, type Env } from "./config-dir.js";
 import { projectKey } from "./project-key.js";
+import { githubOnly } from "./share-policy.js";
 
 export type KeptOnGithub = NonNullable<GithubShare["link"]>;
 
@@ -36,8 +37,12 @@ function write(env: Env | undefined, kept: Kept): void {
   renameSync(`${file}.${process.pid}.tmp`, file);
 }
 
-/** What the person chose for this project, also before it got its address on GitHub; undefined until then. */
+/**
+ * What the person chose for this project, also before it got its address on GitHub; undefined until then. A project that
+ * allows GitHub only leaves no choice.
+ */
 export async function sharePlace(env: Env | undefined, root: string): Promise<SharePlace | undefined> {
+  if (githubOnly(root)) return "github";
   const { places } = read(env);
   // Looking at a project writes nothing in it: its key is made for the first choice.
   if (!Object.keys(places).length) return undefined;

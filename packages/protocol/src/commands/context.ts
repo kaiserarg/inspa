@@ -118,6 +118,8 @@ export const contextFileCommand = defineCommand({
  * piece, and it is on none of their links.
  */
 export const ContextCloudSchema = z.object({
+  /** Why nothing more can be kept there: the project's inspa.config.json allows GitHub only. What is there can be brought back or deleted. */
+  githubOnly: z.string().optional(),
   account: z.object({ name: z.string().nullable(), email: z.string().nullable() }).nullable(),
   /** A sign-in that waits for the person to allow it on this page. */
   waiting: z.object({ url: z.string().url() }).nullable(),

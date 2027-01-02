@@ -125,9 +125,11 @@ export function ContextView({ cmd, list: { items, loaded, failed }, onOpen, onMe
       ...(i.in !== "project"
         ? []
         : !copy
-          ? [row("keep", "Keep in Inspa Cloud", () => cloud.act("keep", i))]
+          ? cloud.state?.githubOnly
+            ? []
+            : [row("keep", "Keep in Inspa Cloud", () => cloud.act("keep", i))]
           : [
-              ...(copy.here === "newer" ? [row("keep", "Update the copy in Inspa Cloud", () => cloud.act("keep", i))] : []),
+              ...(copy.here === "newer" && !cloud.state?.githubOnly ? [row("keep", "Update the copy in Inspa Cloud", () => cloud.act("keep", i))] : []),
               ...(copy.here === "older" ? [row("bring", "Get the newer copy from Inspa Cloud", () => cloud.act("bring", i))] : []),
               row("take-out", "Delete from Inspa Cloud", () => cloud.act("take-out", i)),
             ]),
