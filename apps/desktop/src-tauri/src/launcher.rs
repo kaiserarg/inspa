@@ -58,6 +58,15 @@ pub fn is_loopback(url: &url::Url) -> bool {
         }
 }
 
+/// The pages of a design in reviewer mode: http on a name of its own under `localhost`, which is this computer. They
+/// only ever load in a frame, and no permission of the shell names them (packages/cli/src/reviewer/server.ts).
+pub fn is_reviewed_design(url: &url::Url) -> bool {
+    url.scheme() == "http"
+        && url.host_str().and_then(|h| h.strip_suffix(".localhost")).is_some_and(|name| {
+            name.len() == 20 && name.bytes().all(|b| matches!(b, b'a'..=b'z' | b'2'..=b'7'))
+        })
+}
+
 /// Where Node and the CLI come from.
 #[derive(Debug, Clone)]
 pub struct Runtime {
@@ -455,6 +464,21 @@ mod tests {
         assert!(parse_line("{\"url\":\"file:///etc/passwd\",\"token\":\"abc\",\"pid\":1}").is_err());
         assert!(parse_line("Inspa launcher is running at http://127.0.0.1:1/").is_err());
         assert!(parse_line("{\"url\":\"http://127.0.0.1:1/\",\"token\":\"\",\"pid\":1}").is_err());
+    }
+
+    #[test]
+    fn reviewed_designs() {
+        assert!(is_reviewed_design(&url::Url::parse("http://abcdefghij234567abcd.localhost:4555/s/x-1/app/").unwrap()));
+        for no in [
+            "https://abcdefghij234567abcd.localhost/",
+            "http://localhost/",
+            "http://inspa-shell.localhost/",
+            "http://a.bcdefghij234567abc.localhost/",
+            "http://abcdefghij234567abcd.localhost.evil.com/",
+            "http://abcdefghij234567abcd.evil.com/",
+        ] {
+            assert!(!is_reviewed_design(&url::Url::parse(no).unwrap()), "{no}");
+        }
     }
 
     #[test]

@@ -1,7 +1,8 @@
 // Opening a pull request from its address (`inspa open`, inspa:// links), against the real launcher and the GitHub of
 // fake-github.ts.
 //   - it says who made it, where it comes from and that its code runs here; Cancel has the focus; nothing is downloaded
-//   - Open downloads it and opens it in a tab, also in a window that has another project open already
+//   - Edit downloads it and opens it in a tab, also in a window that has another project open already; there is no Review,
+//     as no built pages are kept beside it (that one is in share-github.spec.ts)
 //   - one that is private asks for the GitHub sign-in there, and then shows it; one that is gone says so
 import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
@@ -100,6 +101,7 @@ test("says what a pull request is before anything is downloaded, and opens it be
     await expect(dialog(page)).toContainText(fact);
   const cancel = dialog(page).getByRole("button", { name: "Cancel" });
   await expect(cancel).toBeFocused();
+  await expect(dialog(page).getByRole("button")).toHaveText(["Cancel", "Edit"]);
   await shot(page, "open-pull-confirm");
   const axe = await new AxeBuilder({ page }).include('[data-testid="open-pull"]').analyze();
   expect(axe.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
@@ -115,7 +117,7 @@ test("says what a pull request is before anything is downloaded, and opens it be
   await expect(dialog(page)).toHaveCount(0);
 
   await page.goto(address("acme", "handbook", 5));
-  await dialog(page).getByRole("button", { name: "Open", exact: true }).click();
+  await dialog(page).getByRole("button", { name: "Edit", exact: true }).click();
   const canvas = tabInFront(page);
   await expect(canvas).toBeVisible({ timeout: 120_000 });
   await expect(page.getByTestId("tab-frame")).toHaveCount(2);
