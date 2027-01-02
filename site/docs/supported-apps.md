@@ -1,6 +1,8 @@
 ---
 title: Supported apps
 description: What opens in Inspa, what has been tested, and the limits we know of.
+search: Supported apps: React, Next.js, Vite and more
+about: Inspa opens React apps made with Vite, Next.js, React Router, Remix, Astro or webpack, and plain HTML and CSS. What has been tested, and the known limits.
 section: Start here
 order: 40
 ---

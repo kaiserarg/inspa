@@ -1,6 +1,8 @@
 ---
 title: Export and pull requests
 description: Get your work out, in the form the next person needs.
+search: Export a design as a pull request, patch or zip
+about: Turn a design made in Inspa into a GitHub pull request, a patch, a zip or an image.
 section: Work with your team
 order: 10
 ---

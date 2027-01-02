@@ -54,3 +54,7 @@ In a docs page, `[[⌘K]]` is a key, `![words](app-library)` is `media/app-libra
 Screenshots are taken at double density and show at half their pixel size. The films are the real app; the AI's replies in them were prepared in advance, and the home page says so.
 
 Some messages in the app link to `inspa.app/docs/<page>.html`. Keep the file names here the same, so those links work once that address points at this site.
+
+## Search engines and AI assistants
+
+`machines.mjs` makes what they read: structured data, `robots.txt`, `llms.txt`, `llms-full.txt` and each docs page as Markdown next to its HTML. `search:` and `about:` at the top of a docs page are its title and description in search results, where they have to make sense without the menu around them. What a page shows stays `title:` and `description:`.

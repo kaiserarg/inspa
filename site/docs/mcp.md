@@ -1,6 +1,8 @@
 ---
 title: Connect your own agent
 description: Let Claude Code, Cursor or Codex see your canvas and work on it.
+search: Connect Claude Code, Cursor or Codex to Inspa with MCP
+about: Let your own coding agent see Inspa's canvas and work on it, through Inspa's MCP server.
 section: Your AI
 order: 40
 ---

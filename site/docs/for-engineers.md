@@ -1,6 +1,7 @@
 ---
 title: For engineers
 description: Got a pull request from Inspa? What it wrote, what is in it, what stays out, and how to ask for changes.
+search: For engineers: pull requests from Inspa
 section: Work with your team
 order: 30
 ---

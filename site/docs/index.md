@@ -1,6 +1,8 @@
 ---
 title: Welcome to Inspa
 description: A design tool where your running app is the canvas. What you change is the code.
+search: What is Inspa? A visual editor for React apps
+about: Inspa is a design tool where your running React app is the canvas. Change it by hand or with your own AI, and what you change is the code.
 section: Start here
 order: 10
 ---
@@ -25,6 +27,12 @@ There is no separate design file to keep in step with the product.
 Nothing. Inspa is free and its source is public, under the [Functional Source License](https://github.com/kaiserarg/inspa/blob/main/LICENSE). You can use, read and change it for anything except building a product that competes with it, and each release becomes Apache 2.0 after two years.
 
 Inspa has no AI of its own. The chat uses yours, on your plan or your key.
+
+## Inspa Cloud is optional
+
+Inspa runs on your computer and needs no Inspa account. You can design, chat and [hand over your work](export.html) without ever using Inspa Cloud.
+
+Inspa Cloud is a separate service for two things: [sharing a design as a link](share.html), and [keeping a piece of context](chat.html#keep-it-in-inspa-cloud) for your other computers. Nothing goes there unless you choose it.
 
 ## Where it stands
 

@@ -1,6 +1,8 @@
 ---
 title: Install and update
 description: Download Inspa for Windows or Mac, and keep it up to date.
+search: Install Inspa on Windows or Mac
+about: Download Inspa for Windows or Mac, for free. How to install, update and remove it.
 section: Start here
 order: 30
 ---

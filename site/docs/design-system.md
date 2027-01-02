@@ -1,6 +1,8 @@
 ---
 title: Work with your design system
 description: Which tokens and components Inspa reads, how to change them, and how to keep your AI to them.
+search: Design with your own components and tokens
+about: Which design tokens and components Inspa reads from your code, how to change them, and how to keep your AI to your design system.
 section: Your design system
 order: 20
 ---

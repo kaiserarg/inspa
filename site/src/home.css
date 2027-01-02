@@ -106,6 +106,8 @@
 .belt svg { width: 64px; height: 64px; flex: none; }
 .belts:hover .belt, .belts.stopped .belt { animation-play-state: paused; }
 @keyframes pass { to { transform: translateX(calc(-50% - var(--gap) / 2)); } }
+.cloud { grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); align-items: end; padding-top: 0; } .cloud p { font-size: 21px; line-height: 1.42; } .cloud p + p { margin-top: 14px; }
+.works-say { font-size: 21px; line-height: 1.42; max-width: 34em; }
 .works-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 28px; }
 .belt-stop { min-height: 44px; font-size: 16px; text-decoration: underline; text-underline-offset: 3px; }
 
@@ -133,6 +135,8 @@
   .mini, .frame u { display: none; }
   .works { padding: 80px 18px 64px; gap: 26px; } .works h2 { font-size: 14vw; } .belts { margin-inline: -18px; gap: 12px; } .belt { --gap: 12px; }
   .belt li { height: 88px; padding: 0 22px 0 18px; font-size: 24px; gap: 12px; } .belt svg { width: 42px; height: 42px; }
+  .home .bar-cloud small { display: none; }
+  .cloud { grid-template-columns: minmax(0, 1fr); padding-top: 0; } .cloud p { font-size: 18px; }
   .yours { grid-template-columns: minmax(0, 1fr); padding: 200px 18px 32px; } .yours h2 { font-size: 17.5vw; } .yours p { font-size: 18px; }
   .still .s-shop { padding: 24px 16px 0; } .still .tool { margin: 16px; }
 }
