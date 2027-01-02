@@ -7,7 +7,10 @@
  *   `canPush`), the clone it would use (`local: {path, dirty} | null`, else `cloneTo`), the folder of its own it
  *   would get (`worktree`), `trusted`, and which `warning` to show (`short` only for a trusted repository whose
  *   pull request GitHub confirmed is not from a fork; `full` whenever GitHub could not be asked). It clones,
- *   fetches, installs and runs nothing.
+ *   fetches, installs and runs nothing. `design`: its built pages are kept beside it, so it can be reviewed.
+ * - `POST /api/launcher/pull/review {...same}` gets those pages, and nothing of the project, and answers
+ *   `{ url, title }`: where they are open in reviewer mode (../pull-review.ts), for a tab of the window.
+ *   `GET` answers `{ open }`, the addresses that still answer, and `DELETE {url}` closes one.
  * - `POST /api/launcher/pull/prepare {...same, confirmedSha?, mode?: "worktree" | "checkout"}` does it, after the
  *   person confirmed: one JSON object per line, `{ phase, text, percent? }` ending with
  *   `{ phase: "done", path, sha, moved, notes? }` or `{ phase: "failed", message }`. `confirmedSha` is the commit
@@ -22,14 +25,17 @@
  * (`parsePullLink`): a request cannot name a folder, a command, a flag, an env value or a token.
  */
 import type { ServerResponse } from "node:http";
+import type { Reviewer } from "../../reviewer/server.js";
 import type { CloneRun } from "../clone.js";
 import { projectsRoot } from "../clone.js";
 import { githubEndpoints } from "../github-auth.js";
 import { describePull, parsePullLink, preparePull, PullError, readPull, setTrusted, trustedPath, type PullStep } from "../pull-request.js";
+import { openReview, reviewCommit } from "../pull-review.js";
 import { recentsPath } from "../recents.js";
 import type { LauncherContext, LauncherRoute } from "../server.js";
 import { githubAuthOf } from "./github.js";
 import { RECENTS_FILE_KEY } from "./recents.js";
+import { launcherUiDir } from "./ui.js";
 
 /** Tests point the trust list somewhere else with `launcher.state.set("pull.trustFile", path)`. */
 export const TRUST_FILE_KEY = "pull.trustFile";
@@ -59,6 +65,17 @@ function clonesOf(launcher: LauncherContext): Map<string, CloneRun> {
   return runs;
 }
 
+/** The designs that are open in reviewer mode, by address. */
+function reviewsOf(launcher: LauncherContext): Map<string, Reviewer> {
+  let open = launcher.state.get("pull.reviews") as Map<string, Reviewer> | undefined;
+  if (!open) {
+    const made = (open = new Map<string, Reviewer>());
+    launcher.state.set("pull.reviews", made);
+    launcher.onClose(async () => void (await Promise.all([...made.values()].map((r) => r.close()))));
+  }
+  return open;
+}
+
 function write(res: ServerResponse, step: PullStep): void {
   if (!res.headersSent) res.writeHead(200, { "content-type": "application/x-ndjson; charset=utf-8", "cache-control": "no-store", "x-accel-buffering": "no" });
   res.write(`${JSON.stringify(step)}\n`);
@@ -70,8 +87,53 @@ export const routes: LauncherRoute[] = [
     path: "/api/launcher/pull/describe",
     async handle({ json, launcher }) {
       const link = parsePullLink(await json());
-      const body = await describePull(link, { ...github(launcher), recentsFile: recentsFile(launcher), root: projectsRoot(), trustFile: trustFile(launcher) });
-      return { body };
+      const deps = github(launcher);
+      const body = await describePull(link, { ...deps, recentsFile: recentsFile(launcher), root: projectsRoot(), trustFile: trustFile(launcher) });
+      // When only this question fails, Review is there and says why: without it, all that is left runs the project.
+      const design =
+        body.checked &&
+        (await reviewCommit(link, deps).then(
+          (commit) => commit !== null,
+          () => true,
+        ));
+      return { body: { ...body, design } };
+    },
+  },
+  {
+    method: "POST",
+    path: "/api/launcher/pull/review",
+    async handle({ json, res, launcher }) {
+      const link = parsePullLink(await json());
+      const left = new AbortController();
+      res.once("close", () => left.abort());
+      const { reviewer, title } = await openReview(link, {
+        github: () => github(launcher),
+        uiDir: launcherUiDir(),
+        framedBy: launcher.port,
+        left: left.signal,
+      });
+      // Nobody waits for it any more.
+      if (left.signal.aborted) return void (await reviewer.close());
+      reviewsOf(launcher).set(reviewer.url, reviewer);
+      return { body: { url: reviewer.url, title } };
+    },
+  },
+  {
+    method: "GET",
+    path: "/api/launcher/pull/review",
+    handle: ({ launcher }) => ({ body: { open: [...reviewsOf(launcher).keys()] } }),
+  },
+  {
+    method: "DELETE",
+    path: "/api/launcher/pull/review",
+    async handle({ json, launcher }) {
+      const { url } = (await json()) as { url?: unknown };
+      if (typeof url !== "string") throw new PullError(400, 'Send the address as "url".');
+      const open = reviewsOf(launcher);
+      const reviewer = open.get(url);
+      open.delete(url);
+      await reviewer?.close();
+      return { body: { closed: !!reviewer } };
     },
   },
   {
@@ -85,7 +147,16 @@ export const routes: LauncherRoute[] = [
       const { api, token } = github(launcher);
       // GitHub is asked again here: what was confirmed is checked against GitHub, not taken from the page.
       const info = await readPull(link, { api, token });
-      await preparePull({ link, info, mode, token, recentsFile: recentsFile(launcher), root: projectsRoot(), clones: clonesOf(launcher), onStep: (step) => write(res, step) });
+      await preparePull({
+        link,
+        info,
+        mode,
+        token,
+        recentsFile: recentsFile(launcher),
+        root: projectsRoot(),
+        clones: clonesOf(launcher),
+        onStep: (step) => write(res, step),
+      });
       res.end();
     },
   },

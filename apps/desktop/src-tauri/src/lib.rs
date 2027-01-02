@@ -692,7 +692,7 @@ fn open_window(app: &AppHandle) -> tauri::Result<()> {
             if shell_link(&nav, url) {
                 return false;
             }
-            if launcher::is_loopback(url) {
+            if launcher::is_loopback(url) || launcher::is_reviewed_design(url) {
                 return true;
             }
             open_outside(&nav, url);

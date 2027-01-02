@@ -90,8 +90,8 @@ async function send(method: string, path: string, body?: unknown, signal?: Abort
 }
 
 /** One JSON request to a launcher route. A mutating request always has a JSON body: the launcher's guard asks for one. */
-export async function request<T>(method: "GET" | "POST" | "DELETE", path: string, body?: unknown): Promise<T> {
-  const res = await send(method, path, method === "GET" ? undefined : (body ?? {}));
+export async function request<T>(method: "GET" | "POST" | "DELETE", path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+  const res = await send(method, path, method === "GET" ? undefined : (body ?? {}), signal);
   return (await res.json().catch(() => null)) as T;
 }
 
