@@ -264,8 +264,12 @@ function useChatDraft(composer: ComposerStore, chats: RunsHost["chats"], data: C
   }, [composer, keeper]);
   // Before paint, and inside the flush that opens a new chat for words from elsewhere.
   useLayoutEffect(() => {
-    // Until the design is known, a new chat has no name to keep its draft under.
-    if (!box.current || data.loading || (data.openId === null && design === undefined)) return;
+    if (!box.current || data.loading) return;
+    // Until the design is known, a new chat has no name to keep its draft under. The chat that was open keeps its own.
+    if (data.openId === null && design === undefined) {
+      was.current = null;
+      return box.current.unnamed();
+    }
     const key = data.openId ?? `new:${design ?? ""}`;
     const before = was.current;
     // A new chat gets its id with its first message, and the first change makes its design: the same chat still.
