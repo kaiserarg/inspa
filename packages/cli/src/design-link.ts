@@ -14,6 +14,7 @@ import { credentialsPath, readCredentials, type CloudDeps } from "./cloud-auth.j
 import { configDir, type Env } from "./config-dir.js";
 import { projectKey } from "./project-key.js";
 import { onLink, readLinks, ShareError } from "./share.js";
+import { sharePlace } from "./share-place.js";
 
 const run = promisify(execFile);
 
@@ -94,8 +95,8 @@ const live = (l: SharedLink) => !l.off && (l.expiresAt === null || l.expiresAt >
 
 /** The newest live link whose version people see was made from this design; null without a sign-in or such a link. */
 export async function designLink(deps: CloudDeps, root: string): Promise<DesignLink | null> {
-  // Nothing to ask Cloud about: no sign-in, or no link was ever made from here.
-  if (!readCredentials(credentialsPath(deps.env))) return null;
+  // Nothing to ask Cloud about: no sign-in, designs kept in GitHub instead, or no link was ever made from here.
+  if (!readCredentials(credentialsPath(deps.env)) || (await sharePlace(deps.env, root)) === "github") return null;
   const here = real(root);
   const { made } = read(deps.env);
   if (!Object.values(made).some((versions) => Object.values(versions ?? {}).some((v) => v?.root === here))) return null;
