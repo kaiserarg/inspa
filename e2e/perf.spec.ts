@@ -1909,10 +1909,11 @@ test("T-MO-08: opening and closing History on a long History (130 turns) five ti
     expect(rows.laidOut, "History rows laid out").toBeLessThan(count / 2);
     await page.keyboard.press("Shift+H");
     await listed(0);
-    const presses = await page.evaluate(
-      () => (window as unknown as { __presses: { rows: number; messages: number; unread: number; redrawn: number }[] }).__presses,
-    );
-    expect(presses, "opening History, then going back").toHaveLength(2);
+    const recorded = () =>
+      page.evaluate(() => (window as unknown as { __presses: { rows: number; messages: number; unread: number; redrawn: number }[] }).__presses);
+    // A press is recorded in the frame after it, and the rows can be gone before that frame.
+    await expect.poll(recorded, { message: "opening History, then going back", timeout: 10_000 }).toHaveLength(2);
+    const presses = await recorded();
     expect(presses[0]!.rows, "History rows drawn by the key press").toBeGreaterThan(0);
     expect(presses[0]!.rows, "History rows drawn by the key press").toBeLessThan(count / 2);
     for (const p of presses) {
