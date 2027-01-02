@@ -12,7 +12,7 @@ import { scoreSources } from "./result.mjs";
 
 export const CLI_BIN = join(PRODUCT, "packages", "cli", "bin", "inspa.js");
 // The app frame: editor 2's first live screen on the canvas (#1007). Editor 1's single `iframe[title="Your app"]` went
-// with it on 30 Nov (master doc › Decisions, "Editor base"); each screen is now an `iframe.ed-app` in its frame.
+// with it on 30 Nov; each screen is now an `iframe.ed-app` in its frame.
 export const APP_FRAME = '[data-testid="editor-frame"] iframe.ed-app';
 /** One screen on the canvas, by its `data-frame` id. */
 const screenOf = (id) => `[data-testid="editor-frame"][data-frame="${String(id).replace(/["\\]/g, "\\$&")}"]`;
@@ -31,7 +31,7 @@ export function shareOnViewport(box, viewport) {
 /**
  * Whether openScreen must fly to a screen before measuring on it (#1764). Live is not visible: the editor keeps a frame
  * live while it is within one screen of the camera's edge, for 10 s after it leaves (KEEP_ALIVE_MS) and as a warm link
- * of the focused screen (master doc › E03 SH-3), so a live frame can sit wholly off the viewport, where click-to-source
+ * of the focused screen, so a live frame can sit wholly off the viewport, where click-to-source
  * clicks nothing and its throttled rAF never lets a dblclick count as stable. So fly when the app frame is not attached,
  * when the zoom is below live zoom (40%: the frame only lingers), when it has no box, or when less than half of it is
  * on the viewport. With no viewport to compare against (null) the box is not judged.
@@ -46,7 +46,7 @@ export function needsFlight({ attached, zoom, box, viewport }) {
 /**
  * Open the screen of `route` on editor 2's canvas and return the selector of its live app (#1007). With several screens
  * (a data router's routes) the editor opens at an overview zoom where every screen is a snapshot and no app runs
- * (master doc › E03 Canvas, SH-3: live from 40%). A double-click on a screen opens it and flies the camera to it
+ *. A double-click on a screen opens it and flies the camera to it
  * (E04 FR-1), where it runs live. The page is left open: Escape shows all pages again, and with a large app the page
  * is a picture there, so there would be nothing to click. The Edit tool is then taken (E), as a person takes it.
  * A screen's `aria-label` is "<name>, <route>". With no screen for the route the first one is opened, and `matched` is

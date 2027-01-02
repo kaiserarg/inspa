@@ -1,4 +1,4 @@
-// Opening a project that already has a layout (master doc › E03 Canvas SH-6): the pages host reads the routes for
+// Opening a project that already has a layout: the pages host reads the routes for
 // "Add N more" and saves nothing, so it must not mirror the layout it read over the frames: a move made
 // while the routes were read would snap back to where the frames were.
 import { renderHook, waitFor } from "@testing-library/react";

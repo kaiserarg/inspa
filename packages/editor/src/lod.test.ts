@@ -1,4 +1,4 @@
-// Level of detail (master doc › E03 Canvas, SH-3): the pure policy. Snapshot tiles below 40%, live frames from 40% for the frames inside the camera plus one screen of margin, 8 at most and the nearest the
+// Level of detail: the pure policy. Snapshot tiles below 40%, live frames from 40% for the frames inside the camera plus one screen of margin, 8 at most and the nearest the
 // centre first; a focused screen live with up to 4 linked screens warm; 10 s keep-alive; a skeleton only after 300 ms.
 import { describe, expect, it } from "vitest";
 import type { Camera } from "./doc.js";

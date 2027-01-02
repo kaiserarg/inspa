@@ -1,6 +1,5 @@
 /**
- * Layout shift outside the selection (#444, master doc › E15 › RN-11 › Look: "a layout shift outside the selection over
- * 2% of the frame"). The check pass takes a baseline of the run's own frame when the edit starts (before the agent
+ * Layout shift outside the selection (#444). The check pass takes a baseline of the run's own frame when the edit starts (before the agent
  * writes), and after the step compares the same page's element boxes with it:
  *
  * - elements are matched by DOM path (the edit shifts line numbers, so `data-inspa-src` can't match them), and only

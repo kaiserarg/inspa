@@ -1,4 +1,4 @@
-// OV-8 reorder (master doc › E06 Overlay): where a drag of a selected child drops among its siblings (`reorderDrop`).
+// OV-8 reorder: where a drag of a selected child drops among its siblings (`reorderDrop`).
 import { describe, expect, it } from "vitest";
 import { nthOf, reorderDrop, roomMessage } from "./ReorderDrag.js";
 import { buildTree } from "./hit.js";

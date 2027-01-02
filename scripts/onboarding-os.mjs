@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Install to first change on macOS, Windows and Linux (#1611, ON-9; master doc › PM-Specs-ON). The helper of
+// Install to first change on macOS, Windows and Linux (#1611, ON-9). The helper of
 // .github/workflows/onboarding-os.yml. It measures nothing itself: the phases, budgets and verdicts are ON-6's
 // e2e/first-change.spec.ts (a direct edit) and ON-8's e2e/first-accepted.spec.ts (#1530: a fake-agent prompt landed
 // and accepted). This reads what those specs report on each OS and puts it side by side.

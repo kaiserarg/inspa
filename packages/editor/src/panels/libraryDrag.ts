@@ -1,5 +1,5 @@
 /**
- * Dragging a component onto a page (master doc › E08 PN-5: writes the import and the element). Frames are shielded, so
+ * Dragging a component onto a page. Frames are shielded, so
  * the page can't take the drop: the frame under the pointer is asked for its boxes (`inspa:get-boxes`), and the point is
  * hit-tested here (overlay/hit.ts). Pure geometry (where it lands, the insertion line, auto-pan); the ghost that follows
  * the pointer is libraryGhost.ts, the listeners are placing.ts's.

@@ -371,7 +371,7 @@ export function installOverlay(options: OverlayOptions = {}): OverlayHandle {
   const hoverBox = makeBox("dashed");
   const hoverLabel = makeLabel();
   // The canvas kit (#63, @inspa/kit/canvas.css): the selection is a 1.5 px --sel stroke with four 7 px white handles
-  // (the master doc's "Blue is you"), its component's name on a chip riding with the box; hover is 1 px dashed.
+  //, its component's name on a chip riding with the box; hover is 1 px dashed.
   const selectBox = makeBox("solid");
   const selectLabel = makeLabel();
   const selectChip = doc.createElement("div");
@@ -474,7 +474,7 @@ export function installOverlay(options: OverlayOptions = {}): OverlayHandle {
 
   /**
    * Put the selection chip just above `rect`'s top-left handle, inside the viewport: its top SELCHIP_ABOVE px above the
-   * box (the master doc's DS-Canvas and C04: 20 px tall, 4 px clear of the box, on the handle), just inside the box's
+   * box, just inside the box's
    * top edge when there is no room above. Placed with a transform so it rides with the box when one selection follows
    * another (`data-glide`). Its size is read only when its text changes. The editor's element bar keeps clear of the
    * SELCHIP_ABOVE px above the selection (packages/ui/src/elementBarModel.ts OVERLAY_CLEARANCE.above).
@@ -606,7 +606,7 @@ export function installOverlay(options: OverlayOptions = {}): OverlayHandle {
     const selectRect = rectOf(selectEl);
     const extraRects = extraEls.map(rectOf);
     place(selectBox, selectLabel, selectEl, selectRect, false);
-    // OV-9 (master doc › E06): no handles while typing in place; the outline stays.
+    // OV-9: no handles while typing in place; the outline stays.
     const typing = !!te.editing;
     for (const b of [selectBox, ...extraBoxes.map((x) => x.box)]) {
       if (b.hasAttribute("data-typing") === typing) continue;

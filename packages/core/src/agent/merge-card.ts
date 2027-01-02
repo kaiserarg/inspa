@@ -1,5 +1,5 @@
 /**
- * The merge card's detail (#443, master doc › Canvas screens › E11 Runs › RN-7): when a run lands in `conflict`, both
+ * The merge card's detail (#443): when a run lands in `conflict`, both
  * versions of the element the two changes clashed on, so the designer picks one, or an agent combines them. A
  * conflicting landing never overwrites.
  *

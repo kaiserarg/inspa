@@ -12,7 +12,7 @@ export const PROTOCOL_VERSION = 1 as const;
 /**
  * The query parameter that names a frame's state (#243, #440): `?__inspa_state=no-invoices` on a frame's URL makes the
  * proxy answer that page's API calls from that state's fixtures, and a pinned state's recipe records it as its `state`
- * (master doc › E04 Frames › FR-10: "records the route, the fixture and the clicks and keys").
+ *.
  */
 export const FRAME_STATE_PARAM = "__inspa_state";
 

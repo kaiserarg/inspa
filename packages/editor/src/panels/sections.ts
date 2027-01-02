@@ -1,5 +1,5 @@
 /**
- * Screens › Shared sections (#1413, master doc › C07-HtmlCss): an HTML/CSS project's partials, listed under the
+ * Screens › Shared sections (#1413): an HTML/CSS project's partials, listed under the
  * pages with a diamond and C07's count ("2 pages", "6 uses"). A row's click goes to the first page frame on the
  * canvas that has the section, as a screen row's click does, and selects the section on it (chip `<site-header>`).
  * A project with none (React, Ledgerly) shows no group.

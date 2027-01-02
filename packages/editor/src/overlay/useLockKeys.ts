@@ -1,5 +1,5 @@
 /**
- * OV-11's key (master doc › E14 SY-1): L locks the selected element from agents, or unlocks it. It honours
+ * OV-11's key: L locks the selected element from agents, or unlocks it. It honours
  * `defaultPrevented` and text fields, and does nothing when the host has no `setLock` slot. The locks themselves are
  * the host's (`OverlayCommands.locks`): this hook only asks for a change and says it in the live region.
  */

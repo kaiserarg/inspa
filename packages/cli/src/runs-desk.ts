@@ -1,5 +1,5 @@
 /**
- * The runs desk (#443, master doc › E11 Runs › RN-6, RN-7): what a run needs the designer for, while it runs.
+ * The runs desk (#443): what a run needs the designer for, while it runs.
  *
  * - RN-6 Question: the agent's `ask_designer` ({@link RunDesk.ask}) parks the run until `POST /api/runs/answer`.
  *   The question goes out as `run.question` on the event socket and as a `question` item on the run's NDJSON stream

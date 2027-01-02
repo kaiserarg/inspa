@@ -1,5 +1,5 @@
 /**
- * The new editor's shell (master doc › E00 Editor overhaul, E07 Islands): the canvas is the whole window, and the
+ * The new editor's shell: the canvas is the whole window, and the
  * chrome floats over it as islands that each appear only when they have a job. So far (#312, parts 1 and 2, and
  * #404): the infinite canvas with its free frames and flow arrows (no screen groups), the zoom island, and the two top
  * islands to E07 (SH-7 to SH-17), the project island and the people island, with their popovers (main menu, project,
@@ -195,8 +195,7 @@ export function Editor({
 
 /**
  * SY-3: the view takes the depth the host says the open file has, once the host says which project it is, and again
- * whenever the project changes. Nothing is remembered: there is no Simple/Pro switch (Decisions › "Files, not modes",
- * 29 Nov: SH-15 goes).
+ * whenever the project changes. Nothing is remembered: there is no Simple/Pro switch.
  */
 function useFileDepth(session: SessionStore, view: ViewStore, depth: Depth) {
   useEffect(() => {

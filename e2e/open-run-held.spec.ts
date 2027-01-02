@@ -1,4 +1,4 @@
-// Playwright project `open-run-held` (OP-5, engine #1448; master doc › PM-Specs-OP, V3-09 Runs): the fake agent's open
+// Playwright project `open-run-held` (OP-5, engine #1448): the fake agent's open
 // run (a prompt with nothing selected) is held by INSPA_FAKE_HOLD_FILE like any other run (e2e/fake-hold.ts), on
 // examples/ledgerly with two screens (Dashboard, Invoices):
 //   1. Nothing selected, "make the invoices table header bold", Enter: the run card shows the plan (Invoices) and the

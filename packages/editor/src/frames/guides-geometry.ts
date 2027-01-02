@@ -1,6 +1,5 @@
 /**
- * Alignment guides while a frame is dragged by its header (OV-13; master doc › E06 Overlay, "Direct edits you can
- * feel"): the frame snaps to the other frames' edges and centres, and to the 80 px house gap, and pink lines show
+ * Alignment guides while a frame is dragged by its header (OV-13): the frame snaps to the other frames' edges and centres, and to the 80 px house gap, and pink lines show
  * what it snapped to. Pure: the drag (FrameHeader.tsx, through Guides.tsx's `useFrameSnap`) calls `snapFrame` per
  * move with the frames it culled once at the press.
  *

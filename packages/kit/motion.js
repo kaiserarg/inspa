@@ -1,5 +1,4 @@
-// @inspa/kit/motion: the motion tokens as one JS export (#139, master doc › Polish › POL-Motion "Motion tokens, in
-// @inspa/kit"). The same durations and easings as the --dur-* and --ease-* custom properties in
+// @inspa/kit/motion: the motion tokens as one JS export (#139). The same durations and easings as the --dur-* and --ease-* custom properties in
 // tokens.css, this package's (test/motion.test.ts fails if the two drift), plus the Motion springs, which have no CSS
 // spelling. Plain ESM so the package needs no build step. Use it for anything CSS cannot animate: Web Animations
 // one-offs, Motion springs, the camera and cursors on requestAnimationFrame.
@@ -190,7 +189,7 @@ export function motionTiming(curve, fallbackMs = dur.settle) {
   return { easing: `linear(${s.map((p) => round(p)).join(", ")})`, ms: Math.round((s.length - 1) * FRAME) };
 }
 
-// ---------------------------------------------------------------- V3 motion law (master doc › V3-01 Motion)
+// ---------------------------------------------------------------- V3 motion law
 // Liquid, never bouncy: four springs (mass 1) and the fade. CSS gets each spring as a `linear()` curve generated here
 // (`springLinear`), pasted into tokens.css as --spring-*; test/motion.test.ts keeps the two in step (T-MO-01). The
 // `liquid` recipes below (enter, exit, morph, glide) are the only way an editor surface moves in JS; they own the DOM

@@ -1,5 +1,5 @@
 // Playwright project `editor-token-picker` (derived from this file, see e2e/projects.mjs): the new editor's IN-14 token
-// picker (#312, master doc › E09 Inspector) on examples/ledgerly. Picking the token a field already uses ("the current
+// picker (#312) on examples/ledgerly. Picking the token a field already uses ("the current
 // one checked", highlighted when the picker opens) only closes the picker: nothing is written to the source and no
 // agent run starts (#312 known bug: it used to spawn a run). With a palette as long as Tailwind v4's, the swatches scroll
 // inside the picker, and the rows under them stay in reach.
