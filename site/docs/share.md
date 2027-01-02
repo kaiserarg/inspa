@@ -76,6 +76,43 @@ Under **Settings** you can change **What should people look at?** when it is the
 
 **Turn the link off** stops it from opening until you turn it on again. **Delete link** removes the link for good, with its comments.
 
+## On Inspa Cloud in your browser
+
+Sign in at [Inspa Cloud]({{cloud}}) to look after your links without opening the project. You see them under __Links__, each with __Copy link__ and __Settings__. The field __About this link__ there is the same as **What should people look at?** in Inspa.
+
+### Comments
+
+- __Comments__ lists what people wrote on all your links, open and done. Answer there, or mark a comment __Done__.
+- On your own link you can do the same on the design itself, and delete any comment.
+- Your answers, on the link and in Inspa, carry the mark __Shared this__, so people know they come from you.
+- Beside a comment sent from a link page you see how large the design was shown, and the browser and system, such as Safari on iPhone.
+- __Copy link__ on a comment gives an address that opens the design at that comment.
+- __Copy as Markdown__ copies a comment. __New issue in__ opens a new issue in Linear, GitHub or Jira with the words filled in, and you create it there. Say which team or repository under __Account__, then __Connections__.
+- Pick comments under __Comments__ and press __For an agent…__ to get them as one list that you can edit and paste into a coding agent.
+
+Under __Account__, __Connections__, you can also paste the address of a Slack incoming webhook. Slack then tells you when somebody comments, answers or says what they think.
+
+### Ask people to choose, or to approve
+
+Open your own link.
+
+- __Options__: pick two to four pages and write one question. People switch between them, pick one and can say why. When you have made up your mind, press __Decide__ and write a line. The link then shows the decision.
+- __Ask for sign-off__: say what is being approved about the version you are looking at. People type their full name and press __Approve__, or ask for changes. Each answer is kept as a record you can print. It isn't an electronic signature: nobody checks the name.
+
+### Teams
+
+Under __Teams__, make a team and press __Invite someone__. The invitation works once, for 7 days, for somebody who already has an account. Then open a link's __Settings__ and choose the team under __Who looks after it__.
+
+- Everyone in the team sees the link on Inspa Cloud, answers, and changes it.
+- Under __Who can open it__ you can choose __Only the team__. Then only people in the team, signed in, can open it.
+- On the link page, a comment or answer can be __Team only__. Nobody outside the team sees it.
+
+### Your brand and your account
+
+Under __Account__, __Your brand__, add your logo and your name. Your links, their password page and their cards in chats then show them in place of Inspa's.
+
+Under __Account__ you can change your name and password, and sign Inspa out on a computer. __Delete your account__ is at the bottom. It asks for your password and lists what goes: your links with every version, the comments on them, your context and your sign-ins. It can't be undone. Links you put in a team stay with the team.
+
 <!-- from 0.2.30 -->
 ## Keep it in your own GitHub
 
@@ -112,12 +149,36 @@ If the file has another value for `share`, or can't be read, Inspa allows GitHub
 
 <!-- from 0.2.30 -->This is about links on Inspa Cloud. <!-- end -->You need no account. Open it and click through the design. If it asks for a password, ask the person who sent it.
 
+![A shared link with a comment and an answer marked Shared this](cloud-link)
+
 - __Comment on a part.__ Press **Comment**, then click the part you mean or drag over an area. Write your name the first time, then your comment, and press **Send**.
 - __Comment on the whole design.__ Open the list of comments and press __Comment on the whole design__.
 - __Say what you think.__ Press **Looks good** or **Needs changes**.
-- __See every page.__ __All pages__ shows them next to each other. The buttons beside it try the design at tablet and phone size.
+- __See every page.__ __All pages__ shows them next to each other. The menu beside it, __Desktop__ at first, tries the design at tablet and phone size.
 - __Compare versions.__ If the link has earlier versions to show, press the **Version** button at the top left, then **Compare**. Drag the line to see one over the other.
 
-Everyone who opens the link can read the comments and the names on them. You can answer a comment, and edit or delete your own.
+Everyone who opens the link can read the comments and the names on them, except those a team keeps to itself. You can answer a comment, and edit or delete your own. The mark __Shared this__ shows what comes from the person who shared the design, or from their team.
+
+Your window size, browser and system are sent with a comment or an answer. Only the person who shared the design, and their team, see them.
+
+The link may also ask you for something:
+
+- A note on what feedback is wanted shows when you first open it. Press __Start looking__. The button beside the design's name brings the note back.
+- A question with options: switch between them, pick one and say why if you like.
+- Sign-off: type your full name, tick that you approve and press __Approve__, or press __Ask for changes__. Your answer is kept, and nobody can change it afterwards.
+
+If the design doesn't open, press __Try again__, or __Tell__ the person who shared it.
+
+### With the keyboard
+
+| Key | What it does |
+| --- | --- |
+| [[C]] | Starts a comment. [[Tab]] goes from part to part, the up arrow to the part around it, and [[Enter]] comments on it |
+| [[⌘Enter]] or [[Ctrl+Enter]] | Sends what you wrote |
+| [[N]] | Goes to the next open comment |
+| [[A]] | Shows all pages |
+| [[←]] [[→]] | Goes to the page before or after |
+| [[1]] to [[4]] | Shows an option, when the link has a question |
+| [[Esc]] | Stops or closes |
 
 When you're ready to hand over the code instead, see [export and pull requests](export.html).

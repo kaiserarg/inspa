@@ -32,6 +32,18 @@ To rule out Inspa Cloud for a project, for everyone who works on it, see [Allow 
 
 Your app itself does what it always does. If it calls your servers, it still calls them on the canvas.
 
+## On a shared link
+
+This is about links on Inspa Cloud.
+
+- Comments, answers and the names on them can be read by everyone who opens the link. A comment a team member marks __Team only__ is for the team.
+- A comment or answer sent from the link page keeps the size the design was shown at, and the browser and system in words. Only the person who shared the design, and their team, see them.
+- A visitor gets a cookie, so that they can edit and delete what they wrote. The person who shared the link sees how many visitors it had.
+- Shared designs run on another address than the one you sign in on, so a design can't reach your sign-in.
+- If you add a Slack webhook, Inspa Cloud sends messages about your links to your Slack.
+- __New issue in__ and __For an agent…__ send nothing by themselves: your browser opens the issue page, or copies the text.
+- You can [delete your account](share.html#your-brand-and-your-account) and what is in it.
+
 ## On your computer
 
 - Inspa's server answers to your own computer only. Nobody else on your network can reach it.
