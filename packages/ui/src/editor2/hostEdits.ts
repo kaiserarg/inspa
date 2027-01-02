@@ -18,10 +18,9 @@ import {
 } from "@inspa/editor";
 import { useMemo } from "react";
 import { ApiError, type InspaApi } from "../api.js";
-import { holdPlaces } from "../api/source-rev.js";
 import type { TextInfo } from "../api/text.js";
 import { fillSampleData } from "./dataCommands.js";
-import { handEdit, inTurn } from "./hostInspector.js";
+import { atPlaces, handEdit, inTurn } from "./hostInspector.js";
 import { createHostSelection } from "./hostSelection.js";
 import { hereNote } from "./hostRuns.js";
 
@@ -88,9 +87,6 @@ export function localeWhere(info: TextInfo): string | null {
 
 /** They picked something else while the question waited: nothing was changed, and nothing went wrong. */
 const NOT_ANSWERED = "Nothing changed.";
-
-/** A delete made before this one was written has put another element where the picked one was. */
-const MOVED = "The page has just changed. Click the element again.";
 
 /**
  * Before a hand edit writes at `src`: the part of the app that line belongs to, and whether to change it everywhere, when
@@ -166,30 +162,20 @@ export function withEdits<T extends OverlayCommands>(api: InspaApi, doc: DocStor
     };
   }
   if (api.structureEdit)
-    out.structure = async (frameId, op, srcs) => {
-      const places = holdPlaces(srcs);
-      try {
-        return await structureAt(frameId, op, srcs, places.same);
-      } finally {
-        places.done();
-      }
-    };
-  const structureAt = async (frameId: string, op: "duplicate" | "delete", srcs: readonly string[], same: () => boolean): Promise<string | null> => {
-    const asked = srcs[0] ? await reachOf(api, srcs[0]) : null;
-    if (asked?.to === "here")
-      return editHere(
-        asked.part,
-        srcs[0]!,
-        `${partName(asked.part.name)} · ${op === "delete" ? "Removed part of it" : "Copied part of it"}`,
-        `${op === "delete" ? "Remove" : "Duplicate"} the elements at ${srcs.join(", ")}.`,
-        route(frameId).route,
-      );
-    const write = async () => {
-      if (!same()) throw new Error(MOVED);
-      return api.structureEdit!({ op, srcs: [...srcs], ...route(frameId) });
-    };
-    return (await inTurn(write)).message;
-  };
+    out.structure = (frameId, op, srcs) =>
+      atPlaces(srcs, async (check) => {
+        const asked = srcs[0] ? await reachOf(api, srcs[0]) : null;
+        if (asked?.to === "here")
+          return editHere(
+            asked.part,
+            srcs[0]!,
+            `${partName(asked.part.name)} · ${op === "delete" ? "Removed part of it" : "Copied part of it"}`,
+            `${op === "delete" ? "Remove" : "Duplicate"} the elements at ${srcs.join(", ")}.`,
+            route(frameId).route,
+          );
+        const write = () => (check(), api.structureEdit!({ op, srcs: [...srcs], ...route(frameId) }));
+        return (await inTurn(write)).message;
+      });
   if (api.copyElements) out.copy = (_frameId, srcs, drawn, cut) => api.copyElements!({ srcs: [...srcs], drawn: [...drawn], ...(cut ? { cut } : {}) });
   if (api.pasteElements) {
     /** What was pasted last into a part they said to change everywhere: the next paste beside it isn't asked about again. */
@@ -204,18 +190,20 @@ export function withEdits<T extends OverlayCommands>(api: InspaApi, doc: DocStor
     };
   }
   if (api.moveElement)
-    out.reorder = async (frameId, src, target, where) => {
-      const asked = await reachOf(api, src);
-      if (asked?.to === "here")
-        return editHere(
-          asked.part,
-          src,
-          `${partName(asked.part.name)} · Moved a part of it`,
-          `Move the element at ${src} ${where} the one at ${target}.`,
-          route(frameId).route,
-        );
-      return (await inTurn(() => api.moveElement!({ src, target, where, ...route(frameId) }))).message;
-    };
+    out.reorder = (frameId, src, target, where) =>
+      atPlaces([src, target], async (check) => {
+        const asked = await reachOf(api, src);
+        if (asked?.to === "here")
+          return editHere(
+            asked.part,
+            src,
+            `${partName(asked.part.name)} · Moved a part of it`,
+            `Move the element at ${src} ${where} the one at ${target}.`,
+            route(frameId).route,
+          );
+        const write = () => (check(), api.moveElement!({ src, target, where, ...route(frameId) }));
+        return (await inTurn(write)).message;
+      });
   const { editText, structure, paste, reorder } = out;
   if (editText) out.editText = (...a) => handEdit(() => editText(...a));
   if (structure) out.structure = (...a) => handEdit(() => structure(...a));

@@ -6,7 +6,7 @@
 import { leaveForChat, toast, undoRouter, type DesignWrite, type EditorCommands, type MotionPatch, type SessionData } from "@inspa/editor";
 import { ApiError, type InspaApi } from "../api.js";
 import { STALE_SOURCE } from "../api/http.js";
-import { noteHandEdit } from "../api/source-rev.js";
+import { holdPlaces, noteHandEdit } from "../api/source-rev.js";
 import { designHeadline, designPrompt } from "../design.js";
 import { directNeedsAgent } from "../directWrite.js";
 import { isReloadMessage } from "../reload-seen.js";
@@ -242,6 +242,25 @@ export const handEdit = <T>(edit: () => Promise<T>): Promise<T> => {
   return made;
 };
 
+/** A delete written before this edit has put another element where the picked one was. */
+const MOVED = "The page has just changed. Click the element again.";
+
+/**
+ * A hand edit that names the places `srcs` in the code, as they are when it is made. It calls `check` when its turn to
+ * write has come: that throws once a delete may have given one of them to another element. With the build plugin nothing
+ * else notices, as the server takes a place as it is.
+ */
+export async function atPlaces<T>(srcs: readonly string[], edit: (check: () => void) => Promise<T>): Promise<T> {
+  const places = holdPlaces(srcs);
+  try {
+    return await edit(() => {
+      if (!places.same()) throw new ApiError(MOVED, 409, STALE_SOURCE);
+    });
+  } finally {
+    places.done();
+  }
+}
+
 /** A step back or forward, after every hand edit made before it, so it never takes back the edit before the one just made. */
 export function afterEdits<T>(step: () => Promise<T>): Promise<T> {
   const before = [...unsaved];
@@ -276,6 +295,12 @@ function placeOf(req: DesignWrite) {
   const at = req.sites?.length ? req.sites : req.usage ? [req.usage] : [];
   const here = req.appliesTo === "one" ? at[0] : undefined;
   return { here, sites: here ? { sites: [...at] } : {}, use: !here && at[0] ? { use: at[0] } : {} };
+}
+
+/** Every place in the code that a request for `req` names. */
+function placesIn(req: DesignWrite): string[] {
+  const { sites, use } = placeOf(req);
+  return [req.src, ...(sites.sites ?? []), ...(use.use ? [use.use] : [])];
 }
 
 function tailwindItem(req: DesignWrite) {
@@ -314,9 +339,11 @@ export async function writeDesign(api: Pick<InspaApi, "styleEdit" | "tailwindEdi
   const said = { ...(req.title ? { title: req.title } : {}), ...(req.route ? { route: req.route } : {}) };
   try {
     if (isTailwind(styling) && api.tailwindEdit) {
-      await inTurn(() => api.tailwindEdit!({ items: [tailwindItem(req)], ...said }), { shown: true });
+      const write = () => api.tailwindEdit!({ items: [tailwindItem(req)], ...said });
+      await atPlaces(placesIn(req), (check) => inTurn(() => (check(), write()), { shown: true }));
     } else if (api.styleEdit) {
-      await inTurn(() => api.styleEdit!({ ...styleRule(req), ...said }), { shown: true });
+      const write = () => api.styleEdit!({ ...styleRule(req), ...said });
+      await atPlaces(placesIn(req), (check) => inTurn(() => (check(), write()), { shown: true }));
     } else return false;
     return true;
   } catch (e) {
@@ -349,7 +376,8 @@ export async function writeDesigns(
   const edits = reqs.map((req) => (isTailwind(styling) ? { kind: "tailwind" as const, ...tailwindItem(req) } : { kind: "style" as const, ...styleRule(req) }));
   let refused: Awaited<ReturnType<NonNullable<InspaApi["editSeveral"]>>>["refused"];
   try {
-    ({ refused } = await inTurn(() => api.editSeveral!({ edits, ...(title ? { title } : {}), ...(route ? { route } : {}) }), { shown: true }));
+    const write = () => api.editSeveral!({ edits, ...(title ? { title } : {}), ...(route ? { route } : {}) });
+    ({ refused } = await atPlaces(reqs.flatMap(placesIn), (check) => inTurn(() => (check(), write()), { shown: true })));
   } catch (e) {
     toast(`Couldn't save the change. ${whyNot(e)}`);
     throw e;
