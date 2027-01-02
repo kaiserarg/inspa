@@ -15,7 +15,7 @@
 // The ratchet: `scripts/raw-hex.allow.json` holds today's offenders as `{ "file": count }`. Lint fails when a file
 // has more raw colours than its count, when a file not in the list has any, and when a file has fewer than its
 // count (so the list only ever goes down: run `node scripts/lint-raw-hex.mjs --update` to lower it, and commit it; any
-// lane may commit a lowered list, docs/ownership.md).
+// lane may commit a lowered list).
 // `--update` only lowers counts and drops files; it refuses while a file is over. `--update --force` writes the
 // counts as they are (for the platform lane, e.g. when the token files move; say why on the PR).
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -46,8 +46,21 @@ export const ALLOW_FILE = "scripts/raw-hex.allow.json";
 const HINT = `use a token (var(--...)) from ${TOKEN_FILES[0]}; raw colours belong only in the token files (a colour in TS that is data, not a style, can carry an \`allow-raw-hex: <reason>\` comment)`;
 
 const SKIP_DIRS = new Set([
-  "node_modules", "dist", "build", "coverage", "target", "gen", "test-results", "playwright-report",
-  "test", "tests", "__tests__", "__fixtures__", "fixtures", "__snapshots__", "e2e",
+  "node_modules",
+  "dist",
+  "build",
+  "coverage",
+  "target",
+  "gen",
+  "test-results",
+  "playwright-report",
+  "test",
+  "tests",
+  "__tests__",
+  "__fixtures__",
+  "fixtures",
+  "__snapshots__",
+  "e2e",
 ]);
 const SKIP_FILE = /(?:\.test|\.spec|\.stories)\.[cm]?[jt]sx?$|\.d\.ts$/;
 
@@ -215,7 +228,9 @@ export function report({ over, fresh, under }) {
     for (const f of findings) out.push(`  ${where(f)}`);
   }
   for (const { file, count, allowed } of under) {
-    out.push(`${file}: ${count} raw colours, ${ALLOW_FILE} still says ${allowed}: good, now lower it with \`node scripts/lint-raw-hex.mjs --update\` and commit the file (any lane may commit this, docs/ownership.md)`);
+    out.push(
+      `${file}: ${count} raw colours, ${ALLOW_FILE} still says ${allowed}: good, now lower it with \`node scripts/lint-raw-hex.mjs --update\` and commit the file (any lane may commit this, docs/ownership.md)`,
+    );
   }
   return out;
 }

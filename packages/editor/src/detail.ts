@@ -14,6 +14,9 @@
  * still for STILL_MS, then goes live with the usual crossfade. Frames already live stay live. A new selection counts
  * as a move: a row's click selects first and its flight writes the camera from the next frame on, and the selected
  * frame must not mount in between.
+ *
+ * Nothing goes live before the first view is set either (the view's `placed`): until then the camera is only the store's
+ * own 100% at the corner, and apps started for it would be dropped again when the canvas opens at a fit below 40%.
  */
 import type { DocStore, Frame } from "./doc.js";
 import { planDetail, type Detail, type LodFrame } from "./lod.js";
@@ -92,7 +95,7 @@ export function createDetailStore({ view, doc, snapshots, clock = BROWSER_CLOCK,
     const { frames, arrows } = doc.getState();
     const lods = frames.map((f) => lodFrame(f, snapshots));
     const camera = view.getState().camera;
-    const { selected, focusedFrame, dropping } = view.getState();
+    const { selected, focusedFrame, dropping, placed } = view.getState();
     if (camera !== plannedCamera || selected !== plannedSelected) movedAt = now;
     plannedCamera = camera;
     plannedSelected = selected;
@@ -109,13 +112,14 @@ export function createDetailStore({ view, doc, snapshots, clock = BROWSER_CLOCK,
       seen,
       now,
     });
-    for (const id of next.wanted) seen.set(id, now);
+    // What the store's own camera looked at was never live, so the keep-alive must not bring it back.
+    if (placed) for (const id of next.wanted) seen.set(id, now);
     for (const id of [...seen.keys()]) if (!next.detail.has(id)) seen.delete(id);
     const before = current;
-    // The camera is moving: a frame that is not live yet stays as it would be without the promotion.
+    // No view yet, or the camera is moving: a frame that is not live yet stays as it would be without the promotion.
     const stillAt = movedAt + STILL_MS;
     let held = false;
-    if (now < stillAt) {
+    if (!placed || now < stillAt) {
       const snapshot = new Set(lods.filter((f) => f.snapshot).map((f) => f.id));
       for (const [id, d] of next.detail) {
         if (d !== "live" || before.get(id) === "live") continue;
@@ -123,7 +127,8 @@ export function createDetailStore({ view, doc, snapshots, clock = BROWSER_CLOCK,
         held = true;
       }
     }
-    const wakeAt = held ? Math.min(stillAt, next.wakeAt ?? Infinity) : next.wakeAt;
+    // Without a view there is no time to wait for: setting it plans again.
+    const wakeAt = held && placed ? Math.min(stillAt, next.wakeAt ?? Infinity) : next.wakeAt;
     if (wake !== null) clock.cancelLater(wake);
     wake = wakeAt === null || !connected ? null : clock.later(woken, Math.max(0, wakeAt - now));
     current = next.detail;
@@ -167,6 +172,7 @@ export function createDetailStore({ view, doc, snapshots, clock = BROWSER_CLOCK,
     connect() {
       connected = true;
       let lastCamera = view.getState().camera;
+      let lastPlaced = view.getState().placed;
       let lastSelected = view.getState().selected;
       let lastFocused = view.getState().focusedFrame;
       let lastDropping = view.getState().dropping;
@@ -177,8 +183,9 @@ export function createDetailStore({ view, doc, snapshots, clock = BROWSER_CLOCK,
           lastDropping = s.dropping;
           schedule();
         }
-        if (s.camera === lastCamera) return;
+        if (s.camera === lastCamera && s.placed === lastPlaced) return;
         lastCamera = s.camera;
+        lastPlaced = s.placed;
         schedule();
       });
       let lastFrames = doc.getState().frames;

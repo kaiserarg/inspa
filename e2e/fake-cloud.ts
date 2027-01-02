@@ -16,6 +16,12 @@ export interface FakeCloud {
   published: Array<Record<string, unknown>>;
   comments: Array<Record<string, unknown>>;
   changed: Array<Record<string, unknown>>;
+  /** What the link says its pages are; a server may say nothing. */
+  pages?: unknown;
+  /** What people are asked to look at. Undefined: a server that doesn't keep it, and says nothing. */
+  about?: string;
+  /** The link's comments, when a test needs other than the one; marking one done then changes it. */
+  thread?: Array<Record<string, unknown>>;
   /** What is kept of a project's context, by its name. */
   context: Map<string, Record<string, unknown> & { sha: string; size: number }>;
 }
@@ -37,23 +43,25 @@ export async function startFakeCloud(): Promise<FakeCloud> {
   const detail = () => ({
     id: LINK,
     url: `${cloud.url}/p/${LINK}`,
-    project: "shop",
+    project: (cloud.versions[0]?.project as string | undefined) ?? "shop",
     title: "Shop",
+    about: cloud.about,
     password: false,
     comments: true,
     expiresAt: null,
     off: cloud.off,
+    pages: cloud.pages,
     history: true,
     version: cloud.published.length,
     createdAt: 1,
     updatedAt: 1,
     views: 0,
-    openComments: 1,
+    openComments: cloud.thread ? cloud.thread.filter((c) => !c.parent && !c.resolved).length : 1,
     good: 1,
     changes: 0,
     versions: cloud.published.map((p, i) => ({ number: i + 1, bytes: 1, note: p.note ?? null, at: 1, current: i === cloud.published.length - 1 })).reverse(),
     verdicts: [{ name: "Theo", good: true, version: 1, at: 1 }],
-    thread: [
+    thread: cloud.thread ?? [
       {
         id: "c1",
         version: 1,
@@ -93,30 +101,38 @@ export async function startFakeCloud(): Promise<FakeCloud> {
     }
     if (at.endsWith("/publish")) {
       cloud.published.push(body);
+      // One that keeps it leaves it as it is when an update says nothing.
+      if (cloud.about !== undefined && typeof body.about === "string") cloud.about = body.about;
       return send(201, detail());
     }
     if (at === `PATCH /api/shares/${LINK}`) {
       cloud.changed.push(body);
+      if (cloud.about !== undefined && typeof body.about === "string") cloud.about = body.about;
       if (typeof body.off === "boolean") cloud.off = body.off;
     }
+    const marked = cloud.thread?.find((c) => at === `PATCH /api/shares/${LINK}/comments/${c.id}`);
+    if (marked) marked.resolved = body.resolved;
+    const asked = new URL(req.url!, "http://cloud").searchParams.get("project");
+    // Of a project only; a link seeded without one is every project's.
+    const ofAsked = (kept: unknown) => !kept || !asked || kept === asked;
     const named = new URL(req.url!, "http://cloud").searchParams.get("name") ?? "";
     if (at === "GET /api/context/file") return res.writeHead(200).end(cloud.blobs.get(cloud.context.get(named)!.sha));
-    if (at === "DELETE /api/context") {
+    if (at === "DELETE /api/context" && ofAsked(cloud.context.get(named)?.project)) {
       cloud.context.delete(named);
       cloud.context.delete(`${named}.frames.jpg`);
       return send(204);
     }
     if (at === "POST /api/context") {
-      const { name, sha, size, title, kind } = body as { name: string; sha: string; size: number; title: string; kind: string };
-      cloud.context.set(name, { name, sha, size, title, kind, at: Date.now() });
+      const { project, name, sha, size, title, kind } = body as Record<string, string> & { size: number; sha: string };
+      cloud.context.set(name!, { project, name, sha, size, title, kind, at: Date.now() });
       return send(201, { missing: !cloud.blobs.has(sha) });
     }
     if (at === "GET /api/context") {
-      const items = [...cloud.context.values()];
+      const items = [...cloud.context.values()].filter((i) => ofAsked(i.project));
       const MB = 1024 * 1024;
       return send(200, { items, used: items.reduce((n, i) => n + i.size, 0), limits: { file: 25 * MB, project: 100 * MB, items: 200 } });
     }
-    if (at === "GET /api/shares") return send(200, { shares: cloud.published.length ? [detail()] : [] });
+    if (at === "GET /api/shares") return send(200, { shares: cloud.published.length && ofAsked(cloud.versions[0]?.project) ? [detail()] : [] });
     if (at === `POST /api/shares/${LINK}/comments`) cloud.comments.push(body);
     if (at.startsWith("GET /api/shares/zz")) return send(404, { message: "This link is gone." });
     return send(200, detail());

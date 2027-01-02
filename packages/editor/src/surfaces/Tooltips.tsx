@@ -7,10 +7,12 @@
  * isn't coming from, takes no input, and goes away on a press, a key (Esc among them), a scroll or leaving the window.
  * It is not a surface in the stack: Esc still closes the top surface (the key only hides the tooltip on its way past).
  */
+import { shownKeys } from "../singleKeys.js";
 import { dur, prefersReducedMotion, springLinear, springs } from "@inspa/kit/motion";
 import { keyText } from "../keyText.js";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { parseSide, placeTip, TIP_WARM, tipDelay } from "./tips.js";
+import { chromeRect, chromeWindow } from "../settings/interfaceSize.js";
 
 const isOpen = (el: HTMLElement) => el.getAttribute("aria-expanded") === "true";
 const SNAP = springLinear(springs.snap);
@@ -135,9 +137,9 @@ export function Tooltips() {
     }
     if (shown.leaving) return;
     const at = placeTip(
-      shown.anchor.getBoundingClientRect(),
+      chromeRect(shown.anchor),
       { width: el.offsetWidth, height: el.offsetHeight },
-      { width: window.innerWidth, height: window.innerHeight },
+      chromeWindow(),
       parseSide(shown.anchor.getAttribute("data-tip-side")),
     );
     const left = Math.round(at.left);
@@ -181,7 +183,7 @@ export function Tooltips() {
       style={{ left: -9999, top: -9999 }}
     >
       <span key={shown.name}>{keyText(shown.name)}</span>
-      {shown.keys ? <kbd key={shown.keys}>{keyText(shown.keys)}</kbd> : null}
+      {shownKeys(shown.keys ?? undefined) ? <kbd key={shown.keys}>{keyText(shown.keys!)}</kbd> : null}
     </div>
   );
 }

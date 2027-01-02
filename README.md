@@ -1,52 +1,57 @@
 <p>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="brand/inspa-logo-on-dark.svg">
-    <img src="brand/inspa-logo.svg" alt="inspa" width="220">
+    <img src="brand/inspa-logo.svg" alt="Inspa" width="220">
   </picture>
 </p>
 
 **Design on the real product.**
 
-inspa is a free, source-available desktop app where your running app is the canvas.
-Select anything in your real product, change it directly or through your own AI agent, and hand off a pull request.
-No design file in between, and no picture of the product that drifts from the code.
+Inspa is a design tool where your running app is the canvas. Every page is on it, live.
+You change a page by hand or by asking your own AI, each change goes into the app's own code, and you hand over a pull request.
+There is no design file to keep in step with the product.
 
-It's made for product designers who already prompt Claude Code, Cursor or v0, and want a real design tool on top of the code instead of a chat box.
+It's made for product designers and design engineers.
+It is free and source-available, and you run it from its source, in your browser or as a desktop app.
 
-Website and docs: [kaiserarg.github.io/inspa](https://kaiserarg.github.io/inspa/) ([quickstart](https://kaiserarg.github.io/inspa/docs/quickstart.html)). They are built from [`site`](site).
+![The Inspa canvas with the four pages of a demo app side by side, the chat on the left and the tools at the bottom](docs/readme-canvas.webp)
+
+[Quickstart](site/docs/quickstart.md) · [Install](#install) · [Docs](#docs)
 
 ## How it works
 
-1. **Open** your running app, or a folder of HTML and CSS. Every route appears as a live frame on the canvas: clickable, with real data, laid out by flow.
-2. **Explore.** Sketch on it, describe a change in the omnibar (⌘K), or ask for three options. Options are real branches, shown next to the original.
-3. **Decide.** Compare options in the real flow, with real data.
-4. **Refine by hand.** Layout, spacing, type, colour, radius and effects write straight to your source: Tailwind classes, CSS Modules or plain CSS. No agent, no wait.
-5. **Review** every change the session made: screens, tokens, components, before and after, and the diff.
-6. **Hand off** one pull request with screenshots, a summary and the diff. inspa never merges; an engineer does.
+1. **Open** your app. Inspa starts it with its own start command and lays its pages out on the canvas. Opening a project changes none of its files, and your first change starts a design, a copy to work in.
+2. **Change it by hand.** Choose **Edit**, click anything and change its words, layout, spacing, type, color or motion. The change goes into the code the way your app already writes it, with no AI. [Edit by hand](site/docs/edit-by-hand.md)
+3. **Ask in the chat.** Say what you want, about what you picked, drew around or commented on. Ask for several versions and each one is a new page next to the others. [Ask in the chat](site/docs/chat.md) · [Several versions](site/docs/versions.md)
+4. **Try it for real.** The pages are the real app, so links and forms work. See them at phone size or in their loading, empty and error states, or build a [prototype](site/docs/prototypes.md) on top of the app.
+5. **Get it out.** **Export** makes a draft pull request with before and after pictures of each page, images, a patch or the code. **Share** makes a link that people click through and comment on in a browser. Inspa never merges a pull request. [Export](site/docs/export.md) · [Share](site/docs/share.md)
 
-Every step is a commit and every edit is one undo, so nothing is lost.
+Undo takes back your changes and the AI's, and History lists them all.
 
-## Your agent, not ours
+## Your agent
 
-inspa ships no model and holds no API key.
-It is an MCP server, so your coding agent can see and change the canvas, and it drives the agent you already use (Claude Code first) on your own account.
-Your code goes nowhere: the only network calls are to your own agent and your own dev server.
+Inspa has no AI of its own. The chat uses yours: Claude Code or Codex on the plan you already have, or a key of your own for another service ([set up your AI](site/docs/agents.md)). Editing by hand needs neither.
+In the chat the AI can read and edit files in your project and look at your pages. It can't run commands or browse the web, and it reaches other apps only through the MCP servers you add.
+
+Inspa is also an MCP server, so the agent you already have open in Claude Code, Cursor or Codex can see and change the same canvas ([connect your own agent](site/docs/mcp.md)). From your app's folder:
 
 ```sh
-claude mcp add inspa -- inspa mcp
+node /path/to/inspa/packages/cli/bin/inspa.js init --agent claude   # or cursor, codex
 ```
 
-Guardrails apply to every agent run: scope (element, component or screen), locked elements, house rules, and "ask first" for big changes.
+Inspa sends no analytics and no crash reports. [SECURITY.md](SECURITY.md) lists what leaves your computer, and when.
 
 ## What it works with
 
-- React apps on Vite or Next.js, including React Router, Remix and Astro projects on Vite.
-- HTML and CSS projects: pages and one stylesheet, no framework, where every `:root` variable is a token.
-- Your repo's own tokens and components. inspa reads what the repo already has and writes changes back in the same style.
+- React apps on Vite, Next.js or webpack, including React Router 7, Remix 2, TanStack Start and Astro with React parts.
+- A folder of HTML and CSS.
+- Styles written as Tailwind classes, CSS files, CSS Modules or inline styles, with your app's own tokens and components.
 
-Besides its own test fixtures, the compatibility harness runs these open-source apps, at least one per framework.
+Vue, Svelte and Angular apps and native mobile apps don't work yet. [Supported apps](site/docs/supported-apps.md) has the versions and limits.
+
+Inspa is also checked against these open-source apps, at least one per framework.
 Each is pinned to a commit in [`scripts/compat/real-world.json`](scripts/compat/real-world.json), and none is copied into this repo.
-Every night the harness installs and starts each app, opens it on the canvas, checks that it can be edited and that every page shows something (excalidraw is only started).
+Every night a test installs and starts each app, opens it on the canvas, checks that it can be edited and that every page shows something (excalidraw is only started).
 
 | App | Framework | Licence |
 | --- | --- | --- |
@@ -68,27 +73,50 @@ Every night the harness installs and starts each app, opens it on the canvas, ch
 
 ## Install
 
-There is no release to download yet: for now, [build it from source](#build-from-source).
-The desktop app for macOS and Windows will carry everything it needs: nothing to install in your project, no Node or npm on your machine.
-
-Open inspa, pick your project folder, and it starts your dev server and opens the canvas.
-
-## Free and source-available
-
-The desktop app, the canvas, the MCP server and the CLI are free and public under the [Functional Source License](LICENSE) (FSL-1.1-ALv2).
-You can use, read, change and run them for any purpose except building a product that competes with inspa, and each release becomes Apache 2.0 two years after it ships.
-
-inspa Cloud is a separate, optional paid service for teams: multiplayer sessions, browser sessions, review links on the real product, voting on options, and hosting for HTML/CSS projects.
-It is $16 per editor a month; reviewers, viewers and developers are always free.
-Nothing local ever needs it.
-
-## Build from source
-
-Node 22 and npm:
+There is no release to download yet, so you build Inspa from its source. You need [Git](https://git-scm.com) and [Node 22](https://nodejs.org).
 
 ```sh
+git clone https://github.com/kaiserarg/inspa.git
+cd inspa
 npm ci
 npm run build
+```
+
+Then go to your app's folder and start it:
+
+```sh
+node /path/to/inspa/packages/cli/bin/inspa.js
+```
+
+It opens in your browser. For a pull request you also need [gh](https://cli.github.com), signed in, and your project on GitHub.
+[Install and update](site/docs/install.md) covers the desktop app, updating and removing.
+
+## Docs
+
+The docs are in [`site/docs`](site/docs).
+
+- Start: [welcome](site/docs/index.md), [quickstart](site/docs/quickstart.md), [coming from Figma](site/docs/from-figma.md)
+- Design: [the canvas and pages](site/docs/canvas.md), [draw and comment](site/docs/draw-and-comment.md), [your library](site/docs/library.md)
+- Help: [troubleshooting](site/docs/troubleshooting.md), [shortcuts](site/docs/shortcuts.md), [report a problem](https://github.com/kaiserarg/inspa/issues)
+
+## License and Inspa Cloud
+
+The desktop app, the canvas, the MCP server and the CLI are free and public under the [Functional Source License](LICENSE) (FSL-1.1-ALv2).
+You can use, read, change and run them for any purpose except building a product that competes with Inspa, and each release becomes Apache 2.0 two years after it ships.
+
+Inspa Cloud is a separate, optional service for two things:
+share links that anybody can open in a browser and comment on, and a copy of the context you choose to keep.
+Accounts are by invitation for now. Nothing local needs one.
+
+## For contributors
+
+The rest of this page is about working on Inspa itself.
+
+### Build and test
+
+After `npm ci` and `npm run build`:
+
+```sh
 npx vitest run           # unit tests
 npx playwright test      # end-to-end tests (installs browsers on first run: npx playwright install)
 ```
@@ -105,24 +133,27 @@ The desktop app (Rust and the Tauri CLI 2.12.4: `cargo install tauri-cli --versi
 cd apps/desktop/src-tauri && cargo run      # uses the repo's build and the node on PATH
 ```
 
-## Layout
+### Layout
 
 | Path | What |
 | --- | --- |
 | `packages/cli` | the local server, launcher, MCP server and agent bridge |
-| `packages/ui` | the editor: canvas, inspector, panels |
-| `packages/kit` | the inspa design system: tokens, fonts and components |
+| `packages/ui`, `packages/editor` | the editor: canvas, inspector, panels |
+| `packages/overlay` | what Inspa puts into the running app: hover, select and text edit |
+| `packages/kit` | the Inspa design system: tokens, fonts and components |
 | `packages/protocol` | the messages and commands between the editor, the overlay and the server, as schemas |
 | `packages/core` | code reading and editing, sessions, tokens |
+| `packages/agents` | the adapters for the AI |
+| `packages/data` | sample data for apps without a backend |
 | `packages/vite-plugin`, `packages/next` | click-to-source for Vite and Next.js |
 | `apps/desktop` | the desktop app (Tauri) |
 | `templates/html-css` | the starter for HTML and CSS projects |
 | `examples/ledgerly` | the demo app and end-to-end test target |
 | `e2e` | Playwright tests |
 | `brand` | the logo files and how to use them |
-| `site` | the website and docs, published to GitHub Pages |
-| `docs` | the architecture, the motion and polish rules, and who owns what |
+| `site` | the website and docs |
+| `docs` | the changelog and notes for contributors |
 
-## Security
+### Security
 
-See [SECURITY.md](SECURITY.md) for what inspa can touch, what leaves your machine, and how to report a vulnerability.
+See [SECURITY.md](SECURITY.md) for what Inspa can touch, what leaves your machine, and how to report a vulnerability.

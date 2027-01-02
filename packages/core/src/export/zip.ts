@@ -27,7 +27,7 @@ export async function filesUnder(dir: string): Promise<string[]> {
     .sort();
 }
 
-/** Writes everything in `dir` to the new file `out`, inside one folder called `name`. */
+/** Writes everything in `dir` to the new file `out`, inside one folder called `name`; at the top when that is empty. */
 export async function zipFolder(dir: string, name: string, out: string): Promise<void> {
   const files = await filesUnder(dir);
   if (files.length > 0xffff) throw tooLarge();
@@ -46,7 +46,7 @@ export async function zipFolder(dir: string, name: string, out: string): Promise
       const raw = link ? Buffer.from(await readlink(abs)) : await readFile(abs);
       const small = await deflate(raw);
       const body = small.length < raw.length ? small : raw;
-      const entry = Buffer.from(`${name}/${file}`, "utf8");
+      const entry = Buffer.from(name ? `${name}/${file}` : file, "utf8");
       // What the local header and the central directory both hold: version 2.0, UTF-8 names, then the sizes.
       const both = Buffer.alloc(26);
       both.writeUInt16LE(20, 0);

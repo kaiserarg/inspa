@@ -6,6 +6,9 @@ packages:
   - "packages/*"
   - "apps/*"
   - "examples/*"
+  # The browser tests' app copies (examples/.e2e-*). npm and pnpm skip dot folders anyway; turbo does not, and a copy a
+  # stopped run left behind then failed every build as a second "ledgerly".
+  - "!examples/.*"
 
 # Workspace packages depend on each other by plain versions ("0.2.0", "*"), as npm workspaces resolve them; link
 # those to the local package instead of fetching it from the registry.

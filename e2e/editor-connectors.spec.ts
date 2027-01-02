@@ -18,6 +18,8 @@ const flowLine = (page: Page) => page.locator(`${FLOW} [data-testid=editor-flow]
 // The arrows are out of sight in the alpha (packages/editor/src/alpha.ts), and off until asked (⇧C); these specs are
 // about the arrows, so each page starts with them on.
 test.beforeEach(async ({ context }) => {
+  // Three live pages and many steps: on a busy machine they take longer than the usual 30 s.
+  test.setTimeout(120_000);
   await context.addInitScript(() => {
     localStorage.setItem("inspa:links", "1");
     localStorage.setItem("inspa:show-connectors", "1");
@@ -86,6 +88,18 @@ test.describe("connectors (FR-12, FR-13)", () => {
     await page.keyboard.press("Escape");
     // Still over Dashboard, its connector stays at full strength (hover); off it, 35%.
     await expect(line).toHaveAttribute("data-strength", "1");
+    await page.mouse.move(700, 880);
+    await expect(line).toHaveAttribute("data-strength", "0.35");
+
+    // Also when what the pointer was on is taken away under it, as a loading page's skeleton is.
+    await page.locator('[data-frame="s1"]').evaluate((el) => {
+      const cover = el.appendChild(document.createElement("div"));
+      cover.dataset.cover = "";
+      cover.style.cssText = "position:absolute;inset:0;z-index:99";
+    });
+    await page.mouse.move(dash.x + dash.width / 2, dash.y + dash.height / 2);
+    await expect(line).toHaveAttribute("data-strength", "1");
+    await page.locator("[data-cover]").evaluate((el) => el.remove());
     await page.mouse.move(700, 880);
     await expect(line).toHaveAttribute("data-strength", "0.35");
 

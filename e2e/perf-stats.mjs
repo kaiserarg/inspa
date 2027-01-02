@@ -51,14 +51,19 @@ export function roundsVerdict(values, limit, rounds) {
 
 /**
  * Whether the machine is fit to measure on (#1601), from a reading taken OUTSIDE the product: the
- * operating system's 1-minute load average per core, and how long a fixed pure-CPU benchmark took in a
- * Node worker. Neither can be changed by a product regression. Busy when there is more runnable work
- * per core than `maxLoadPerCore`, or the benchmark ran more than `maxBenchRatio` times slower than the
- * `benchMs` recorded on a quiet machine. Returns { fit, why }: `why` names each reason in words.
+ * share of the CPU other programs took (`othersShare`, e2e/perf-others.mjs), and how long a fixed pure-CPU
+ * benchmark took in a Node worker. Busy when other programs took more than `maxOthersShare`, or the
+ * benchmark ran more than `maxBenchRatio` times slower than the `benchMs` recorded on a quiet machine.
+ * Where the share can't be read (not Linux, `othersShare` null), the 1-minute load average per core stands
+ * in, against `maxLoadPerCore`. Only there: it counts the product's own work too, so a slower product would
+ * read as a busy machine and be skipped. Returns { fit, why }: `why` names each reason in words.
  */
 export function fitness(reading, limits) {
   const why = [];
-  if (reading.loadPerCore > limits.maxLoadPerCore) why.push(`load ${reading.loadPerCore.toFixed(2)} per core (limit ${limits.maxLoadPerCore})`);
+  if (reading.othersShare != null) {
+    if (reading.othersShare > limits.maxOthersShare)
+      why.push(`other programs took ${Math.round(reading.othersShare * 100)}% of the CPU (limit ${Math.round(limits.maxOthersShare * 100)}%)`);
+  } else if (reading.loadPerCore > limits.maxLoadPerCore) why.push(`load ${reading.loadPerCore.toFixed(2)} per core (limit ${limits.maxLoadPerCore})`);
   const ratio = reading.benchMs / limits.reference.benchMs;
   if (ratio > limits.maxBenchRatio) why.push(`CPU benchmark ×${ratio.toFixed(2)} of the quiet reference (limit ×${limits.maxBenchRatio})`);
   return { fit: why.length === 0, why };

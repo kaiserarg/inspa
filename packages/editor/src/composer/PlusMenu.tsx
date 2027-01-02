@@ -2,6 +2,7 @@
  * The + of the message box: files, a Figma design, a picture of what is picked, and everything the project has to call
  * on (skills, MCP servers, saved context, pages and components). One field searches all of it.
  */
+import { shownKeys } from "../singleKeys.js";
 import { useRef, useState, type ReactNode } from "react";
 import { keyText } from "../keyText.js";
 import { ComposerPop } from "./ComposerPop.js";
@@ -114,7 +115,7 @@ export function PlusMenu({
           <button key={i.id} type="button" role="menuitem" className="v-li" data-testid={`composer-plus-${i.id}`} onClick={i.run}>
             <Icon d={i.icon} />
             <span>{i.label}</span>
-            {i.key && <span className="k2">{keyText(i.key)}</span>}
+            {shownKeys(i.key) && <span className="k2">{keyText(i.key!)}</span>}
           </button>
         ))}
         {!group && !searching && (

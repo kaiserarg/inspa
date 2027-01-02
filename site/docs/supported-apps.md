@@ -1,10 +1,12 @@
 ---
 title: Supported apps
-description: What opens in inspa, what has been tested, and the limits we know of.
+description: What opens in Inspa, what has been tested, and the limits we know of.
+section: Start here
+order: 40
 ---
 ## Frameworks
 
-inspa looks at your project's files to find out what it is and how to start it.
+Inspa looks at your project's files to find out what it is and how to start it.
 
 | Your app | Works |
 | --- | --- |
@@ -17,11 +19,11 @@ inspa looks at your project's files to find out what it is and how to start it.
 | A folder with HTML and CSS | Yes |
 | React 19.0 | Only with the [build plugin](#the-build-plugin). React 19.1 fixes it |
 
-In a repository with several apps, start inspa in the app's folder, or anywhere in the repository to choose one.
+In a repository with several apps, start Inspa in the app's folder, or anywhere in the repository to choose one.
 
 ## Apps that need a backend
 
-You can open an app whose keys, database or backend aren't on your computer. For what is missing, inspa puts something in its place while the app runs:
+You can open an app whose keys, database or backend (the server behind it) aren't on your computer. For what is missing, Inspa puts something in its place while the app runs:
 
 | Missing | What the app gets |
 | --- | --- |
@@ -31,7 +33,7 @@ You can open an app whose keys, database or backend aren't on your computer. For
 | Clerk, Supabase, Redis on Upstash, Plaid | Answers made on your computer |
 | Any other backend | Answers made from the types in your code. For plain JavaScript, your AI reads the code to learn what the answers look like |
 
-When a page has nothing to show, or asks for a sign-in, press **Fill with sample data** on it. inspa fills the pages with made-up records and signs in a made-up person. All of it is kept in the project's `.inspa` folder, which git ignores.
+When a page has nothing to show, or asks for a sign-in, press **Fill with sample data** on it. [States and sample data](states-and-data.html#sample-data) says what that fills in and where it is kept.
 
 A made-up key can't reach a real service, so a payment or an email doesn't happen. Firebase's Realtime Database and Atlas Search have nothing in their place yet. Postgres and MongoDB need a package that is downloaded from npm the first time an app uses them.
 
@@ -53,17 +55,17 @@ With Turbopack, the canvas doesn't show Next's own build errors yet. The Pages R
 
 ## The build plugin
 
-Most apps need nothing added. If inspa can't tell where something on the page comes from, add its plugin:
+Most apps need nothing added. If Inspa can't tell where something on the page comes from, add its plugin:
 
 ```sh
 inspa init
 ```
 
-It shows the change to your build settings first and asks before it makes it. `inspa init --remove` takes it out.
+The plugin isn't on npm yet: it comes with inspa [built from its source](install.html), so run `inspa init` from that copy. It shows the change to your build settings first and asks before it makes it. `inspa init --remove` takes it out.
 
 ## Apps it is tested with
 
-Every night inspa is checked against these open-source apps, each at a fixed version:
+Every night Inspa is checked against these open-source apps, each at a fixed version:
 
 | App | Built with |
 | --- | --- |

@@ -5,6 +5,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll, describe, expect, it } from "vitest";
 import { addCpuThrottle, installCpuThrottle, throttleRate } from "./cpu-throttle.mjs";
 import { summaryMarkdown, throttleApplied } from "./repeat-reporter.mjs";
@@ -50,18 +51,31 @@ describe("summary", () => {
 });
 
 describe.skipIf(!hasChromium)("on Chromium", () => {
-  /** Wall time of a fixed busy loop in the page, best of three. */
-  const busy = (page) =>
-    page.evaluate(() => {
-      let best = Infinity;
-      for (let round = 0; round < 3; round++) {
-        const start = performance.now();
+  /**
+   * CPU time of a fixed busy loop in the page, best of three. Not wall time: on a busy machine the page waits for its turn
+   * on a core, and a plain page then looks as slow as a throttled one. The throttle spins on the page's own thread, so it
+   * does count as CPU time.
+   */
+  const busy = async (page) => {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Performance.enable", { timeDomain: "threadTicks" });
+    const cpuMs = async () => {
+      const { metrics } = await cdp.send("Performance.getMetrics");
+      return metrics.find((metric) => metric.name === "TaskDuration").value * 1000;
+    };
+    let best = Infinity;
+    for (let round = 0; round < 3; round++) {
+      const start = await cpuMs();
+      await page.evaluate(() => {
         let x = 0;
         for (let i = 0; i < 2e7; i++) x = (x + i * 7) % 1_000_003;
-        best = Math.min(best, performance.now() - start + (x < 0 ? 1 : 0));
-      }
-      return best;
-    });
+        return x;
+      });
+      best = Math.min(best, (await cpuMs()) - start);
+    }
+    await cdp.detach();
+    return best;
+  };
 
   it("slows every page of a new context about `rate` times and logs each one", async () => {
     const browser = await playwright.chromium.launch();
@@ -89,4 +103,37 @@ describe.skipIf(!hasChromium)("on Chromium", () => {
       await browser.close();
     }
   }, 60_000);
+
+  // Windows has no SIGSTOP.
+  it.skipIf(process.platform === "win32")(
+    "measures a page that hardly gets a core as no slower",
+    async () => {
+      const browser = await playwright.chromium.launch();
+      let paused = true;
+      let pausing;
+      try {
+        const page = await browser.newPage();
+        const base = await busy(page);
+        const cdp = await browser.newBrowserCDPSession();
+        const { processInfo } = await cdp.send("SystemInfo.getProcessInfo");
+        const renderers = processInfo.filter((info) => info.type === "renderer").map((info) => info.id);
+        expect(renderers.length).toBeGreaterThan(0);
+        // What a full machine does to the page, without filling the machine: it runs 10 ms, then waits 40 ms.
+        pausing = (async () => {
+          while (paused) {
+            for (const pid of renderers) process.kill(pid, "SIGSTOP");
+            await sleep(40);
+            for (const pid of renderers) process.kill(pid, "SIGCONT");
+            await sleep(10);
+          }
+        })();
+        expect((await busy(page)) / base).toBeLessThan(2);
+      } finally {
+        paused = false;
+        await pausing;
+        await browser.close();
+      }
+    },
+    60_000,
+  );
 });

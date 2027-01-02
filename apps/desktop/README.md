@@ -180,6 +180,19 @@ Everything but the install itself also works in a debug build on Linux: put the 
 
 Plain http is accepted only for loopback and only with `dangerousInsecureTransportProtocol`; a released build's endpoint is https.
 
+## Where the window opens
+
+Where it was left: its size, place, screen and maximized state. `tauri-plugin-window-state` writes them to `.window-state.json` in the app's config folder, and `src/window_place.rs` puts them back while the window is still hidden, on the screens there are now.
+A window wholly on the screens keeps its place, across two of them too; else it lands whole on one, made smaller if that screen is, never under 1024 × 640. No capability names the plugin, so no page reaches its commands.
+`test/window-place/run.mjs` (`desktop.yml`) starts, resizes, quits and starts the built shell on macOS and Windows.
+
+## A page that dies
+
+When the system ends the web view's process, the shell loads the page that was open again, once, by itself; if it dies again within a minute, a plain page offers Reload and Report a problem (`src/page_recovery.rs`).
+The launcher, its dev servers and agents are not touched, and the report says that the page stopped.
+Seen on GitHub's runners without this: on Windows an empty window for good, after the page's process and after WebView2's browser process (which now gets a new window); on macOS Tauri reloaded every time, without end; the GPU and network processes come back by themselves.
+`test/recover-page/run.mjs` (`desktop.yml`) ends the processes of the built shell on both.
+
 ## Who owns which process
 
 Nothing the app starts may outlive it, whatever dies first (#1466):

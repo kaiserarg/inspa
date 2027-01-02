@@ -5,10 +5,11 @@
 //   2. Button ("Export"): `variant` is a menu of the type's options; picking one writes the call site's attribute in
 //      InvoicesPage.tsx, and the row shows it. Its children are a Slots row reading "1 item"; "+ variant" opens its form.
 //   3. Several things selected show no Props (IN-15).
+//   4. More, at the bottom of Design, spans the panel like the sections above it.
 import type { ChildProcess } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { designDir, killTree, makeDemoCopy, removeDir, seedWorkspace, startInspa } from "./helpers";
 
 const WORKSPACE = {
@@ -141,6 +142,21 @@ test("IN-15: several things selected show no Props or Variants", async ({ page }
   await expect(inspector(page)).toContainText("2 elements");
   await expect(props(page)).toHaveCount(0);
   await expect(variants(page)).toHaveCount(0);
+});
+
+test("More and the sections in it are as wide as the sections above it", async ({ page }) => {
+  await open(page);
+  await pick(page, "s1", ".pill", "StatusPill");
+  await expect(variants(page)).toBeVisible({ timeout: 15_000 });
+  const more = page.getByTestId("editor-design-more");
+  await page.locator("[data-testid=editor-design-more]:not([open]) > summary").click();
+  await expect(page.getByTestId("editor-design-padding-sides")).toBeVisible({ timeout: 15_000 });
+  const width = (l: Locator) => l.evaluate((el) => Math.round(el.getBoundingClientRect().width));
+  const panel = await width(variants(page));
+  expect(panel).toBeGreaterThan(200);
+  expect(await width(more)).toBe(panel);
+  expect(await width(more.locator("> summary"))).toBe(panel);
+  expect(await width(page.getByTestId("editor-design-padding-sides"))).toBe(panel);
 });
 
 test("polish: Props in light and dark", async ({ page }) => {

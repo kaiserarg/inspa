@@ -327,6 +327,20 @@ export function askAsRun(jobId: string, question: Parameters<NonNullable<RunEdit
   return asking.get(jobId)?.(question);
 }
 
+/** How Inspa itself writes files for the agent of a run, so that they are the run's: in its diff and its step, and put back with it. */
+export interface RunWriter {
+  /** Called right before `file` (root-relative) is written. Throws once the run was stopped. */
+  before(file: string): void;
+  after(file: string): void;
+}
+
+const writers = new Map<string, RunWriter>();
+
+/** The writer of the run whose agent is at work in `root`; undefined when none is. */
+export function runWriter(root: string): RunWriter | undefined {
+  return writers.get(running.get(resolve(root)) ?? "");
+}
+
 /** True if an edit job is running for `root`. */
 export function isEditRunning(root: string): boolean {
   return running.has(resolve(root));
@@ -512,7 +526,7 @@ class EditFailure extends Error {
     readonly reason: EditErrorReason,
     message: string,
     /** For `agent-failed` (#1222): the classified kind and fix, when the adapter gave them. */
-    readonly agent?: { kind: AgentErrorKind; hint?: string },
+    readonly agent?: { kind: AgentErrorKind; hint?: string; limitEnds?: string },
   ) {
     super(message);
   }
@@ -530,7 +544,8 @@ export function oneFixNote(error: string): string {
 /** `agent-failed` for an agent's error, carrying its kind and hint when it is an `AgentError` (#1222). */
 function agentFailure(message: string, err: unknown): EditFailure {
   if (!(err instanceof AgentError)) return new EditFailure("agent-failed", message);
-  return new EditFailure("agent-failed", message, { kind: err.kind, ...(err.hint ? { hint: err.hint } : {}) });
+  const agent = { kind: err.kind, ...(err.hint ? { hint: err.hint } : {}), ...(err.limitEnds ? { limitEnds: err.limitEnds } : {}) };
+  return new EditFailure("agent-failed", message, agent);
 }
 
 /** Minimal async queue backing the job's iterator. Supports one consumer. */
@@ -577,7 +592,10 @@ export function runEdit(opts: RunEditOptions): EditJob {
   let resolveResult!: (e: Extract<EditEvent, { type: "done" | "error" }>) => void;
   const result = new Promise<Extract<EditEvent, { type: "done" | "error" }>>((r) => (resolveResult = r));
   const emit = (e: EditEvent) => {
-    if (isTerminalEvent(e)) asking.delete(id);
+    if (isTerminalEvent(e)) {
+      asking.delete(id);
+      writers.delete(id);
+    }
     if (isTerminalEvent(e) && running.get(root) === id) running.delete(root); // free the root before anyone sees "done"
     queue.push(e);
     if (isTerminalEvent(e)) resolveResult(e);
@@ -744,7 +762,8 @@ async function execute(
     await figma?.dropUnused(await changedSoFar()).catch(() => undefined);
     const files = await changedSoFar();
     if (files.length) emit({ type: "files-changed", jobId, files });
-    const agent = f.agent ? { agentErrorKind: f.agent.kind, ...(f.agent.hint ? { hint: f.agent.hint } : {}) } : {};
+    const { kind, ...said } = f.agent ?? {};
+    const agent = kind ? { agentErrorKind: kind, ...said } : {};
     const message = note ? `${f.message} ${note}` : f.message;
     emit({ type: "error", jobId, reason: f.reason, message, ...agent, files, ...(failure ? { failure } : {}), durationMs: Date.now() - started });
   };
@@ -1067,8 +1086,11 @@ async function execute(
      */
     let lastLook: { key: string; result: CheckResult } | undefined;
     const look = async (input: CheckStepInput): Promise<CheckResult> => {
+      // A dev server's own note for agents (Next 16 writes AGENTS.md while it starts) is no page's file: one that shows up
+      // between two looks is no reason to render again.
+      const drawn = input.files.filter((f) => !AGENT_NOTES.test(f));
       const key = createHash("sha1")
-        .update(JSON.stringify([input.attempt, input.files, input.before, input.after, input.findings]))
+        .update(JSON.stringify([input.attempt, drawn, input.before, input.after, input.findings]))
         .digest("hex");
       if (lastLook?.key === key) return lastLook.result;
       let options = input.options ?? {};
@@ -1466,6 +1488,23 @@ async function execute(
           emit({ type: "agent-output", jobId, event });
         },
       });
+      /** One agent call that may change files. While it goes on, Inspa can write for it ({@link runWriter}). */
+      const callAgent = (t: EditTask, guard: LandingGuard, into: Set<string>): Promise<EditResult> => {
+        const o = runOptions(guard, into);
+        const writer: RunWriter = {
+          before: (file) => {
+            // A call that goes on after its agent stopped must not write into what comes next.
+            if (signal.aborted || writers.get(jobId) !== writer) throw new Error("The run was stopped.");
+            o.beforeWrite(file);
+          },
+          after: (file) => {
+            o.afterWrite(file);
+            o.onEvent({ type: "file-changed", message: `Added ${file}`, file });
+          },
+        };
+        writers.set(jobId, writer);
+        return opts.agent.run(t, o).finally(() => void (writers.get(jobId) === writer && writers.delete(jobId)));
+      };
       /**
        * A retry that failed part-way (#444): put back what it wrote, so the first result is what lands. The guard puts back
        * the selected elements' files and the files the agent announced; a file it only reported goes back to the first
@@ -1526,7 +1565,7 @@ async function execute(
           if (wrote.has(f) || agentWrote.has(f)) ownWrites.set(f, await readFile(resolve(root, f), "utf8").catch(() => null));
         }
         const fixTask: EditTask = withAnswers({ ...task, prompt: `${agentPrompt}\n\n${oneFixNote(error)}`, context: fixContext });
-        const fixRun = opts.agent.run(fixTask, runOptions(guard, wrote));
+        const fixRun = callAgent(fixTask, guard, wrote);
         try {
           return { result: await withAbort(fixRun, signal), guard };
         } catch (err) {
@@ -1591,7 +1630,7 @@ async function execute(
           }
         }
       }
-      const agentRun = drew ? Promise.resolve(drawnResult(drew)) : opts.agent.run(task, runOptions(guards[0]!, wrote));
+      const agentRun = drew ? Promise.resolve(drawnResult(drew)) : callAgent(task, guards[0]!, wrote);
       let ran: EditResult;
       /** RN-10 one fix (#443): the guard the fix ran under, when the agent's first try failed and the fix worked. */
       let fixGuard: LandingGuard | undefined;
@@ -1690,7 +1729,7 @@ async function execute(
               ...(task.openRun?.emptyRouter ? { openRun: withFirstPages(task.openRun) } : {}),
               check: { attempt: 2, findings: looked.findings.filter((f) => f.blocking), ...(looked.shots ? { shots: looked.shots } : {}) },
             });
-            const retryRun = opts.agent.run(retryTask, runOptions(guard, rewrote));
+            const retryRun = callAgent(retryTask, guard, rewrote);
             try {
               const again = await withAbort(retryRun, signal);
               for (const f of again.changedFiles ?? []) rewrote.add(f);
@@ -1970,6 +2009,9 @@ async function designFindings(
     return undefined;
   }
 }
+
+/** The files written for agents to read. */
+const AGENT_NOTES = /(^|\/)(AGENTS|CLAUDE)\.md$/;
 
 /**
  * Visual only (#239): the edit's files as they were before it and are now, classified. Undefined when the change

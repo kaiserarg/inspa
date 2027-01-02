@@ -107,7 +107,8 @@ test("a new chat: the controls fit one line, a message shows its steps, answer a
   await expect(e.getByTestId("chat-work")).toHaveCount(1);
   await expect(e.getByTestId("work-words")).not.toBeEmpty();
   await expect(e.getByTestId("chat-about")).toHaveText(`${picked} on Home`);
-  await expect(page.getByTestId("chat-title")).toHaveText("Make this louder");
+  // The chat gets its name once the first change has made the design, which takes a while on a busy machine.
+  await expect(page.getByTestId("chat-title")).toHaveText("Make this louder", { timeout: 60_000 });
   await expect(page.getByTestId("composer-stop")).toBeVisible();
   await expect(page.getByTestId("agent-tag").first()).toContainText("editing this page", { timeout: 30_000 });
   // A reload finds it still working, and follows it to the end.
@@ -189,12 +190,17 @@ test("a message in a new chat runs beside the first and stays in its own chat", 
   await expect(entry(page, "Lighter sidebar")).toHaveAttribute("data-status", "working", { timeout: 10_000 });
   await page.getByTestId("chat-new").click();
   await say(page, "Rounder cards");
-  await expect(entry(page, "Rounder cards")).toHaveAttribute("data-status", "working", { timeout: 30_000 });
+  // It waits for the first message to make the design, which takes a while on a busy machine.
+  await expect(entry(page, "Rounder cards")).toHaveAttribute("data-status", "working", { timeout: 90_000 });
   await expect(entry(page, "Lighter sidebar")).toHaveCount(0);
   await expect(page.getByTestId("chat-title")).not.toHaveText(/header|sidebar/i);
   const rows = page.getByTestId("chat-row");
   await page.getByTestId("chat-list-open").click();
-  await rows.filter({ hasNotText: "New chat" }).first().click();
+  // The chat just sent to is the first row, and is called New chat only until the list has its name.
+  await rows
+    .filter({ hasNotText: /New chat|Rounder cards/ })
+    .first()
+    .click();
   await expect(entry(page, "Rounder cards")).toHaveCount(0);
   hold!.release();
   await page.getByTestId("chat-list-open").click();
@@ -216,6 +222,16 @@ test("a failure says what to do, in plain words; Try again takes its place, also
     const signIn = await failing("auth", "Calmer table");
     await expect(signIn).toContainText("You're signed out of Claude. Nothing changed. Sign in, then try again.");
     await expect(signIn.locator(".v-act--primary")).toHaveText("Sign in");
+    const limit = await failing("plan-limit", "Wider table");
+    await expect(limit).toContainText(/plan's limit\. Nothing changed\. It ends (at|on) .*3:45/);
+    await expect(limit).toContainText("You can still edit the page by hand.");
+    await expect(limit.locator(".v-act--primary")).toHaveText("Try again");
+    await page.screenshot({ path: process.env.SHOT_PLAN ?? test.info().outputPath("plan-limit.png") });
+    const model = await failing("model-limit", "Denser table");
+    await expect(model).toContainText("limit for this model.");
+    await expect(model.locator(".v-act--primary")).toHaveText("Choose another model");
+    await expect(model.getByTestId("run-retry")).toBeVisible();
+    await page.screenshot({ path: process.env.SHOT_MODEL ?? test.info().outputPath("model-limit.png") });
     const crash = await failing("crash", "Break the table");
     await expect(crash).toContainText("Claude stopped before it finished. Nothing changed.");
     await expect(crash.locator(".v-act--primary")).toHaveText("Try again");

@@ -3,6 +3,7 @@
  * are the one source for what was said, done and changed, so a reload shows the same; a run of this window
  * ({@link Run}) is laid over its message for what can still be done with it (stop, answer, keep a version).
  */
+import type { DraftKeeper } from "../composer/drafts.js";
 import { saidAbout, saidWords, type ChatMessageSchema, type ChatSummarySchema } from "@inspa/protocol";
 import { plainName } from "../inspector/context.js";
 import type { StoreApi } from "zustand/vanilla";
@@ -31,6 +32,8 @@ export interface ChatsHost {
   open(id: string | null): void;
   /** Keeps the chats with that text in the list; "" lists them all. */
   search(q: string): void;
+  /** Keeps what isn't sent yet, for each chat. */
+  drafts?: DraftKeeper;
 }
 
 /** What Inspa adds to the agent's words about its own check and its second tries. The pull request's text keeps it. */

@@ -3,6 +3,7 @@
  * is, and what came of it. It is kept here, not in the page: closing the pop-up or the tab does not stop a hand-off.
  *
  * - `GET /api/session/handoff` → {@link HandoffStatus}
+ * - `GET /api/session/handoff/values` → `{ values }`: the hard-coded values on the lines this design changed
  * - `GET /api/session/handoff/picture/<file>.png`: a picture of the last hand-off, from its screenshots ref
  * - `POST /api/session/handoff/connect`: sign in to GitHub (github-account.ts). Its code and address are in the status.
  */
@@ -141,7 +142,12 @@ export function createHandoffStatus(o: {
     },
     async handle(req: IncomingMessage, res: ServerResponse, path: string): Promise<boolean> {
       if (path === HANDOFF_PATH && req.method === "GET") sendJson(res, 200, await status());
-      else if (path === `${HANDOFF_PATH}/connect` && req.method === "POST") {
+      else if (path === `${HANDOFF_PATH}/values` && req.method === "GET") {
+        const s = o.session();
+        // Advice before sending: when it can't be worked out, there is nothing to show and sending goes on.
+        const values = s && s.cur > 0 ? await core.designValues({ root: o.root, base: s.base, head: shaOf(s) }).catch(() => []) : [];
+        sendJson(res, 200, { values });
+      } else if (path === `${HANDOFF_PATH}/connect` && req.method === "POST") {
         github.connect();
         sendJson(res, 200, { ok: true });
       } else if (path.startsWith(`${HANDOFF_PATH}/picture/`) && req.method === "GET") {

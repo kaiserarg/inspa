@@ -66,6 +66,16 @@ describe("snapDraftToTokens", () => {
     expect(checkDiff({ before: {}, after: r.files, tokens: TOKENS })).toEqual([]);
   });
 
+  it("snaps a font size onto a Tailwind v4 --text-* token of any name, and lists one that is too far", () => {
+    const tokens = [
+      { name: "--text-title", value: "32px" },
+      { name: "--text-title--line-height", value: "19px" },
+    ];
+    const r = snapDraftToTokens({ "A.css": ".a { font-size: 31px; }\n.b { font-size: 19px; }\n" }, tokens);
+    expect(r.files["A.css"]).toBe(".a { font-size: var(--text-title); }\n.b { font-size: 19px; }\n");
+    expect(r.left.map((f) => f.value)).toEqual(["19px"]);
+  });
+
   it("with no tokens lists every off-token value and changes nothing", () => {
     const files = { "A.css": ".a { color: #123456; }\n" };
     const r = snapDraftToTokens(files, []);

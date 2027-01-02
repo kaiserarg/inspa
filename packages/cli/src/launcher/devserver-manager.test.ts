@@ -127,6 +127,19 @@ function canListen(port: number): Promise<boolean> {
   });
 }
 
+/**
+ * A free port the OS gives nobody else. getFreePort() lets go of its port before the app listens on it, and a test file
+ * that runs beside this one can get that port for a server of its own. Its page then counts as the app's. `listen(0)`
+ * picks from 32768 up on Linux and from 49152 up on macOS and Windows, so a port below that stays quiet.
+ */
+async function quietPort(): Promise<number> {
+  for (let i = 0; i < 100; i++) {
+    const port = 20_000 + Math.floor(Math.random() * 4_000);
+    if (await canListen(port)) return port;
+  }
+  throw new Error("No free port between 20000 and 23999");
+}
+
 // Every test must leave no process behind: stop what it started, then check each pid a fixture printed.
 afterEach(async () => {
   await Promise.all(managers.splice(0).map((m) => m.stop()));
@@ -229,7 +242,7 @@ describe("createDevServerManager", () => {
   });
 
   it("stays in starting while the server is slow to listen", async () => {
-    const m = manager("slow.cjs", { env: { SLOW_MS: "700" } });
+    const m = manager("slow.cjs", { port: await quietPort(), env: { SLOW_MS: "700" } });
     const started = m.start();
     await waitFor(() => m.logs().includes("warming up"), "the slow server's first output");
     expect(m.status()).toEqual({ state: "starting" });
@@ -248,7 +261,7 @@ describe("createDevServerManager", () => {
   });
 
   it("stop() while starting leaves it stopped, with no process", async () => {
-    const m = manager("slow.cjs", { env: { SLOW_MS: "60000" } });
+    const m = manager("slow.cjs", { port: await quietPort(), env: { SLOW_MS: "60000" } });
     const started = m.start();
     await waitFor(() => pidsOf(m).length === 1, "the slow server's pid");
     await m.stop();
@@ -258,7 +271,7 @@ describe("createDevServerManager", () => {
   });
 
   it("a server that never answers is stopped and reported", async () => {
-    const m = manager("never.cjs", { timeoutMs: 600 });
+    const m = manager("never.cjs", { port: await quietPort(), timeoutMs: 600 });
     const status = await m.start();
     expect(status).toEqual({
       state: "crashed",

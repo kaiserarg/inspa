@@ -176,7 +176,9 @@ export function Regions() {
       const suppressed = !!active?.closest(
         ".ed-comp .v-ctext, .ed-comp .ed-cline, .ed-keys-filter, .ed-rail .v-search, .ed-chat-find, .ed-icom-field, .ed-la-field, .v-fh-rename, .ed-signin, [role='dialog'], .ds-bar, .pg-bar, .ed-f",
       );
-      const visible = !!active && !!active.closest(".ed") && !active.classList.contains("ed-canvas") && !suppressed && active.matches(":focus-visible");
+      // The right-click menu holds focus itself so that it gets the keys; it is not a control, so no ring round it.
+      const holder = !!active?.matches(".ed-canvas, .ed-ctx");
+      const visible = !!active && !!active.closest(".ed") && !holder && !suppressed && active.matches(":focus-visible");
       if (visible && active) {
         if (active !== lastShown) showRing(active);
       } else {

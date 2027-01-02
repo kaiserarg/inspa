@@ -15,6 +15,7 @@
  *
  * It joins every header through `registerFrameChip` when this module loads, at order 90 (the last chip).
  */
+import { shownKeys } from "../singleKeys.js";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { keyText } from "../keyText.js";
 import { createPortal } from "react-dom";
@@ -48,6 +49,7 @@ import { FRAME_MENU_LABEL, frameMenuItems, isReloadKey, type FrameMenuItem, type
 export { frameMenuItems, type FrameMenuItem };
 import "@inspa/kit/menu.css";
 import "./frame-menu.css";
+import { chromeRect, chromeWindow, toChrome } from "../settings/interfaceSize.js";
 
 /** The ⋯ glyph, drawn (not typed) so the header's text stays the name and route. 16-unit grid, in currentColor. */
 function More() {
@@ -76,7 +78,7 @@ export function FrameMenuChip({ frame }: { frame: Frame }) {
     const ro = canMutateWhileViewing(!!view.getState().historyViewing, "frameMenu");
     if (!ro.ok) return toast(ro.reason);
     if (at) return setOpen(null);
-    const r = chip.current?.getBoundingClientRect();
+    const r = chip.current && chromeRect(chip.current);
     if (r) setOpen({ id: frame.id, x: r.left, y: r.bottom + 4 });
   };
 
@@ -124,7 +126,7 @@ export function FrameMenuHost({ frame }: { frame: Frame }) {
       e.stopPropagation();
       const ro = canMutateWhileViewing(!!view.getState().historyViewing, "frameMenu");
       if (!ro.ok) return toast(ro.reason);
-      setOpen({ id, x: e.clientX, y: e.clientY });
+      setOpen({ id, x: toChrome(e.clientX), y: toChrome(e.clientY) });
     };
     head.addEventListener("contextmenu", onContext);
     return () => head.removeEventListener("contextmenu", onContext);
@@ -257,9 +259,10 @@ function FrameMenu({
   useLayoutEffect(() => {
     const el = menu.current;
     if (!el) return;
-    const r = el.getBoundingClientRect();
-    const x = at.x + r.width > window.innerWidth - 8 ? Math.max(8, window.innerWidth - 8 - r.width) : at.x;
-    const y = at.y + r.height > window.innerHeight - 8 ? Math.max(8, window.innerHeight - 8 - r.height) : at.y;
+    const r = chromeRect(el);
+    const view = chromeWindow();
+    const x = at.x + r.width > view.width - 8 ? Math.max(8, view.width - 8 - r.width) : at.x;
+    const y = at.y + r.height > view.height - 8 ? Math.max(8, view.height - 8 - r.height) : at.y;
     setPos({ x, y });
     el.querySelector<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])')?.focus();
   }, [at]);
@@ -387,9 +390,9 @@ function FrameMenu({
           >
             <span>{item.label}</span>
             {item.hint && <span className="r">{item.hint}</span>}
-            {item.keys && (
+            {shownKeys(item.keys) && (
               <span className="k2">
-                <kbd>{keyText(item.keys)}</kbd>
+                <kbd>{keyText(item.keys!)}</kbd>
               </span>
             )}
           </div>

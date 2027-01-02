@@ -23,6 +23,7 @@ pub mod deep_link;
 pub mod launcher;
 pub mod lifecycle;
 pub mod notify;
+pub mod page_recovery;
 pub mod procs;
 #[cfg(target_os = "macos")]
 mod quit_hook;
@@ -32,6 +33,7 @@ pub mod system;
 pub mod update_config;
 pub mod update_state;
 mod updater;
+pub mod window_place;
 #[cfg(windows)]
 mod winjob;
 
@@ -43,13 +45,17 @@ use std::time::{Duration, Instant};
 use tauri::ipc::CapabilityBuilder;
 use tauri::webview::{NewWindowResponse, WebviewWindowBuilder};
 use tauri::window::Color;
-use tauri::{AppHandle, Manager, RunEvent, Theme, WebviewUrl};
+use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, PhysicalPosition, Position, RunEvent, Theme, WebviewUrl, WebviewWindow};
 use tauri_plugin_deep_link::DeepLinkExt;
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
+use tauri_plugin_window_state::{AppHandleExt, StateFlags};
 
 const START_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// What is kept of the window (tauri-plugin-window-state); window_place.rs says where it opens.
+const KEPT: StateFlags = StateFlags::SIZE.union(StateFlags::POSITION).union(StateFlags::MAXIMIZED);
 
 struct Shell {
     life: Mutex<Lifecycle>,
@@ -66,6 +72,13 @@ struct Shell {
     updating: AtomicBool,
     /// The tags of the notifications shown (#961), so a click finds its place in the editor again.
     shown: Mutex<notify::Shown>,
+    /// The web view's process ending (page_recovery.rs), and the page that was open last.
+    deaths: Mutex<page_recovery::Deaths>,
+    page: Mutex<Option<url::Url>>,
+    /// Set while a window whose web view is gone is being replaced: closing it is no quit.
+    replacing: AtomicBool,
+    /// The launcher's origin has its capability: a replaced window needs no second one.
+    granted: AtomicBool,
 }
 
 /// An `inspa://` link (#1669), from a launch or while running. It is checked (deep_link.rs) and only then turned into
@@ -230,6 +243,7 @@ fn dispatch(app: &AppHandle, event: Event) -> bool {
                 });
             }
             Action::HideWindow => {
+                remember_window(app);
                 if let Some(w) = app.get_webview_window("main") {
                     let _ = w.hide();
                 }
@@ -335,6 +349,193 @@ fn dispatch(app: &AppHandle, event: Event) -> bool {
     prevent
 }
 
+/// The web view's process ended: load the page again, once, or ask (page_recovery.rs). The launcher and everything it
+/// runs go on.
+fn page_died(app: &AppHandle, replace_window: bool) {
+    let shell = app.state::<Shell>();
+    let state = shell.life.lock().unwrap().state();
+    if state != State::Running {
+        eprintln!("[shell] the window's page process ended while {state:?}");
+        return;
+    }
+    let (next, count) = {
+        let mut deaths = shell.deaths.lock().unwrap();
+        (deaths.died(Instant::now()), deaths.count())
+    };
+    eprintln!("[shell] the window's page process ended ({count} so far): {next:?}");
+    // For the report the page writes (packages/cli, the setup `about`).
+    if let Some(run) = &shell.run {
+        if let Err(e) = std::fs::write(run.path.join("page-stops"), count.to_string()) {
+            eprintln!("[shell] could not note that the page stopped: {e}");
+        }
+    }
+    let plain = page_recovery::address(cfg!(windows)).parse::<url::Url>().ok();
+    let launcher_url = shell.launcher.lock().unwrap().as_ref().and_then(|l| l.info.url.parse::<url::Url>().ok());
+    let open = shell.page.lock().unwrap().clone().or(launcher_url);
+    let to = match next {
+        page_recovery::Next::Reload => open,
+        page_recovery::Next::Ask => plain,
+    };
+    let Some(to) = to else { return };
+    if replace_window {
+        replace_dead_window(app, to);
+    } else if let Some(w) = app.get_webview_window("main") {
+        if let Err(e) = w.navigate(to) {
+            eprintln!("[shell] could not load the page again: {e}");
+        }
+        let _ = w.set_focus();
+    }
+}
+
+/// WebView2's browser process is gone, and the window's web view with it: only a new window helps.
+fn replace_dead_window(app: &AppHandle, to: url::Url) {
+    let Some(window) = app.get_webview_window("main") else { return };
+    app.state::<Shell>().replacing.store(true, Ordering::SeqCst);
+    remember_window(app);
+    if let Err(e) = window.destroy() {
+        app.state::<Shell>().replacing.store(false, Ordering::SeqCst);
+        eprintln!("[shell] could not close the dead window: {e}");
+        return;
+    }
+    let app = app.clone();
+    std::thread::spawn(move || {
+        // The label is free once the old window is gone.
+        for _ in 0..200 {
+            if app.get_webview_window("main").is_none() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(25));
+        }
+        let h = app.clone();
+        let _ = app.run_on_main_thread(move || {
+            let opened = open_window(&h).and_then(|()| match h.get_webview_window("main") {
+                Some(w) => w.navigate(to).and_then(|()| w.set_focus()),
+                None => Ok(()),
+            });
+            h.state::<Shell>().replacing.store(false, Ordering::SeqCst);
+            if let Err(e) = opened {
+                eprintln!("[shell] could not open a new window: {e}");
+                h.exit(1);
+            }
+        });
+    });
+}
+
+/// A button of the plain page.
+fn plain_page_pressed(app: &AppHandle, press: page_recovery::Press) {
+    let shell = app.state::<Shell>();
+    match press {
+        page_recovery::Press::Reload => {
+            let launcher_url = shell.launcher.lock().unwrap().as_ref().and_then(|l| l.info.url.parse::<url::Url>().ok());
+            let open = shell.page.lock().unwrap().clone().or(launcher_url);
+            let h = app.clone();
+            // Off the navigation handler, which is still answering.
+            std::thread::spawn(move || {
+                if let (Some(to), Some(w)) = (open, h.get_webview_window("main")) {
+                    if let Err(e) = w.navigate(to) {
+                        eprintln!("[shell] could not load the page again: {e}");
+                    }
+                }
+            });
+        }
+        page_recovery::Press::Report => {
+            let count = shell.deaths.lock().unwrap().count();
+            let system = format!("{} ({})", std::env::consts::OS, std::env::consts::ARCH);
+            let url = page_recovery::report_url(&app.package_info().version.to_string(), &system, count);
+            if let Ok(url) = url.parse() {
+                open_outside(app, &url);
+            }
+        }
+    }
+}
+
+/// Windows: WebView2 says when one of its processes ends. A page's process: load it again. The browser process: the
+/// whole web view is gone. The others (GPU, utility) it restarts by itself.
+#[cfg(windows)]
+fn watch_page_process(window: &WebviewWindow) -> tauri::Result<()> {
+    use webview2_com::Microsoft::Web::WebView2::Win32::{COREWEBVIEW2_PROCESS_FAILED_KIND, COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED, COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED};
+    let app = window.app_handle().clone();
+    window.with_webview(move |webview| {
+        let handler = webview2_com::ProcessFailedEventHandler::create(Box::new(move |_, args| {
+            let Some(args) = args else { return Ok(()) };
+            let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
+            unsafe { args.ProcessFailedKind(&mut kind) }?;
+            let gone = kind == COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED;
+            if gone || kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED {
+                let app = app.clone();
+                // Not from inside WebView2's own callback.
+                std::thread::spawn(move || {
+                    let h = app.clone();
+                    let _ = app.run_on_main_thread(move || page_died(&h, gone));
+                });
+            }
+            Ok(())
+        }));
+        let mut token = 0;
+        let added = unsafe { webview.controller().CoreWebView2().and_then(|core| core.add_ProcessFailed(&handler, &mut token)) };
+        if let Err(e) = added {
+            eprintln!("[shell] a dead page will not be loaded again: {e}");
+        }
+    })
+}
+
+/// Write the window's place now: the plugin also does on exit, which the Windows installer and a system that ends the
+/// app don't always wait for.
+fn remember_window(app: &AppHandle) {
+    let h = app.clone();
+    // On the main thread, where the plugin's own window events run.
+    let _ = app.run_on_main_thread(move || {
+        if let Err(e) = h.save_window_state(KEPT) {
+            eprintln!("[shell] could not save where the window is: {e}");
+        }
+    });
+}
+
+/// Put the built, still hidden window where it was left, on the screens there are now (window_place.rs). True when it
+/// did. The page has no part in this: no capability names the window-state plugin.
+fn restore_window(app: &AppHandle, window: &WebviewWindow) -> bool {
+    let Ok(folder) = app.path().app_config_dir() else { return false };
+    let Some(saved) = std::fs::read_to_string(folder.join(app.filename())).ok().and_then(|json| window_place::parse(&json)) else {
+        return false;
+    };
+    let primary = window.primary_monitor().ok().flatten();
+    let mut monitors = window.available_monitors().unwrap_or_default();
+    monitors.sort_by_key(|m| Some(m.position()) != primary.as_ref().map(|p| p.position()));
+    let screens: Vec<window_place::Screen> = monitors
+        .iter()
+        .map(|m| {
+            let (area, scale) = (m.work_area(), m.scale_factor());
+            // Global units: macOS lays screens out in logical px, the others in physical px.
+            let (saved_per_unit, per_logical) = if cfg!(target_os = "macos") { (scale, 1.0) } else { (1.0, scale) };
+            window_place::Screen {
+                x: f64::from(area.position.x) / saved_per_unit,
+                y: f64::from(area.position.y) / saved_per_unit,
+                width: f64::from(area.size.width) / saved_per_unit,
+                height: f64::from(area.size.height) / saved_per_unit,
+                saved_per_unit,
+                per_logical,
+            }
+        })
+        .collect();
+    let frame = match (window.outer_size(), window.inner_size(), window.scale_factor()) {
+        (Ok(outer), Ok(inner), Ok(scale)) => (f64::from(outer.width.saturating_sub(inner.width)) / scale, f64::from(outer.height.saturating_sub(inner.height)) / scale),
+        _ => (0.0, 0.0),
+    };
+    let Some(to) = window_place::place(&saved, &screens, frame, system::WINDOW_MIN) else { return false };
+    eprintln!("[shell] window back at {to:?}");
+    let position: Position = if cfg!(target_os = "macos") { LogicalPosition::new(to.x, to.y).into() } else { PhysicalPosition::new(to.x, to.y).into() };
+    // The place twice: Windows rescales a window that moves to a screen of another scale, macOS may move one it resizes.
+    let moved = window
+        .set_position(position)
+        .and_then(|()| window.set_size(LogicalSize::new(to.width, to.height)))
+        .and_then(|()| window.set_position(position))
+        .and_then(|()| if to.maximized { window.maximize() } else { Ok(()) });
+    if let Err(e) = moved {
+        eprintln!("[shell] could not put the window back: {e}");
+    }
+    true
+}
+
 /// Paths the "Inspa stopped" panel navigates to; the navigation handler acts on them (only in that state) and cancels.
 const SHELL_PATH: &str = "/__inspa-shell__/";
 
@@ -393,7 +594,12 @@ fn open_window(app: &AppHandle) -> tauri::Result<()> {
     if let Some(link) = shell.pending_link.lock().unwrap().take() {
         start_url = link.launcher_url(&origin_url);
     }
-    app.add_capability(
+    // A window that replaces a dead one opens on the page that was open.
+    if let Some(page) = shell.page.lock().unwrap().clone() {
+        start_url = page;
+    }
+    if !shell.granted.swap(true, Ordering::SeqCst) {
+        app.add_capability(
         CapabilityBuilder::new("launcher-origin")
             .remote(origin)
             .local(false)
@@ -410,7 +616,8 @@ fn open_window(app: &AppHandle) -> tauri::Result<()> {
             .permission("notification:allow-is-permission-granted")
             .permission("notification:allow-request-permission")
             .permission("notification:allow-notify"),
-    )?;
+        )?;
+    }
 
     let started_at = shell.started_at;
     let first_load = std::sync::Once::new();
@@ -422,7 +629,8 @@ fn open_window(app: &AppHandle) -> tauri::Result<()> {
         (f64::from(size.width) / scale, f64::from(size.height) / scale)
     });
     let (width, height) = system::initial_size(work_area);
-    let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(start_url))
+    #[cfg_attr(not(windows), allow(unused_mut))]
+    let mut builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(start_url))
         .title("Inspa")
         .inner_size(width, height)
         .min_inner_size(system::WINDOW_MIN.0, system::WINDOW_MIN.1)
@@ -433,6 +641,9 @@ fn open_window(app: &AppHandle) -> tauri::Result<()> {
         .visible(false)
         .on_page_load(move |window, payload| {
             if payload.event() == tauri::webview::PageLoadEvent::Finished {
+                if launcher::is_loopback(payload.url()) {
+                    *window.state::<Shell>().page.lock().unwrap() = Some(payload.url().clone());
+                }
                 first_load.call_once(|| eprintln!("[shell] first page loaded {} ms after start", started_at.elapsed().as_millis()));
                 #[cfg(feature = "smoke")]
                 smoke::page_loaded(&window, payload.url());
@@ -443,6 +654,16 @@ fn open_window(app: &AppHandle) -> tauri::Result<()> {
             #[cfg(feature = "smoke")]
             if smoke::report(url) {
                 return false;
+            }
+            if let Some(press) = page_recovery::pressed(url) {
+                // The plain page itself loads; its buttons don't.
+                return match press {
+                    None => true,
+                    Some(press) => {
+                        plain_page_pressed(&nav, press);
+                        false
+                    }
+                };
             }
             if shell_link(&nav, url) {
                 return false;
@@ -456,12 +677,32 @@ fn open_window(app: &AppHandle) -> tauri::Result<()> {
         .on_new_window(move |url, _features| {
             open_outside(&popup, &url);
             NewWindowResponse::Deny
-        })
-        .build()?;
+        });
+    // Windows: Tauri's own drag handling takes the place of WebView2's, and then nothing dragged reaches the page,
+    // neither files from outside nor a row inside it (test/drag-drop/drag.ps1). The page handles every drop itself.
+    #[cfg(windows)]
+    {
+        builder = builder.disable_drag_drop_handler();
+    }
+    let window = builder.build()?;
+    #[cfg(windows)]
+    watch_page_process(&window)?;
     if matches!(window.theme(), Ok(Theme::Dark)) {
         let _ = window.set_background_color(Some(color(system::background(true))));
     }
-    window.show()?;
+    if restore_window(app, &window) && cfg!(target_os = "macos") {
+        // macOS moves and sizes a window only on the main queue's next turn, and shows it at once: show it after that.
+        let h = app.clone();
+        std::thread::spawn(move || {
+            let _ = h.run_on_main_thread(move || {
+                if let Err(e) = window.show() {
+                    eprintln!("[shell] could not show the window: {e}");
+                }
+            });
+        });
+    } else {
+        window.show()?;
+    }
     Ok(())
 }
 
@@ -524,6 +765,7 @@ fn stop_now(app: &AppHandle) {
 
 /// The Windows installer replaces the app's files, so nothing may run from them.
 fn stop_for_update(app: &AppHandle) {
+    remember_window(app);
     app.state::<Shell>().updating.store(true, Ordering::SeqCst);
     stop_now(app);
 }
@@ -611,6 +853,8 @@ pub fn run() {
             }
         }))
         .plugin(tauri_plugin_deep_link::init())
+        // Keeps the window's place. It restores nothing itself: restore_window does, clamped to the screens.
+        .plugin(tauri_plugin_window_state::Builder::new().with_state_flags(KEPT).skip_initial_state("main").build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         // Notifications (#961): the app's `notify`, and the plugin's web `Notification` (see `open_window`).
@@ -625,6 +869,21 @@ pub fn run() {
                 cli_command(app, false);
             }
         });
+    // The plain page of page_recovery.rs: served from memory, so it needs neither the launcher nor the dead page.
+    builder = builder.register_uri_scheme_protocol(page_recovery::SCHEME, |_, _| {
+        tauri::http::Response::builder().header("content-type", "text/html; charset=utf-8").body(page_recovery::page().into_bytes()).expect("a fixed header")
+    });
+    // Without a handler of our own Tauri reloads the page every time its process ends.
+    #[cfg(target_os = "macos")]
+    {
+        builder = builder.on_web_content_process_terminate(|webview| {
+            let app = webview.app_handle().clone();
+            std::thread::spawn(move || {
+                let h = app.clone();
+                let _ = app.run_on_main_thread(move || page_died(&h, false));
+            });
+        });
+    }
     if let Some(settings) = &update {
         builder = builder.plugin(updater::plugin(settings));
     }
@@ -655,6 +914,10 @@ pub fn run() {
                 relaunch: AtomicBool::new(false),
                 updating: AtomicBool::new(false),
                 shown: Mutex::new(notify::Shown::default()),
+                deaths: Mutex::new(page_recovery::Deaths::default()),
+                page: Mutex::new(None),
+                replacing: AtomicBool::new(false),
+                granted: AtomicBool::new(false),
             });
             // A click on one of our notifications (`tap`; an action button would have another id, and we show none).
             let h = app.handle().clone();
@@ -727,8 +990,11 @@ pub fn run() {
         .expect("error while building the Inspa shell");
 
     app.run(|app, event| match event {
-        RunEvent::ExitRequested { api, .. } => {
-            if dispatch(app, Event::QuitRequested) {
+        RunEvent::ExitRequested { api, code, .. } => {
+            // A dead window closing to be replaced, not a quit (which has a code, or comes with no window closing).
+            if code.is_none() && app.state::<Shell>().replacing.load(Ordering::SeqCst) {
+                api.prevent_exit();
+            } else if dispatch(app, Event::QuitRequested) {
                 api.prevent_exit();
             }
         }

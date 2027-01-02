@@ -211,3 +211,51 @@ test("SF-2 / V3-11 DOM contract: ContextMenu has menu-hover pill", async ({ page
   await expect(ctx.locator('[data-glide="menu-hover"]')).toHaveCount(1);
   await page.keyboard.press("Escape");
 });
+
+test("the right-click menu shows no focus ring of its own once a key is pressed", async ({ page }) => {
+  await open(page);
+  await page.mouse.click(430, 860, { button: "right" }); // bare canvas
+  const ctx = page.getByTestId("editor-context-menu");
+  await expect(ctx).toHaveAttribute("data-state", "open");
+  const look = () => ctx.evaluate((el) => (({ boxShadow, outlineStyle }) => ({ boxShadow, outlineStyle }))(getComputedStyle(el)));
+  const before = await look();
+  await page.keyboard.press("ArrowDown");
+  await expect(ctx.locator(".ed-ctx-row[data-highlighted]")).toHaveCount(1);
+  // The browser counts the menu as focused by keyboard, which is when the shared ring (regions.tsx) would go round it.
+  expect(await ctx.evaluate((el) => el.matches(":focus-visible"))).toBe(true);
+  expect(await look()).toEqual(before);
+  await expect(page.getByTestId("editor-focus-ring")).toBeHidden();
+  await page.screenshot({ path: test.info().outputPath("context-menu.png") });
+});
+
+test("single-key shortcuts can be switched off in Settings: nothing acts or names them, every tool is still a button", async ({ page }) => {
+  await open(page);
+  const tools = page.getByTestId("editor-tools");
+  await page.keyboard.press("e");
+  await expect(tools).toHaveAttribute("data-tool", "edit");
+  await page.keyboard.press("v");
+  await page.keyboard.press("ControlOrMeta+,");
+  await page.getByRole("group", { name: "Single-key shortcuts" }).getByRole("button", { name: "Off" }).click();
+  await page.screenshot({ path: process.env.SHOT_SETTINGS ?? test.info().outputPath("settings.png") });
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("settings")).toHaveCount(0);
+
+  await page.keyboard.press("e");
+  await page.keyboard.press("?");
+  await expect(page.getByTestId("editor-shortcuts-sheet")).toHaveCount(0);
+  await expect(tools).toHaveAttribute("data-tool", "move");
+  await page.getByTestId("composer-tool-edit").hover();
+  await expect(page.locator('[data-surface="tooltip"]')).toHaveText("Edit");
+  await page.getByTestId("composer-tool-edit").click();
+  await expect(tools).toHaveAttribute("data-tool", "edit");
+
+  // The choice is kept over a reload, and the list of shortcuts says which are off.
+  await open(page);
+  await page.keyboard.press("v");
+  await page.keyboard.press("e");
+  await expect(tools).toHaveAttribute("data-tool", "move");
+  await page.getByTestId("rail-settings").click();
+  await page.getByTestId("editor-menu-shortcuts").click();
+  await expect(page.getByTestId("editor-shortcuts-sheet")).toContainText("Shortcuts of one key are off.");
+  await page.screenshot({ path: process.env.SHOT_LIST ?? test.info().outputPath("list.png") });
+});

@@ -83,25 +83,48 @@ function code(text: string): string {
 const cell = (text: string) => text.replace(/\r?\n/g, " ").replace(/\|/g, "\\|");
 
 /**
+ * Where `value` stands on its own in `text`, outside the `taken` ranges; -1 when nowhere.
+ * `7px` is not in `17px`, `1.7px` or `-7px`, and `#fff` is not in `#ffffff`: the same edges the guardrail scan uses.
+ */
+function findValue(text: string, value: string, taken: readonly { start: number; end: number }[]): number {
+  if (!value) return -1;
+  const before = /^[\d.-]/.test(value) ? /[\w.#-]/ : /[\w&]/;
+  const after = /\w$/.test(value) ? /^(?:[\w%]|\.\d)/ : undefined;
+  for (let at = text.indexOf(value); at !== -1; at = text.indexOf(value, at + 1)) {
+    const end = at + value.length;
+    if (at > 0 && before.test(text[at - 1]!)) continue;
+    if (after?.test(text.slice(end, end + 2))) continue;
+    if (taken.some((t) => at < t.end && end > t.start)) continue;
+    return at;
+  }
+  return -1;
+}
+
+/**
  * The line with every known token replacement applied, or undefined when nothing can be
  * replaced safely (e.g. React unitless `padding: 12`, which would need quoting).
+ * Findings with the same value must come in the order they have on the line.
  */
 export function suggestLine(text: string, findings: readonly Pick<CommentFinding, "kind" | "value" | "suggestion">[]): string | undefined {
-  let out = "";
-  let cursor = 0;
-  let changed = false;
+  const taken: { start: number; end: number; token?: string }[] = [];
   for (const f of findings) {
     // A rebuilt component (#753) suggests a component, not a value to substitute in the line.
-    if (!f.suggestion || f.kind === "rebuilt-component") continue;
+    if (f.kind === "rebuilt-component") continue;
     // React unitless `padding: 12` / `fontSize: 13` needs quoting, not a plain swap (#752).
     if (f.kind !== "color" && /^-?[\d.]+$/.test(f.value)) continue;
-    const at = text.indexOf(f.value, cursor);
-    if (at === -1) continue;
-    out += text.slice(cursor, at) + cssVar(f.suggestion);
-    cursor = at + f.value.length;
-    changed = true;
+    const start = findValue(text, f.value, taken);
+    if (start === -1) continue;
+    // Without a token the value stays, but its place is taken: a later finding with the same value is another one.
+    taken.push({ start, end: start + f.value.length, ...(f.suggestion ? { token: f.suggestion } : {}) });
   }
-  return changed ? out + text.slice(cursor) : undefined;
+  let out = "";
+  let cursor = 0;
+  for (const t of taken.sort((a, b) => a.start - b.start)) {
+    if (!t.token) continue;
+    out += text.slice(cursor, t.start) + cssVar(t.token);
+    cursor = t.end;
+  }
+  return cursor ? out + text.slice(cursor) : undefined;
 }
 
 /** Render the sticky comment body (always starts with `DESIGN_CHECK_MARKER`). */

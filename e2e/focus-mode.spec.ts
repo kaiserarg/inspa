@@ -25,6 +25,7 @@ test.afterAll(async () => {
   if (app) await removeDir(app);
 });
 
+// Two desktop screens open at a fit below 40%, so a page is a picture here until it is opened or picked.
 const bar = (page: Page) => page.getByTestId("open-page-bar");
 const drawings = (page: Page) => page.locator('[data-testid="editor-draw-layer"] [data-layer]:visible');
 /** The first fit of the pages is over: until then a drag's two ends are at two zooms. */
@@ -50,7 +51,7 @@ test("a page, and a screen drawn on the canvas, open alone from their name line"
   test.setTimeout(120_000);
   await page.goto(baseUrl);
   const invoices = page.locator('[data-frame="s2"]');
-  await expect(invoices.locator("iframe")).toBeVisible({ timeout: 60_000 });
+  await expect(invoices.getByTestId("editor-snapshot")).toBeVisible({ timeout: 60_000 });
 
   await canvasStill(page);
 
@@ -117,7 +118,7 @@ test("a page, and a screen drawn on the canvas, open alone from their name line"
 test("a drawn screen changed by chat while open alone: the new one opens in its place", async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto(baseUrl);
-  await expect(page.locator('[data-frame="s2"] iframe')).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('[data-frame="s2"]').getByTestId("editor-snapshot")).toBeVisible({ timeout: 60_000 });
   await canvasStill(page);
   // The first test's drawn screen, or a new one when this runs by itself.
   const sketch = page.locator("[data-sketch]");
@@ -147,7 +148,7 @@ test("the spread bracket is hidden while one of its states is open alone", async
   test.setTimeout(120_000);
   await page.goto(baseUrl);
   const invoices = page.locator('[data-frame="s2"]');
-  await expect(invoices.locator("iframe")).toBeVisible({ timeout: 60_000 });
+  await expect(invoices.getByTestId("editor-snapshot")).toBeVisible({ timeout: 60_000 });
   await invoices.locator(".v-fh > b").click();
   const bracket = page.getByTestId("editor-spread");
   await expect(async () => {
@@ -165,7 +166,7 @@ test("the outlines of a card taller than the page stop at the page's edge", asyn
   test.setTimeout(120_000);
   await page.goto(baseUrl);
   const invoices = page.locator('[data-frame="s2"]');
-  await expect(invoices.locator("iframe")).toBeVisible({ timeout: 60_000 });
+  await expect(invoices.getByTestId("editor-snapshot")).toBeVisible({ timeout: 60_000 });
   await canvasStill(page);
   await invoices.getByTestId("editor-frame-expand").click();
   await expect(bar(page)).toBeVisible();
@@ -206,7 +207,7 @@ test("dragging a page to another size makes it Custom, and Desktop stays 1280 ×
   test.setTimeout(120_000);
   await page.goto(baseUrl);
   const dashboard = page.locator('[data-frame="s1"]');
-  await expect(dashboard.locator("iframe")).toBeVisible({ timeout: 60_000 });
+  await expect(dashboard.getByTestId("editor-snapshot")).toBeVisible({ timeout: 60_000 });
   await canvasStill(page);
   const width = () => dashboard.evaluate((el) => Number.parseFloat(el.style.width));
   const height = () => dashboard.evaluate((el) => Number.parseFloat(el.style.height));

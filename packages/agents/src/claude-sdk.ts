@@ -19,6 +19,10 @@ export interface SdkMessage {
   subtype?: string;
   result?: string;
   errors?: string[];
+  /** On `result`: the turn was refused; `result` then holds why. */
+  is_error?: boolean;
+  /** On `rate_limit_event`: read by limits.ts. */
+  rate_limit_info?: unknown;
   /** On `result` (#995): token usage, cost and per-model usage. */
   usage?: unknown;
   total_cost_usd?: unknown;

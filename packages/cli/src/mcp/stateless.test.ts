@@ -165,7 +165,11 @@ describe("tools/list order (#1194)", () => {
     const first = await names(createMcpServer({ root }));
     const second = await names(createMcpServer({ root }));
     expect(first).toEqual(second);
-    expect(first).toEqual(ALL_TOOLS.map((t) => t.name).sort());
+    expect(first).toEqual(
+      ALL_TOOLS.filter((t) => !t.chatOnly)
+        .map((t) => t.name)
+        .sort(),
+    );
     // Restart with the registry in another order: same list.
     expect(await names(createMcpServer({ root, tools: [...ALL_TOOLS].reverse() }))).toEqual(first);
     const c = await rawClient(createMcpServer({ root }));
@@ -261,7 +265,7 @@ describe("Claude Code's recorded handshake (2.1.345)", () => {
     expect(answers.every((a) => !a.error)).toBe(true);
     expect(answers[0]!.result).toMatchObject({ supportedVersions: expect.arrayContaining(["2026-07-28"]) });
     expect(answers[1]!.result).toMatchObject({ ttlMs: TOOLS_LIST_TTL_MS, cacheScope: "public" });
-    expect((answers[1]!.result!.tools as unknown[]).length).toBe(ALL_TOOLS.length);
+    expect((answers[1]!.result!.tools as unknown[]).length).toBe(ALL_TOOLS.filter((t) => !t.chatOnly).length);
     expect(seen).toEqual(["claude-code"]);
   });
 
@@ -270,7 +274,7 @@ describe("Claude Code's recorded handshake (2.1.345)", () => {
     const { answers, seen } = await replay(frames);
     expect(answers.every((a) => !a.error)).toBe(true);
     expect(answers[0]!.result).toMatchObject({ protocolVersion: "2025-11-25", serverInfo: { name: "inspa" } });
-    expect((answers[1]!.result!.tools as unknown[]).length).toBe(ALL_TOOLS.length);
+    expect((answers[1]!.result!.tools as unknown[]).length).toBe(ALL_TOOLS.filter((t) => !t.chatOnly).length);
     expect(seen).toEqual(["claude-code"]);
   });
 });

@@ -38,7 +38,7 @@ import { expect, test, type Page } from "@playwright/test";
 import * as compat from "../scripts/compat/lib/prepare.mjs";
 import { designDir, makeDemoCopy, product, removeDir, seedWorkspace } from "./helpers";
 import { openFolder, startLauncher, toCanvas, type E2eLauncher } from "./launcher-helpers";
-import { conclude, config as rules, type MachineReading, readMachine, type Result } from "./perf-fitness";
+import { conclude, config as rules, type MachineReading, readMachine, type Result, soon } from "./perf-fitness";
 import { allowedMs, finalVerdict } from "./perf-stats.mjs";
 
 const PHASES = ["launch", "open", "dev", "overlay", "select", "edit"] as const;
@@ -239,10 +239,8 @@ for (const s of STACKS) {
 
       const doc = page.locator("[data-frame] iframe").first().contentFrame();
       const target = doc.locator(s.selector).first();
-      await expect(target).toHaveText(s.from, { timeout: 30_000 });
-      await expect(target).toHaveAttribute("data-inspa-src", /:\d+:\d+$/, {
-        timeout: 30_000,
-      });
+      await expect.poll(async () => (await target.getAttribute("data-inspa-src")) ?? "", soon("the text has its place in the source")).toMatch(/:\d+:\d+$/);
+      await expect(target).toHaveText(s.from);
       // Hover the way a pointer does: it keeps moving (#1635). The editor hit-tests a move on the frame's boxes and asks
       // the frame for fresh ones when the pointer comes into it; one still move that lands while those boxes are
       // stale or in flight (a frame reload, the camera's fit) can leave no outline for good on a loaded shard (next16's
@@ -253,41 +251,41 @@ for (const s of STACKS) {
         const m = await appRect(page, s.selector);
         await page.mouse.move(m.x, 4);
         await page.mouse.move(m.x, m.y, { steps: 4 });
-        await expect(hover).toBeVisible({ timeout: 400 });
+        await expect.poll(() => hover.isVisible(), soon("the text is hovered", 400)).toBe(true);
       }).toPass({ timeout: 15_000, intervals: [0, 100, 250] });
       await page.mouse.down();
       await page.mouse.up();
-      await expect(page.getByTestId("editor-sel")).toHaveCount(1, {
-        timeout: 15_000,
-      });
+      await expect.poll(() => page.getByTestId("editor-sel").count(), soon("the text is selected")).toBe(1);
       at.select = Date.now();
 
       // The inspector may ease the camera once something is selected: double-click where the text is now.
       // Settled = no flight running, and the frame still between two painted frames in the page itself (#1815's
       // screen-routers settle): a frame that is still moving moves between them, whatever the CPU.
-      await expect(page.getByTestId("editor-canvas")).not.toHaveAttribute("data-flying", "");
+      await expect.poll(() => page.locator('[data-testid="editor-canvas"]:not([data-flying=""])').count(), soon("the camera stands still")).toBe(1);
       await expect
-        .poll(() =>
-          page
-            .locator("[data-frame] iframe")
-            .first()
-            .evaluate(
-              (el) =>
-                new Promise<number>((done) => {
-                  const a = el.getBoundingClientRect();
-                  requestAnimationFrame(() =>
-                    requestAnimationFrame(() => {
-                      const b = el.getBoundingClientRect();
-                      done(Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + Math.abs(a.width - b.width));
-                    }),
-                  );
-                }),
-            ),
+        .poll(
+          () =>
+            page
+              .locator("[data-frame] iframe")
+              .first()
+              .evaluate(
+                (el) =>
+                  new Promise<number>((done) => {
+                    const a = el.getBoundingClientRect();
+                    requestAnimationFrame(() =>
+                      requestAnimationFrame(() => {
+                        const b = el.getBoundingClientRect();
+                        done(Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + Math.abs(a.width - b.width));
+                      }),
+                    );
+                  }),
+              ),
+          { intervals: [50] },
         )
         .toBeLessThan(0.5);
       const n = await appRect(page, s.selector);
       await page.mouse.dblclick(n.x, n.y);
-      await expect(doc.locator(`${s.selector}[contenteditable]`)).toHaveCount(1, { timeout: 10_000 });
+      await expect.poll(() => doc.locator(`${s.selector}[contenteditable]`).count(), soon("the text can be typed in")).toBe(1);
       await page.keyboard.press("ControlOrMeta+a");
       await page.keyboard.type(s.to);
       const typed = page.waitForResponse((r) => r.request().method() === "POST" && /^\/api\/text-edit$/.test(new URL(r.url()).pathname));

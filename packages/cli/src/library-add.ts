@@ -7,8 +7,9 @@
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { type DesignLibrary, libraryById, readLibrarySettings, resolveDraftImport, shadcnFolder, writeLibrarySettings } from "@inspa/core";
+import { type DesignLibrary, libraryById, parsePackageInput, readLibrarySettings, resolveDraftImport, shadcnFolder, writeLibrarySettings } from "@inspa/core";
 import { runInstall } from "./launcher/install.js";
+import { findPackage, hasComponents, missingPeers } from "./library-package.js";
 import { type DetectedPackageManager, detectPackageManager, ensurePackageManager, MANAGER_NAMES, spawnLines } from "./launcher/package-manager.js";
 
 /** What shadcn/ui's documentation installs before its parts are copied in, and what the `base-nova` style they come in is built on. */
@@ -18,10 +19,18 @@ const SHADCN_PARTS = ["button", "card", "input", "label", "badge", "dialog", "se
 
 export class LibraryAddError extends Error {}
 
+export interface PackageInstall {
+  pm: DetectedPackageManager;
+  packages: string[];
+  cwd: string;
+  /** Only needed to build the project. */
+  dev?: boolean;
+  /** No package runs anything of its own while it is installed. */
+  noScripts?: boolean;
+}
+
 /** Runs a package manager or a project's own command in `cwd`; resolves with why it failed, or null. */
-export type Runner = (
-  cmd: { pm: DetectedPackageManager; packages: string[]; cwd: string } | { bin: string; args: string[]; cwd: string; env?: NodeJS.ProcessEnv },
-) => Promise<string | null>;
+export type Runner = (cmd: PackageInstall | { bin: string; args: string[]; cwd: string; env?: NodeJS.ProcessEnv }) => Promise<string | null>;
 
 export const runTool: Runner = async (cmd) => {
   if ("bin" in cmd) {
@@ -36,14 +45,21 @@ export const runTool: Runner = async (cmd) => {
   }
   const tool = await ensurePackageManager(cmd.pm.name, { project: cmd.pm });
   if (!tool.ok) return `${MANAGER_NAMES[cmd.pm.name]} isn't on this computer, and Inspa couldn't download it.`;
-  const args = [cmd.pm.name === "npm" || !cmd.packages.length ? "install" : "add", ...cmd.packages];
+  const args = [cmd.pm.name === "npm" || !cmd.packages.length ? "install" : "add", ...cmd.packages, ...installFlags(cmd, tool.version)];
   const result = await runInstall({ dir: cmd.cwd, pm: cmd.pm.name, bin: tool.bin, env: tool.env, args, flags: cmd.pm.flags }).result;
   return result.ok ? null : `${result.cause.what} ${result.cause.fix}`;
 };
 
+/** The options for {@link PackageInstall}'s `dev` and `noScripts`. `version` is the package manager's that runs. */
+export function installFlags({ pm, dev, noScripts }: Pick<PackageInstall, "pm" | "dev" | "noScripts">, version: string | null): string[] {
+  // Yarn 2 and newer have no --ignore-scripts.
+  const newYarn = pm.name === "yarn" && Number.parseInt(version ?? pm.version ?? "1", 10) >= 2;
+  return [...(dev ? [pm.name === "npm" ? "--save-dev" : "-D"] : []), ...(noScripts ? [newYarn ? "--mode=skip-build" : "--ignore-scripts"] : [])];
+}
+
 /** Installs what `root`'s package.json lists, after a change to it landed; resolves with why it failed, or null. */
-export async function installPackages(root: string, install: Runner = runTool): Promise<string | null> {
-  const why = await install({ pm: detectPackageManager(root), packages: [], cwd: root });
+export async function installPackages(root: string, install: Runner = runTool, noScripts = false): Promise<string | null> {
+  const why = await install({ pm: detectPackageManager(root), packages: [], cwd: root, ...(noScripts ? { noScripts } : {}) });
   if (!why) restartBundler(root);
   return why;
 }
@@ -53,7 +69,7 @@ export async function installPackages(root: string, install: Runner = runTool): 
  * page would load two Reacts. Vite and Next restart, on the same address, when their config file is touched.
  * shortcut: an app without a config file, or on another bundler, needs Restart app; use the app control for those.
  */
-function restartBundler(root: string): void {
+export function restartBundler(root: string): void {
   rmSync(path.join(root, "node_modules/.vite"), { recursive: true, force: true });
   const now = new Date();
   for (const f of readdirSync(root)) if (/^(vite|next)\.config\.[cm]?[jt]s$/.test(f)) utimesSync(path.join(root, f), now, now);
@@ -144,6 +160,33 @@ export function withShadcnStyles(css: string): string {
   return `${head}${imports.length ? `\n${imports.join("\n")}` : ""}${css.slice(head.length).trimEnd()}\n${block.join("\n")}`;
 }
 
+/**
+ * The colors of shadcn/ui that `code` is drawn with and the project doesn't define, as CSS, or nothing. Like
+ * {@link withShadcnStyles} a name the project defines keeps its value.
+ */
+export function partColors(code: string, defined: (name: string) => boolean): string {
+  const used = new Set<string>();
+  const CLASS =
+    /(?<![\w-])(?:bg|text|border(?:-[trblxyse])?|divide|ring|ring-offset|inset-ring|outline|fill|stroke|from|via|to|shadow|accent|caret|decoration|placeholder)-([a-z]+(?:-foreground)?)(?![\w-])/g;
+  for (const m of code.matchAll(CLASS)) used.add(m[1]!);
+  for (const m of code.matchAll(/--(?:color-)?([a-z]+(?:-foreground)?)(?![\w-])/g)) used.add(m[1]!);
+  const theme = SHADCN_COLORS.filter(([n]) => used.has(n) && !defined(`color-${n}`));
+  const add = theme.filter(([n]) => !defined(n));
+  const radius = used.has("radius") && !defined("radius") ? ["  --radius: 0.625rem;"] : [];
+  const block = (head: string, lines: string[]) => (lines.length ? `${head} {\n${lines.join("\n")}\n}\n` : "");
+  return (
+    block(
+      "@theme inline",
+      theme.map(([n]) => `  --color-${n}: var(--${n});`),
+    ) +
+    block(":root", [...radius, ...add.map(([n, light]) => `  --${n}: ${light};`)]) +
+    block(
+      ".dark",
+      add.map(([n, , dark]) => `  --${n}: ${dark};`),
+    )
+  );
+}
+
 /** What adding it does here, one plain line each, before anything is done. */
 export function addPlan(root: string, lib: DesignLibrary): string[] {
   const pm = MANAGER_NAMES[detectPackageManager(root).name];
@@ -210,10 +253,20 @@ function sheetsOf(root: string): string[] {
   return css ? [path.join(root, css)] : [];
 }
 
+/** A library by its package name, as a {@link DesignLibrary} that only installs. */
+async function named(root: string, input: string): Promise<DesignLibrary> {
+  const asked = parsePackageInput(input);
+  if (!asked) throw new LibraryAddError("Inspa can't add that library.");
+  const found = await findPackage(root, input).catch((e: Error) => {
+    throw new LibraryAddError(e.message);
+  });
+  if (found.blocked) throw new LibraryAddError(found.blocked);
+  return { id: found.name, name: found.name, packages: [asked.spec], marker: found.name, docs: "" };
+}
+
 /** Adds the library and makes it what new screens use. Throws {@link LibraryAddError} with nothing changed. */
 export async function addLibrary(root: string, id: string, runner: Runner = runTool): Promise<{ name: string }> {
-  const lib = libraryById(id);
-  if (!lib) throw new LibraryAddError("Inspa can't add that library.");
+  const lib = libraryById(id) ?? (await named(root, id));
   const pm = detectPackageManager(root);
   const manifest = path.join(root, "package.json");
   // Every file this may write, as it is now (null: not there), to put back when a step fails.
@@ -273,7 +326,14 @@ export async function addLibrary(root: string, id: string, runner: Runner = runT
       }
       ok(await runner({ pm, packages: [...lib.packages], cwd: root }));
     }
-    writeLibrarySettings(root, { ...readLibrarySettings(root), newScreens: lib.id });
+    const settings = readLibrarySettings(root);
+    const byName = !libraryById(lib.id);
+    if (byName) {
+      const peers = missingPeers(root, lib.id);
+      if (peers.length) ok(await runner({ pm, packages: peers, cwd: root }));
+      if (!hasComponents(root, lib.id)) throw new LibraryAddError(`${lib.name} isn't a React library: it has no components. Nothing was changed.`);
+    }
+    writeLibrarySettings(root, { ...settings, ...(byName ? { added: [...new Set([...(settings.added ?? []), lib.id])] } : {}), newScreens: lib.id });
     restartBundler(root);
     return { name: lib.name };
   } catch (e) {

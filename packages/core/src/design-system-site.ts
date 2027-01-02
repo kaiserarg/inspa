@@ -230,7 +230,7 @@ export function renderDesignSystemSite(input: DesignSystemSiteInput): DesignSyst
 /** Read the project at `root` into the site's input: its tokens, its component catalogue and its house rules. */
 export function readDesignSystemSite(root: string, title: string = path.basename(path.resolve(root))): DesignSystemSiteInput {
   const config = loadConfig(root);
-  const rules = readHouseRules(root);
+  const rules = readHouseRules(root, { parts: false });
   return { title, tokens: readTokenModel(root), components: componentCatalogue(root, config), ...(rules ? { rules } : {}) };
 }
 

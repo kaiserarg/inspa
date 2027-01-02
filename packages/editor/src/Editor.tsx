@@ -10,6 +10,7 @@
  * view store, and asks the host for every change through `commands`. Styles: the inspa tokens, the kit's islands
  * (@inspa/kit/islands.css) and its controls, then this package's own layout (editor.css).
  */
+import { useSingleKeyGate } from "./singleKeys.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import "@inspa/kit/tokens.css";
 import "@inspa/kit/islands.css";
@@ -22,7 +23,7 @@ import { Inspector } from "./inspector/Inspector.js";
 import { InspectorProvider } from "./inspector/InspectorProvider.js";
 import { type OverlayCommands, OverlayCommandsContext } from "./overlay/commands.js";
 import { useEditorKeys } from "./keys.js";
-import { useFirstRun, useShellCommands } from "./shellCommands.js";
+import { useShellCommands } from "./shellCommands.js";
 import { useWindowSize } from "./windowSize.js";
 import { LibraryStage } from "./system/LibraryStage.js";
 import { Rail } from "./panels/Rail.js";
@@ -39,6 +40,7 @@ import { roleOf } from "./people/roles.js";
 import { useStore } from "zustand";
 import type { RunsHost } from "./runs/cards.js";
 import { RunsCanvas } from "./runs/RunsCanvas.js";
+import { watchAsked } from "./share/askComments.js";
 import { FrameDeleteKey } from "./frames/FrameDeleteKey.js";
 import { EDITOR_WRITES, OVERLAY_WRITES, readOnlyWhile } from "./history/readOnly.js";
 import { OutsideQuestionsFeed } from "./panels/OutsideQuestions.js";
@@ -144,10 +146,11 @@ export function Editor({
   useEditorKeys(view, session, commands);
   useShellCommands(view, session, commands);
   useWindowSize(view);
-  useFirstRun();
   useFileDepth(session, view, depth);
   useOpenAt(doc, view, openAt, commands.addPages);
   useEffect(() => watchOsThemeCrossfade(), []);
+  useSingleKeyGate();
+  useEffect(() => (runs ? watchAsked(runs.store) : undefined), [runs?.store]);
   return (
     <EditorContext.Provider value={value}>
       <FramesProvider value={framesNow}>

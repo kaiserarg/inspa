@@ -324,6 +324,8 @@ function heldFrameOf(id: string): HTMLIFrameElement | null {
 interface Shown {
   prop: string;
   value: string;
+  /** Applies only while the element is in this state, real or held. */
+  state?: "hover" | "active" | "focus-visible";
 }
 
 export interface DesignTarget {
@@ -355,11 +357,20 @@ const SETTLE_AFTER_MS = 200;
 /** A place in the code, on one page. */
 const placeKey = (frame: string | null, spot: object) => `${frame} ${JSON.stringify(spot)}`;
 
+// By place: the last preview it was given, and the last write of it that waits for the page. Shared by every panel: one
+// that closed still takes its preview away later, and must see that the next one is showing something there.
+const given = new Map<string, number>();
+const waits = new Map<string, number>();
+let previewed = 0;
+let settles = 0;
+
 /** The selected elements' frame: a bridge to it, their styles, and the preview. */
 export function useDesignTarget(frame: Frame | null, els: readonly ElementRef[], onlyThese = false): DesignTarget {
   const [styles, setStyles] = useState<Record<string, string>[] | null>(null);
   const [a11y, setA11y] = useState<A11yLite | null>(null);
   const bridge = useRef<Bridge | null>(null);
+  // The state the page is held in, so a page swapped in is held in it too.
+  const held = useRef<object | null>(null);
   const seq = useRef(0);
   // A preview nothing has written yet is on the frame. It can change the element's size, and what the frame would answer
   // then is the preview: a write that starts from it says the code has that value already. So nothing is read until it is
@@ -369,9 +380,6 @@ export function useDesignTarget(frame: Frame | null, els: readonly ElementRef[],
   // Written, and not on the page yet: a next preview of the element keeps showing it.
   const written = useRef(new Map<string, Shown[]>());
   const settling = useRef(0);
-  // By place: the last preview it was given, and the last write of it that waits for the page.
-  const given = useRef(new Map<string, number>());
-  const waits = useRef(new Map<string, number>());
   const late = useRef(false);
   const [tick, setTick] = useState(0);
   const rev = useOverlay((s) => s.rev);
@@ -397,11 +405,15 @@ export function useDesignTarget(frame: Frame | null, els: readonly ElementRef[],
     bridge.current = b;
     // A page swapped in (the first change's own design) can't answer until it is up: asked again once it says so.
     const ready = (e: MessageEvent) => {
-      if ((e.data as { type?: unknown } | null)?.type === "inspa:ready" && e.source && e.source === iframeOf(id)?.contentWindow) setTick((n) => n + 1);
+      if ((e.data as { type?: unknown } | null)?.type !== "inspa:ready" || !e.source || e.source !== iframeOf(id)?.contentWindow) return;
+      if (held.current) b.post(held.current as never);
+      setTick((n) => n + 1);
     };
     window.addEventListener("message", ready);
     return () => {
       window.removeEventListener("message", ready);
+      // Nothing is left holding a state once the panel goes.
+      if (held.current) b.post({ type: "inspa:force-state", version: PROTOCOL_VERSION, state: null } as never);
       b.close();
       if (bridge.current === b) bridge.current = null;
     };
@@ -463,7 +475,7 @@ export function useDesignTarget(frame: Frame | null, els: readonly ElementRef[],
       });
     let last: ReturnType<typeof spots> = [];
     const preview: DesignTarget["preview"] = (changes) => {
-      seq.current++;
+      seq.current = ++previewed;
       last = spots(changes);
       trying.current = last.some((s) => s.own.length > 0);
       if (!trying.current && missed.current) setTick((n) => n + 1);
@@ -473,8 +485,8 @@ export function useDesignTarget(frame: Frame | null, els: readonly ElementRef[],
       const held = id ? heldFrameOf(id) : null;
       if (!original.current && !held && !late.current) written.current.clear();
       for (const { spot, own } of last) {
-        given.current.set(placeKey(id, spot), seq.current);
-        const kept = (written.current.get(JSON.stringify(spot)) ?? []).filter((w) => !own.some((c) => c.prop === w.prop));
+        given.set(placeKey(id, spot), seq.current);
+        const kept = (written.current.get(JSON.stringify(spot)) ?? []).filter((w) => !own.some((c) => c.prop === w.prop && c.state === w.state));
         const message = { type: "inspa:style-preview" as const, version: PROTOCOL_VERSION, ...spot, changes: [...kept, ...own] };
         b.post(message);
         held?.contentWindow?.postMessage(message, frameOrigin(held.src, location.href) ?? location.origin);
@@ -485,8 +497,12 @@ export function useDesignTarget(frame: Frame | null, els: readonly ElementRef[],
       a11y,
       preview,
       // Names the element (#1685): the editor keeps the selection, so the overlay has none of its own to force.
-      forceState: (state: "hover" | "active" | "focus-visible" | null) =>
-        bridge.current?.post({ type: "inspa:force-state", version: PROTOCOL_VERSION, state, ...(targets.at(-1) ?? {}) }),
+      forceState: (state: "hover" | "active" | "focus-visible" | null) => {
+        const el = els.at(-1);
+        const message = { type: "inspa:force-state" as const, version: PROTOCOL_VERSION, state, ...(targets.at(-1) ?? {}), ...(el ? { nth: el.nth } : {}) };
+        held.current = state ? message : null;
+        bridge.current?.post(message);
+      },
       replay: (which: "enter" | "exit", ms: number, hiddenClass?: string) =>
         targets.length &&
         bridge.current?.post({
@@ -509,11 +525,12 @@ export function useDesignTarget(frame: Frame | null, els: readonly ElementRef[],
         // preview in the meantime keeps it.
         for (const { spot, own } of last) {
           const key = JSON.stringify(spot);
-          const before = (written.current.get(key) ?? []).filter((w) => !own.some((c) => c.prop === w.prop));
+          const before = (written.current.get(key) ?? []).filter((w) => !own.some((c) => c.prop === w.prop && c.state === w.state));
           written.current.set(key, [...before, ...own]);
         }
         if (original.current) return;
-        const at = ++settling.current;
+        const at = ++settles;
+        settling.current = at;
         late.current = true;
         const mark = seq.current;
         const saved = shown.current;
@@ -521,13 +538,13 @@ export function useDesignTarget(frame: Frame | null, els: readonly ElementRef[],
         // By now something else can be picked, on another page too, or being changed: each place goes back to its code by
         // itself, unless it was previewed or written again.
         const places = last.map(({ spot }) => ({ spot, key: placeKey(id, spot) }));
-        for (const { key } of places) waits.current.set(key, at);
+        for (const { key } of places) waits.set(key, at);
         const drop = () => {
           const page = id && src ? iframeOf(id) : null;
           for (const { spot, key } of places) {
-            if (waits.current.get(key) !== at || (given.current.get(key) ?? 0) > mark) continue;
-            waits.current.delete(key);
-            given.current.delete(key);
+            if (waits.get(key) !== at || (given.get(key) ?? 0) > mark) continue;
+            waits.delete(key);
+            given.delete(key);
             written.current.delete(JSON.stringify(spot));
             page?.contentWindow?.postMessage(
               { type: "inspa:style-preview", version: PROTOCOL_VERSION, ...spot, changes: [] },

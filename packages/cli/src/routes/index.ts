@@ -15,6 +15,7 @@ import { createScratchImageRoutes } from "./scratch-images.js";
 import { createShareRoutes } from "./share.js";
 import { createStaticHandoffRoutes } from "./static-handoff.js";
 import { createBreakpointsRoutes } from "./tokens.js";
+import { viewStateRoutes } from "./view-state.js";
 import type { Route, RouteContext, RouteFactory } from "./types.js";
 
 export type { Route, RouteContext, RouteFactory } from "./types.js";
@@ -50,6 +51,7 @@ export const ROUTES: readonly RouteFactory[] = [
   createExportRoutes, // /api/export: the changes as a patch, the code as a zip or a folder
   createShareRoutes, // /api/share: links anyone can open, on Inspa Cloud
   createDesignSystemRoutes, // GET/POST /api/design-system (#1509 DS-1: build the design-system site from tokens, components, rules)
+  viewStateRoutes(), // GET/POST /api/view-state: how the canvas was left, kept across starts
 ];
 
 /** Instantiate every registered route and return one handler that tries each in order. */

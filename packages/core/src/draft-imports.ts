@@ -132,6 +132,18 @@ export function draftImportResolver(root: string): (specifier: string, fromDir: 
   return (specifier, fromDir) => resolveTarget(specifier, fromDir, aliases);
 }
 
+/**
+ * What a source file imports, each with where its name stands in the text (between the quotes), in the order written. A name
+ * written with escapes isn't what stands there.
+ */
+export function moduleImports(code: string): Array<{ specifier: string; start: number; end: number }> {
+  return ts.preProcessFile(code, true, true).importedFiles.map(({ fileName, pos }) => ({
+    specifier: fileName,
+    start: pos + 1,
+    end: pos + 1 + fileName.length,
+  }));
+}
+
 /** True when `p` is `dir` or inside it. */
 function isWithin(p: string, dir: string): boolean {
   const rel = path.relative(dir, p);

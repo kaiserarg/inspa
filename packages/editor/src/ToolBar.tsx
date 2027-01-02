@@ -7,8 +7,10 @@
  * A role that can't edit has no Edit or Draw, and a host that can't add a comment has no Comment (never shown
  * disabled). Space held is the hand: the tool in use shows it until Space is let go.
  */
+import { useSingleKeys } from "./singleKeys.js";
 import { useEffect, useState, type ReactElement } from "react";
 import { isTextField } from "./keys.js";
+import { EditHint } from "./hints/HintCards.js";
 import { YourEdits } from "./inspector/YourEdits.js";
 import { SampleButton } from "./frames/SampleChip.js";
 import { PickBar } from "./frames/PickBar.js";
@@ -79,6 +81,7 @@ function useSpaceHand(): boolean {
 
 export function ToolBar() {
   const view = useViewApi();
+  const singleKeys = useSingleKeys();
   const role = useRole();
   const { panels } = useCommands();
   // A drawing just made or picked is still drawing: the strip stays until Done.
@@ -107,31 +110,34 @@ export function ToolBar() {
       {drawing && <DrawStrip />}
       <PickBar />
       <YourEdits />
-      <div className="ed-tools-row" role="toolbar" aria-label="Tools" data-testid="composer-tools">
-        {shown.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            className="ed-tool"
-            aria-label={t.label}
-            aria-pressed={t.id === tool}
-            aria-keyshortcuts={t.key}
-            {...tip(t.label, t.key)}
-            data-testid={`composer-tool-${t.id}`}
-            data-hand={t.id === tool && hand ? "" : undefined}
-            onClick={() => pickTool(view, t.id)}
-          >
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              {GLYPH[t.id === tool && hand ? "hand" : t.id]}
-            </svg>
-          </button>
-        ))}
-        {canEdit && (
-          <>
-            <i aria-hidden="true" />
-            <SampleButton />
-          </>
-        )}
+      <div className="ed-tools-line">
+        <EditHint />
+        <div className="ed-tools-row" role="toolbar" aria-label="Tools" data-testid="composer-tools">
+          {shown.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              className="ed-tool"
+              aria-label={t.label}
+              aria-pressed={t.id === tool}
+              aria-keyshortcuts={singleKeys ? t.key : undefined}
+              {...tip(t.label, t.key)}
+              data-testid={`composer-tool-${t.id}`}
+              data-hand={t.id === tool && hand ? "" : undefined}
+              onClick={() => pickTool(view, t.id)}
+            >
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                {GLYPH[t.id === tool && hand ? "hand" : t.id]}
+              </svg>
+            </button>
+          ))}
+          {canEdit && (
+            <>
+              <i aria-hidden="true" />
+              <SampleButton />
+            </>
+          )}
+        </div>
       </div>
     </div>
   );

@@ -6,7 +6,7 @@ import { keyText } from "../keyText.js";
 import { openOutside } from "../openOutside.js";
 import { CloseIcon, Dialog } from "../settings/Dialog.js";
 import type { SetupApi } from "../settings/setupApi.js";
-import { reportText, reportUrl, takesReports, withoutHome, type Report } from "./report.js";
+import { aboutLines, reportText, reportUrl, takesReports, withoutHome, type Report } from "./report.js";
 import { TOPICS } from "./topics.js";
 
 export interface HelpDialogProps {
@@ -19,6 +19,8 @@ export interface HelpDialogProps {
   /** What an app that stopped printed: goes with the report unless the person takes it out. */
   printed?: string;
   onShortcuts?: () => void;
+  /** In the editor only: brings the first-run hints back. */
+  onShowHints?: () => void;
 }
 
 export function HelpDialog({ report = false, ...props }: HelpDialogProps) {
@@ -41,7 +43,7 @@ function Head({ title, onClose }: { title: string; onClose: () => void }) {
   );
 }
 
-function Topics({ onClose, onShortcuts, onReport }: HelpDialogProps & { onReport: () => void }) {
+function Topics({ onClose, onShortcuts, onShowHints, onReport }: HelpDialogProps & { onReport: () => void }) {
   return (
     <Dialog key="help" label="Help" top={92} width={640} onClose={onClose} testId="help">
       <Head title="Help" onClose={onClose} />
@@ -64,6 +66,11 @@ function Topics({ onClose, onShortcuts, onReport }: HelpDialogProps & { onReport
             Keyboard shortcuts
           </button>
         ) : null}
+        {onShowHints ? (
+          <button type="button" className="st-btn" data-testid="help-hints" onClick={onShowHints}>
+            Show the hints again
+          </button>
+        ) : null}
         <span className="grow" />
         <button type="button" className="st-btn" data-testid="help-report" onClick={onReport}>
           Report a problem
@@ -83,11 +90,9 @@ function ReportDialog({ api, onClose, onBack, stack, printed }: HelpDialogProps 
   const field = useId();
   useEffect(() => {
     const app = "__TAURI__" in window ? "desktop app" : "in a browser";
-    const lines = (version: string, system: string) =>
-      [`Inspa ${version}, ${app}`.replace(" ,", ","), system, stack ? `Project: ${stack}` : ""].filter(Boolean).join("\n");
     api.about().then(
-      (a) => setAbout(lines(a.version, a.system)),
-      () => setAbout(lines("", "")),
+      (a) => setAbout(aboutLines(a, app, stack)),
+      () => setAbout(aboutLines({ version: "", system: "" }, app, stack)),
     );
   }, [api, stack]);
 

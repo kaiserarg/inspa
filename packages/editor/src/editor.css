@@ -644,6 +644,10 @@ div.ed-frame-note { display: block; max-width: calc(100% * var(--k-zoom, 1) - 16
   pointer-events: none;
 }
 .ed-marquee[hidden] { display: none; }
+/* Hold Z (ZoomHold.tsx): the magnifier, over the pages and the tools, under the islands. */
+.ed-canvas > .ed-zoom { position: absolute; inset: 0; z-index: 2; cursor: zoom-in; }
+.ed-canvas > .ed-zoom[data-out] { cursor: zoom-out; }
+.ed-canvas[data-panning] > .ed-zoom { cursor: grabbing; }
 
 /* Something pinned to the bottom-right corner (the composer keeps clear of it). */
 .ed-br { right: 12px; bottom: 12px; }
@@ -715,6 +719,8 @@ div.ed-frame-note { display: block; max-width: calc(100% * var(--k-zoom, 1) - 16
 .ed-mapcard { display: contents; }
 .ed .ed-minimap {
   position: absolute;
+  /* Under the menus that open over the canvas (.ed-pop, later in the page), not over them like the islands. */
+  z-index: 2;
   right: 12px;
   bottom: 12px;
   box-sizing: border-box;
@@ -969,6 +975,7 @@ div.ed-frame-note { display: block; max-width: calc(100% * var(--k-zoom, 1) - 16
 /* The shortcuts sheet (SY-1): compact rows, grouped; two keys of one row sit apart. */
 .ed-keys { display: flex; flex-direction: column; gap: 16px; }
 .ed-keys .ed-set-keys { gap: 0; }
+.ed-keys .ed-kbd[data-off] { text-decoration: line-through; }
 .ed-keys .ed-set-row { min-height: 28px; padding-block: 2px; background: none; }
 .ed-keys dd { display: flex; gap: 4px; align-items: center; }
 @keyframes ed-sec-in { from { opacity: 0; } }

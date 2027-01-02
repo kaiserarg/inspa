@@ -1,6 +1,7 @@
 // `inspa init` in a Next.js app, end to end in a temp folder (#1618): the config AND the file that
 // loads the overlay, with the same diff, question, --dry-run and --yes; and an install command that
 // works for the app's bundler. The codemod's own cases are in core (init/nextOverlay.test.ts).
+import { PLUGIN_NOT_PUBLISHED } from "@inspa/protocol";
 import { inspaHere } from "./inspa-command.js";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -40,7 +41,7 @@ function app(next: string, dev = "next dev") {
 async function init(opts: InitOptions = { yes: true }, cliRoot = published) {
   let out = "";
   let err = "";
-  const code = await runInit({ out: (t) => (out += t), err: (t) => (err += t) }, dir, cliRoot, opts);
+  const code = await runInit({ out: (t) => (out += t), err: (t) => (err += t) }, dir, cliRoot, { published: true, ...opts });
   return { code, out, err };
 }
 
@@ -203,9 +204,10 @@ describe("inspa init in a Next.js app adds the overlay too", () => {
 });
 
 describe("the install command init prints for a Next.js app works for its bundler (#1618)", () => {
-  it("from an installed CLI: the registry name, whatever the bundler", () => {
-    expect(nextInstall(published, "npm", true)).toEqual({ install: "npm install -D @inspa/next" });
-    expect(nextInstall(published, "pnpm", false)).toEqual({ install: "pnpm add -D @inspa/next" });
+  it("from an installed CLI: nothing while the package isn't on npm, then the registry name, whatever the bundler", () => {
+    expect(nextInstall(published, "npm", true)).toEqual({});
+    expect(nextInstall(published, "npm", true, true)).toEqual({ install: "npm install -D @inspa/next" });
+    expect(nextInstall(published, "pnpm", false, true)).toEqual({ install: "pnpm add -D @inspa/next" });
   });
 
   it("from a checkout on webpack: the linked folder, and a sentence about Turbopack", () => {
@@ -229,7 +231,7 @@ describe("the install command init prints for a Next.js app works for its bundle
     const cli = join(packages, "cli");
     expect(checkoutClosure("@inspa/next", cli)?.map((p) => p.name)).toEqual(["@inspa/protocol", "@inspa/split", "@inspa/vite-plugin", "@inspa/next"]);
     const how = nextInstall(cli, "yarn", true);
-    expect(how.install.split("\n")[1]).toBe(
+    expect(how.install!.split("\n")[1]).toBe(
       "yarn add -D ./inspa-protocol-1.0.0.tgz ./inspa-split-1.0.0.tgz ./inspa-vite-plugin-1.0.0.tgz ./inspa-next-1.0.0.tgz",
     );
     expect(how.note).toContain("into four .tgz files");
@@ -242,7 +244,7 @@ describe("the install command init prints for a Next.js app works for its bundle
 
   it("from a checkout on Turbopack: never the link; pack the checkout and install the tarballs, and say why", () => {
     const how = nextInstall(CHECKOUT_CLI, "npm", true);
-    expect(how.install.split("\n")).toEqual([PACK, `npm install -D ${TARBALLS}`]);
+    expect(how.install!.split("\n")).toEqual([PACK, `npm install -D ${TARBALLS}`]);
     expect(how.note).toContain("Turbopack, which cannot load a package linked from a folder outside the project");
     expect(how.note).toContain("packs your Inspa checkout into four .tgz files");
     for (const [manager, add, field] of [
@@ -251,7 +253,7 @@ describe("the install command init prints for a Next.js app works for its bundle
       ["bun", "bun add -d", "overrides"],
     ] as const) {
       const how = nextInstall(CHECKOUT_CLI, manager, true);
-      expect(how.install.split("\n")).toEqual([PACK, `${add} ${TARBALLS}`]);
+      expect(how.install!.split("\n")).toEqual([PACK, `${add} ${TARBALLS}`]);
       // An override for every packed dependency, not only the plugin; none for @inspa/next itself.
       const overrides = ["protocol", "overlay", "vite-plugin"].map((f) => `"@inspa/${f}": "file:./inspa-${f}-${V}.tgz"`).join(", ");
       expect(how.note).toContain(`add ${overrides} under \`${field}\` in package.json`);
@@ -301,5 +303,18 @@ describe("the install command init prints for a Next.js app works for its bundle
     expect(r.out).toContain("Create next.config.mjs");
     expect(r.out).toContain("<InspaScript />");
     expect(r.out).toContain("npm pack ");
+  });
+});
+
+describe("inspa init from a copy that has nothing to install the package from", () => {
+  it("changes nothing and says why, since the config would import a package that isn't there", async () => {
+    app("15.5.0");
+    write("app/layout.tsx", LAYOUT);
+    const before = read("next.config.mjs");
+    const r = await init({ yes: true, published: false });
+    expect(r.code).toBe(1);
+    expect(r.err).toContain(PLUGIN_NOT_PUBLISHED);
+    expect(r.out + r.err).not.toContain("npm install");
+    expect(read("next.config.mjs")).toBe(before);
   });
 });

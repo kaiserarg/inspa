@@ -120,3 +120,10 @@
   .ed-canvas[data-lib-drag] .ed-fr[data-lib-waiting] > .ed-frame { animation: none; }
   .ed-lg-in, .ed-ld-line, .ed-canvas[data-lib-drag] .ed-fr { transition: none; }
 }
+.ed-lib-tile .ed-as-remote { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; border: 1px dashed var(--line-strong); color: var(--muted); font: 400 var(--fs-small) / 16px var(--sans); }
+.ed-lib-ask { flex: none; margin: 8px 10px 12px; padding: 10px 12px; border-radius: var(--r-3); background: var(--float); box-shadow: var(--sh-2); color: var(--ink); font: 400 var(--fs-small) / 16px var(--sans); }
+.ed-lib-ask b { display: block; font-weight: 600; }
+.ed-lib-ask ul { max-height: 120px; margin: 6px 0; padding-left: 16px; overflow: auto; overflow-wrap: anywhere; }
+.ed-lib-ask p { margin: 0 0 8px; color: var(--muted); }
+.ed-lib-ask > div { display: flex; gap: 6px; }
+.ed-lg-wait { position: fixed; top: 0; left: 0; z-index: 1000; display: flex; align-items: center; gap: 6px; padding: 4px 10px 4px 6px; border-radius: var(--r-pill); translate: -50% -50%; background: var(--float); box-shadow: var(--sh-2); color: var(--ink); font: 600 var(--fs-small) / 16px var(--sans); white-space: nowrap; pointer-events: none; }

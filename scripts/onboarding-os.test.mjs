@@ -1,12 +1,12 @@
 // scripts/onboarding-os.mjs (#1611, ON-9): the profile with spaces and a non-ASCII user name, one OS's results from a
-// Playwright JSON report, the summary of every OS and the lane bug's body. And the workflow that calls it.
+// Playwright JSON report, the summary of every OS and the bug issue's body. And the workflow that calls it.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
-import { bugMarkdown, collect, isRed, outcomeOf, PROFILE_USER, profileEnv, summaryMarkdown, timingOf } from "./onboarding-os.mjs";
+import { annotations, bugMarkdown, collect, isRed, outcomeOf, PROFILE_USER, profileEnv, summaryMarkdown, timingOf } from "./onboarding-os.mjs";
 
 const PRODUCT = fileURLToPath(new URL("..", import.meta.url));
 const SCRIPT = join(PRODUCT, "scripts", "onboarding-os.mjs");
@@ -154,8 +154,50 @@ describe("summary and bug", () => {
   });
 });
 
+describe("a run that did not finish", () => {
+  it("is red with the run's own error, though the tests it never reached read skipped", () => {
+    const cut = report({ "first-accepted": { vite: { status: "skipped", results: [] } } });
+    cut.errors = [{ message: "Timed out waiting 1500s for the test suite to run\n    at x" }];
+    const r = collect(cut, "macos", "bundle");
+    expect(isRed(r)).toBe(true);
+    expect(summaryMarkdown([r])).toContain("**red**: Timed out waiting 1500s for the test suite to run");
+    expect(annotations(r)[0]).toBe("::error title=onboarding macos::Timed out waiting 1500s for the test suite to run");
+  });
+
+  it("says which step left it without a report", () => {
+    const out = join(tmp, "none.json");
+    const why = "the desktop bundle step ended in failure";
+    const r = spawnSync(
+      process.execPath,
+      [SCRIPT, "collect", "--report", join(tmp, "absent.json"), "--os", "macos", "--runs-on", "-", "--why", why, "--out", out],
+      {
+        encoding: "utf8",
+      },
+    );
+    expect(r.status, r.stderr).toBe(0);
+    expect(r.stdout).toContain(`no results (${why})`);
+    expect(r.stderr).toContain(`::error title=onboarding macos::no results: ${why}`);
+    expect(JSON.parse(readFileSync(out, "utf8")).why).toBe(why);
+  });
+
+  it("puts each stack's phase times on the run as a notice, one line each", () => {
+    const r = collect(report({ "first-accepted": { vite: { annotations: [timing("vite", ACCEPTED)] } } }), "linux", "-");
+    expect(annotations(r)).toHaveLength(1);
+    expect(annotations(r)[0]).toMatch(/^::notice title=onboarding linux::first-accepted vite: passed; launch 700, .*total 6320$/);
+  });
+});
+
 describe("the workflow", () => {
   const yml = readFileSync(join(PRODUCT, ".github", "workflows", "onboarding-os.yml"), "utf8");
+
+  it("stops the tests before the step's limit, so a run that hangs still writes a report", () => {
+    const step = yml.slice(yml.indexOf("name: install to first change\n"), yml.indexOf("name: phase times"));
+    const limit = Number(/timeout-minutes: (\d+)/.exec(step)[1]) * 60_000;
+    expect(Number(/--global-timeout=(\d+)/.exec(step)[1])).toBeLessThan(limit);
+    const job = Number(/timeout-minutes: (\d+)/.exec(yml.slice(yml.indexOf("\n  os:\n")))[1]);
+    const steps = [...yml.slice(yml.indexOf("\n  os:\n"), yml.indexOf("\n  summary:\n")).matchAll(/^ {8}timeout-minutes: (\d+)/gm)];
+    expect(steps.reduce((sum, m) => sum + Number(m[1]), 0)).toBeLessThan(job);
+  });
 
   it("runs nightly and on demand on macOS, Windows and Linux, and files bugs only outside pull requests", () => {
     expect(yml).toMatch(/schedule:\n\s+- cron:/);

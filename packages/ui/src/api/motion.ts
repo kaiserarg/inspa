@@ -57,6 +57,8 @@ export interface MotionTargetWire {
 export interface MotionReadResponse {
   transition: MotionTransitionWire[];
   states: Partial<Record<MotionStateWire, MotionDeclWire[]>>;
+  /** What each state sets by itself, of the looks the Design tab changes per state. */
+  stateProps?: Partial<Record<MotionStateWire, string[]>>;
   source: string;
   system: "css" | "css-module" | "tailwind" | "inline" | "library" | "none";
   writable: boolean;
@@ -115,6 +117,7 @@ export function motionFrom(body: Record<string, unknown>): MotionReadResponse {
   return {
     transition: Array.isArray(body.transition) ? (body.transition as MotionTransitionWire[]) : [],
     states: typeof states === "object" && states ? states : {},
+    ...(body.stateProps ? { stateProps: body.stateProps as MotionReadResponse["stateProps"] } : {}),
     source: String(body.source ?? ""),
     system: (typeof body.system === "string" ? body.system : "none") as MotionReadResponse["system"],
     writable: body.writable === true,

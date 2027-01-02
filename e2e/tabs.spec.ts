@@ -67,7 +67,8 @@ test("two projects and two designs are open side by side, each as it was left", 
 
   // From Home, a design that has a tab is shown in it.
   await page.getByTestId("tab-home").click();
-  await page.getByRole("button", { name: /^Calmer header/ }).click();
+  // By its card: a design whose picture isn't taken yet says so before its name.
+  await page.getByTestId("home-design").filter({ hasText: "Calmer header" }).click();
   await expect(tabs(page)).toHaveCount(3);
   await expect(tabs(page).nth(2)).toHaveAttribute("aria-selected", "true");
 

@@ -114,7 +114,7 @@ export function isPrivateAddress(ip: string): boolean {
   return g ? v6Private(g) : true;
 }
 
-type Resolved = { address: string; family: 4 | 6 };
+export type Resolved = { address: string; family: 4 | 6 };
 /** Resolves a host name to every address it has: `dns.lookup` unless a test passes its own. */
 export type LinkLookup = (hostname: string) => Promise<readonly Resolved[]>;
 
@@ -126,7 +126,7 @@ const systemLookup: LinkLookup = async (hostname) =>
  * request connects only to these addresses, so a short-TTL name can't answer public on the check and private on the
  * connect (DNS rebinding).
  */
-async function resolveHop(u: URL, allow: readonly string[], resolve: LinkLookup): Promise<Resolved[] | null> {
+export async function resolveHop(u: URL, allow: readonly string[] = [], resolve: LinkLookup = systemLookup): Promise<Resolved[] | null> {
   const allowed = allow.includes(u.host.toLowerCase());
   const host = u.hostname.replace(/^\[|\]$/g, "");
   const literal = isIP(host);
@@ -155,8 +155,15 @@ function pinnedLookup(addrs: readonly Resolved[]): PinnedLookup {
   };
 }
 
+const PAGE_HEADERS = { accept: "text/html, text/plain;q=0.9", "user-agent": "inspa-context-fetch" };
+
 /** One GET to `u`, connecting only to `addrs`; the name stays in the Host header and TLS SNI. */
-function requestPinned(u: URL, addrs: readonly Resolved[], signal: AbortSignal): Promise<IncomingMessage> {
+export function requestPinned(
+  u: URL,
+  addrs: readonly Resolved[],
+  signal: AbortSignal,
+  headers: Readonly<Record<string, string>> = PAGE_HEADERS,
+): Promise<IncomingMessage> {
   const get = u.protocol === "https:" ? httpsRequest : httpRequest;
   return new Promise((resolve, reject) => {
     const req = get(
@@ -166,7 +173,7 @@ function requestPinned(u: URL, addrs: readonly Resolved[], signal: AbortSignal):
         agent: false,
         signal,
         lookup: pinnedLookup(addrs) as never,
-        headers: { accept: "text/html, text/plain;q=0.9", "accept-encoding": "identity", "user-agent": "inspa-context-fetch" },
+        headers: { ...headers, "accept-encoding": "identity" },
       },
       resolve,
     );
@@ -179,7 +186,7 @@ function requestPinned(u: URL, addrs: readonly Resolved[], signal: AbortSignal):
 const noop = () => undefined;
 
 /** Reads at most `max` bytes of the body (decoded if the server compressed it anyway), then drops the connection. */
-async function readCapped(res: IncomingMessage, max: number): Promise<string> {
+export async function readCapped(res: IncomingMessage, max: number): Promise<string> {
   const enc = String(res.headers["content-encoding"] ?? "")
     .toLowerCase()
     .trim();

@@ -69,11 +69,11 @@ loadInspaOverlay();
 
 ### Installing
 
-`npm i -D inspa @inspa/next` once 0.2.0 is published.
+The package isn't on npm yet: it comes with Inspa [built from its source](../../README.md#install).
 It depends on `@inspa/vite-plugin` for the transform and the overlay;
 that package's `vite` peer dependency is optional, so nothing asks for Vite in a Next.js app.
 
-Until the package is on npm, `inspa init` run from a checkout prints the install that works for the app's bundler:
+`inspa init` run from that copy prints the install that works for the app's bundler:
 
 - **webpack** (`next dev` on Next 14 and 15): `npm install -D <checkout>/packages/next`, which links the folder into `node_modules`.
   `@inspa/next/client` imports nothing from `react`, so the link cannot bring a second copy of React into the page.

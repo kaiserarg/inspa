@@ -4,11 +4,21 @@
  */
 import type { IncomingMessage } from "node:http";
 import { snapshotKindOf } from "@inspa/core";
-import { answerCommentCommand, changeLinkCommand, createLinkCommand, resolveCommentCommand, shareSignInCommand, type ShareState } from "@inspa/protocol";
+import {
+  answerCommentCommand,
+  changeLinkCommand,
+  chooseDesignLinkCommand,
+  createLinkCommand,
+  resolveCommentCommand,
+  shareSignInCommand,
+  type ShareState,
+} from "@inspa/protocol";
 import type { CloudDeps } from "../cloud-auth.js";
 import { changeSignIn, signInState } from "../cloud-sign-in.js";
+import { chooseLink, designLink, linkChoice } from "../design-link.js";
 import { BadJsonError, BodyTooLargeError, bodyErrorStatus, readJsonBody, sendJson } from "../http.js";
-import { createLink, onLink, projectName, readLinks, ShareError } from "../share.js";
+import { projectName } from "../project-key.js";
+import { createLink, onLink, readLinks, ShareError } from "../share.js";
 import { reply, type RouteFactory } from "./types.js";
 
 async function stateOf(deps: CloudDeps, root: string): Promise<ShareState> {
@@ -39,12 +49,24 @@ export function shareRoutes(deps: CloudDeps = {}): RouteFactory {
         await changeSignIn(deps, shareSignInCommand.request.parse(await read()).action);
         return stateOf(deps, root!);
       }
+      if (path === "/api/share/design-link" && req.method === "GET") {
+        // Cloud not answering only means there is no link to offer.
+        const link = await designLink(deps, root!).catch((e: unknown) => {
+          if (e instanceof ShareError) return null;
+          throw e;
+        });
+        return { link, add: await linkChoice(deps, root!) };
+      }
+      if (path === "/api/share/design-link" && req.method === "POST") {
+        await chooseLink(deps, root!, chooseDesignLinkCommand.request.parse(await read()).add);
+        return { ok: true };
+      }
       if (path === "/api/share/links" && req.method === "POST") return createLink(deps, root!, createLinkCommand.request.parse(await read()));
       if (!path.startsWith("/api/share/links/")) return undefined;
       const m = /^([a-z2-7]{8,40})(\/comments(?:\/(\w{1,40}))?)?$/.exec(path.slice("/api/share/links/".length));
       if (!m) return undefined;
       const [, id, comments, comment] = m;
-      const on = (body?: unknown) => onLink(deps, req.method!, `${id}${comments ?? ""}`, body);
+      const on = (body?: unknown) => onLink(deps, root!, req.method!, `${id}${comments ?? ""}`, body);
       if (comment) return req.method === "PATCH" ? on(resolveCommentCommand.request.parse(await read())) : undefined;
       if (comments) return req.method === "POST" ? on(answerCommentCommand.request.parse(await read())) : undefined;
       if (req.method === "GET") return on();

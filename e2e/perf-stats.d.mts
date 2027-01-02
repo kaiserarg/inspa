@@ -7,11 +7,14 @@ export function roundsVerdict(values: number[], limit: number, rounds: number): 
 export interface Reading {
   /** 1-minute load average over the number of cores. */
   loadPerCore: number;
+  /** Share of the machine's CPU (0 to 1) other programs took since an earlier reading; null where it can't be read. */
+  othersShare?: number | null;
   /** The fixed CPU benchmark in a Node worker, ms (median of its runs). */
   benchMs: number;
 }
 export interface FitnessLimits {
   maxLoadPerCore: number;
+  maxOthersShare: number;
   maxBenchRatio: number;
   reference: { benchMs: number };
 }

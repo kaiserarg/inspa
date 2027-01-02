@@ -12,6 +12,7 @@ import type {
   PublishReply,
   PutInPicks,
   PutInPlan,
+  DesignLinkState,
   SharedLinkDetail,
   SharePage,
   ShareState,
@@ -92,6 +93,9 @@ export interface EditorCommands {
   handoffOverlap?: (routes: string[]) => Promise<{ design: string; route: string } | null>;
   /** Resolves when it is over; `handoffStatus` has the result. */
   sendHandoff?: (req: HandoffRequest) => Promise<void>;
+  designValues?: () => Promise<DesignValue[]>;
+  /** Writes the value's nearest token in its place, as one step with its own Undo. */
+  useToken?: (v: DesignValue) => Promise<void>;
   /** Starts GitHub's own sign-in; `handoffStatus` has its code. */
   connectGithub?: () => Promise<void>;
   /** The comments on the open design's pull request. */
@@ -225,6 +229,8 @@ export interface ExportCommands {
 /** What can be changed about a link that is there. */
 export interface LinkChange {
   title?: string;
+  /** What people should look at; empty takes it off. */
+  about?: string;
   off?: boolean;
   /** Null takes it off. */
   password?: string | null;
@@ -248,6 +254,10 @@ export interface ShareCommands {
   remove: (id: string) => Promise<void>;
   answer: (id: string, comment: string, body: string) => Promise<SharedLinkDetail>;
   resolve: (id: string, comment: string, resolved: boolean) => Promise<SharedLinkDetail>;
+  /** The open design's live link, for its pull request. */
+  designLink?: () => Promise<DesignLinkState>;
+  /** Remembers, for the project, whether pull requests get that link. */
+  chooseDesignLink?: (add: boolean) => Promise<void>;
 }
 
 export interface HandoffInfo {
@@ -267,8 +277,27 @@ export interface HandoffRequest {
   /** Before and after pictures. */
   pictures: boolean;
   draft: boolean;
+  /** Put the design's share link into the pull request's text. */
+  shareLink?: boolean;
   /** Only push the branch; a pull request open on it gets the changes. */
   push?: boolean;
+  /** Hard-coded values kept as they are, by id: the pull request says they are on purpose. */
+  onPurpose?: string[];
+}
+
+/** A value on a changed line that isn't from the design system (`GET /api/session/handoff/values`). */
+export interface DesignValue {
+  id: string;
+  file: string;
+  line: number;
+  kind: string;
+  value: string;
+  /** The nearest token, or the shared component for a rebuilt element. */
+  token?: string;
+  /** The token can be written there with one click. */
+  usable: boolean;
+  /** A page that draws the file, when one is known. */
+  route?: string;
 }
 
 /** What an HTML/CSS project sent: the folder it is in, and the issue's address. */

@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { EditorHost } from "./editor2/EditorHost.js";
+import { keepView } from "./editor2/keptView.js";
 import "./theme-force.css"; // Settings > Appearance: data-theme="dark" pins the editor dark (styles.css, which imported it, went with classic)
 import { applyStoredAppearance } from "./kit/index.js";
 import { sendTab, tabLink } from "./shell/tabLink.js";
@@ -19,8 +20,11 @@ if (tabLink()) root.setAttribute("data-in-tab", "");
 
 // Editor 2 (@inspa/editor) is the editor: no switch, no query, no env (founder, 30 Nov). The classic shell (Home.tsx) stays
 // in the tree until the lead deletes it, but nothing chooses it.
-createRoot(root).render(
-  <StrictMode>
-    <EditorHost />
-  </StrictMode>,
+// How the canvas was left is put back first: the editor reads it as it starts.
+void keepView().then(() =>
+  createRoot(root).render(
+    <StrictMode>
+      <EditorHost />
+    </StrictMode>,
+  ),
 );

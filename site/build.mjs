@@ -6,6 +6,7 @@ import { dirname, join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Marked } from "marked";
 import { build as buildShop } from "vite";
+import { menuOf } from "./menu.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const BRAND = join(HERE, "../brand");
@@ -20,15 +21,8 @@ const REPO = "https://github.com/kaiserarg/inspa";
 /** Opens sign-in, or your shared links when you are signed in. Accounts are by invitation. */
 const CLOUD = "https://inspa-cloud.grumpygame.workers.dev/";
 
-/** The docs, in reading order. Each file starts with its title and description. */
-const SECTIONS = [
-  { title: "Start here", pages: ["index", "quickstart", "install", "supported-apps"] },
-  { title: "Using inspa", pages: ["canvas", "edit-by-hand", "chat", "versions", "prototypes", "draw-and-comment", "library", "designs", "export"] },
-  { title: "Your AI", pages: ["agents", "skills", "mcp-servers", "mcp"] },
-  { title: "Reference", pages: ["shortcuts", "cli", "troubleshooting", "security"] },
-];
-/** Built and linked to, but not in the menu. */
-const UNLISTED = ["no-project-hosting"];
+/** The docs' sections, in reading order. Each file names its own and its place in it, above its title. */
+const SECTIONS = ["Start here", "Design", "Your design system", "Work with your team", "Your AI", "Reference"];
 
 const escape = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const plain = (html) =>
@@ -77,7 +71,7 @@ function shot(name, label, root) {
 
 function renderDoc(file) {
   const [, head, body] = read("docs", `${file}.md`).match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/) ?? [];
-  if (!head) throw new Error(`docs/${file}.md needs a title and a description at the top`);
+  if (!head) throw new Error(`docs/${file}.md needs a title, a description, a section and an order at the top`);
   const meta = Object.fromEntries(head.split("\n").map((line) => [line.slice(0, line.indexOf(":")), line.slice(line.indexOf(":") + 1).trim()]));
   const headings = [];
   const marked = new Marked({
@@ -109,7 +103,7 @@ function renderDoc(file) {
     },
   });
   // [[⌘K]] is a key.
-  const html = marked.parse(body.replace(/\[\[(.+?)\]\]/g, "<kbd>$1</kbd>"));
+  const html = marked.parse(body.replace(/\[\[(.+?)\]\](?!\])/g, "<kbd>$1</kbd>"));
   return { file, ...meta, html, headings };
 }
 
@@ -124,7 +118,7 @@ function lockup() {
     });
 }
 
-/** What inspa works with. The logos in src/logos are from Simple Icons (CC0) and LobeHub Icons (MIT), in their own colors. */
+/** What Inspa works with. The logos in src/logos are from Simple Icons (CC0) and LobeHub Icons (MIT), in their own colors. */
 const LOGOS = {
   frameworks: [
     ["react", "React", "#087ea4"],
@@ -180,7 +174,7 @@ rmSync(OUT, { recursive: true, force: true });
 mkdirSync(join(OUT, "docs"), { recursive: true });
 mkdirSync(join(OUT, "fonts"));
 cpSync(at("media"), join(OUT, "media"), { recursive: true });
-for (const file of ["site.css", "site.js", "home.css", "home.js", "docs.js"]) cpSync(at("src", file), join(OUT, file));
+for (const file of ["site.css", "site.js", "home.css", "home.js", "docs.js", "search.js", "open.js", "open-link.js"]) cpSync(at("src", file), join(OUT, file));
 for (const file of ["inspa-logo.svg", "inspa-logo-on-dark.svg", "favicon.svg"]) cpSync(join(BRAND, file), join(OUT, file));
 for (const font of [
   "instrument-sans-latin-400-normal",
@@ -207,9 +201,9 @@ writeFileSync(
   // It has its own colors, so it is the same page in the dark.
   page({
     path: "index.html",
-    title: "inspa: design on the real app",
+    title: "Inspa: design on the real app",
     description:
-      "Superpowers for design that isn't slop. inspa puts your running app on a canvas: change it by hand or with your own AI, and what you change is the code.",
+      "Superpowers for design that isn't slop. Inspa puts your running app on a canvas: change it by hand or with your own AI, and what you change is the code.",
     body: home,
     bodyClass: "home",
     head: '\n<link rel="stylesheet" href="home.css">',
@@ -225,7 +219,7 @@ writeFileSync(
   join(OUT, "404.html"),
   page({
     path: "404.html",
-    title: "Page not found · inspa",
+    title: "Page not found · Inspa",
     description: "This page doesn't exist.",
     body: read("src/404.html"),
     bodyClass: "lost",
@@ -233,20 +227,40 @@ writeFileSync(
   }),
 );
 
-const order = SECTIONS.flatMap((s) => s.pages);
-const docs = new Map([...order, ...UNLISTED].map((file) => [file, renderDoc(file)]));
-const stray = readdirSync(at("docs")).filter((f) => f.endsWith(".md") && !docs.has(f.slice(0, -3)));
-if (stray.length) throw new Error(`Not in the menu in build.mjs: ${stray.join(", ")}`);
+// A pull request's link: open.html#owner/repo/pull/12. The script reads it, so it never reaches a server.
+writeFileSync(
+  join(OUT, "open.html"),
+  page({
+    path: "open.html",
+    title: "Open in Inspa",
+    description: "Open a pull request in Inspa.",
+    body: read("src/open.html"),
+    bodyClass: "lost",
+    head: '\n<meta name="robots" content="noindex">\n<meta name="referrer" content="no-referrer">\n<script type="module" src="open.js"></script>',
+    root: "",
+  }),
+);
+
+const docs = new Map(
+  readdirSync(at("docs"))
+    .filter((f) => f.endsWith(".md"))
+    .sort()
+    .map((f) => [f.slice(0, -3), renderDoc(f.slice(0, -3))]),
+);
+const sections = menuOf(SECTIONS, [...docs.values()]);
+const order = sections.flatMap((s) => s.pages);
 
 const docShell = read("src/doc.html");
 const search = [];
 for (const [file, doc] of docs) {
-  const menu = SECTIONS.map(
-    (s) =>
-      `<div class="menu-group"><h2>${s.title}</h2><ul>${s.pages
-        .map((p) => `<li><a href="${p}.html"${p === file ? ' aria-current="page"' : ""}>${escape(docs.get(p).title)}</a></li>`)
-        .join("")}</ul></div>`,
-  ).join("");
+  const menu = sections
+    .map(
+      (s) =>
+        `<div class="menu-group"><h2>${s.title}</h2><ul>${s.pages
+          .map((p) => `<li><a href="${p}.html"${p === file ? ' aria-current="page"' : ""}>${escape(docs.get(p).title)}</a></li>`)
+          .join("")}</ul></div>`,
+    )
+    .join("");
   const toc = doc.headings.filter((h) => h.depth === 2 || h.depth === 3);
   const i = order.indexOf(file);
   const next = i >= 0 && order[i + 1] ? docs.get(order[i + 1]) : null;
@@ -265,7 +279,7 @@ for (const [file, doc] of docs) {
   });
   writeFileSync(
     join(OUT, "docs", `${file}.html`),
-    page({ path: `docs/${file}.html`, title: `${doc.title} · inspa docs`, description: doc.description, body, bodyClass: "docs", root: "../" }),
+    page({ path: `docs/${file}.html`, title: `${doc.title} · Inspa docs`, description: doc.description, body, bodyClass: "docs", root: "../" }),
   );
   if (i < 0) continue;
   // One entry for the page, one for each part of it.
@@ -291,7 +305,7 @@ writeFileSync(
 );
 
 // The check: every relative link, picture and film exists, and so does the part of the page it points at.
-const pages = ["index.html", "404.html", ...[...docs.keys()].map((f) => `docs/${f}.html`)];
+const pages = ["index.html", "404.html", "open.html", ...[...docs.keys()].map((f) => `docs/${f}.html`)];
 const ids = new Map(pages.map((p) => [p, new Set([...readFileSync(join(OUT, p), "utf8").matchAll(/ id="([^"]+)"/g)].map((m) => m[1]))]));
 const broken = [];
 for (const p of pages) {

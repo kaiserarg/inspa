@@ -234,7 +234,7 @@
   flex: 1 1 100%;
 }
 
-/* IN-3: the scope menu, placed under its chip in window coordinates. */
+/* IN-3: the scope menu, placed under or above its chip in window coordinates. */
 /* Its rows are <button>s: the label starts at the left whatever a page's button rules say. */
 .ed-insp-menu {
   position: fixed;
@@ -384,7 +384,7 @@
 .ed-cmts-b .m { color: var(--muted); font-size: var(--fs-small); }
 .ed-cmts-u { position: sticky; bottom: 0; flex: none; margin-top: auto; padding-top: 6px; border-top: 1px solid var(--line); background: var(--float); }
 .ed-cmts-u .h { padding: 8px 14px 4px; color: var(--muted); font: var(--fw-semibold) var(--fs-label) / 16px var(--sans); }
-.ed-cmts-u .l { max-height: 40vh; overflow-y: auto; }
+.ed-cmts-u .l { max-height: calc(40vh / var(--ui-zoom, 1)); overflow-y: auto; }
 .ed-cmts-u .s { padding: 8px 12px 12px; }
 .ed-insp .ed-cmts-u .s > button { width: 100%; height: 34px; min-height: 0; border: 0; border-radius: var(--r-3); background: var(--ink); color: var(--paper); font: var(--fw-semibold) var(--fs-ui) / 1 var(--sans); cursor: default; }
 .ed-insp .ed-cmts-u .s > button:hover { background: var(--ink-2); }
@@ -426,13 +426,13 @@
 .ed-insp .ed-fills > button[aria-pressed="true"] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 15%, transparent), 0 0 0 2px var(--float), 0 0 0 4px var(--sel); }
 .ed-insp .ed-fills > button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 
-/* More: everything a designer reaches for less often. */
-.ed-more > summary { display: flex; align-items: center; gap: 6px; padding: 12px var(--pad-panel); color: var(--ink); font: var(--fw-semibold) var(--fs-small) / 16px var(--sans); list-style: none; cursor: default; }
-.ed-more > summary::-webkit-details-marker { display: none; }
-.ed-more > summary::after { content: ""; width: 5px; height: 5px; margin-left: auto; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
-.ed-more[open] > summary::after { transform: rotate(-135deg); }
-.ed-more > summary:hover { background: var(--fill); }
-.ed-more > summary:focus-visible { outline: none; box-shadow: var(--focus-ring-inset); }
+/* More: everything a designer reaches for less often. Not .ed-more, which is the ⋯ of a row (row-menu.css). */
+.ed-insp-more > summary { display: flex; align-items: center; gap: 6px; padding: 12px var(--pad-panel); color: var(--ink); font: var(--fw-semibold) var(--fs-small) / 16px var(--sans); list-style: none; cursor: default; }
+.ed-insp-more > summary::-webkit-details-marker { display: none; }
+.ed-insp-more > summary::after { content: ""; width: 5px; height: 5px; margin-left: auto; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
+.ed-insp-more[open] > summary::after { transform: rotate(-135deg); }
+.ed-insp-more > summary:hover { background: var(--fill); }
+.ed-insp-more > summary:focus-visible { outline: none; box-shadow: var(--focus-ring-inset); }
 .ed-scope .v-scope { align-self: flex-start; }
 
 /* Code: the file on a dark ground in both themes. */
@@ -475,7 +475,7 @@
 .ed-edits-bar > button.keep { background: var(--ink); color: var(--on-ink); }
 .ed-edits-bar > button.keep:hover { background: var(--ink-2); }
 .ed-edits-bar > button:disabled { opacity: 0.5; }
-.ed-edits-list { position: absolute; left: 50%; bottom: 50px; box-sizing: border-box; width: 400px; max-height: min(420px, 60vh); padding: 6px; overflow: auto; border-radius: var(--r-4); background: var(--float); box-shadow: var(--sh-lift); font-size: var(--fs-ui); transform: translateX(-50%); }
+.ed-edits-list { position: absolute; left: 50%; bottom: 50px; box-sizing: border-box; width: 400px; max-height: min(420px, calc(60vh / var(--ui-zoom, 1))); padding: 6px; overflow: auto; border-radius: var(--r-4); background: var(--float); box-shadow: var(--sh-lift); font-size: var(--fs-ui); transform: translateX(-50%); }
 .ed-edits-list .g { padding: 6px 8px 4px; color: var(--muted); font-size: var(--fs-small); line-height: 16px; }
 .ed-edits-list .r { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 2px 0 8px; border-radius: var(--r-3); }
 .ed-edits-list .r:hover { background: var(--fill); }
@@ -497,3 +497,16 @@
 .ed-insp .ed-own-b .ed-own-d { box-shadow: 0 0 0 2px var(--float); }
 .ed-insp .ed-own-b:hover .ed-own-d { transform: scale(1.3); }
 .ed-insp :is(.ed-own-b, .ed-own button):focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+/* Hover, pressed and focus: what a state can't be given by hand is shown, faded, with why on hover. */
+.ed-state-off > * {
+  opacity: 0.4;
+}
+.ed-state-offer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ed-state-offer > .ed-insp-note {
+  flex: 1 1 100%;
+}

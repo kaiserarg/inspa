@@ -139,6 +139,33 @@ describe("launcher dev server routes (#1480)", () => {
     expect(await up(running.url!)).toBe(false);
   }, 60_000);
 
+  it("holds an ask with while=starting until the app runs or stops, and answers any other at once", async () => {
+    // Listens only once the test lets it.
+    const dir = project(
+      "held",
+      `import { existsSync } from "node:fs";\nawait new Promise((ok) => { const t = setInterval(() => existsSync("go") && (clearInterval(t), ok()), 20); });\n${SERVES}`,
+    );
+    const { post, view, get } = await start();
+    const held = () => get<DevServerView>(`/api/launcher/devserver?path=${encodeURIComponent(dir)}&while=starting`);
+    expect((await held()).state).toBe("stopped"); // nothing to wait for
+
+    await post("/api/launcher/devserver/start", { path: dir });
+    let answered = false;
+    const running = held().finally(() => (answered = true));
+    await new Promise((r) => setTimeout(r, 300));
+    expect((await view(dir)).state).toBe("starting");
+    expect(answered).toBe(false);
+    writeFileSync(path.join(dir, "go"), "");
+    expect((await running).state).toBe("running");
+
+    // Cancelled while it starts: the page is not left waiting.
+    rmSync(path.join(dir, "go"));
+    await post("/api/launcher/devserver/restart", { path: dir });
+    const cancelled = held();
+    await post("/api/launcher/devserver/stop", { path: dir });
+    expect((await cancelled).state).toBe("stopped");
+  }, 60_000);
+
   it("serves the output only from the logs route, from a cursor, and caps what is kept", async () => {
     const dir = project("logs", SERVES);
     const { post, until, get } = await start();

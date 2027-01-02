@@ -126,12 +126,13 @@ export const HELP = `Usage: inspa [options]
        inspa canvas [options]
        inspa init [--dry-run] [--yes] [--agent [claude|cursor|codex]] [--write-agents-md] [--remove]
        inspa doctor [--app <name|path>] [--json] [--deep] [--fail-on error|warn|never] | doctor --timings
-       inspa mcp [--root <dir>] [--tools <a,b>]
+       inspa mcp [--root <dir>] [--tools <a,b> [--work <dir>]]
        inspa where [--json]
        inspa check [--base <ref>] [--format text|json|markdown] [--fail-on error|warn|never]
        inspa login [--cloud <url>] | logout | whoami
        inspa desktop [--port <port>] [--no-open] [--json]
        inspa open <github pull request url> [--port <port>] [--no-open]
+       inspa review <file> [--port <port>] [--no-open]
        inspa handoff "<title>" [--to owner/repo] [--draft-pr] [--dry-run]
        inspa export --zip [<out.zip>] [--web-components]
        inspa fixtures import <file.har> [--name <name>] [--origin <url>] | fixtures export-msw [--name <name>] [--out <file>]
@@ -187,6 +188,8 @@ Commands:
   open           Open a GitHub pull request's branch in Inspa: the launcher shows who made it and
                  where it comes from, and once you confirm, gets the branch, installs and opens the
                  editor (inspa open --help)
+  review         Look around a design somebody sent you as one file, without its project:
+                 its pages at a glance, one to click through, and other sizes (inspa review --help)
 
 Options:
       --url <url>    Use the dev server at this address: nothing is detected or started
@@ -762,6 +765,7 @@ export async function run(argv: readonly string[], io: CliIO, cwd: string = proc
   if (argv[0] === "desktop") return (await import("./launcher/index.js")).runDesktop(argv.slice(1), io); // the desktop launcher (#1464)
   if (argv[0] === "handoff") return (await import("./static/handoff-cli.js")).runHandoff(argv.slice(1), io, cwd); // HTML/CSS hand-off (the HTML/CSS workflow docs page)
   if (argv[0] === "open") return (await import("./launcher/open-pr.js")).runOpen(argv.slice(1), io); // Open in Inspa (#1670)
+  if (argv[0] === "review") return (await import("./reviewer/command.js")).runReview(argv.slice(1), io, cwd); // a design somebody sent, as one file
   if (argv[0] === "login") return runLogin(argv.slice(1), io, { openBrowser, ...runOptions.cloud });
   if (argv[0] === "logout") return runLogout(argv.slice(1), io, runOptions.cloud);
   if (argv[0] === "whoami") return runWhoami(argv.slice(1), io, runOptions.cloud);
@@ -823,7 +827,7 @@ export async function run(argv: readonly string[], io: CliIO, cwd: string = proc
       root,
       version: getVersion(),
       log: io.err,
-      ...(opts.tools ? { only: opts.tools } : { coordinationBridge: true }),
+      ...(opts.tools ? { only: opts.tools, ...(opts.work ? { work: resolvePath(cwd, opts.work) } : {}) } : { coordinationBridge: true }),
     });
   }
 

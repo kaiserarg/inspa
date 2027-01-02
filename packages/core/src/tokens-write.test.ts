@@ -87,6 +87,37 @@ describe("addTokenToCss: placement by kind", () => {
   });
 });
 
+describe("addTokenToCss: the block that sets the value in every mode", () => {
+  const token = { name: "--color-sale", value: "#ff3366", kind: "color" };
+  const DARK = "@media (prefers-color-scheme: dark) {\n  :root {\n    --color-bg: #000;\n  }\n}\n";
+  const ADDED = "  --color-sale: #ff3366;\n";
+
+  // `|` marks where the new declaration goes.
+  const cases: Array<[string, string]> = [
+    ["@theme, with a :root only for dark before it", `@import "tailwindcss";\n\n${DARK}\n@theme {\n  --color-bg: #fff;\n|}\n`],
+    ["@theme, with a :root only for dark after it", `@import "tailwindcss";\n\n@theme {\n  --color-bg: #fff;\n|}\n\n${DARK}`],
+    ["the base :root, with the dark one before it", `${DARK}\n:root {\n  --color-bg: #fff;\n|}\n`],
+    ["the base :root inside @layer", `${DARK}\n@layer base {\n:root {\n  --color-bg: #fff;\n|}\n}\n`],
+    ["a :root that shares its block with the light theme", `${DARK}\n:root,\n[data-theme="light"] {\n  --color-bg: #fff;\n|}\n`],
+    ["a new :root, when the only one is for dark", `${DARK}\n:root {\n|}\n`],
+    ["not a :root for some screens", `@media (min-width: 600px) {\n  :root {\n    --color-bg: #eee;\n  }\n}\n\n:root {\n  --color-bg: #fff;\n|}\n`],
+    ["not a :root for some browsers", `@supports (color: oklch(0 0 0)) {\n  :root {\n    --color-bg: #eee;\n  }\n}\n\n:root {\n  --color-bg: #fff;\n|}\n`],
+    ["not a :root with the dark class", `.dark:root {\n  --color-bg: #000;\n}\n\n:root {\n  --color-bg: #fff;\n|}\n`],
+    ["not a :root in a comment", `/* :root { --color-bg: red; } */\n:root {\n  --color-bg: #fff;\n|}\n`],
+    ["a :root after a comment with quotes and braces", `/* <html data-theme="dark"> { it's } */\n:root {\n  --color-bg: #fff;\n|}\n`],
+    ["not a dark block nested in the base one", `:root {\n  --color-bg: #fff;\n|  @variant dark {\n    --color-bg: #000;\n  }\n}\n`],
+    ["not next to a declaration in a comment", `:root {\n  --color-bg: #fff;\n|  /*\n  --color-old: #000;\n  */\n}\n`],
+  ];
+  it.each(cases)("%s", (_, marked) => {
+    const before = marked.includes(":root {\n|}") ? DARK : marked.replace("|", "");
+    expect(addTokenToCss(before, token)).toBe(marked.replace("|", ADDED));
+  });
+
+  it("refuses a file whose :root never ends", () => {
+    expect(() => addTokenToCss(":root {\n  --color-bg: #fff;\n", token)).toThrow(/end of a block/);
+  });
+});
+
 describe("duplicates and validation", () => {
   it("refuses a name the file already declares", () => {
     expect(() => addTokenToCss(CSS, { name: "--color-accent", value: "#000" })).toThrowError(/already has --color-accent/);
@@ -121,6 +152,13 @@ describe("writeToken / checkNewToken on a project", () => {
     expect(r).toEqual({ name: "--color-brand-2", value: "#ff3366", kind: "color", tokensFile: "src/tokens.css" });
     expect(readFileSync(path.join(root, "src/tokens.css"), "utf8")).toContain("--color-brand-2: #ff3366;");
     expect(discoverTokens(root).tokens).toContainEqual({ name: "--color-brand-2", value: "#ff3366", file: "src/tokens.css" });
+  });
+
+  it("gives the token of a Tailwind v4 app a value in light mode too, when its dark :root comes first", async () => {
+    const dark = "@media (prefers-color-scheme: dark) {\n  :root {\n    --color-bg: #000;\n  }\n}\n";
+    const root = project({ "src/index.css": `@import "tailwindcss";\n\n${dark}\n@theme {\n  --color-bg: #fff;\n}\n` });
+    await writeToken(root, { name: "--color-sale", value: "#ff3366", kind: "color" });
+    expect(discoverTokens(root).tokens).toContainEqual({ name: "--color-sale", value: "#ff3366", file: "src/index.css" });
   });
 
   it("uses the tokens file named in inspa.config.json", async () => {

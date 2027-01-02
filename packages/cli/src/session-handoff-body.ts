@@ -4,7 +4,7 @@
  * module, and api.ts imports command-check.ts's neighbours.
  *
  * The route reads the body only once it knows there is a session with a step and no edit running (501, 409). Then it
- * reads, in this order: `exclude`, `commitPerStep`, `push`, `draft`, `pictures`, `title`, `notes`, `flowReports`, `prototypes` and `excludeNotes`
+ * reads, in this order: `exclude`, `commitPerStep`, `push`, `draft`, `pictures`, `shareLink`, `title`, `notes`, `flowReports`, `prototypes` and `excludeNotes`
  * ({@link readSessionHandoffBody}), and only then whether each excluded step is one of the session's. The check runs the
  * same rules, so a body the schema refuses gets the route's own 400 `{ error }`. A body the schema refuses but the
  * route takes (a `null` note, a flow report's `summary` that is no object, a malformed report past the ones the route
@@ -22,11 +22,14 @@ export const SESSION_HANDOFF_BODY_MAX = 1_000_000;
 export const SESSION_HANDOFF_BAD_EXCLUDE = `"exclude" must be a list of step numbers`;
 /** The route's refusal of a `commitPerStep` that is no boolean. */
 export const SESSION_HANDOFF_BAD_COMMIT_PER_STEP = `"commitPerStep" must be true or false`;
+/** The route's refusal of an `onPurpose` that is no list of value ids. */
+export const SESSION_HANDOFF_BAD_ON_PURPOSE = `"onPurpose" must be a list of value ids`;
 /** The route's refusal of a `push` that is no boolean (#1067). */
 export const SESSION_HANDOFF_BAD_PUSH = `"push" must be true or false`;
 /** The route's refusal of a `draft` or `pictures` that is no boolean, and of a `title` that is no string. */
 export const SESSION_HANDOFF_BAD_DRAFT = `"draft" must be true or false`;
 export const SESSION_HANDOFF_BAD_PICTURES = `"pictures" must be true or false`;
+export const SESSION_HANDOFF_BAD_SHARE_LINK = `"shareLink" must be true or false`;
 export const SESSION_HANDOFF_BAD_TITLE = `"title" must be a string`;
 /** The route's refusal of `notes` that are no string (`null` and `""` are no notes). */
 export const SESSION_HANDOFF_BAD_NOTES = `"notes" must be a string`;
@@ -57,11 +60,15 @@ export interface SessionHandoffBody {
   draft: boolean;
   /** Take before and after pictures (default). */
   pictures: boolean;
+  /** Put the design's share link into the PR's text (default not). */
+  shareLink: boolean;
   /** The PR's title; none: the session's name. */
   title: string | undefined;
   notes: string | undefined;
   flowReports: core.FlowReportInput[];
   prototypes: core.PrototypePromotion[];
+  /** Hard-coded values the designer kept as they are, by id. */
+  onPurpose: string[];
   excludeNotes: string[];
 }
 
@@ -145,6 +152,7 @@ export function readSessionHandoffBody(body: Record<string, unknown>): SessionHa
   if (body.push !== undefined && typeof body.push !== "boolean") throw new SessionHandoffBodyError(SESSION_HANDOFF_BAD_PUSH);
   if (body.draft !== undefined && typeof body.draft !== "boolean") throw new SessionHandoffBodyError(SESSION_HANDOFF_BAD_DRAFT);
   if (body.pictures !== undefined && typeof body.pictures !== "boolean") throw new SessionHandoffBodyError(SESSION_HANDOFF_BAD_PICTURES);
+  if (body.shareLink !== undefined && typeof body.shareLink !== "boolean") throw new SessionHandoffBodyError(SESSION_HANDOFF_BAD_SHARE_LINK);
   if (body.title !== undefined && typeof body.title !== "string") throw new SessionHandoffBodyError(SESSION_HANDOFF_BAD_TITLE);
   const rawNotes = body.notes;
   if (rawNotes !== undefined && rawNotes !== null && rawNotes !== "" && typeof rawNotes !== "string") {
@@ -158,17 +166,23 @@ export function readSessionHandoffBody(body: Record<string, unknown>): SessionHa
     throw new SessionHandoffBodyError(SESSION_HANDOFF_BAD_EXCLUDE_NOTES);
   }
   const excludeNotes = (body.excludeNotes as string[] | undefined) ?? [];
+  const kept = body.onPurpose ?? [];
+  if (!Array.isArray(kept) || kept.length > 2000 || kept.some((x) => typeof x !== "string" || !/^[0-9a-f]{16}$/.test(x))) {
+    throw new SessionHandoffBodyError(SESSION_HANDOFF_BAD_ON_PURPOSE);
+  }
   return {
     exclude,
     commitPerStep: body.commitPerStep === true,
     push: body.push === true,
     draft: body.draft !== false,
     pictures: body.pictures !== false,
+    shareLink: body.shareLink === true,
     title: body.title?.trim() || undefined,
     notes,
     flowReports,
     prototypes,
     excludeNotes,
+    onPurpose: kept as string[],
   };
 }
 

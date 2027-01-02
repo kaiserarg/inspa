@@ -4,6 +4,7 @@ export { HelpDialog } from "../help/HelpDialog.js";
 export { CheckIcon, CloseIcon, Dialog, Segments } from "./Dialog.js";
 export { Gear } from "../icons.js";
 export { ThemeToggle } from "./ThemeToggle.js";
+export { asSize, INTERFACE_SIZES, type InterfaceSize, readSize, showSize, writeSize } from "./interfaceSize.js";
 export { SettingsDialog } from "./SettingsDialog.js";
 export { createSetupApi, type SetupApi } from "./setupApi.js";
 export type { AgentAccount } from "./setupApi.js";

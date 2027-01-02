@@ -172,6 +172,38 @@ describe("Design writes follow the scope chip (IN-3)", () => {
     }
   });
 
+  it("a change being made stays on the page when an earlier one, from before the panel closed, steps aside", async () => {
+    await mount("Tailwind v4");
+    await screen.findByRole("textbox", { name: "Padding X" });
+    vi.useFakeTimers();
+    try {
+      const pass = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+      const field = () => screen.getByRole<HTMLInputElement>("textbox", { name: "Padding X" });
+      const press = (x: number, y: number) => {
+        const body = document.querySelector(`[data-frame="inv"] .ed-frame`)!;
+        for (const type of ["pointerdown", "pointerup"])
+          act(() => void body.dispatchEvent(new MouseEvent(type, { bubbles: true, button: 0, clientX: INV.x + x, clientY: INV.y + y })));
+      };
+      act(() => field().focus());
+      fireEvent.keyDown(field(), { key: "ArrowUp" });
+      await act(async () => void fireEvent.keyDown(field(), { key: "Enter" }));
+      // The page never shows the new code, so that preview waits for as long as it may.
+      act(() => field().blur());
+      fireEvent.keyDown(document.body, { key: "Escape" });
+      await pass(1000);
+      expect(screen.queryByRole("textbox", { name: "Padding X" })).toBeNull();
+      press(310, 48);
+      await pass(1000);
+      act(() => field().focus());
+      fireEvent.change(field(), { target: { value: "40" } });
+      expect(previews.at(-1)).toMatchObject([{ value: "40px" }]);
+      await pass(6000);
+      expect(previews.at(-1)).toMatchObject([{ value: "40px" }]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("reads the element again once a page that took over is up", async () => {
     await mount("Tailwind v4");
     const field = await screen.findByRole<HTMLInputElement>("textbox", { name: "Padding X" });
@@ -246,6 +278,30 @@ describe("Design writes follow the scope chip (IN-3)", () => {
     expect((await scope()).textContent).toBe("all sizes · light + dark");
     await stepPaddingX();
     expect(writes.map((w) => w.states)).toEqual([["", "dark"]]);
+  });
+});
+
+describe("The scope menu stays inside the window", () => {
+  const MENU = 220;
+  /** Opens the menu with the chip's top at `top`, in a window `height` tall; where the menu landed. */
+  async function openAt(top: number, height: number) {
+    vi.stubGlobal("innerHeight", height);
+    await mount("Tailwind v4");
+    const chip = await scope();
+    vi.spyOn(chip, "getBoundingClientRect").mockReturnValue(new DOMRect(1200, top, 120, 24));
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(MENU);
+    fireEvent.click(chip);
+    return screen.getByTestId("editor-inspector-scope-menu").style;
+  }
+
+  it.each([
+    ["under the chip where there is room", 300, 900, 328, "0"],
+    ["above the chip at the bottom of the window", 860, 900, 860 - 4 - MENU, "100%"],
+    ["against the bottom edge where neither side has room", 150, 300, 300 - 12 - MENU, "0"],
+  ])("%s", async (_, top, height, want, origin) => {
+    const style = await openAt(top, height);
+    expect(style.top).toBe(`${want}px`);
+    expect(style.transformOrigin).toMatch(new RegExp(` ${origin}(px)?$`));
   });
 });
 

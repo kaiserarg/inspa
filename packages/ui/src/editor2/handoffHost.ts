@@ -3,14 +3,23 @@
  * far it is, `/api/designs` knows which designs change the same page, and `/api/static/handoff` sends an HTML/CSS
  * project. None of it writes the project's files.
  */
-import type { EditorCommands } from "@inspa/editor";
+import type { DesignValue, EditorCommands } from "@inspa/editor";
 import { stepsInApp, type DesignSchema, type HandoffStatus, type PublishReply } from "@inspa/protocol";
 import type { InspaApi } from "../api.js";
 import type { Infer } from "../api/infer.js";
 import { stepTitle } from "../History.js";
 import { saved } from "./hostInspector.js";
 
-type Keys = "loadHandoff" | "handoffStatus" | "handoffOverlap" | "sendHandoff" | "connectGithub" | "publishProject" | "sendToEngineers";
+type Keys =
+  | "loadHandoff"
+  | "handoffStatus"
+  | "handoffOverlap"
+  | "sendHandoff"
+  | "connectGithub"
+  | "publishProject"
+  | "sendToEngineers"
+  | "designValues"
+  | "useToken";
 type Design = Infer<typeof DesignSchema>;
 
 /** `Text: "Invoices" → "All invoices"` is a change and what it is now; any other sentence is the change. */
@@ -57,8 +66,28 @@ export function handoffCommands(api: InspaApi): Pick<EditorCommands, Keys> {
       const { designs, open } = await call<{ designs: Design[]; open: string | null }>("/api/designs");
       return overlapOf(designs, open, routes);
     },
-    sendHandoff: async ({ title, notes, pictures, draft, push }) => {
-      await api.sessionHandoff!({ title, ...(notes ? { notes } : {}), pictures, draft, ...(push ? { push } : {}) });
+    sendHandoff: async ({ title, notes, pictures, draft, shareLink, push, onPurpose }) => {
+      await api.sessionHandoff!({
+        title,
+        ...(notes ? { notes } : {}),
+        pictures,
+        draft,
+        ...(shareLink ? { shareLink } : {}),
+        ...(push ? { push } : {}),
+        ...(onPurpose ? { onPurpose } : {}),
+      });
+    },
+    designValues: async () => (await call<{ values: DesignValue[] }>("/api/session/handoff/values")).values,
+    // The design system's own one-click fix: one step, with one Undo.
+    useToken: async ({ file, line, value, token }) => {
+      await saved();
+      const fix = { kind: "snap", items: [{ file, line, value, token }] };
+      const done = await call<{ stale: number }>("/api/system/fix", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(fix),
+      });
+      if (done.stale) throw new Error("That line changed in the meantime, so it was left as it is.");
     },
     connectGithub: async () => {
       await call("/api/session/handoff/connect", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });

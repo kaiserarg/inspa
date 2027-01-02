@@ -3,11 +3,13 @@
  * and gets back a link. Only files Cloud doesn't have yet are sent, so an update of a link is quick.
  */
 import { createHash } from "node:crypto";
-import path from "node:path";
-import { buildSnapshot, SCRATCH_DIR, SnapshotBuildError, SnapshotRefusedError } from "@inspa/core";
+import { buildSnapshot, SnapshotBuildError, SnapshotRefusedError } from "@inspa/core";
 import type { SharedLink, SharedLinkDetail, SharePage } from "@inspa/protocol";
 import { api, CloudError, credentialsPath, readCredentials, type ApiReply, type CloudDeps } from "./cloud-auth.js";
+import { projectKey, type ProjectKey, projectName } from "./project-key.js";
 import { shareData } from "./share-data.js";
+import { keepMade, treeOf } from "./design-link.js";
+import { forgetPages, keepPages, withPages } from "./share-pages.js";
 
 /** Its message is a sentence for the person. */
 export class ShareError extends Error {
@@ -63,21 +65,28 @@ export async function sendFile(deps: CloudDeps, sha: string, data: Buffer): Prom
   throw new ShareError(said ?? NOT_ANSWERING, 502);
 }
 
-/** The project's folder name, also when `root` is a design's own copy of it. */
-export function projectName(root: string): string {
-  const at = path.resolve(root);
-  const copy = at.lastIndexOf(`${path.sep}${SCRATCH_DIR}${path.sep}worktrees${path.sep}`);
-  return path.basename(copy < 0 ? at : at.slice(0, copy)).slice(0, 100) || "project";
-}
+/** `byNameOnly` on the ones made before projects of one name were told apart. */
+const marked = <T extends SharedLink>(link: T & { project?: string }, { key, name }: ProjectKey): T =>
+  link.project === name && key !== name ? { ...link, byNameOnly: true } : link;
 
+/** This project's links, and those under its bare name, which may be another folder's: shown, and said to be. */
 export async function readLinks(deps: CloudDeps, root: string): Promise<SharedLink[]> {
-  const { shares } = await asPerson<{ shares: SharedLink[] }>(deps, "GET", `/api/shares?project=${encodeURIComponent(projectName(root))}`);
-  return shares;
+  const project = await projectKey(root);
+  const lists = await Promise.all(
+    [...new Set([project.key, ...project.earlier, project.name])].map((p) =>
+      asPerson<{ shares: SharedLink[] }>(deps, "GET", `/api/shares?project=${encodeURIComponent(p)}`),
+    ),
+  );
+  const links = new Map(lists.flatMap((l) => l.shares).map((s) => [s.id, marked(s, project)]));
+  return [...links.values()].sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
 /** One link, or its comments (`/comments`, `/comments/<id>`). */
-export const onLink = (deps: CloudDeps, method: string, link: string, body?: unknown): Promise<SharedLinkDetail> =>
-  asPerson(deps, method, `/api/shares/${link}`, body);
+export async function onLink(deps: CloudDeps, root: string, method: string, link: string, body?: unknown): Promise<SharedLinkDetail> {
+  const got = await asPerson<SharedLinkDetail>(deps, method, `/api/shares/${link}`, body);
+  if (method === "DELETE" && !link.includes("/")) forgetPages(deps.env, link);
+  return got?.id ? marked(withPages(deps.env, got), await projectKey(root)) : got;
+}
 
 export interface CreateLink {
   pages: SharePage[];
@@ -88,11 +97,15 @@ export interface CreateLink {
   comments?: boolean;
   /** What changed, for the people who open it. */
   note?: string;
+  /** What people should look at. */
+  about?: string;
 }
 
 export async function createLink(deps: CloudDeps, root: string, opts: CreateLink): Promise<{ link: SharedLinkDetail; leftOut: string[] }> {
   // First: a build takes a while, and is for nothing without a sign-in.
   const { filesOrigin } = await asPerson<{ filesOrigin: string }>(deps, "GET", "/api/me");
+  // What the build is made from, for the design's pull request (design-link.ts).
+  const tree = await treeOf(root);
   const made = await buildSnapshot({
     root,
     siteUrl: filesOrigin,
@@ -107,6 +120,7 @@ export async function createLink(deps: CloudDeps, root: string, opts: CreateLink
   });
   if (!made.ok) throw new ShareError(made.message);
 
+  const project = await projectKey(root);
   const files = made.files.map((f) => {
     const data = typeof f.data === "string" ? Buffer.from(f.data) : f.data;
     return { path: f.path, data, sha: createHash("sha256").update(data).digest("hex") };
@@ -114,7 +128,7 @@ export async function createLink(deps: CloudDeps, root: string, opts: CreateLink
   const { missing } = await asPerson<{ missing: string[] }>(deps, "POST", "/api/versions", {
     id: made.id,
     kind: made.kind,
-    project: projectName(root),
+    project: project.key,
     title: opts.title ?? projectName(root),
     pages: made.pages,
     files: files.map((f) => ({ path: f.path, sha: f.sha, size: f.data.length })),
@@ -132,6 +146,9 @@ export async function createLink(deps: CloudDeps, root: string, opts: CreateLink
     password: opts.password,
     comments: opts.comments,
     note: opts.note,
+    about: opts.about,
   });
-  return { link, leftOut: made.leftOut };
+  keepPages(deps.env, link, opts.pages);
+  keepMade(deps.env, link, root, tree);
+  return { link: marked(withPages(deps.env, link), project), leftOut: made.leftOut };
 }

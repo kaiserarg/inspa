@@ -42,6 +42,27 @@ export interface LibraryPart {
   flags: string[];
   /** The prop that opens it, when part of it opens over the page. */
   opens?: string;
+  /** Not in the project yet: where it is copied from. */
+  remote?: { link: string; part: string; library: string; libraryName: string };
+}
+
+/** A library that was added by its link, with the parts it lists that the project hasn't got. */
+export interface RegistryLibrary {
+  id: string;
+  name: string;
+  link: string;
+  parts: Array<{ name: string; title: string; description: string }>;
+  error?: string;
+}
+
+/** What copying one such part in takes. */
+export interface PartPlan {
+  plan: string;
+  title: string;
+  files: Array<{ path: string }>;
+  packages: string[];
+  devPackages: string[];
+  styles: { file: string } | null;
 }
 
 /** A library the project uses, and its parts the project hasn't got. */
@@ -50,6 +71,8 @@ export interface LibraryGroup {
   name: string;
   docs: string;
   missing: Array<{ name: string; line: string }>;
+  /** Added by its link: its address. What it hasn't got is a {@link RegistryLibrary}. */
+  registry?: string;
 }
 
 export interface LibraryData {
@@ -83,13 +106,68 @@ export interface KnownLibrary {
   plan: string[];
 }
 
+/** What a package name, install command or npm link found. */
+export interface FoundPackage {
+  name: string;
+  /** Its id, when it is one of the libraries Inspa knows. */
+  known?: string;
+  version: string;
+  description: string;
+  license: string;
+  needs: string[];
+  inUse: boolean;
+  blocked?: string;
+  plan: string[];
+}
+
+/** A library that a link, name or command leads to (`shadcn`'s registry format). */
+/** The person's own key for a library: where it goes and how. The key itself never comes back to the page. */
+export interface LibraryKeyInfo {
+  id: string;
+  address: string;
+  in: "header" | "param";
+  name: string;
+}
+
+export interface FoundLink {
+  /** For `addLink`. */
+  id: string;
+  title: string;
+  link: string;
+  /** The short name it is kept under; none for shadcn/ui. */
+  name?: string;
+  parts?: number;
+  more?: boolean;
+  /** The one component the text names, which Add copies. */
+  part?: string;
+  blocked?: string;
+  key?: LibraryKeyInfo;
+  kept: boolean;
+  canAdd: boolean;
+  plan: string[];
+}
+
+/** A library added by its link. */
+export interface LinkedLibrary {
+  name: string;
+  title: string;
+  link?: string;
+  parts?: number;
+  key?: LibraryKeyInfo;
+}
+
 export interface LibraryApi {
   load: () => Promise<LibraryData>;
   /** All of them, or with `at` the piece written there and the others like it. */
   repeats: (at?: string) => Promise<Repeat[]>;
   /** The file a part is written in. */
   code: (id: string) => Promise<string>;
-  libraries: () => Promise<{ libraries: KnownLibrary[]; newScreens: string | null }>;
+  libraries: () => Promise<{ libraries: KnownLibrary[]; linked?: LinkedLibrary[]; newScreens: string | null }>;
+  registryParts: () => Promise<RegistryLibrary[]>;
+  planPart: (link: string, name: string) => Promise<PartPlan>;
+  findPackage: (input: string) => Promise<FoundPackage>;
+  /** `found` is null for a package name, which `findPackage` takes, and for a library that wants a key (`refused`: another one). */
+  findLink: (input: string) => Promise<{ found: FoundLink | null; needsKey?: LibraryKeyInfo & { refused: boolean } }>;
 }
 
 export interface LibraryEdits {
@@ -103,8 +181,17 @@ export interface LibraryEdits {
   notComponent: (id: string) => Promise<void>;
   setNote: (id: string, text: string) => Promise<void>;
   add: (id: string) => Promise<{ message: string }>;
+  addLink: (id: string) => Promise<{ message: string }>;
+  removeLink: (name: string) => Promise<{ message: string }>;
+  /** Tries a key and keeps it on this computer. `for`: what asked for it, or the key it replaces. */
+  useKey: (req: { for: string; key: string; in: "header" | "param"; name: string }) => Promise<void>;
+  removeKey: (id: string) => Promise<void>;
   /** Copies more of shadcn/ui's parts into the project, by their names there. */
   addParts: (names: string[]) => Promise<{ message: string }>;
+  /** Copies a planned part in. */
+  addFrom: (plan: string) => Promise<{ message: string }>;
+  /** Copies a planned part in and writes it at a place on a page, as one step. */
+  placePart: (req: { plan: string; target: string; where: "before" | "after" | "inside"; route?: string }) => Promise<{ message: string; src: string }>;
   /** The library new screens are made with; null is the project's own. */
   setNewScreens: (id: string | null) => Promise<void>;
   /** An agent run that writes one new component, used nowhere yet. */

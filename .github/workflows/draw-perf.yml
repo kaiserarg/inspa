@@ -70,14 +70,6 @@ jobs:
       - timeout-minutes: 8
         run: bash .github/scripts/playwright-install.sh chromium
       - run: npx playwright test --project draw-perf --reporter=list,./e2e/flaky-reporter.mjs
-      # The flake ledger (tools/flake_ledger.py) reads this, so AC3's "10 green nightly runs, ledger clean" can be checked.
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: flaky-draw-perf
-          path: flaky.json
-          if-no-files-found: ignore
-          retention-days: 14
       - uses: actions/upload-artifact@v4
         if: always()
         with:

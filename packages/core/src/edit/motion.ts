@@ -73,6 +73,7 @@ import {
   readKeyframes,
   type StyleDecl,
 } from "./motion-values.js";
+import { statePropsOfClasses, statePropsOfDecls, type StateProp, withoutStateClasses } from "./state-props.js";
 import { declarationsOf, forwardedClassName, importedSheet, mediaBlocks, topLevelRules } from "./style-rule.js";
 import { findJsxElement } from "./text.js";
 
@@ -98,6 +99,8 @@ export type MotionSystem = "css" | "css-module" | "tailwind" | "library" | "none
 export interface MotionRead {
   transition: MotionTransition[];
   states: Partial<Record<MotionState, StyleDecl[]>>;
+  /** What each state sets by itself, of the looks the Design tab changes per state (./state-props.ts). */
+  stateProps?: Partial<Record<MotionState, StateProp[]>>;
   hover: MotionHover;
   enter: MotionEnter;
   exit: MotionExit;
@@ -629,6 +632,8 @@ async function cssPlan(
   const states: MotionRead["states"] = {};
   for (const s of spots)
     for (const [k, v] of Object.entries(readCssStates(s.sheet.text, s.cls))) states[k as MotionState] = [...(states[k as MotionState] ?? []), ...v];
+  const stateProps: MotionRead["stateProps"] = {};
+  for (const [k, decls] of Object.entries(states)) stateProps[k as MotionState] = statePropsOfDecls(decls.map((d) => d.prop));
   const enterAt = found("enter");
   const rule = top && topLevelRules(top.sheet.text).find((r) => r.selector === `.${top.cls}`);
   const hiddenClass = "selector" in hidden ? /\.([\w-]+)$/.exec(hidden.selector.replace(/^\.[\w-]+(?=[.])/, ""))?.[1] : undefined;
@@ -642,6 +647,7 @@ async function cssPlan(
     read: {
       transition: inline ?? found("transition")?.facets.transition ?? [],
       states,
+      stateProps,
       hover: found("hover")?.facets.hover ?? { preset: "none", others: false },
       enter: animOf(enterAt?.facets.enter),
       exit:
@@ -707,6 +713,7 @@ async function tailwindPlan(
     read: {
       transition: inline ?? readTailwindTransition(c) ?? readTailwindTransition(inherited) ?? [],
       states: readTailwindStates(c),
+      stateProps: Object.fromEntries(MOTION_STATES.map((s) => [s, statePropsOfClasses(c, `${VARIANT[s]}:`, info.theme)])),
       hover: readTailwindHover(c) ?? { preset: "none", others: !!readTailwindHover(inherited) },
       enter,
       exit,
@@ -715,6 +722,21 @@ async function tailwindPlan(
       writable: true,
     },
   };
+}
+
+/** The Tailwind variant each state is written under. */
+const VARIANT: Record<MotionState, string> = { hover: "hover", active: "active", focusVisible: "focus-visible" };
+
+/** A value set in the element's own `style` wins over any state's rule, so such a change would do nothing. */
+function inlineSets(p: Place, prop: string): boolean {
+  const e = exprOf(p.attrs.get("style"));
+  const names =
+    e && ts.isObjectLiteralExpression(e)
+      ? e.properties.flatMap((x) => (x.name ? [kebab(x.name.getText(p.sf))] : []))
+      : e && isLit(e)
+        ? declarationsOf(e.text).map((d) => d.prop)
+        : [];
+  return statePropsOfDecls(names).some((s) => statePropsOfDecls([prop]).includes(s));
 }
 
 /** The element's motion as its source says (GET /api/motion). */
@@ -761,6 +783,8 @@ export async function editMotion(root: string, req: MotionEditRequest): Promise<
   if (pl.system === "none") throw new MotionError("no-rule", pl.read.why!);
   const { read, p } = pl;
   const patch = { ...req.patch };
+  if (Object.values(patch.states ?? {}).some((decls) => decls?.some((d) => d.value && inlineSets(p, d.prop))))
+    throw new MotionError("unsupported", "That is set on the element itself, which wins over a state. Describe it in chat.");
   if (patch.enter !== undefined && !read.enter.writable) throw new MotionError("unsupported", read.enter.reason!);
   if (patch.exit !== undefined && !read.exit.writable) throw new MotionError("unsupported", read.exit.reason!);
   if (patch.transition && inlineTransition(p))
@@ -829,12 +853,13 @@ function tailwindWrites(root: string, pl: Extract<Plan, { system: "tailwind" }>,
   }
   if (patch.hover !== undefined) classes = writeTailwindHover(classes, patch.hover);
   if (patch.transition) classes = writeTailwindTransition(classes, patch.transition, !!readTailwindTransition(pl.inherited)?.length);
-  const states = Object.entries(patch.states ?? {}).filter(([, d]) => d?.length);
-  if (states.length) {
-    const variant: Record<MotionState, string> = { hover: "hover", active: "active", focusVisible: "focus-visible" };
+  const states = Object.entries(patch.states ?? {}).flatMap(([s, decls]) => (decls ?? []).map((d) => ({ ...d, state: VARIANT[s as MotionState] })));
+  // An empty value takes back what the state says about that property.
+  for (const d of states) if (!d.value) classes = withoutStateClasses(classes, `${d.state}:`, d.prop, pl.info.theme);
+  if (states.some((d) => d.value)) {
     const r = rewriteClassList(
       classes,
-      states.flatMap(([s, decls]) => decls!.map((d) => ({ prop: d.prop, value: d.value, state: variant[s as MotionState] }))),
+      states.filter((d) => d.value),
       pl.info.theme,
     );
     if (!r.ok) throw new MotionError("unsupported", r.error);

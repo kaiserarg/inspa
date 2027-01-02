@@ -85,6 +85,7 @@ import { canMutateWhileViewing } from "./history/readOnly.js";
 import { toast } from "./surfaces/toasts.js";
 import { ViewingCover } from "./history/ViewingCover.js";
 import { Guides } from "./frames/Guides.js";
+import { trackHoveredFrame } from "./frames/hoveredFrame.js";
 import { SpreadBracket } from "./frames/SpreadBracket.js";
 import { PrototypeLinks } from "./flow/PrototypeLinks.js";
 import { SHOW_LINKS } from "./alpha.js";
@@ -93,6 +94,7 @@ import { createConnectorZoom, type ConnectorZoom } from "./flow/connectorZoom.js
 import { addNote, stepNumbers } from "./flow/flows.js";
 import { removeStep } from "./flow/removeStep.js";
 import { focusNoteWhenDrawn, NotesLayer } from "./flow/NotesLayer.js";
+import { ZoomHold } from "./ZoomHold.js";
 
 /** A press that moves less than this is a click (select), not a pan or a marquee. */
 const CLICK_SLOP = 4;
@@ -191,6 +193,11 @@ export function Canvas({ snapshots, runs }: { snapshots?: SnapshotSource; runs?:
     touched.current = true;
     glideFit();
   }, [glideFit]);
+  // The magnifier's moves (hold Z) stay inside the soft bounds, as the zoom keys' do.
+  const keepBounds = useCallback(
+    (c: Camera) => boundCamera(c, frameBounds(withDrawings(framesRef.current)), root.current?.clientWidth ?? 0, root.current?.clientHeight ?? 0),
+    [],
+  );
   const openCanvasMenu = useCallback((at: { x: number; y: number }) => openSurfaceMenu("canvas", at.x, at.y), []);
   // Where the pointer last was over the canvas, in canvas px: N and the menu's Add a note put a note there (FR-16).
   const pointer = useRef<{ x: number; y: number } | null>(null);
@@ -288,6 +295,8 @@ export function Canvas({ snapshots, runs }: { snapshots?: SnapshotSource; runs?:
   );
   useCanvasInput({ view, root, marquee, frames: framesRef, fit: glideFit, motion, touched, openMenu: openCanvasMenu, pointer, placeNote, docApi, safe });
   useCanvasArrival(root);
+  // The hovered frame's connectors are at full strength (E05 FR-12).
+  useEffect(() => trackHoveredFrame(window, view), [view]);
   useOpenPage(view, framesRef, root, motion, touched);
 
   // A picked page that left the canvas (a version, once one is kept) is no longer picked.
@@ -349,6 +358,7 @@ export function Canvas({ snapshots, runs }: { snapshots?: SnapshotSource; runs?:
       </div>
       <CanvasDraw root={root} world={world} />
       <OverlayLayer />
+      <ZoomHold root={root} motion={motion} touched={touched} safe={safe} bound={keepBounds} />
       <BuildBanner />
       <EmptyCanvas {...(runs ? { runs } : {})} />
       <PinDialog />
@@ -659,7 +669,6 @@ const FrameView = memo(function FrameView({ frame: f, step, dim }: { frame: Fram
   const focused = useView((s) => s.focusedFrame === f.id);
   const viewing = useView((s) => s.historyViewing);
   const isViewedTouched = !!viewing?.frames.includes(f.id);
-  const view = useViewApi();
   const reduced = useView((s) => s.reducedMotion);
   // V3-02 MO-CV-10: a size change (the size chip, Desktop → Phone) is a FLIP of the frame's body from the old size to
   // the new on glide; a second change retargets. Reduced motion: the new size at once.
@@ -690,11 +699,6 @@ const FrameView = memo(function FrameView({ frame: f, step, dim }: { frame: Fram
       data-step={step}
       data-testid="editor-frame"
       style={{ left: f.x, top: f.y, width: f.w, height: f.h, ["--ed-w" as string]: f.w }}
-      // The hovered frame's connectors are at full strength (E05 FR-12).
-      onPointerEnter={() => view.getState().setHoveredFrame(f.id)}
-      onPointerLeave={() => {
-        if (view.getState().hoveredFrame === f.id) view.getState().setHoveredFrame(null);
-      }}
     >
       <FrameHeader frame={f} />
       <FrameBody frame={f} />
@@ -1023,6 +1027,8 @@ function useCanvasInput({ view, root, marquee, frames, fit, motion, touched, ope
     const onDown = (e: PointerEvent) => {
       const t = e.target as Element | null;
       if (!t || t.closest(".ed-isl, .ed-pop, .ed-conn-pop, .ed-note, button, a, input, textarea")) return;
+      // The magnifier takes its own presses (ZoomHold.tsx).
+      if (!space && (e.button ?? 0) === 0 && t.closest(".ed-zoom")) return;
       // Any input stops a flight where it is.
       motion.stop();
       // A press the overlay took for itself (a spacing or resize handle, #561) is neither a marquee nor a frame press.
@@ -1153,7 +1159,7 @@ function useCanvasInput({ view, root, marquee, frames, fit, motion, touched, ope
     // Right-click on the empty canvas: the canvas menu at the pointer. A frame's own menu comes with its slice.
     const onContextMenu = (e: MouseEvent) => {
       const t = e.target as Element | null;
-      if (!t || t.closest(".ed-isl, .ed-pop, .ed-note, [data-frame]")) return;
+      if (!t || t.closest(".ed-isl, .ed-pop, .ed-note, .ed-zoom, [data-frame]")) return;
       const here = local(e);
       pointer.current = toCanvas(cam(), here.x, here.y);
       if (!openMenu({ x: e.clientX, y: e.clientY })) return;

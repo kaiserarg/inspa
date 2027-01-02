@@ -5,6 +5,7 @@ import {
   bindUrl,
   ignoreFrameWindow,
   noteFrameMessage,
+  notePicked,
   noteTextAt,
   noteOwnEdit,
   noteTyping,
@@ -955,5 +956,85 @@ describe("edits made straight on the files, one after the other (no build plugin
       (document as unknown as { querySelectorAll: unknown }).querySelectorAll = real;
     }
     expect(asked).toEqual([THREE]);
+  });
+});
+
+describe("a pick without the build plugin: only what was picked is selected in the page", () => {
+  const SITE = "src/main.tsx:8:5";
+  const OUTER = "src/App.tsx:14:5";
+  /** A page that selects what it is asked for, unless it is asked with `keep`: then it only proves it. */
+  const withPage = async (run: (page: { selected: string[]; kept: string[] }) => Promise<void>) => {
+    const page = { selected: [] as string[], kept: [] as string[] };
+    const postMessage = (m: { src: string; keep?: boolean }) => {
+      (m.keep ? page.kept : page.selected).push(m.src);
+      queueMicrotask(() =>
+        noteFrameMessage(
+          m.keep
+            ? { type: "inspa:location-proof", version: 1, src: m.src, tokens: { [m.src]: token(m.src, R1) } }
+            : select(m.src === SITE ? OUTER : m.src, R1, m.src === SITE ? { tokens: { [OUTER]: token(OUTER, R1), [SITE]: token(SITE, R1) } } : {}),
+        ),
+      );
+    };
+    const real = document.querySelectorAll.bind(document);
+    (document as unknown as { querySelectorAll: unknown }).querySelectorAll = () => [{ contentWindow: { postMessage } }];
+    try {
+      await run(page);
+    } finally {
+      (document as unknown as { querySelectorAll: unknown }).querySelectorAll = real;
+    }
+  };
+  const bodies: string[] = [];
+  const ask = (body: unknown) =>
+    withSelection((async (_i: unknown, init?: { body?: string }) => {
+      bodies.push(init?.body ?? "");
+      return json(200, { ok: true });
+    }) as unknown as typeof fetch)("/api/instance", { method: "POST", body: JSON.stringify(body) });
+
+  it("the place its component is used is proven without being selected, and both tokens go", async () => {
+    await withPage(async (page) => {
+      noteFrameMessage({ type: "inspa:ready", version: 1, source: "runtime" });
+      notePicked(THREE);
+      await ask({ src: THREE, sites: [SITE] });
+      expect(page).toEqual({ selected: [THREE], kept: [SITE] });
+      expect(JSON.parse(bodies.at(-1)!)).toEqual({ src: token(THREE, R1), sites: [token(SITE, R1)] });
+      // The page runs another text of each file: both tokens are the new ones.
+      noteFrameMessage({ type: "inspa:selection-proof", version: 1, element: describeElement(THREE, R2), extras: [] });
+      noteFrameMessage({ type: "inspa:location-proof", version: 1, src: SITE, tokens: { [SITE]: token(SITE, R2) } });
+      expect([tokenFor(THREE), tokenFor(SITE)]).toEqual([token(THREE, R2), token(SITE, R2)]);
+    });
+  });
+
+  it("a place proven around one pick is selected once it is picked itself", async () => {
+    await withPage(async (page) => {
+      noteFrameMessage({ type: "inspa:ready", version: 1, source: "runtime" });
+      notePicked(THREE);
+      await ask({ src: THREE, also: [TWO] });
+      expect(page).toEqual({ selected: [THREE], kept: [TWO] });
+      notePicked(TWO);
+      await ask({ src: TWO });
+      expect(page).toEqual({ selected: [THREE, TWO], kept: [TWO] });
+    });
+  });
+
+  it("a proof no request waits for is only taken from the frame the selection is in", async () => {
+    await withPage(async () => {
+      const [frame, other] = [{}, {}];
+      const proof = (rev: string) => ({ type: "inspa:location-proof", version: 1, src: SITE, tokens: { [SITE]: token(SITE, rev) } });
+      noteFrameMessage({ type: "inspa:ready", version: 1, source: "runtime" }, frame);
+      notePicked(THREE);
+      noteFrameMessage(select(THREE, R1), frame);
+      await ask({ src: THREE, sites: [SITE] });
+      expect(tokenFor(SITE)).toBe(token(SITE, R1));
+      noteFrameMessage(proof(R2), other);
+      expect(tokenFor(SITE)).toBe(token(SITE, R1));
+      noteFrameMessage(proof(R2), frame);
+      expect(tokenFor(SITE)).toBe(token(SITE, R2));
+    });
+  });
+
+  it("a proof nobody asked for is not taken", () => {
+    noteFrameMessage(select(THREE, R1));
+    noteFrameMessage({ type: "inspa:location-proof", version: 1, src: SITE, tokens: { [SITE]: token(SITE, R1) } });
+    expect(tokenFor(SITE)).toBeUndefined();
   });
 });

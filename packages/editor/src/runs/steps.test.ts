@@ -46,4 +46,7 @@ it("says what was saved to context", () => {
   const steps = ["save_to_context Kickoff call", "save_to_context Pricing page"].map((activity) => ({ at: "", activity }));
   expect(stepLines(steps)).toMatchObject([{ kind: "save", text: "Saved Kickoff call and Pricing page to your context" }]);
   expect(stepLines([{ at: "", activity: "inspa: save_to_context" }], true)[0]!.text).toBe("Saving it to your context");
+  const added = ["add_library_part ticker", "add_library_part glow"].map((activity) => ({ at: "", activity }));
+  expect(stepLines(added).map((l) => l.text)).toEqual(["Added ticker and glow from the library"]);
+  expect(stepLines([{ at: "", activity: "inspa: add_library_part" }], true)[0]!.text).toBe("Adding a component from the library");
 });

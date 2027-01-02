@@ -19,9 +19,10 @@ import type { EditPlan, EditPlanRequest } from "../edit-plan.js";
 import { writeFileAtomic } from "../atomic-write.js";
 import { applyMediaRule, parseMediaStyles } from "../breakpoints.js";
 import { applyStateRule } from "../state-rules.js";
-import { fakeSampleData, parseFixturesBrief, writeFakeFixtures } from "@inspa/agents";
+import { ADD_PART_TOOL, fakeSampleData, parseFixturesBrief, writeFakeFixtures } from "@inspa/agents";
 import { fakeDrawing, fakeOpenEdit, fakeOpenPlan } from "@inspa/agents";
 import { formatOpenPlan } from "@inspa/agents";
+import { fakeToolCall } from "./fake-mcp.js";
 import { addUnionMember, copyVariantRules, parseAddVariant } from "../add-variant.js";
 
 /** Fallback colours for `--inspa-fake-<letter>`, by variant index (cycles). */
@@ -463,11 +464,23 @@ function waitForHoldFile(file: string, timeoutMs: number, signal?: AbortSignal):
 
 /**
  * The ways a FakeAgent run can be made to fail (#1509), named in its fail file (`INSPA_FAKE_FAIL_FILE`).
- * The first six throw what a real adapter reports, classified by `toAgentError` like a real one
+ * The first eight throw what a real adapter reports, classified by `toAgentError` like a real one
  * (`AgentErrorKind` plus the fix); `timeout` and `crash` throw an unclassified error; `no-change`
  * finishes without touching a file.
  */
-export const FAKE_FAIL_MODES = ["auth", "not-installed", "no-credit", "rate-limited", "model-unavailable", "offline", "timeout", "crash", "no-change"] as const;
+export const FAKE_FAIL_MODES = [
+  "auth",
+  "not-installed",
+  "no-credit",
+  "plan-limit",
+  "model-limit",
+  "rate-limited",
+  "model-unavailable",
+  "offline",
+  "timeout",
+  "crash",
+  "no-change",
+] as const;
 export type FakeFailMode = (typeof FAKE_FAIL_MODES)[number];
 
 /** What a real adapter says for each classified failure: the text `classifyAgentError` reads. */
@@ -476,6 +489,8 @@ const FAKE_FAIL_TEXT: Record<Exclude<FakeFailMode, "timeout" | "crash" | "no-cha
   "not-installed": "Claude Code executable not found",
   "no-credit": "Credit balance is too low",
   offline: "API Error: Unable to connect to API (ENOTFOUND)",
+  "plan-limit": "You've hit your session limit · resets 3:45pm",
+  "model-limit": "You've hit your Opus limit · resets Mon 12:00am",
   "rate-limited": "429 Too Many Requests: rate limit reached",
   "model-unavailable": "There's an issue with the selected model (fake-model). It may not exist or you may not have access to it.",
 };
@@ -762,6 +777,12 @@ export class FakeAgent implements AgentAdapter {
         mode: "open",
         announced: true,
       };
+    }
+    // A prompt with `library: <part>` makes it ask Inspa for that part with its tool, over MCP as a real agent does.
+    for (const [, name = ""] of opts.look ? task.prompt.matchAll(/\blibrary:\s*(\S+)/gi) : []) {
+      opts.onEvent?.({ type: "tool", tool: ADD_PART_TOOL, message: `${ADD_PART_TOOL} ${name}` });
+      opts.onEvent?.({ type: "text", message: await fakeToolCall(opts.look!, ADD_PART_TOOL, { name }, opts.signal) });
+      throwIfAborted(opts.signal);
     }
     const result = await this.runModes(task, opts);
     // #1592: every write was announced first, unless this run plays an adapter that cannot.

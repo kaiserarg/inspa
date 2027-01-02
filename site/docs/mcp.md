@@ -1,12 +1,14 @@
 ---
 title: Connect your own agent
 description: Let Claude Code, Cursor or Codex see your canvas and work on it.
+section: Your AI
+order: 40
 ---
-inspa is also an MCP server. Your agent can then see what you picked, read your comments, look at the pages and record what it did in your history.
+Inspa is also an MCP server. Your agent can then see what you picked, read your comments, look at the pages and record what it did in your history.
 
 ## Connect it
 
-The short way is in inspa: press the gear at the bottom left, **LLM connectors**, then **Add** under **Your own agent**.
+The short way is in Inspa: press the gear at the bottom left, **LLM connectors**, then **Add** under **Your own agent**.
 
 Or from your app's folder:
 
@@ -26,13 +28,13 @@ If `inspa` isn't a command on your computer yet, write `node /path/to/inspa/pack
 
 ## Try it
 
-With your app open in inspa, pick something and ask your agent:
+With your app open in Inspa, pick something and ask your agent:
 
-- "Make what I picked in inspa a bit calmer."
-- "Do what my comments in inspa say."
-- "Check this page at phone size in inspa."
+- "Make what I picked in Inspa a bit calmer."
+- "Do what my comments in Inspa say."
+- "Check this page at phone size in Inspa."
 
-When your agent isn't sure what you want, it can ask. The question shows at the top of the chat in inspa, and your answer goes back to the agent.
+When your agent isn't sure what you want, it can ask. The question shows at the top of the chat in Inspa, and your answer goes back to the agent.
 
 ## The tools it gets
 
@@ -49,9 +51,9 @@ When your agent isn't sure what you want, it can ask. The question shows at the 
 | `check` | New colors and sizes that bypass your own |
 | `compare_with_main` | Pictures of before and after |
 | `make_options`, `pick_option` | Make versions, and keep one |
-| `ask_designer` | Ask you a question in inspa |
+| `ask_designer` | Ask you a question in Inspa |
 | `save_to_context` | Save a note, a link or a picture from the chat to the project's context, when you ask |
 | `get_session`, `record_step` | Read your history and add to it |
 | `handoff` | Open a draft pull request |
 
-Your agent keeps its own permissions. The limits on the [chat inside inspa](agents.html#what-it-can-and-can-t-do) don't apply to it.
+Your agent keeps its own permissions. The limits on the [chat inside Inspa](agents.html#what-it-can-and-can-t-do) don't apply to it.

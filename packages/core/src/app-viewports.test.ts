@@ -211,6 +211,66 @@ describe("appDarkMode (#441)", () => {
   });
 });
 
+describe("appDarkMode: Tailwind's dark: classes with the default dark variant", () => {
+  const V4 = { "src/index.css": `@import "tailwindcss";\n` };
+  const media = (file: string) => ({ has: true, mechanism: "media", selector: "(prefers-color-scheme: dark)", file });
+
+  it("a v4 app that only writes dark: classes follows prefers-color-scheme", () => {
+    const root = project({ ...V4, "src/App.tsx": `export const App = () => <main className="bg-white dark:bg-slate-900" />;\n` });
+    expect(appDarkMode(root)).toEqual(media("src/App.tsx"));
+  });
+
+  it("so does a v3 app whose config doesn't set darkMode", () => {
+    const page = { "index.html": `<body class="dark:bg-black"></body>\n` };
+    expect(appDarkMode(project({ ...page, "tailwind.config.js": `module.exports = { content: [] };\n` }))).toEqual(media("index.html"));
+    // What sets it can't be read: no guess.
+    for (const config of [`{ darkMode: false }`, `{ darkMode: pick() }`, `{ presets: [base] }`, `{ ...base }`]) {
+      expect(appDarkMode(project({ ...page, "tailwind.config.js": `module.exports = ${config};\n` })), config).toEqual({ has: false });
+    }
+  });
+
+  it.each([
+    ["behind other variants", "src/a.tsx", `const c = cn("p-2", on && "md:dark:hover:bg-black");`],
+    ["with an arbitrary value, a minus or a bang", "src/a.ts", `const c = ["dark:[color:red]", "dark:-mt-2", "dark:!p-0"];`],
+    ["in a template", "src/a.jsx", "const c = `p-2 ${size} dark:hidden`;"],
+    ["in a Vue template", "src/a.vue", `<template><p class="p-2\n dark:hidden">x</p></template>\n<script setup>const a = 1;</script>`],
+    ["in a Svelte script", "src/a.svelte", `<script>const c = "dark:hidden";</script>\n<p class={c}>x</p>`],
+    ["in @apply", "src/a.css", `.card { @apply p-2 dark:bg-black; }`],
+    ["in @variant dark", "src/a.css", `.card { @variant dark { color: white; } }`],
+  ])("sees a class %s", (_what, file, text) => {
+    expect(appDarkMode(project({ ...V4, [file]: text }))).toEqual(media(file));
+  });
+
+  it.each([
+    ["a comment", "src/a.tsx", `// "dark:bg-black"\n/* dark:bg-black */\nexport const a = 1;`],
+    ["an object key", "src/a.ts", `const a = { light:one, dark:two };`],
+    ["a page's text", "src/a.tsx", `export const A = () => <p>Write dark:bg-black</p>;`],
+    ["a longer name", "src/a.ts", `const a = "theme-dark:bg-black dark: black";`],
+    ["a comment in markup", "src/a.vue", `<template><!-- <p class="dark:hidden" /> --><p /></template>\n<script>const a = { dark:two };</script>`],
+    ["a comment in CSS", "src/a.css", `/* @apply dark:bg-black; */ .card { color: red; }`],
+    ["a test", "src/a.test.tsx", `const a = "dark:bg-black";`],
+    ["a design in inspa/", "inspa/a.tsx", `const a = "dark:bg-black";`],
+  ])("does not take %s for one", (_what, file, text) => {
+    expect(appDarkMode(project({ ...V4, [file]: text }))).toEqual({ has: false });
+  });
+
+  it("an app without Tailwind has no dark: classes, and a custom dark variant still says how dark is turned on", () => {
+    const page = { "src/a.tsx": `const a = "dark:bg-black";` };
+    expect(appDarkMode(project(page))).toEqual({ has: false });
+    const custom = `@import "tailwindcss";\n@custom-variant dark (&:where(.dark, .dark *));\n`;
+    expect(appDarkMode(project({ ...page, "src/index.css": custom }))).toMatchObject({ mechanism: "class", selector: ".dark" });
+  });
+
+  it("follows a class that is added and taken away", () => {
+    const root = project({ ...V4, "src/a.tsx": `const a = "p-2";` });
+    expect(appDarkMode(root).has).toBe(false);
+    writeFileSync(path.join(root, "src/a.tsx"), `const a = "p-2 dark:p-4";`);
+    expect(appDarkMode(root).has).toBe(true);
+    writeFileSync(path.join(root, "src/a.tsx"), `const a = "p-2 md:p-4 ";`);
+    expect(appDarkMode(root).has).toBe(false);
+  });
+});
+
 describe("appViewports (#441)", () => {
   it("answers the breakpoints, Phone 390 / Tablet 834 / Desktop 1280 and the dark mode", () => {
     const root = project({ "tailwind.config.js": `module.exports = { darkMode: "class", theme: { screens: { tablet: "640px" } } };\n` });

@@ -1,10 +1,12 @@
 ---
 title: The canvas and pages
 description: Every page of your app next to each other, live.
+section: Design
+order: 10
 ---
-![The app's six pages next to each other on the canvas](app-pages)
+![The app's six pages next to each other on the canvas, and the list of pages on the left](app-pages)
 
-inspa finds your app's pages from its routes and lays them out together. They are the real app: links work, forms work, and they show the data your app has.
+Inspa finds your app's pages from its routes, the addresses your code answers to, and lays them out together. They are the real app: links work, forms work, and they show the data your app has.
 
 ## Move around
 
@@ -18,7 +20,9 @@ inspa finds your app's pages from its routes and lays them out together. They ar
 Click a page and press [[F]] to work on it alone at full size. The bar at the top then lets you:
 
 - see it at **Desktop**, **Tablet** or **Phone** size, or at a size you type
-- see the states it has, such as **Loading**, **Empty** or **Error**
+- see the [states](states-and-data.html) it has, such as **Loading**, **Empty** or **Error**
+
+To change something for one of those sizes only, see [Screen sizes and themes](sizes-and-themes.html).
 
 Go back to every page with **Back** at the top left, or [[Esc]].
 

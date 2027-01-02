@@ -13,14 +13,34 @@ This folder is not one of the repo's npm workspaces: it has its own small `packa
 
 | Path | What |
 | --- | --- |
-| `docs/*.md` | One file per docs page. Add a new one to `SECTIONS` in `build.mjs` |
+| `docs/*.md` | One file per docs page: see "Add a docs page" below |
 | `src/home.html`, `home.css`, `home.js` | The home page: a first screen with how to get inspa, then a box with a canvas that scrolling flies over |
 | `src/logos` | The framework and AI logos, from Simple Icons (CC0) and LobeHub Icons (MIT). Add one to `LOGOS` in `build.mjs` |
 | `shop` | Pollen, the flower shop that runs in the home page, with the bridge that edits it |
 | `src/site.css` | The styles every page shares. Colors, type and motion follow `brand/README.md` and the master doc |
 | `media` | Films and screenshots of the real app |
 
+## Add a docs page
+
+Write `docs/<name>.md`; its address is `docs/<name>.html`. Nothing else needs a change. It starts with:
+
+```
+---
+title: Several versions
+description: Ask for three ideas and get three pages, side by side.
+section: Design
+order: 40
+---
+```
+
+- `section` is one of Start here, Design, Your design system, Work with your team, Your AI, Reference. `Unlisted` builds the page without putting it in the menu, the search or the sitemap.
+- `order` is its place in the section, a whole number. Pages are tens apart, so a new one fits between two. Two with one number go by file name.
+- The build fails on a page without a section or with one that isn't in the list. The sections and their order are `SECTIONS` in `build.mjs`.
+- Previous and next, search and the sitemap follow the menu.
+
 In a docs page, `[[⌘K]]` is a key, `![words](app-library)` is `media/app-library.webp` and `![words](film:hand)` is the film `media/hand.mp4`, with `hand-small.mp4` for phones and `hand.webp` as its still.
+
+`**Bold**` is a name on the screen: a button, a menu row, a setting, in the app's own words. `scripts/docs-names.test.mjs` fails when a bold name isn't in the app's source (`packages/*/src` and `apps/desktop`, tests and comment lines left out) and says which page and which name, also when only the app's words changed. Bold that isn't a fixed name there is written `__like this__`, which looks the same and isn't checked: a lead-in, a word being explained, a button of another site, or words the app puts together as it runs, such as a size's name.
 
 Screenshots are taken at double density and show at half their pixel size. The films are the real app; the AI's replies in them were prepared in advance, and the home page says so.
 

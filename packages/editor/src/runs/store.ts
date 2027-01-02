@@ -41,6 +41,8 @@ export interface Run {
   /** What kind of failure, when the server could tell (`agentErrorKind`, and the edit's `reason`). */
   failKind?: string;
   failReason?: string;
+  /** With a limit: when the agent said it ends, an ISO instant or a bare date. */
+  limitEnds?: string;
   /** Stop was pressed: it ends as soon as the agent lets go. */
   stopping?: boolean;
   /** The page and element it was sent about, in words ("Invoices"). */

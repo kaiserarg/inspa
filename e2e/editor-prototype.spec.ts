@@ -183,6 +183,7 @@ test("a page of the app is tagged Prototype in two clicks, and a new state is ma
   await t("open-page-state").click();
   await t("open-page-state-menu").getByText("New state").click();
   await t("new-state").getByRole("textbox").fill("Trial ended");
+  await expect(t("new-state-make")).toHaveText("Make it with Fake agent");
   await t("new-state-make").click();
   await expect(t("open-page-state")).toContainText("Trial ended", { timeout: 30_000 });
   await expect(t("chat-said").last()).toContainText('Add a "Trial ended" state');

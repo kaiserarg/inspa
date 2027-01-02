@@ -10,11 +10,11 @@
 //       under the temp folder, e2e/launcher-helpers.ts), and on Windows USERPROFILE, APPDATA and LOCALAPPDATA too.
 //       PLAYWRIGHT_BROWSERS_PATH and INSPA_COMPAT_CACHE stay where the job installed them. Appended to
 //       `--github-env` (GITHUB_ENV) when given, else printed.
-//   node scripts/onboarding-os.mjs collect --report <playwright.json> --os <name> --runs-on <text> --out <file.json>
-//       One OS's results from Playwright's JSON report: per spec and stack, the test's outcome and its phase times
+//   node scripts/onboarding-os.mjs collect --report <playwright.json> --os <name> --runs-on <text> --out <file.json> [--why <text>]
+//       `--why` says which step ended the job, for when there is no report. One OS's results from Playwright's JSON report: per spec and stack, the test's outcome and its phase times
 //       (the `timing` annotation both specs write).
 //   node scripts/onboarding-os.mjs summary --dir <folder of collect outputs> --out <file.md> [--bug <file.md>]
-//       One table for every OS: outcome, phase times and total per stack. `--bug` writes the body of the lane bug
+//       One table for every OS: outcome, phase times and total per stack. `--bug` writes the body of the bug issue
 //       when any OS is red (nothing when all are green).
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir, platform } from "node:os";
@@ -95,12 +95,15 @@ export function outcomeOf(test) {
 /** The first error of a red test, one line. */
 function errorOf(test) {
   const e = (test.results ?? []).flatMap((r) => r.errors ?? (r.error ? [r.error] : []))[0];
-  return e?.message
-    ? (stripVTControlCharacters(String(e.message))
+  return firstLine(e?.message);
+}
+
+const firstLine = (message) =>
+  message
+    ? (stripVTControlCharacters(String(message))
         .split("\n")
         .find((l) => l.trim()) ?? "")
     : "";
-}
 
 /** Why a test is an expected failure: the description the spec gave `test.fail` (e.g. "#1586: …"). */
 function expectedWhy(test) {
@@ -124,14 +127,16 @@ export function collect(report, os, runsOn) {
       error: outcome === "failed" ? errorOf(test) : outcome === "expected failure" ? expectedWhy(test) : "",
     });
   }
-  return { os, runsOn, rows };
+  // The run's own errors (its global timeout, a config that does not load): tests it never reached read "skipped".
+  const why = (report.errors ?? []).map((e) => firstLine(e?.message)).find(Boolean);
+  return { os, runsOn, rows, ...(why ? { why } : {}) };
 }
 
 const RED = new Set(["failed", "flaky"]);
 
 /** Whether an OS's results are red: a failed or flaky test, or no test of ON-6's and ON-8's specs ran at all. */
 export function isRed(result) {
-  return result.missing === true || result.rows.length === 0 || result.rows.some((r) => RED.has(r.outcome));
+  return result.missing === true || Boolean(result.why) || result.rows.length === 0 || result.rows.some((r) => RED.has(r.outcome));
 }
 
 /** The run summary: one table per spec, a row per OS and stack, a column per phase. */
@@ -140,7 +145,9 @@ export function summaryMarkdown(results, { runUrl = "" } = {}) {
   if (runUrl) out.push(`Run: ${runUrl}`, "");
   out.push("| OS | runs on | result |", "| --- | --- | --- |");
   for (const r of results)
-    out.push(`| ${r.os} | ${r.runsOn ?? "-"} | ${r.missing ? "no results (the job ended before the report)" : isRed(r) ? "**red**" : "green"} |`);
+    out.push(
+      `| ${r.os} | ${r.runsOn ?? "-"} | ${r.missing ? `no results (${r.why ?? "the job ended before the report"})` : isRed(r) ? `**red**${r.why ? `: ${r.why.slice(0, 300)}` : ""}` : "green"} |`,
+    );
   out.push("");
   for (const [spec, { label }] of Object.entries(SPECS)) {
     const rows = results.flatMap((r) => (r.rows ?? []).filter((x) => x.spec === spec).map((x) => ({ os: r.os, ...x })));
@@ -162,7 +169,23 @@ export function summaryMarkdown(results, { runUrl = "" } = {}) {
   return `${out.join("\n")}\n`;
 }
 
-/** The lane bug's body when any OS is red, else "". */
+/**
+ * One OS's phase times as workflow annotations: they can be read on the run without its logs or its summary.
+ */
+export function annotations(result) {
+  const say = (level, text) => `::${level} title=onboarding ${result.os}::${text.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A")}`;
+  const out = [];
+  if (result.missing) out.push(say("error", `no results: ${result.why ?? "the job ended before the report"}`));
+  else if (result.why) out.push(say("error", result.why.slice(0, 300)));
+  for (const x of result.rows) {
+    const ms = Object.entries(x.ms ?? {}).map(([k, v]) => `${k} ${v}`);
+    const text = [`${x.spec} ${x.stack}: ${x.outcome}`, ...(ms.length ? [ms.join(", ")] : []), ...(x.error ? [x.error.slice(0, 300)] : [])].join("; ");
+    out.push(say(RED.has(x.outcome) ? "error" : "notice", text));
+  }
+  return out;
+}
+
+/** The bug issue's body when any OS is red, else "". */
 export function bugMarkdown(results, { runUrl = "", sha = "" } = {}) {
   const red = results.filter(isRed);
   if (red.length === 0) return "";
@@ -203,9 +226,11 @@ function main([cmd, ...rest]) {
   if (cmd === "collect") {
     const result = existsSync(a.report)
       ? collect(JSON.parse(readFileSync(a.report, "utf8")), a.os, a["runs-on"])
-      : { os: a.os, runsOn: a["runs-on"], rows: [], missing: true };
+      : { os: a.os, runsOn: a["runs-on"], rows: [], missing: true, ...(a.why && a.why !== "true" ? { why: a.why } : {}) };
     writeFileSync(a.out, `${JSON.stringify(result, null, 2)}\n`);
     process.stdout.write(summaryMarkdown([result]));
+    // Standard output is the run summary; the runner reads workflow commands from standard error too.
+    process.stderr.write(`${annotations(result).join("\n")}\n`);
     return 0;
   }
   if (cmd === "summary") {

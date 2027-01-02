@@ -3,6 +3,7 @@
  * one channel per page, like the toasts, so a surface that has no composer store in hand can still hand it a prompt.
  * The composer opens with the text and the element chip, and takes focus; nothing is sent until the person sends it.
  */
+import type { CommentsAsked } from "../share/askComments.js";
 import type { Mention } from "./mentions.js";
 import type { PromptTarget } from "./Composer.js";
 import type { Where } from "./store.js";
@@ -14,6 +15,8 @@ export interface ComposeRequest {
   where?: Where;
   /** The skill it is about (`listSkills`), as a chip. */
   skill?: string;
+  /** The reviewers' comments `text` quotes. */
+  comments?: CommentsAsked;
   /** In a new chat. */
   newChat?: true;
 }

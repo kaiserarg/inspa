@@ -1,8 +1,8 @@
 /**
  * One value of the picked thing: its name on the left, the value (a token's name on a chip, or a number), and a
  * muted note on the right. Drag the name to scrub; ↑ ↓ step (token to token, or by 1; ⇧ by 10); ↵ writes, Esc puts it
- * back. Typing completes a token's name. A click on a token opens the token picker. A write that fails springs back
- * and says so. Its logic is ./fieldModel.ts; the look is the kit's `.v-f`.
+ * back. Typing completes a token's name; a sum (./sums.ts) is worked out, and one that can't be read stays, marked.
+ * A click on a token opens the token picker. A write that fails springs back and says so. Its logic is ./fieldModel.ts; the look is the kit's `.v-f`.
  */
 import "./field.css";
 import { liquid, prefersReducedMotion } from "@inspa/kit/motion";
@@ -36,6 +36,7 @@ import {
 } from "./fieldModel.js";
 import { unsaved } from "./edits.js";
 import { placeThumb } from "./segThumb.js";
+import { WRONG } from "./sums.js";
 
 export interface FieldProps {
   /** The label inside the field: "X", "W", "Gap". */
@@ -47,6 +48,10 @@ export interface FieldProps {
   tokens?: readonly Token[];
   /** The muted note on the right, in place of a token's size ("100%" for a colour). */
   note?: string | null;
+  /** For a field that holds only a number: what the number is of ("%", "°", or "" for a plain one). */
+  unit?: string | undefined;
+  /** What the field is about (the picked elements): text that couldn't be read is dropped when it changes. */
+  about?: string | undefined;
   /** How far one step of ↑ ↓ or a drag goes where there are no tokens; 1 when left out. */
   step?: number;
   /** Too narrow for a token's name: its size in its place. */
@@ -82,6 +87,8 @@ export function Field({
   lead,
   narrow = false,
   step = 1,
+  unit,
+  about,
   onPreview,
   onCommit,
   onNudge,
@@ -98,6 +105,10 @@ export function Field({
   const [text, setText] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [spring, setSpring] = useState(false);
+  // Why the typed text can't be used; it stays in the field while this is said.
+  const [wrong, setWrong] = useState<string | null>(null);
+  // The value there when the typing began: what `+8` and `*2` start from.
+  const from = useRef<FieldValue>(value);
   const base = useRef<FieldValue>(value);
   // A scrub (V3-07 › Scrub, MO-INS-10): from where it began, the drag's model, and whether it has moved yet.
   const scrub = useRef<{ id: number; x: number; model: ReturnType<typeof createScrub>; moved: boolean; step: number } | null>(null);
@@ -115,6 +126,11 @@ export function Field({
 
   const valueKey = isMixed(value) ? "" : JSON.stringify(value);
   useEffect(() => setSaved(null), [valueKey]);
+  useEffect(() => {
+    if (!wrong) return;
+    setWrong(null);
+    setText(null);
+  }, [valueKey, about]);
   useEffect(() => {
     if (!saved) return;
     const t = setTimeout(() => setSaved(null), SAVED_MS);
@@ -134,10 +150,18 @@ export function Field({
   const begin = () => {
     if (draft === null) base.current = saved ?? value;
   };
+  const read = (typed: string) => parseTyped(typed, tokens, from.current, unit);
+  /** The text stays, marked wrong, and the page goes back. */
+  const mark = (typed: string) => {
+    setDraft(null);
+    if (!pending.current) onRevert?.();
+    setWrong(isMixed(from.current) && /^\s*[+*/]/.test(typed) ? "These differ, so type a whole value." : "Can't read that as a value.");
+  };
   const preview = (v: FieldValue) => {
     begin();
     setDraft(v);
     setText(null);
+    setWrong(null);
     onPreview?.(v);
   };
   const nudge = (e: ReactKeyboardEvent) => {
@@ -160,11 +184,13 @@ export function Field({
     setNudges([]);
     setDraft(null);
     setText(null);
+    setWrong(null);
     if (had) onRevert?.();
   };
-  const commit = (v: FieldValue | null = draft) => {
+  const commit = (v: FieldValue | null = draft, typed: string | null = null) => {
     if (v !== null && pending.current && sameValue(v, pending.current)) return;
     setText(null);
+    setWrong(null);
     if (v === null || isMixed(v) || sameValue(v, base.current)) {
       setDraft(null);
       // Dragged and back again: nothing to write, and nothing left on the page.
@@ -173,6 +199,13 @@ export function Field({
     }
     const back = (e?: unknown) => {
       setDraft(null);
+      // Typed, and not a value this property takes: it stays to be put right.
+      if (typed !== null && ((e as { reason?: string } | undefined)?.reason === "value" || (e === undefined && pxOf(v) === null))) {
+        setText((now) => now ?? typed);
+        setWrong("That value doesn't work here.");
+        onRevert?.();
+        return;
+      }
       setSpring(true);
       setNote(unsaved(e));
       onRevert?.();
@@ -215,18 +248,19 @@ export function Field({
     if (e.key === "ArrowUp" || e.key === "ArrowDown") {
       e.preventDefault();
       if (onNudge && mixed && text === null) return nudge(e);
-      const from = text !== null ? (parseTyped(text, tokens) ?? shown) : shown;
-      preview(stepValue(from, tokens, e.key === "ArrowUp" ? 1 : -1, e.shiftKey, step));
+      const typed = text !== null ? read(text) : null;
+      preview(stepValue(typed && typed !== WRONG ? typed : shown, tokens, e.key === "ArrowUp" ? 1 : -1, e.shiftKey, step));
     } else if (e.key === "Enter") {
       e.preventDefault();
       if (nudges.length) return writeNudges();
       if (text !== null) {
-        const typed = parseTyped(text, tokens);
+        const typed = read(text);
+        if (typed === WRONG) return mark(text);
         if (typed) {
           begin();
           onPreview?.(typed);
         }
-        commit(typed);
+        commit(typed, text);
       } else commit();
     } else if (e.key === "Escape") {
       // Esc mid-edit reverts the field and stops there; at rest it falls through (it clears the selection).
@@ -240,6 +274,8 @@ export function Field({
   const onChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     begin();
     setNudges([]);
+    setWrong(null);
+    if (text === null) from.current = shown;
     const typed = e.target.value;
     const native = e.nativeEvent as InputEvent;
     const deleting = typeof native.inputType === "string" && native.inputType.startsWith("delete");
@@ -256,8 +292,8 @@ export function Field({
       return;
     }
     setText(typed);
-    const v = parseTyped(typed, tokens);
-    if (v && pxOf(v) !== null) {
+    const v = read(typed);
+    if (v && v !== WRONG && pxOf(v) !== null) {
       setDraft(v);
       onPreview?.(v);
     }
@@ -353,6 +389,7 @@ export function Field({
         data-typing={typing ? "" : undefined}
         data-scrubbing={scrubbing ? "" : undefined}
         data-spring={spring ? "" : undefined}
+        data-wrong={wrong ? "" : undefined}
         onPointerDownCapture={(e) => {
           if (e.altKey && onPick) {
             e.preventDefault();
@@ -408,6 +445,8 @@ export function Field({
             id={id}
             className={chip ? "tk" : undefined}
             aria-label={name ?? label}
+            aria-invalid={wrong ? true : undefined}
+            aria-describedby={wrong ? `${id}-wrong` : undefined}
             spellCheck={false}
             autoComplete="off"
             value={text ?? shownText}
@@ -418,7 +457,11 @@ export function Field({
             onFocus={begin}
             onBlur={() => {
               if (nudges.length) writeNudges();
-              else if (text !== null || draft !== null) commit(text !== null ? parseTyped(text, tokens) : draft);
+              else if (text !== null) {
+                const typed = read(text);
+                if (typed === WRONG) mark(text);
+                else commit(typed, text);
+              } else if (draft !== null) commit(draft);
             }}
             onDoubleClick={isToken && onPick ? onPick : undefined}
           />
@@ -437,6 +480,11 @@ export function Field({
         )}
         {scrubbing && scale.length > 1 && <Ticks count={scale.length} at={at} reduced={reduced} />}
       </label>
+      {wrong && (
+        <p className="ed-f-note" id={`${id}-wrong`} role="status" data-testid={testId ? `${testId}-wrong` : undefined}>
+          {wrong}
+        </p>
+      )}
       {note && (
         <p className="ed-f-note" role="status" data-testid={testId ? `${testId}-note` : undefined}>
           {note}

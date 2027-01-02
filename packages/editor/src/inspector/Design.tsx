@@ -11,7 +11,7 @@ import type { Frame } from "../doc.js";
 import { pickColourFromFrame } from "../overlay/eyedrop.js";
 import { OverlayContext, type ElementRef } from "../overlay/selection.js";
 import { useCommands } from "../stores.js";
-import type { DesignChange, DesignWrite } from "./commands.js";
+import type { DesignChange, DesignWrite, MotionDecl, MotionTarget } from "./commands.js";
 import { calledOf, multiTitle, sameKind } from "./context.js";
 import { hasWords, selectionColours, type ColourOf } from "./severalModel.js";
 import {
@@ -71,6 +71,7 @@ import { hasOwn, instanceOf } from "./reach.js";
 import { useInspector, useInspectorApi } from "./store.js";
 import { scopeFor, useWriteScope } from "./writeScope.js";
 import { MotionSection } from "./Motion.js";
+import { FORCED, hasNoBorder, insideLine, STATE_CHOICES, stateGroup, takeBack, useElementState } from "./elementState.js";
 import { Seg } from "./Seg.js";
 import { editTitle, unsaved } from "./edits.js";
 import { tip } from "../surfaces/tips.js";
@@ -128,6 +129,8 @@ interface FieldSpec {
   group?: string;
   /** What its number is of: "%", "°". */
   unit?: string;
+  /** It holds only a number: words can't be typed into it. */
+  numeric?: true;
   /** How far ↑ and ↓ go where there are no tokens. */
   step?: number;
   /** About where this one is, so Copy style leaves it. */
@@ -309,6 +312,18 @@ function Section({ title, action, children, testId }: { title: string; action?: 
   );
 }
 
+const SAME_IN_EVERY_STATE = "The same in every state. Pick Default to change it.";
+
+/** What a state can't be given by hand: shown, but not to be used, with why on hover. */
+function Off({ on, children }: { on: boolean; children: ReactNode }) {
+  if (!on) return <>{children}</>;
+  return (
+    <div className="ed-state-off" title={SAME_IN_EVERY_STATE}>
+      <div inert>{children}</div>
+    </div>
+  );
+}
+
 /** A section's + (add it) or − (take it away). */
 function Toggle({ on, what, onClick }: { on: boolean; what: string; onClick: () => void }) {
   const label = `${on ? "Remove" : "Add"} ${what.toLowerCase()}`;
@@ -406,8 +421,43 @@ export function DesignSections({
   const inspector = useInspectorApi();
   const target = useDesignTarget(frame, els, onlyHere && els.length > 1);
   const single = els.length === 1 ? els[0]! : null;
-  /** The mark on a value the picked instance has for itself. */
-  const dot = (prop: string, label: string) => single && <OwnDot el={single} prop={prop} label={label} route={frame?.route || undefined} />;
+  // A state is written where Motion writes: on this use, on every use, or on the element.
+  const stated: MotionTarget | null = !single
+    ? null
+    : onlyHere && single.isComponent && single.usage
+      ? { src: single.usage, definition: single.src }
+      : { src: single.src, ...(single.isComponent ? { all: true } : {}) };
+  const elementState = useElementState(stated, single ? `${frame?.id}|${single.src}|${single.usage ?? ""}|${single.nth}` : "", target);
+  const inState = elementState.state !== "default";
+  const stateName = STATE_CHOICES.find((c) => c.id === elementState.state)!.label;
+  /** The looks at rest, as last read there. */
+  const rest = useRef<Record<string, string>>({});
+  if (!inState && target.styles?.[0]) rest.current = target.styles[0];
+  const [offerLine, setOfferLine] = useState(false);
+  useEffect(() => setOfferLine(false), [elementState.state, single?.src]);
+  /** The mark on a value the picked state sets itself, or else on one the picked instance has for itself. */
+  const dot = (prop: string, label: string) => {
+    if (!single) return null;
+    if (!inState) return <OwnDot el={single} prop={prop} label={label} route={frame?.route || undefined} />;
+    const group = stateGroup(prop);
+    if (!group || !elementState.own.includes(group)) return null;
+    const say = `${label} is set for ${stateName}. Take it back`;
+    return (
+      <button
+        type="button"
+        className="ed-own-b"
+        aria-label={say}
+        {...tip(`Set for ${stateName}. Click to take back`)}
+        data-testid={`editor-state-own-${group}`}
+        onClick={() => {
+          target.preview([]);
+          writeState(takeBack(group), { label, before: stateName, after: "none" }).catch((e: unknown) => setNote(unsaved(e)));
+        }}
+      >
+        <i className="ed-own-d" aria-hidden="true" />
+      </button>
+    );
+  };
   // What was written since the values were last read, by place and property: a change that follows at once starts from it.
   const written = useRef(new Map<string, { from: string | undefined; now: string }>());
   useEffect(() => written.current.clear(), [target.styles]);
@@ -513,9 +563,47 @@ export function DesignSections({
     };
   };
   const what = els.length > 1 ? (sameKind(els) ?? multiTitle(els.length)) : `${els[0] ? calledOf(els[0]) : ""}${onlyHere ? ", this instance" : ""}`;
+  /** Writes `decls` for the picked state alone, as one step. False when it went to the chat instead. */
+  const writeState = async (decls: MotionDecl[], said: Said) => {
+    if (!commands.writeMotion || !stated || !single || elementState.state === "default") return false;
+    const at = target.mark();
+    const next = await commands.writeMotion({
+      ...stated,
+      patch: { states: { [elementState.state]: decls } },
+      title: editTitle(what, `${said.label} on ${stateName.toLowerCase()}`, said.before ?? null, said.after ?? null),
+      name: single.name,
+      isComponent: single.isComponent,
+      ...(frame?.route ? { route: frame.route } : {}),
+    });
+    if (!next) {
+      setNote("Sent to chat.");
+      return false;
+    }
+    elementState.setInfo(next);
+    // The same element, further down its page: it stays picked.
+    if (next.movedTo)
+      overlayStore?.setState((s) => ({
+        selection: s.selection.map((e) => (e.src === single.src && e.frameId === single.frameId ? { ...e, src: next.movedTo! } : e)),
+      }));
+    target.refresh(at);
+    target.settle();
+    return true;
+  };
   /** Writes what `build` says for each picked element, once per place in the code. `said` is how Your edits lists it. */
   const write = async (build: Build, said: Said) => {
     if (!commands.writeStyle) return false;
+    if (inState) {
+      const changes = build(all[0] ?? {}, 0).filter((c) => c.always || c.value !== c.from);
+      if (changes.some((c) => !stateGroup(c.prop))) throw new Error(SAME_IN_EVERY_STATE);
+      if (changes.some((c) => !canBe(c.prop, c.preview))) throw { reason: "value" };
+      return (
+        !changes.length ||
+        writeState(
+          changes.map((c) => ({ prop: c.prop, value: c.value })),
+          said,
+        )
+      );
+    }
     const at = target.mark();
     const done = new Set<string>();
     const writes: DesignWrite[] = [];
@@ -568,7 +656,10 @@ export function DesignSections({
     return true;
   };
   /** On the page at once: each element as it will be, from its own styles. */
-  const show = (build: Build) => target.preview((i) => build(all[i] ?? {}, i).map((c) => ({ prop: c.prop, value: c.preview })));
+  const show = (build: Build) => {
+    const state = elementState.state === "default" ? {} : { state: FORCED[elementState.state] };
+    target.preview((i) => build(all[i] ?? {}, i).map((c) => ({ prop: c.prop, value: c.preview, ...state })));
+  };
   /** A choice made with one click: on the page at once, then in the code; a failure puts the page back. */
   const apply = (build: Build, said: Said) => {
     show(build);
@@ -579,6 +670,25 @@ export function DesignSections({
     void write(build, said).then((ok) => (ok ? undefined : fail()), fail);
   };
 
+  const addStroke = () =>
+    apply(
+      (s) =>
+        strokes
+          ? [raw("border-width", "0px", s["border-top-width"])]
+          : hasStroke(s)
+            ? []
+            : [
+                raw("border-width", "1px", s["border-top-width"]),
+                raw("border-style", "solid", s["border-top-style"]),
+                strokeColour.change(lines ? { token: lines } : { raw: "currentColor" }, s),
+              ],
+      strokes ? { label: "Stroke", before: valueText(sharedStyles(all, strokeWidth.read)), after: "none" } : { label: "Stroke", before: "none", after: "1" },
+    );
+  /** A line drawn inside, which takes no room, where a border would. */
+  const addInsideLine = () => {
+    const line = lines ? `var(${lines.name})` : "currentColor";
+    apply((s) => [raw("box-shadow", insideLine(line, s["box-shadow"] ?? ""), s["box-shadow"])], { label: "Inside line", before: "none", after: "1" });
+  };
   /** The CSS property a field writes. */
   const propOf = (spec: FieldSpec) => {
     const v = sharedStyles(all, spec.read);
@@ -602,52 +712,55 @@ export function DesignSections({
       return write(build, { label: spec.name, before: "Mixed", after });
     };
     return (
-      <div
-        className="ed-design-field"
-        key={spec.id}
-        ref={(el) => {
-          if (el) anchors.current.set(spec.id, el);
-          else anchors.current.delete(spec.id);
-        }}
-      >
-        {isColour && !isMixed(value) && !commands.writeStyle && (
-          <span className="v-sw ed-design-sw" style={{ background: previewOf(value) }} aria-hidden="true" />
-        )}
-        {isColour && commands.writeStyle && (
-          <ColourSwatch
+      <Off key={spec.id} on={inState && !stateGroup(propOf(spec))}>
+        <div
+          className="ed-design-field"
+          ref={(el) => {
+            if (el) anchors.current.set(spec.id, el);
+            else anchors.current.delete(spec.id);
+          }}
+        >
+          {isColour && !isMixed(value) && !commands.writeStyle && (
+            <span className="v-sw ed-design-sw" style={{ background: previewOf(value) }} aria-hidden="true" />
+          )}
+          {isColour && commands.writeStyle && (
+            <ColourSwatch
+              name={spec.name}
+              value={previewOf(value)}
+              mixed={isMixed(value)}
+              testId={`editor-swatch-${spec.id}`}
+              onPreview={(c) => show(changeTo(spec, { raw: c }))}
+              onCommit={(c) => apply(changeTo(spec, { raw: c }), says(spec, { raw: c }))}
+              onRevert={() => target.preview([])}
+            />
+          )}
+          {dot(propOf(spec), spec.name)}
+          <Field
+            label={spec.label}
             name={spec.name}
-            value={previewOf(value)}
-            mixed={isMixed(value)}
-            testId={`editor-swatch-${spec.id}`}
-            onPreview={(c) => show(changeTo(spec, { raw: c }))}
-            onCommit={(c) => apply(changeTo(spec, { raw: c }), says(spec, { raw: c }))}
+            value={value}
+            tokens={list}
+            testId={`editor-field-${spec.id}`}
+            {...(spec.step ? { step: spec.step } : {})}
+            unit={spec.unit ?? (spec.numeric ? "" : undefined)}
+            about={els.map((e) => `${e.src} ${e.sites?.join(" ") ?? ""}`).join()}
+            {...(spec.id === "shadow"
+              ? { note: null }
+              : spec.unit
+                ? { note: spec.unit }
+                : isColour
+                  ? { note: isMixed(value) ? null : opacityText(previewOf(value)) }
+                  : {})}
+            {...(lead ? { lead } : {})}
+            narrow={NARROW.has(spec.id)}
+            onPreview={(v) => show(changeTo(spec, v))}
+            {...(steps && commands.writeStyle ? { onNudge: nudge } : {})}
             onRevert={() => target.preview([])}
+            onCommit={commands.writeStyle ? (v) => write(changeTo(spec, v), says(spec, v)) : () => false}
+            {...((spec.pick ?? list).length > 0 ? { onPick: () => setPicking(spec.id) } : {})}
           />
-        )}
-        {dot(propOf(spec), spec.name)}
-        <Field
-          label={spec.label}
-          name={spec.name}
-          value={value}
-          tokens={list}
-          testId={`editor-field-${spec.id}`}
-          {...(spec.step ? { step: spec.step } : {})}
-          {...(spec.id === "shadow"
-            ? { note: null }
-            : spec.unit
-              ? { note: spec.unit }
-              : isColour
-                ? { note: isMixed(value) ? null : opacityText(previewOf(value)) }
-                : {})}
-          {...(lead ? { lead } : {})}
-          narrow={NARROW.has(spec.id)}
-          onPreview={(v) => show(changeTo(spec, v))}
-          {...(steps && commands.writeStyle ? { onNudge: nudge } : {})}
-          onRevert={() => target.preview([])}
-          onCommit={commands.writeStyle ? (v) => write(changeTo(spec, v), says(spec, v)) : () => false}
-          {...((spec.pick ?? list).length > 0 ? { onPick: () => setPicking(spec.id) } : {})}
-        />
-      </div>
+        </div>
+      </Off>
     );
   };
   const says = (spec: FieldSpec, v: FieldValue): Said => ({
@@ -771,6 +884,7 @@ export function DesignSections({
   ): FieldSpec =>
     prop(id, label, name, css, "raw", NO_TOKENS, {
       read: (s) => ({ raw: `${show(s)}px` }),
+      numeric: true,
       change: (v, s) => raw(css, say(numberIn(v) ?? show(s), s), s[css]),
       ...(unit ? { unit } : {}),
     });
@@ -827,19 +941,21 @@ export function DesignSections({
     };
     const known = choices.find((c) => c.id === now);
     return (
-      <div className="ed-own-w" key={id}>
-        {dot(css, name)}
-        <Pick
-          label={label}
-          name={name}
-          value={known?.id ?? OWN}
-          choices={choices}
-          other={now === null ? "Mixed" : now || "Not set"}
-          testId={`editor-pick-${id}`}
-          disabled={!commands.writeStyle}
-          onPick={(id) => apply(to(id), { label: name, before: known?.label ?? (now || "Mixed"), after: labelOf(choices, id) })}
-        />
-      </div>
+      <Off key={id} on={inState && !stateGroup(css)}>
+        <div className="ed-own-w">
+          {dot(css, name)}
+          <Pick
+            label={label}
+            name={name}
+            value={known?.id ?? OWN}
+            choices={choices}
+            other={now === null ? "Mixed" : now || "Not set"}
+            testId={`editor-pick-${id}`}
+            disabled={!commands.writeStyle}
+            onPick={(id) => apply(to(id), { label: name, before: known?.label ?? (now || "Mixed"), after: labelOf(choices, id) })}
+          />
+        </div>
+      </Off>
     );
   };
 
@@ -1042,113 +1158,134 @@ export function DesignSections({
           {note}
         </p>
       )}
-      {one && <ImageRow el={one} onDone={target.refresh} />}
+      {single && commands.writeMotion && commands.readMotion && (
+        <div className="v-sec" data-testid="editor-design-state">
+          <Seg label="State" testId="editor-design-states" options={STATE_CHOICES} value={elementState.state} onChange={elementState.pick} />
+          {inState && (
+            <p className="ed-insp-note" data-testid="editor-design-state-note">
+              Fill, text color, stroke, shadow, corners and opacity change for {stateName.toLowerCase()} only, at every size and theme. The rest is the same in
+              every state.
+            </p>
+          )}
+        </div>
+      )}
+      {one && (
+        <Off on={inState}>
+          <ImageRow el={one} onDone={target.refresh} />
+        </Off>
+      )}
       {pictures && (
-        <Section title="Picture in its box" testId="editor-design-fit">
-          <div className="ed-place-row">
-            <PlacePad
-              label="Picture place"
-              testId="editor-design-picture-place"
-              at={agreed(all, (s) => pictureSpot(s["object-position"]))}
-              onPick={(x, y) =>
-                apply((s) => [raw("object-position", `${x * 50}% ${y * 50}%`, s["object-position"])], {
-                  label: "Picture place",
-                  before: placeName(agreed(all, (s) => pictureSpot(s["object-position"]))),
-                  after: placeName({ x, y }),
-                })
-              }
-            />
-            <div className="ed-g1">
-              <Seg
-                label="Picture size"
-                testId="editor-design-picture-fit"
-                options={FITS}
-                value={FITS.find((f) => f.id === agreed(all, (s) => s["object-fit"] ?? ""))?.id ?? null}
-                disabled={!commands.writeStyle}
-                onChange={(to) =>
-                  apply((s) => [raw("object-fit", to, s["object-fit"])], {
-                    label: "Picture size",
-                    before: labelOf(
-                      FITS,
-                      agreed(all, (s) => s["object-fit"] ?? ""),
-                    ),
-                    after: labelOf(FITS, to),
+        <Off on={inState}>
+          <Section title="Picture in its box" testId="editor-design-fit">
+            <div className="ed-place-row">
+              <PlacePad
+                label="Picture place"
+                testId="editor-design-picture-place"
+                at={agreed(all, (s) => pictureSpot(s["object-position"]))}
+                onPick={(x, y) =>
+                  apply((s) => [raw("object-position", `${x * 50}% ${y * 50}%`, s["object-position"])], {
+                    label: "Picture place",
+                    before: placeName(agreed(all, (s) => pictureSpot(s["object-position"]))),
+                    after: placeName({ x, y }),
                   })
                 }
               />
-              {choice("ratio", "Shape", "Shape", "aspect-ratio", RATIOS)}
+              <div className="ed-g1">
+                <Seg
+                  label="Picture size"
+                  testId="editor-design-picture-fit"
+                  options={FITS}
+                  value={FITS.find((f) => f.id === agreed(all, (s) => s["object-fit"] ?? ""))?.id ?? null}
+                  disabled={!commands.writeStyle}
+                  onChange={(to) =>
+                    apply((s) => [raw("object-fit", to, s["object-fit"])], {
+                      label: "Picture size",
+                      before: labelOf(
+                        FITS,
+                        agreed(all, (s) => s["object-fit"] ?? ""),
+                      ),
+                      after: labelOf(FITS, to),
+                    })
+                  }
+                />
+                {choice("ratio", "Shape", "Shape", "aspect-ratio", RATIOS)}
+              </div>
+            </div>
+          </Section>
+        </Off>
+      )}
+      <Off on={inState}>
+        <Section title="Layout">
+          <Seg
+            label="Direction"
+            testId="editor-design-direction"
+            options={DIRECTIONS}
+            value={direction}
+            onChange={setDirection}
+            disabled={!commands.writeStyle}
+          />
+          <div className="v-g2">
+            {sizeField("width")}
+            {sizeField("height")}
+          </div>
+          <div className={flex ? "ed-place-row" : undefined}>
+            {flex && (
+              <PlacePad
+                at={agreed(all, placeOf)}
+                onPick={(x, y) =>
+                  apply(
+                    (s) => {
+                      const to = placeCss(s["flex-direction"], x, y);
+                      return [raw("justify-content", to.justify, s["justify-content"]), raw("align-items", to.align, s["align-items"])];
+                    },
+                    { label: "Place", before: placeName(agreed(all, placeOf)), after: placeName({ x, y }) },
+                  )
+                }
+              />
+            )}
+            <div className="ed-g1">
+              {direction === "grid" ? (
+                <div className="v-g2">
+                  {field(prop("gap", "Gap", "Gap", "gap", "space", space), space)}
+                  {field({
+                    ...number(
+                      "cols",
+                      "Columns",
+                      "Columns",
+                      "grid-template-columns",
+                      (s) => columnsOf(s["grid-template-columns"]),
+                      () => "",
+                    ),
+                    change: (v, s) => ({
+                      ...raw(
+                        "grid-template-columns",
+                        `repeat(${Math.min(24, Math.max(1, Math.round(numberIn(v) ?? 1)))}, minmax(0, 1fr))`,
+                        s["grid-template-columns"],
+                      ),
+                      authored: s["authored-grid-template-columns"],
+                    }),
+                  })}
+                </div>
+              ) : (
+                boxed && field(prop("gap", "Gap", "Gap", "gap", "space", space), space)
+              )}
+              <div className="v-g2">
+                {field(pad("x"), space)}
+                {field(pad("y"), space)}
+              </div>
             </div>
           </div>
         </Section>
-      )}
-      <Section title="Layout">
-        <Seg
-          label="Direction"
-          testId="editor-design-direction"
-          options={DIRECTIONS}
-          value={direction}
-          onChange={setDirection}
-          disabled={!commands.writeStyle}
-        />
-        <div className="v-g2">
-          {sizeField("width")}
-          {sizeField("height")}
-        </div>
-        <div className={flex ? "ed-place-row" : undefined}>
-          {flex && (
-            <PlacePad
-              at={agreed(all, placeOf)}
-              onPick={(x, y) =>
-                apply(
-                  (s) => {
-                    const to = placeCss(s["flex-direction"], x, y);
-                    return [raw("justify-content", to.justify, s["justify-content"]), raw("align-items", to.align, s["align-items"])];
-                  },
-                  { label: "Place", before: placeName(agreed(all, placeOf)), after: placeName({ x, y }) },
-                )
-              }
-            />
-          )}
-          <div className="ed-g1">
-            {direction === "grid" ? (
-              <div className="v-g2">
-                {field(prop("gap", "Gap", "Gap", "gap", "space", space), space)}
-                {field({
-                  ...number(
-                    "cols",
-                    "Columns",
-                    "Columns",
-                    "grid-template-columns",
-                    (s) => columnsOf(s["grid-template-columns"]),
-                    () => "",
-                  ),
-                  change: (v, s) => ({
-                    ...raw(
-                      "grid-template-columns",
-                      `repeat(${Math.min(24, Math.max(1, Math.round(numberIn(v) ?? 1)))}, minmax(0, 1fr))`,
-                      s["grid-template-columns"],
-                    ),
-                    authored: s["authored-grid-template-columns"],
-                  }),
-                })}
-              </div>
-            ) : (
-              boxed && field(prop("gap", "Gap", "Gap", "gap", "space", space), space)
-            )}
-            <div className="v-g2">
-              {field(pad("x"), space)}
-              {field(pad("y"), space)}
-            </div>
+      </Off>
+      <Off on={inState}>
+        <Section title="Position" testId="editor-design-position">
+          <div className="v-g2">
+            {choice("position", "Is", "Position", "position", POSITIONS)}
+            {pinned && field(layer)}
           </div>
-        </div>
-      </Section>
-      <Section title="Position" testId="editor-design-position">
-        <div className="v-g2">
-          {choice("position", "Is", "Position", "position", POSITIONS)}
-          {pinned && field(layer)}
-        </div>
-        {pinned && <div className="v-g4">{SIDES.map((k) => field(offset(k), space))}</div>}
-      </Section>
+          {pinned && <div className="v-g4">{SIDES.map((k) => field(offset(k), space))}</div>}
+        </Section>
+      </Off>
       <Section
         title="Corners"
         action={
@@ -1186,24 +1323,28 @@ export function DesignSections({
       </Section>
       {words && (
         <Section title="Text">
-          <FontRow stack={agreed(texts, (s) => s["font-family"] ?? "")} tokens={tokens} onPick={commands.writeStyle ? pickFont : undefined} />
+          <Off on={inState}>
+            <FontRow stack={agreed(texts, (s) => s["font-family"] ?? "")} tokens={tokens} onPick={commands.writeStyle ? pickFont : undefined} />
+          </Off>
           <div className="ed-own-w">
             {dot("font-weight", "Weight")}
-            <Seg
-              label="Weight"
-              testId="editor-design-weight"
-              options={WEIGHTS}
-              value={WEIGHTS.find((w) => w.id === heavy)?.id ?? null}
-              onChange={(w) => {
-                const token = weights.find((t) => t.value.trim() === w);
-                apply(changeTo(weight, token ? { token } : { raw: w }), {
-                  label: "Weight",
-                  before: WEIGHTS.find((x) => x.id === heavy)?.label ?? (heavy || "Mixed"),
-                  after: labelOf(WEIGHTS, w),
-                });
-              }}
-              disabled={!commands.writeStyle}
-            />
+            <Off on={inState}>
+              <Seg
+                label="Weight"
+                testId="editor-design-weight"
+                options={WEIGHTS}
+                value={WEIGHTS.find((w) => w.id === heavy)?.id ?? null}
+                onChange={(w) => {
+                  const token = weights.find((t) => t.value.trim() === w);
+                  apply(changeTo(weight, token ? { token } : { raw: w }), {
+                    label: "Weight",
+                    before: WEIGHTS.find((x) => x.id === heavy)?.label ?? (heavy || "Mixed"),
+                    after: labelOf(WEIGHTS, w),
+                  });
+                }}
+                disabled={!commands.writeStyle}
+              />
+            </Off>
           </div>
           <div className="v-g2">
             {field(size, type)}
@@ -1216,32 +1357,36 @@ export function DesignSections({
           <div className="v-g2">
             <div className="ed-own-w">
               {dot("text-align", "Text align")}
-              <Seg
-                label="Text align"
-                testId="editor-design-align"
-                options={ALIGNS}
-                value={ALIGNS.find((a) => a.id === agreed(texts, (s) => word(s, "text-align")))?.id ?? null}
-                disabled={!commands.writeStyle}
-                onChange={(to) =>
-                  apply(
-                    onWords((s) => [raw("text-align", to, s["text-align"])]),
-                    {
-                      label: "Text align",
-                      before: labelOf(
-                        ALIGNS,
-                        agreed(texts, (s) => word(s, "text-align")),
-                      ),
-                      after: labelOf(ALIGNS, to),
-                    },
-                  )
-                }
-              />
+              <Off on={inState}>
+                <Seg
+                  label="Text align"
+                  testId="editor-design-align"
+                  options={ALIGNS}
+                  value={ALIGNS.find((a) => a.id === agreed(texts, (s) => word(s, "text-align")))?.id ?? null}
+                  disabled={!commands.writeStyle}
+                  onChange={(to) =>
+                    apply(
+                      onWords((s) => [raw("text-align", to, s["text-align"])]),
+                      {
+                        label: "Text align",
+                        before: labelOf(
+                          ALIGNS,
+                          agreed(texts, (s) => word(s, "text-align")),
+                        ),
+                        after: labelOf(ALIGNS, to),
+                      },
+                    )
+                  }
+                />
+              </Off>
             </div>
-            <div className="ed-marks" role="group" aria-label="Text style">
-              {mark("Italic", <i>I</i>, italic === true, "font-style", "italic", "normal", "font-style")}
-              {mark("Underline", <u>U</u>, marks === "underline", "text-decoration", "underline", "none", "text-decoration")}
-              {mark("Strikethrough", <s>S</s>, marks === "line-through", "text-decoration", "line-through", "none", "text-decoration")}
-            </div>
+            <Off on={inState}>
+              <div className="ed-marks" role="group" aria-label="Text style">
+                {mark("Italic", <i>I</i>, italic === true, "font-style", "italic", "normal", "font-style")}
+                {mark("Underline", <u>U</u>, marks === "underline", "text-decoration", "underline", "none", "text-decoration")}
+                {mark("Strikethrough", <s>S</s>, marks === "line-through", "text-decoration", "line-through", "none", "text-decoration")}
+              </div>
+            </Off>
           </div>
           {plainText && (
             <Swatches
@@ -1257,26 +1402,30 @@ export function DesignSections({
       )}
       <Section title={fillName}>
         {(!plainText || gradient) && !painted && (
-          <Seg
-            label={`${fillName} kind`}
-            testId="editor-design-fill-kind"
-            options={FILLS}
-            value={gradient ? "gradient" : all.every((s) => /^(none|)$/.test(s["background-image"] ?? "")) ? "solid" : null}
-            disabled={!commands.writeStyle}
-            onChange={setFill}
-          />
+          <Off on={inState}>
+            <Seg
+              label={`${fillName} kind`}
+              testId="editor-design-fill-kind"
+              options={FILLS}
+              value={gradient ? "gradient" : all.every((s) => /^(none|)$/.test(s["background-image"] ?? "")) ? "solid" : null}
+              disabled={!commands.writeStyle}
+              onChange={setFill}
+            />
+          </Off>
         )}
         {painted && <p className="ed-insp-note">An image or pattern covers this color. Ask in the chat to change it.</p>}
         {gradient && (
-          <GradientEditor
-            key={els.map((e) => e.src).join()}
-            value={gradient}
-            colours={colour}
-            disabled={!commands.writeStyle}
-            onPreview={(e) => target.preview([{ prop: "background-image", value: e.preview }])}
-            onRevert={() => target.preview([])}
-            onCommit={(e, after) => setPicture(e, { label: "Gradient", before: "gradient", after })}
-          />
+          <Off on={inState}>
+            <GradientEditor
+              key={els.map((e) => e.src).join()}
+              value={gradient}
+              colours={colour}
+              disabled={!commands.writeStyle}
+              onPreview={(e) => target.preview([{ prop: "background-image", value: e.preview }])}
+              onRevert={() => target.preview([])}
+              onCommit={(e, after) => setPicture(e, { label: "Gradient", before: "gradient", after })}
+            />
+          </Off>
         )}
         {!gradient && (!plainText || filled) && (
           <Swatches
@@ -1293,30 +1442,37 @@ export function DesignSections({
         title="Stroke"
         action={
           commands.writeStyle && (
-            <Toggle
-              on={strokes}
-              what="Stroke"
-              onClick={() =>
-                apply(
-                  (s) =>
-                    strokes
-                      ? [raw("border-width", "0px", s["border-top-width"])]
-                      : hasStroke(s)
-                        ? []
-                        : [
-                            raw("border-width", "1px", s["border-top-width"]),
-                            raw("border-style", "solid", s["border-top-style"]),
-                            strokeColour.change(lines ? { token: lines } : { raw: "currentColor" }, s),
-                          ],
-                  strokes
-                    ? { label: "Stroke", before: valueText(sharedStyles(all, strokeWidth.read)), after: "none" }
-                    : { label: "Stroke", before: "none", after: "1" },
-                )
-              }
-            />
+            <Toggle on={strokes} what="Stroke" onClick={() => (inState && !strokes && hasNoBorder(rest.current) ? setOfferLine(true) : addStroke())} />
           )
         }
       >
+        {offerLine && !strokes && (
+          <div className="ed-state-offer" data-testid="editor-design-state-border">
+            <p className="ed-insp-note">A border that only shows on {stateName.toLowerCase()} moves what is around it.</p>
+            <button
+              type="button"
+              className="ip-kit-btn ip-kit-btn--sm"
+              data-testid="editor-design-inside-line"
+              onClick={() => {
+                setOfferLine(false);
+                addInsideLine();
+              }}
+            >
+              Use an inside line
+            </button>
+            <button
+              type="button"
+              className="ip-kit-btn ip-kit-btn--sm"
+              data-testid="editor-design-border-anyway"
+              onClick={() => {
+                setOfferLine(false);
+                addStroke();
+              }}
+            >
+              Add a border
+            </button>
+          </div>
+        )}
         {strokes && field(strokeColour, colour)}
         {strokes && (
           <div className="v-g2">
@@ -1354,17 +1510,25 @@ export function DesignSections({
         )}
       </Section>
       {paints.length > 1 && (
-        <Section title="Selection colors" testId="editor-design-selection-colors">
-          {paints.map((p, n) => field(selectionColour(p, n), colour))}
-        </Section>
+        <Off on={inState}>
+          <Section title="Selection colors" testId="editor-design-selection-colors">
+            {paints.map((p, n) => field(selectionColour(p, n), colour))}
+          </Section>
+        </Off>
       )}
-      {one && <MotionSection el={one} frame={frame} target={target} onlyHere={!!onlyHere} what={what} />}
-      <details className="ed-more" open={more} onToggle={(e) => inspector.getState().setMore(e.currentTarget.open)} data-testid="editor-design-more">
+      {one && (
+        <Off on={inState}>
+          <MotionSection el={one} frame={frame} target={target} onlyHere={!!onlyHere} what={what} />
+        </Off>
+      )}
+      <details className="ed-insp-more" open={more} onToggle={(e) => inspector.getState().setMore(e.currentTarget.open)} data-testid="editor-design-more">
         <summary>More</summary>
         {more && (
           <>
-            {one && <TextSection el={one} frame={frame} onDone={target.refresh} />}
-            {children}
+            <Off on={inState}>
+              {one && <TextSection el={one} frame={frame} onDone={target.refresh} />}
+              {children}
+            </Off>
             <Section title="Padding" testId="editor-design-padding-sides">
               <div className="v-g2">{SIDES.map((k) => field(sideSpec("padding", k), space))}</div>
             </Section>
@@ -1439,30 +1603,32 @@ export function DesignSections({
                 {choice("spill", "Overflow", "What doesn't fit", "overflow", SPILLS)}
               </div>
             </Section>
-            {one && <AccessibilitySection el={one} frame={frame} a11y={target.a11y} onDone={target.refresh} />}
-            {one && <SwapSection el={one} frame={frame} onDone={target.refresh} />}
-            <div className="v-sec ed-insp-actions" data-testid="editor-design-clip">
-              {eyedropper && (
-                <button type="button" className="ip-kit-btn ip-kit-btn--sm" data-testid="editor-design-eyedropper" onClick={() => void eyedrop(fill)}>
-                  Pick a color from the page
+            <Off on={inState}>
+              {one && <AccessibilitySection el={one} frame={frame} a11y={target.a11y} onDone={target.refresh} />}
+              {one && <SwapSection el={one} frame={frame} onDone={target.refresh} />}
+              <div className="v-sec ed-insp-actions" data-testid="editor-design-clip">
+                {eyedropper && (
+                  <button type="button" className="ip-kit-btn ip-kit-btn--sm" data-testid="editor-design-eyedropper" onClick={() => void eyedrop(fill)}>
+                    Pick a color from the page
+                  </button>
+                )}
+                <button type="button" className="ip-kit-btn ip-kit-btn--sm" data-testid="editor-style-copy" onClick={copyStyle}>
+                  Copy style
                 </button>
-              )}
-              <button type="button" className="ip-kit-btn ip-kit-btn--sm" data-testid="editor-style-copy" onClick={copyStyle}>
-                Copy style
-              </button>
-              <button
-                type="button"
-                className="ip-kit-btn ip-kit-btn--sm"
-                disabled={!clip || !commands.writeStyle}
-                title={clip ? `Paste the style of ${clip.source}` : "Copy a style first"}
-                data-testid="editor-style-paste"
-                onClick={pasteStyle}
-              >
-                Paste style
-              </button>
-            </div>
-            {one && <ElementActions el={one} frame={frame} onDone={target.refresh} />}
-            {scopeChip}
+                <button
+                  type="button"
+                  className="ip-kit-btn ip-kit-btn--sm"
+                  disabled={!clip || !commands.writeStyle}
+                  title={clip ? `Paste the style of ${clip.source}` : "Copy a style first"}
+                  data-testid="editor-style-paste"
+                  onClick={pasteStyle}
+                >
+                  Paste style
+                </button>
+              </div>
+              {one && <ElementActions el={one} frame={frame} onDone={target.refresh} />}
+              {scopeChip}
+            </Off>
           </>
         )}
       </details>

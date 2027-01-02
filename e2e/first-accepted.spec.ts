@@ -43,7 +43,7 @@ import { expect, test, type Page } from "@playwright/test";
 import * as compat from "../scripts/compat/lib/prepare.mjs";
 import { designDir, makeDemoCopy, product, removeDir, seedWorkspace } from "./helpers";
 import { desktopBundleRuntime, openFolder, startLauncher, toCanvas, type E2eLauncher } from "./launcher-helpers";
-import { conclude, config as rules, type MachineReading, readMachine, type Result } from "./perf-fitness";
+import { conclude, config as rules, type MachineReading, readMachine, type Result, soon } from "./perf-fitness";
 import { allowedMs, finalVerdict } from "./perf-stats.mjs";
 
 const PHASES = ["launch", "open", "dev", "frame", "prompt", "landed", "accepted"] as const;
@@ -157,7 +157,8 @@ for (const s of STACKS) {
       // Read outside the timed window: whether the machine is fit to judge a phase on (#1601).
       const machine: MachineReading[] = [await readMachine()];
       const t0 = Date.now();
-      launcher = await startLauncher(runtime ? { runtime } : {});
+      const checkTiming = info.outputPath("check-timing.jsonl");
+      launcher = await startLauncher({ ...(runtime ? { runtime } : {}), env: { INSPA_CHECK_TIMING: checkTiming } });
       at.launch = Date.now();
 
       await page.setViewportSize({ width: 1440, height: 900 });
@@ -185,22 +186,37 @@ for (const s of STACKS) {
       // A first-time person: the editor's welcome toast is there; it must not stand in the way of a click.
       const doc = page.locator("[data-frame] iframe").first().contentFrame();
       const target = doc.locator(s.selector).first();
-      await expect(target).toHaveText(s.text, { timeout: 30_000 });
-      await expect(target).toHaveAttribute("data-inspa-src", /:\d+:\d+$/, { timeout: 30_000 });
+      await expect.poll(async () => (await target.getAttribute("data-inspa-src")) ?? "", soon("the heading has its place in the source")).toMatch(/:\d+:\d+$/);
+      await expect(target).toHaveText(s.text);
       // A plain click selects the screen's page component (depth follows the file); ⌘-click (Ctrl) reaches the
       // heading itself, so the prompt is about what the person points at (OverlayLayer: "⌘ reaches the deepest one").
       await page.keyboard.press("e"); // the starting tool is Move
-      await expect(page.getByTestId("editor-inspector")).toHaveAttribute("data-state", "open"); // the page moves over for it
-      const m = await appPoint(page, s.selector);
+      const inspector = page.locator('[data-testid="editor-inspector"][data-state="open"]');
+      await expect.poll(() => inspector.count(), soon("the inspector is open")).toBe(1);
+      // The page moves over for the inspector: point once the heading stands still.
+      let m = await appPoint(page, s.selector);
+      await expect
+        .poll(async () => {
+          const before = m;
+          m = await appPoint(page, s.selector);
+          return Math.hypot(m.x - before.x, m.y - before.y);
+        }, soon("the heading stands still"))
+        .toBeLessThan(0.5);
       await page.keyboard.down("ControlOrMeta");
-      await page.mouse.move(m.x, m.y);
-      await expect(page.getByTestId("editor-hover")).toBeVisible({ timeout: 15_000 });
+      // Into the page from outside, until the outline shows: a single move can meet boxes that are stale (#1635).
+      const hover = page.getByTestId("editor-hover");
+      await expect(async () => {
+        m = await appPoint(page, s.selector);
+        await page.mouse.move(m.x, 4);
+        await page.mouse.move(m.x, m.y, { steps: 4 });
+        await expect.poll(() => hover.isVisible(), soon("the heading is hovered", 400)).toBe(true);
+      }).toPass({ timeout: 15_000, intervals: [0, 100, 250] });
       await page.mouse.down();
       await page.mouse.up();
       await page.keyboard.up("ControlOrMeta");
-      await expect(page.getByTestId("editor-sel")).toHaveCount(1, { timeout: 15_000 });
+      await expect.poll(() => page.getByTestId("editor-sel").count(), soon("the heading is selected")).toBe(1);
       await page.keyboard.press("ControlOrMeta+k");
-      await expect(page.getByTestId("composer-input")).toBeFocused();
+      await expect.poll(() => page.locator('[data-testid="composer-input"]:focus').count(), soon("the composer has the keyboard")).toBe(1);
       await page.keyboard.type(PROMPT);
       const sent = page.waitForRequest((r) => r.method() === "POST" && new URL(r.url()).pathname === "/api/edit");
       await page.keyboard.press("Enter");
@@ -271,8 +287,8 @@ for (const s of STACKS) {
         throw e;
       }
       at.landed = Date.now();
-      await expect(line.getByTestId("chat-changes")).toBeVisible({ timeout: 30_000 });
-      await expect.poll(source, { timeout: 15_000, intervals: [50] }).toContain(FAKE_MARK);
+      await expect.poll(() => line.getByTestId("chat-changes").isVisible(), soon("History has the run's step")).toBe(true);
+      await expect.poll(source, soon("the file has the agent's edit")).toContain(FAKE_MARK);
       at.accepted = Date.now();
       machine.push(await readMachine());
 
@@ -285,6 +301,9 @@ for (const s of STACKS) {
       });
       expect(source()).toContain(FAKE_MARK);
       expect(source()).toContain(`>${s.text}<`);
+      // The change holds the agent's edit alone: Next 16 writes an AGENTS.md into the app it serves.
+      const changed = execFileSync("git", ["status", "--porcelain", "--untracked-files=all"], { cwd: designDir(dir), encoding: "utf8" });
+      expect(changed.trim().split("\n")).toEqual([expect.stringContaining(s.file)]);
 
       const ms = {} as Record<Phase, number>;
       let prev = t0;
@@ -301,6 +320,15 @@ for (const s of STACKS) {
         `total     ${String(total).padStart(6)}   ${String(TOTAL_MS).padStart(6)}`,
       ].join("\n");
       console.log(`\nInstall to first accepted change (#1530), ${s.key} (${s.fixture}):\n${table}\n`);
+      // Where the check render's time went (ms from the prompt); a notice, so a CI run shows it without its artifact.
+      const steps = existsSync(checkTiming)
+        ? readFileSync(checkTiming, "utf8")
+            .trim()
+            .split("\n")
+            .map((l) => JSON.parse(l) as { step: string; at: number; ms: number; note?: string })
+            .map((c) => `${c.step} +${c.at - at.prompt!}${c.ms ? ` ${c.ms}` : ""}${c.note ? ` (${c.note})` : ""}`)
+        : [];
+      console.log(`::notice title=check render ${s.key}::landed ${ms.landed}; ${steps.join("; ")}`);
       await info.attach(`first-accepted-${s.key}.txt`, { body: table, contentType: "text/plain" });
       info.annotations.push({ type: "timing", description: `${s.key} ${JSON.stringify({ ...ms, total })}` });
 

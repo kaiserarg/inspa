@@ -4,6 +4,7 @@
  * it and focus goes back where it was (Sheets.tsx). Settings › Keyboard shortcuts shows the same list, unfiltered.
  * Windows and Linux: ⌘ is Ctrl, ⌥ is Alt.
  */
+import { isSingleKey, useSingleKeys } from "../singleKeys.js";
 import { memo, useState, type CSSProperties } from "react";
 import { keyText } from "../keyText.js";
 import { SHORTCUT_GROUPS } from "../keys.js";
@@ -22,8 +23,11 @@ export function shortcutGroups(first: Region | null = null, filter = "") {
 }
 
 export const ShortcutList = memo(function ShortcutList({ first = null, filter = "" }: { first?: Region | null; filter?: string }) {
+  const singleKeys = useSingleKeys();
+  const off = (k: string) => !singleKeys && isSingleKey(k);
   return (
     <div className="ed-keys" data-testid="editor-shortcuts">
+      {!singleKeys && <p className="ed-quiet">Shortcuts of one key are off. Settings turns them on.</p>}
       {shortcutGroups(first, filter).map((g, idx) => (
         <section
           key={g.title}
@@ -45,11 +49,12 @@ export const ShortcutList = memo(function ShortcutList({ first = null, filter = 
                         to{" "}
                       </span>
                     ) : (
-                      <kbd key={i} className="ed-kbd">
+                      <kbd key={i} className="ed-kbd" data-off={off(k) ? "" : undefined}>
                         {keyText(k)}
                       </kbd>
                     ),
                   )}
+                  {r.keys.some(off) && <span className="ed-quiet"> off</span>}
                 </dd>
               </div>
             ))}

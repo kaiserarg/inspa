@@ -9,9 +9,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { FakeAgent, type ScreenshotRequest } from "@inspa/core";
+import { FakeAgent, stepElement, type ScreenshotRequest } from "@inspa/core";
 import { createEditApi } from "./edit-api.js";
-import { createSessionState } from "./session-state.js";
+import { createSessionState, type SessionState } from "./session-state.js";
 
 const LEDGERLY = fileURLToPath(new URL("../../../examples/ledgerly", import.meta.url));
 const OPEN_LINE = "// FakeAgent open run: ";
@@ -19,6 +19,7 @@ const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd,
 
 let dir: string;
 let server: Server | undefined;
+let state: SessionState | undefined;
 
 async function serve(repo: string, extra: Partial<Parameters<typeof createEditApi>[0]> = {}): Promise<string> {
   await writeFile(path.join(repo, ".gitignore"), ".inspa/\nnode_modules/\n");
@@ -27,12 +28,12 @@ async function serve(repo: string, extra: Partial<Parameters<typeof createEditAp
   git(repo, "config", "user.name", "T");
   git(repo, "add", "-A");
   git(repo, "commit", "-q", "-m", "init");
-  const state = createSessionState(repo, { resume: false });
+  state = createSessionState(repo, { resume: false });
   const agent = new FakeAgent();
   const handle = createEditApi({ root: repo, agent: () => agent, session: state, ...extra });
   server = createServer((req, res) => {
     const url = new URL(req.url ?? "/", "http://x");
-    if (!handle(req, res, url.pathname) && !state.handle(req, res)) res.writeHead(404).end();
+    if (!handle(req, res, url.pathname) && !state!.handle(req, res)) res.writeHead(404).end();
   });
   await new Promise<void>((r) => server!.listen(0, "127.0.0.1", r));
   return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -157,6 +158,10 @@ describe("an open run's step is on the screen its plan changes (#1582, V3-10 His
     const step = session.session.steps.at(-1)!;
     expect(step).toMatchObject({ route: "/customers" });
     expect(step.src).toMatch(/^src\/main\.tsx/);
+    // The hand-off names no element: nobody picked one.
+    const saved = state!.current()!.checkpoints.at(-1)!;
+    expect(saved.unpicked).toBe(true);
+    expect(stepElement(saved)).toBeUndefined();
 
     // Both pictures are of /customers: the before one taken before the agent changed the file, the after one with it.
     const listed = (await (await fetch(`${base}/api/session/shots`)).json()) as {

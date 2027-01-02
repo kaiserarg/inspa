@@ -12,6 +12,7 @@
  *
  * Zooming from here is about the middle of the window. ⌘\ (hide all chrome, SY-1) hides the minimap with the islands.
  */
+import { shownKeys } from "./singleKeys.js";
 import { liquid } from "@inspa/kit/motion";
 import { keyText } from "./keyText.js";
 import { useCallback, useEffect, useLayoutEffect, useRef, type RefObject } from "react";
@@ -66,11 +67,14 @@ export function Navigator({
   onInput = noInput,
   onSettle = noInput,
   canvas,
+  selection = true,
 }: {
   onFit: () => void;
   onInput?: () => void;
   onSettle?: () => void;
   canvas: RefObject<HTMLDivElement | null>;
+  /** Pages can be picked on this canvas. */
+  selection?: boolean;
 }) {
   const view = useViewApi();
   const minimap = useView((s) => s.minimap);
@@ -103,7 +107,9 @@ export function Navigator({
           <Minimap canvas={canvas} hidden={hidden} onInput={onInput} />
         </MinimapCard>
       )}
-      {menu.shown && <ZoomMenu kind={menu.shown} closing={menu.closing} onFit={onFit} onInput={onInput} zoomTo={zoomTo} canvas={canvas} />}
+      {menu.shown && (
+        <ZoomMenu kind={menu.shown} closing={menu.closing} onFit={onFit} onInput={onInput} zoomTo={zoomTo} canvas={canvas} selection={selection} />
+      )}
     </>
   );
 }
@@ -172,7 +178,7 @@ function Row({
       role={checked === undefined ? "menuitem" : "menuitemcheckbox"}
       aria-checked={checked}
       className="ed-li ed-press"
-      aria-keyshortcuts={aria}
+      aria-keyshortcuts={shownKeys(keys) ? aria : undefined}
       aria-disabled={disabled || undefined}
       title={disabled ? why : undefined}
       data-testid={testId}
@@ -198,7 +204,7 @@ function Row({
         <path d={ICON[icon]} />
       </svg>
       <span className="ed-li-t">{label}</span>
-      <kbd className="ed-kbd">{keyText(keys)}</kbd>
+      {shownKeys(keys) && <kbd className="ed-kbd">{keyText(keys)}</kbd>}
     </button>
   );
 }
@@ -216,7 +222,9 @@ function ZoomMenu({
   onInput,
   zoomTo,
   canvas,
+  selection,
 }: {
+  selection: boolean;
   kind: "zoom" | "more";
   closing: boolean;
   onFit: () => void;
@@ -258,16 +266,18 @@ function ZoomMenu({
       <Row icon="actual" label={more ? `100% (${pct}%)` : "100%"} keys="⌘0" aria="Meta+0" testId="editor-zoom-100" run={() => zoomTo(1)} />
       <span className="ed-sep" role="separator" />
       <Row icon="fit" label="Fit all" keys="⇧1" aria="Shift+1" testId="editor-fit" run={onFit} />
-      <Row
-        icon="sel"
-        label="Fit selection"
-        keys="⇧2"
-        aria="Shift+2"
-        testId="editor-fit-selection"
-        run={toSelection}
-        disabled={!frame}
-        why="Select a page first"
-      />
+      {selection && (
+        <Row
+          icon="sel"
+          label="Fit selection"
+          keys="⇧2"
+          aria="Shift+2"
+          testId="editor-fit-selection"
+          run={toSelection}
+          disabled={!frame}
+          why="Select a page first"
+        />
+      )}
       <span className="ed-sep" role="separator" />
       <Row
         icon="map"

@@ -1,5 +1,5 @@
 /* The Share menu (prefix sh-), on the Export menu's surface. */
-.ed-pop.sh-menu { width: 380px; max-height: min(720px, calc(100vh - 88px)); overflow-y: auto; }
+.ed-pop.sh-menu { width: 380px; max-height: min(720px, calc(calc(100vh / var(--ui-zoom, 1)) - 88px)); overflow-y: auto; }
 .sh-head { justify-content: flex-start; }
 .sh-head b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sh-back { display: flex; align-items: center; margin-left: -6px; padding: 0 6px; }
@@ -17,6 +17,9 @@
 .sh-url a { flex: 1; min-width: 0; overflow: hidden; border-radius: var(--r-1); color: var(--ink); text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
 .sh-url a:is(:hover, :focus-visible) { text-decoration: underline; }
 .sh-url[data-off] a { color: var(--muted); text-decoration: line-through; }
+/* The list keeps its height: the menu scrolls instead. */
+.sh-update { display: flex; flex-direction: column; flex: none; gap: 8px; }
+.sh-update .ds-pages { flex: none; }
 .sh-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .sh-line .ds-in { flex: 1; min-width: 0; }
 .sh-line .ip-kit-btn { flex: none; }
@@ -37,6 +40,9 @@
 .sh-comment { padding: 8px 0; }
 .sh-comment + .sh-comment { border-top: 1px solid var(--line); }
 .sh-comment header { display: flex; align-items: baseline; gap: 8px; }
+.sh-comment header input { align-self: center; margin: 0; }
+.sh-picks { min-height: 32px; }
+.sh-note .sh-line { justify-content: flex-end; margin-top: 8px; }
 .sh-comment header b { font-weight: var(--fw-semibold); }
 .sh-comment p { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
 .sh-answer { margin: 6px 0 0; padding-left: 10px; border-left: 2px solid var(--line); }

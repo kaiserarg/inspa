@@ -1,5 +1,6 @@
 import type { DocStore, OverlayCommands } from "@inspa/editor";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { noteFrameMessage, resetSelection, tokenFor } from "../api/source-rev.js";
 import { createHostSelection } from "./hostSelection.js";
 
 type ElementRef = Parameters<NonNullable<OverlayCommands["selected"]>>[0][number];
@@ -32,4 +33,16 @@ it("tells the server what is selected, once it settles, and when nothing is", ()
   selected([]);
   vi.runAllTimers();
   expect(sent.slice(1)).toEqual([null]);
+});
+
+it("says at once what is picked: a place only proven around the last pick is proven anew, as the page's selection", () => {
+  const at = "src/App.tsx:9:5";
+  const { selected } = createHostSelection(doc, (async () => new Response("{}")) as unknown as typeof fetch);
+  const token = `${at}#1111111111111111.aaaaaaaaaaaaaaaa`;
+  noteFrameMessage({ type: "inspa:select", version: 1, src: "src/A.tsx:1:1", tokens: { [at]: token } });
+  selected([el("src/A.tsx:1:1")]);
+  expect(tokenFor(at)).toBe(token);
+  selected([el(at)]);
+  expect(tokenFor(at)).toBeUndefined();
+  resetSelection();
 });

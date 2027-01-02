@@ -128,6 +128,14 @@ code, pre, kbd { font-family: var(--mono); }
 .lost .btn:not(.btn-ink) { background: var(--white); }
 .lost .foot { background: var(--paper); }
 
+/* open.html, the page a pull request's link leads to. */
+.open-main { min-height: 78vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 104px 24px 48px; text-align: center; }
+.open-box { display: flex; flex-direction: column; align-items: center; gap: 20px; max-width: 640px; }
+.open-box h1 { font-size: clamp(32px, 6vw, 52px); letter-spacing: -.03em; line-height: 1.1; }
+.open-what { font-family: var(--mono); overflow-wrap: anywhere; }
+.open-after { color: var(--muted); }
+.open-main [hidden] { display: none; }
+
 /* Docs */
 .docs-grid { display: grid; grid-template-columns: 240px minmax(0, 720px) 200px; justify-content: space-between; gap: 56px; width: min(1320px, 100% - 48px); margin: 32px auto 96px; }
 .docs-side { position: sticky; top: 88px; align-self: start; max-height: calc(100vh - 100px); overflow-y: auto; padding: 2px 8px 24px 2px; scrollbar-width: thin; }

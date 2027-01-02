@@ -19,19 +19,85 @@ import { FileCache } from "./file-cache.js";
 import { discoverRoutes } from "./routes.js";
 import { scriptKind } from "./edit/move.js";
 import { findJsxElement } from "./edit/text.js";
+import { installedAt, isPackageName, packageComponents } from "./library-packages.js";
+import { packageRules, readListedParts, registryRules } from "./library-rules.js";
 
 export const LIBRARY_FILE = "inspa/library.json";
+/** A registry's short name, as components.json has it. */
+export const REGISTRY_NAME = /^@[A-Za-z0-9][\w-]{0,63}$/;
 const MAX_NOTE = 2000;
 
+export interface CopiedFrom {
+  /** The part's name in its library. */
+  part: string;
+  /** Its address there, without what stands after a `?`, which may be a key. */
+  from: string;
+}
+
+/** One part of a registry's list, in its own words. */
+export interface ListedPart {
+  name: string;
+  /** What it is, one short line; may be empty. */
+  about: string;
+}
+
+/** How a library takes its key. The key itself is never in the project: `variable` stands for it. */
+export interface RegistryKeyUse {
+  in: "header" | "param";
+  /** The header, or the name in the address. */
+  name: string;
+  /** What stands before the key (`Bearer `), or empty. */
+  before: string;
+  /** What components.json calls the key (`ACME_KEY`). */
+  variable: string;
+}
+
+/** A library in shadcn's registry format that was added by its link or name (library-registries.ts). */
+export interface LinkedRegistry {
+  title: string;
+  /** Its address with `{name}` where a part's name goes; none when only components.json should hold it. */
+  url?: string;
+  /** Its website, to open. */
+  site?: string;
+  /** How many parts it listed when it was added. */
+  parts?: number;
+  /** The first of its parts, for the agents (library-rules.ts); kept when new pages start to use it. */
+  list?: ListedPart[];
+  /** It wants a key, which each person gives Inspa themselves. */
+  key?: RegistryKeyUse;
+  /** Inspa wrote the entry in components.json, so removing the library takes it out again. */
+  wrote?: true;
+}
+
 export interface LibrarySettings {
-  /** The library new screens use ({@link DESIGN_LIBRARIES} id); unset: the project's own parts. */
+  /** The library new screens use ({@link DESIGN_LIBRARIES} id, a package in `added`, or a name in `registries`); unset: the project's own parts. */
   newScreens?: string;
+  /** Libraries added by their package name. */
+  added?: string[];
   /** Started without a library or ready-made parts: agents make what they need, and add no library by themselves. */
   custom?: true;
+  /** Libraries added by their link, by their short name (`@acme`). */
+  registries?: Record<string, LinkedRegistry>;
+  /** Where files copied in from somebody else's library came from, by their path. */
+  copied?: Record<string, CopiedFrom>;
   /** When to use a part, by its id (`file#Name`). */
   notes: Record<string, string>;
   /** Repeats the designer said are not a component, by their shape. */
   notComponents: string[];
+}
+
+/** A key's use as a file has it, or nothing when it is in another shape. */
+function keyUse(v: unknown): RegistryKeyUse | undefined {
+  const k = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+  const ok =
+    (k.in === "header" || k.in === "param") &&
+    typeof k.name === "string" &&
+    /^[\w-]{1,100}$/.test(k.name) &&
+    typeof k.variable === "string" &&
+    /^[A-Za-z_]\w*$/.test(k.variable) &&
+    typeof k.before === "string" &&
+    /^(?:[\w-]+ )?$/.test(k.before);
+  return ok ? { in: k.in as "header" | "param", name: k.name as string, before: k.before as string, variable: k.variable as string } : undefined;
 }
 
 export function readLibrarySettings(root: string): LibrarySettings {
@@ -46,8 +112,37 @@ export function readLibrarySettings(root: string): LibrarySettings {
   if (raw.notes && typeof raw.notes === "object") {
     for (const [id, text] of Object.entries(raw.notes)) if (typeof text === "string" && text.trim()) notes[id] = text.slice(0, MAX_NOTE);
   }
+  const copied = Object.entries(raw.copied && typeof raw.copied === "object" ? (raw.copied as Record<string, Partial<CopiedFrom> | null>) : {}).flatMap(
+    ([file, c]) => (typeof c?.part === "string" && typeof c.from === "string" && /^https:\/\//.test(c.from) ? [[file, { part: c.part, from: c.from }]] : []),
+  );
+  const registries = Object.entries(
+    raw.registries && typeof raw.registries === "object" ? (raw.registries as Record<string, Partial<LinkedRegistry> | null>) : {},
+  ).flatMap(([name, r]) => {
+    if (!REGISTRY_NAME.test(name) || typeof r?.title !== "string") return [];
+    const https = (v: unknown) => (typeof v === "string" && /^https:\/\/[^\s"'<>]+$/.test(v) ? v : undefined);
+    const url = https(r.url);
+    const site = https(r.site);
+    const list = readListedParts(r.list);
+    const key = keyUse(r.key);
+    const entry: LinkedRegistry = {
+      title: r.title,
+      ...(url ? { url } : {}),
+      ...(site ? { site } : {}),
+      ...(typeof r.parts === "number" ? { parts: r.parts } : {}),
+      ...(list.length ? { list } : {}),
+      ...(key ? { key } : {}),
+      ...(r.wrote === true ? { wrote: true as const } : {}),
+    };
+    return [[name, entry] as const];
+  });
+  const added = Array.isArray(raw.added) ? raw.added.filter((x): x is string => typeof x === "string" && isPackageName(x) && !libraryById(x)) : [];
   return {
-    ...(typeof raw.newScreens === "string" && libraryById(raw.newScreens) ? { newScreens: raw.newScreens } : {}),
+    ...(typeof raw.newScreens === "string" && (libraryById(raw.newScreens) || added.includes(raw.newScreens) || registries.some(([n]) => n === raw.newScreens))
+      ? { newScreens: raw.newScreens }
+      : {}),
+    ...(added.length ? { added } : {}),
+    ...(registries.length ? { registries: Object.fromEntries(registries) } : {}),
+    ...(copied.length ? { copied: Object.fromEntries(copied) as Record<string, CopiedFrom> } : {}),
     ...(raw.custom === true ? { custom: true as const } : {}),
     notes,
     notComponents: Array.isArray(raw.notComponents) ? raw.notComponents.filter((x): x is string => typeof x === "string") : [],
@@ -68,11 +163,18 @@ export function withNote(s: LibrarySettings, id: string, text: string): LibraryS
   return { ...s, notes };
 }
 
-/** What every agent run is told about the library; empty when the designer has said nothing. */
-export function libraryRules(root: string): string {
+/**
+ * What every agent run is told about the library; empty when the designer has said nothing. `parts: false` leaves out
+ * which components an added package has, for a command that starts anew for every edit.
+ */
+export function libraryRules(root: string, { parts = true }: { parts?: boolean } = {}): string {
   const s = readLibrarySettings(root);
   const lib = libraryById(s.newScreens);
   const lines: string[] = [];
+  const named = !lib && s.newScreens;
+  const linked = named && s.registries?.[named];
+  if (linked) lines.push(...registryRules(root, named, linked, s.copied ?? {}));
+  else if (named) lines.push(...packageRules(root, named, parts));
   if (lib) {
     lines.push(
       lib.packages.length
@@ -80,7 +182,7 @@ export function libraryRules(root: string): string {
         : `New screens and prototypes are built with the ${lib.name} parts copied into this project. Leave existing screens on the parts they already use.`,
     );
   }
-  if (s.custom && !lib)
+  if (s.custom && !lib && !named)
     lines.push(
       "This project uses no component library, on purpose. Don't add one. Make the components you need in src/components, and keep colors, spacing and text styles as CSS variables in src/styles.css.",
     );
@@ -607,6 +709,24 @@ export interface LibraryGroup {
   /** Its website; empty when its package names none. */
   docs: string;
   missing: Array<{ name: string; line: string }>;
+  /** A library that was added by its link: its address with `{name}`. Its list is read over the network, apart. */
+  registry?: string;
+}
+
+/** For a file that was copied in: the short name of the library added by its link that it came from. */
+function linkedLibrary({ registries = {}, copied = {} }: LibrarySettings): (file: string) => string | undefined {
+  const addresses = Object.entries(registries).flatMap(([name, { url }]) => {
+    if (!url) return [];
+    const pattern = url
+      .split(/\{name\}|\{style\}/)
+      .map((piece) => piece.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+      .join("[^/?#]+");
+    return [[name, new RegExp(`^${pattern}$`)] as const];
+  });
+  return (file) => {
+    const from = copied[file]?.from;
+    return from === undefined ? undefined : addresses.find(([, address]) => address.test(from))?.[0];
+  };
 }
 
 /** The libraries in use: the company's own, the ones Inspa knows, then the rest; `parts` are the project's, to find the others in. */
@@ -625,14 +745,19 @@ export function libraryGroups(root: string, parts: readonly LibraryPart[]): Libr
               .map(([name, { line }]) => ({ name, line }))
           : [],
     }));
-  const others = [...new Set(parts.flatMap((p) => p.library ?? []))].filter((id) => !libraryById(id));
+  const added = readLibrarySettings(root).added ?? [];
+  const others = [...new Set([...added, ...parts.flatMap((p) => p.library ?? [])])].filter(
+    (id) => !libraryById(id) && !readLibrarySettings(root).registries?.[id],
+  );
   const deps = packagesOf(root) ?? {};
+  const registries = Object.entries(readLibrarySettings(root).registries ?? {});
+  const linked: LibraryGroup[] = registries.flatMap(([id, r]) => (r.url ? [{ id, name: r.title, docs: r.site ?? "", missing: [], registry: r.url }] : []));
   const group = (id: string): LibraryGroup => ({ id, name: id, docs: websiteOf(root, id), missing: [] });
   const [company, rest] = [
     others.filter((id) => isWorkspacePackage(root, id, deps[id] ?? "")),
     others.filter((id) => !isWorkspacePackage(root, id, deps[id] ?? "")),
   ];
-  return [...company.sort().map(group), ...known, ...rest.sort().map(group)];
+  return [...company.sort().map(group), ...known, ...rest.sort().map(group), ...linked];
 }
 
 /** The names of the well-known libraries a project uses, from its package.json alone: quick enough for a list of projects. */
@@ -641,17 +766,8 @@ export const libraryNames = (root: string): string[] =>
     .filter((l) => l.inUse)
     .map((l) => l.name);
 
-/** Where a package is installed, here or further up (a workspace keeps them at its top, and a design has none of its own). */
-function packageDir(root: string, name: string): string | null {
-  for (let dir = path.resolve(root); ; dir = path.dirname(dir)) {
-    const at = path.join(dir, "node_modules", name);
-    if (existsSync(path.join(at, "package.json"))) return at;
-    if (path.dirname(dir) === dir) return null;
-  }
-}
-
 function websiteOf(root: string, name: string): string {
-  const dir = packageDir(root, name);
+  const dir = installedAt(root, name);
   try {
     const { homepage } = JSON.parse(readFileSync(path.join(dir!, "package.json"), "utf8")) as { homepage?: unknown };
     return typeof homepage === "string" && /^https?:\/\//.test(homepage) ? homepage : "";
@@ -663,7 +779,7 @@ function websiteOf(root: string, name: string): string {
 /** A package of the same workspace (`packages/ui` beside `apps/web`): the company's own library. */
 function isWorkspacePackage(root: string, name: string, range: string): boolean {
   if (/^(workspace|link|file|portal):/.test(range)) return true;
-  const dir = packageDir(root, name);
+  const dir = installedAt(root, name);
   return !!dir && !realpathSync(dir).split(path.sep).includes("node_modules");
 }
 
@@ -756,6 +872,42 @@ function packageParts(
   return out;
 }
 
+/** Every component of the libraries added by name that no page has yet, so they can be used before one does. */
+function addedParts(root: string, added: readonly string[], have: readonly LibraryPart[], notes: Readonly<Record<string, string>>): LibraryPart[] {
+  const out: LibraryPart[] = [];
+  for (const pkg of added) {
+    const listed = new Set(have.filter((p) => p.library === pkg).map((p) => p.name));
+    for (const { name, takesChildren, needsProps } of packageComponents(root, pkg)) {
+      if (listed.has(name)) continue;
+      const id = `${pkg}#${name}`;
+      const jsx = takesChildren ? `<${name}>${name}</${name}>` : `<${name} />`;
+      const snippet: PartSnippet = { jsx, tag: name, imports: [{ names: [name], from: pkg }] };
+      out.push({
+        id,
+        name,
+        file: "",
+        line: 0,
+        uses: 0,
+        places: [],
+        pages: [],
+        props: [],
+        with: [],
+        kinds: [],
+        exportName: name,
+        takesChildren,
+        example: needsProps ? null : drawnFrom(snippet, ""),
+        props0: null,
+        ...(notes[id] ? { note: notes[id] } : {}),
+        library: pkg,
+        from: pkg,
+        snippet,
+        flags: [],
+      });
+    }
+  }
+  return out;
+}
+
 /** The looks the pages give a part: `variant` and the like, when they use more than one. */
 function usedKinds(sites: readonly CallSite[]): PartKind[] {
   const by = new Map<string, Set<string>>();
@@ -795,12 +947,15 @@ function neededProps(props: readonly ComponentProp[]): Record<string, string | n
 /** Every part of the project's library, most used first. */
 export function libraryParts(root: string, config: InspaConfig = loadConfig(root)): LibraryPart[] {
   const { components, callSites } = componentScan(root, config);
-  const notes = readLibrarySettings(root).notes;
+  const settings = readLibrarySettings(root);
+  const notes = settings.notes;
+  const linked = linkedLibrary(settings);
   const byFile = new Map<string, Omit<CatalogComponent, "uses">[]>();
   // The components folders are the library; a project without one gets every component that is used more than once.
   const anyShared = components.some((c) => c.shared);
   for (const c of components) {
-    if (anyShared ? c.shared : (callSites.get(c.name)?.length ?? 0) > 1) byFile.set(c.file, [...(byFile.get(c.file) ?? []), c]);
+    // What was copied from an added library is one too, wherever it went: a Next.js app without `src` has no shared folder.
+    if (linked(c.file) || (anyShared ? c.shared : (callSites.get(c.name)?.length ?? 0) > 1)) byFile.set(c.file, [...(byFile.get(c.file) ?? []), c]);
   }
   const files = new Map<string, ts.SourceFile>();
   const source = (file: string): ts.SourceFile => {
@@ -909,6 +1064,7 @@ export function libraryParts(root: string, config: InspaConfig = loadConfig(root
       props0: neededProps(main.props),
       ...(notes[id] ? { note: notes[id] } : {}),
       ...(folder && path.posix.dirname(file) === folder ? { library: "shadcn" } : {}),
+      ...(linked(file) ? { library: linked(file)! } : {}),
       ...(snippet ? { snippet, about: known!.line, ...(known!.opens ? { opens: known!.opens } : {}) } : {}),
       flags: [
         ...new Set([
@@ -969,6 +1125,7 @@ export function libraryParts(root: string, config: InspaConfig = loadConfig(root
   const pagesOf = (name: string, sites: CallSite[]) =>
     usedOnRoutes([...components, { name, file: "" }], new Map([...callSites, [name, sites]]), routes).get(name) ?? [];
   parts.push(...packageParts(root, callSites, deps, pagesOf, source));
+  parts.push(...addedParts(root, readLibrarySettings(root).added ?? [], parts, notes));
   return parts.sort((a, b) => b.uses - a.uses || a.name.localeCompare(b.name));
 }
 

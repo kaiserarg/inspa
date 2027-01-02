@@ -41,7 +41,7 @@ import { githubPrReader, githubRunner } from "./github-runner.js";
 import { TOKEN_HEADER } from "./guard.js";
 import { sendJson } from "./http.js";
 import { detectPackageManager } from "./launcher/package-manager.js";
-import { installPackages } from "./library-add.js";
+import { type InstallListed, installListed } from "./part-packages.js";
 import type { InspaServer } from "./server.js";
 import { changesOf, type SessionState } from "./session-state.js";
 
@@ -84,8 +84,8 @@ const KEEPS_FILES =
 const NEEDS_CHANGES = /^\/api\/(undo|handoff|static\/handoff|runs\/approve|session\/[^/]+)$/;
 /** In a design: a design is one session, so these have a designs command instead. */
 const ONE_SESSION = /^\/api\/session\/(new|fork|switch|discard|catch-up)$/;
-/** Always answered for the user's folder: designs, the projects, and Inspa's settings (designs get a copy). */
-const SHARED = /^\/api\/(designs|home|launcher|settings|controls)(\/|$)/;
+/** Always answered for the user's folder: designs, the projects, Inspa's settings (designs get a copy), and how the canvas was left. */
+const SHARED = /^\/api\/(designs|home|launcher|settings|controls|view-state)(\/|$)/;
 const SETTINGS = /^\/api\/(settings|controls|launcher\/setup)(\/|$)/;
 
 /** The tab a request comes from: the editor's page has it in its address, and says it on every request. "" is none. */
@@ -160,7 +160,7 @@ export function createDesignsApi(o: {
   /** The history of the user's folder: a project Inspa started gets a step when a design is put in it. */
   original: SessionState;
   /** Installs what a changed package.json asks for; why it failed, or null. */
-  install?: (root: string) => Promise<string | null>;
+  install?: InstallListed;
   /** Start a daemon on a design's folder. */
   start: (design: Session) => Promise<DesignDaemon>;
   /** Make the first change's design ahead ({@link DesignsApi.selected}): for an app that takes long to show its first page. */
@@ -557,8 +557,7 @@ export function createDesignsApi(o: {
     let notInstalled: string | null = null;
     return {
       run: async (files: string[]) => {
-        if (!files.some((f) => /(^|\/)package\.json$/.test(f))) return;
-        notInstalled = await (o.install ?? installPackages)(root).catch((e: unknown) => (e as Error).message);
+        notInstalled = await installListed(root, files, o.install).catch((e: unknown) => (e as Error).message);
       },
       said: () => (notInstalled ? { notInstalled } : {}),
     };

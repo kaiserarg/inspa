@@ -141,7 +141,7 @@ import {
 import type { PrototypeDoc } from "@inspa/protocol";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join as joinPath, relative } from "node:path";
-import { installPackages } from "./library-add.js";
+import { type InstallListed, installListed } from "./part-packages.js";
 import {
   startStepShots,
   sharedStepShooter,
@@ -178,6 +178,8 @@ import {
   type EditImage,
   DRAFTS_PATH,
   discoverRoutes,
+  onlyAddsPages,
+  type FileDiff,
   routeMatches,
   saysEverywhere,
   labelFromPath,
@@ -203,6 +205,7 @@ import {
   type Session,
   editRunEvents,
   runEdit,
+  ADD_PART_TOOL,
   SAVE_TOOL,
   sessionPrimer,
   snapshot,
@@ -265,7 +268,7 @@ export interface EditApiOptions {
   /** Passed to `runEdit` (default 5 minutes). */
   timeoutMs?: number;
   /** Installs what package.json lists once a change to it landed (for tests; default `installPackages`). */
-  install?: (root: string) => Promise<string | null>;
+  install?: InstallListed;
   /**
    * The design session (#204): each successful edit that changed files is recorded as a
    * `prompt` step. Best effort: when the session can't start (e.g. no commits yet), edits
@@ -374,19 +377,31 @@ export const OPEN_PLAN_SHOT_WAIT_MS = 3000;
 export const MAX_COPIES = 3;
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms).unref?.());
 
-/** The pages a change is on: the one the designer was on (or the plan named), and every page whose own file it changed. */
-export function changedPages(root: string, files: readonly string[], route: string | undefined, reached: readonly string[] = []): ChatPage[] {
+/**
+ * The pages a change is on: the one the designer was on (or the plan named), and every page whose own file it changed.
+ * With its `diffs`, the first is left out when all the change did was add other pages: three versions of Home leave Home as it was.
+ */
+export function changedPages(
+  root: string,
+  files: readonly string[],
+  route: string | undefined,
+  reached: readonly string[] = [],
+  diffs: readonly FileDiff[] = [],
+): ChatPage[] {
   if (!files.length) return [];
   const at = route?.replace(/[?#].*$/, "");
   // Named by route, not by the route's label: that is whatever text a link to it has ("email settings" for `/`).
-  const all: ChatPage[] = isStaticProject(root)
-    ? staticPageRoutes(root)
-        .routes.filter((r) => r.path === at || files.includes(r.file))
-        .map((r) => ({ route: r.path, name: r.label }))
-    : discoverRoutes(root)
-        .routes.filter((r) => r.path === at || (r.page && files.includes(r.page.file)) || (reached.includes(r.path) && !(at && routeMatches(r.path, at))))
-        .map((r) => ({ route: r.path, name: labelFromPath(r.path) }));
-  return at && !all.some((r) => r.route === at) ? [{ route: at }, ...all] : all;
+  const isStatic = isStaticProject(root);
+  const routes = isStatic ? staticPageRoutes(root).routes.map((r) => ({ ...r, page: { file: r.file } })) : discoverRoutes(root).routes;
+  const told = files.every((f) => diffs.some((d) => d.file === f));
+  const asItWas = !!at && told && !reached.some((p) => routeMatches(p, at)) && onlyAddsPages(root, diffs, routes, at);
+  const all: ChatPage[] = routes
+    .filter(
+      (r) =>
+        (r.path === at && !asItWas) || (r.page && files.includes(r.page.file)) || (!isStatic && reached.includes(r.path) && !(at && routeMatches(r.path, at))),
+    )
+    .map((r) => ({ route: r.path, name: isStatic ? r.label : labelFromPath(r.path) }));
+  return at && !asItWas && !all.some((r) => r.route === at) ? [{ route: at }, ...all] : all;
 }
 
 /** Creates the request handler for `/api/edit`, its cancel, `/api/prototypes` and the thread. Returns true when it handled the request. */
@@ -445,8 +460,7 @@ export function createEditApi(opts: EditApiOptions) {
 
   /** What landed may ask for packages that aren't there yet; a failed install is said in the page's own error. */
   const addPackages = async (files: readonly string[]) => {
-    if (!files.some((f) => /(^|\/)package\.json$/.test(f))) return;
-    const why = await (opts.install ?? installPackages)(opts.root);
+    const why = await installListed(opts.root, files, opts.install);
     if (why) console.warn(`inspa: the packages could not be installed. ${why}`);
   };
 
@@ -974,10 +988,13 @@ export function createEditApi(opts: EditApiOptions) {
     };
     const reach = reachFor(input.route);
     const askFirstOpts: NonNullable<Parameters<typeof runEdit>[0]["askFirst"]> = { ...(reach ? { reach } : {}) };
+    // A prompt with nothing picked, or about a whole screen: the hand-off names no element for it.
+    const unpicked = input.target || input.screen ? { unpicked: true as const } : {};
     const askFirstStep: Record<string, unknown> = {
       kind: "prompt",
       prompt: input.prompt,
       src: input.selection.src,
+      ...unpicked,
       ...(input.selection.component ? { component: input.selection.component } : {}),
       ...(input.selection.also?.length ? { also: checkpointAlso(input.selection.also) } : {}),
       ...(input.selection.count ? { count: input.selection.count } : {}),
@@ -995,6 +1012,7 @@ export function createEditApi(opts: EditApiOptions) {
       kind: "prompt",
       prompt: saidWords(input.prompt),
       src: input.selection.src,
+      ...unpicked,
       ...(input.selection.component ? { component: input.selection.component } : {}),
       ...(input.selection.also?.length ? { also: checkpointAlso(input.selection.also) } : {}),
       ...(input.selection.count ? { count: input.selection.count } : {}),
@@ -1073,7 +1091,7 @@ export function createEditApi(opts: EditApiOptions) {
         askFirst: Object.assign(askFirstOpts, { step: askFirstStep }),
         // RN-6: the agent's ask_designer; the run waits on the designer's answer (and may clash, RN-7).
         ask: (q) => desk.ask(job.id, q),
-        look: { ...lookServer(opts.root), ...(copied ? { tools: [SAVE_TOOL] } : {}) },
+        look: { ...lookServer(opts.root, root), ...(copied ? { tools: [SAVE_TOOL, ADD_PART_TOOL] } : {}) },
         saves: thread.saves(threadId),
         ...(servers.length ? { servers } : {}),
         signal: controller.signal, // a cancel during setup cancels the job at once
@@ -1190,7 +1208,7 @@ export function createEditApi(opts: EditApiOptions) {
         thread.finish(
           threadId,
           last.type === "done" && needsApp ? { ...last, needsApp } : last,
-          last.type === "done" ? changedPages(opts.root, last.files, stepRoute, last.pages) : undefined,
+          last.type === "done" ? changedPages(opts.root, last.files, stepRoute, last.pages, last.diffs) : undefined,
         );
         // #1371: the designer is likely to send another edit: keep (or get) an agent warm for it.
         prepareEditAgent(opts);

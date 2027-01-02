@@ -22,6 +22,7 @@
  * the 120 ms fade toward the button, inert, before it unmounts; a second popover while one is open takes its place at
  * once. Escape and a press anywhere outside close it; Escape gives focus back to the button that opened it.
  */
+import { shownKeys } from "./singleKeys.js";
 import { keyText } from "./keyText.js";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Popover } from "./surfaces/Popover.js";
@@ -200,7 +201,7 @@ function Item({
     >
       {icon ? <RowIcon d={icon} /> : null}
       <span className="ed-li-t">{children}</span>
-      {kbd ? <span className="ed-kbd">{keyText(kbd)}</span> : null}
+      {shownKeys(kbd) ? <span className="ed-kbd">{keyText(kbd!)}</span> : null}
       {right ? <span className="ed-li-r">{right}</span> : null}
     </button>
   );

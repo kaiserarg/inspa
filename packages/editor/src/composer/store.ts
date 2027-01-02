@@ -5,8 +5,9 @@
  */
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { FigmaDesign } from "@inspa/protocol";
+import type { CommentsAsked } from "../share/askComments.js";
 import type { Mention } from "./mentions.js";
-import type { ComposerPrompt } from "./Composer.js";
+import type { ComposerPrompt, PromptTarget } from "./Composer.js";
 
 /**
  * CM-1 / CM-10: a prompt sent while offline, queued locally, one per target. Everything is frozen when it was sent
@@ -78,6 +79,10 @@ const SEVERAL = [
 export const asksForSeveral = (text: string): boolean => SEVERAL.some((r) => r.test(text));
 
 export interface ComposerData {
+  /** The reviewers' comments the message quotes (Share's Ask Inspa about several): it goes as one, about no one page. */
+  comments: CommentsAsked | null;
+  /** The part of the design asked about from elsewhere; a selection on the canvas takes its place. */
+  target: PromptTarget | null;
   /** CM-6: images attached to the next prompt. */
   attachments: Attachment[];
   /** CM-3b: the skill picked at the start of the input, a chip; the rest of the line is its input. */
@@ -113,6 +118,8 @@ export interface ComposerData {
 
 export interface ComposerState extends ComposerData {
   setText: (text: string) => void;
+  setTarget: (target: PromptTarget | null) => void;
+  setComments: (comments: CommentsAsked | null) => void;
   setOpen: (open: boolean) => void;
   setGoTo: (on: boolean) => void;
   setMode: (mode: PermissionMode) => void;
@@ -179,6 +186,8 @@ export function promptAgent(s: Pick<ComposerData, "agent" | "mentions">): string
 export function createComposerStore(init: Partial<ComposerData> = {}): ComposerStore {
   return createStore<ComposerState>((set) => ({
     text: "",
+    comments: null,
+    target: null,
     open: false,
     goTo: false,
     mode: "auto",
@@ -197,6 +206,7 @@ export function createComposerStore(init: Partial<ComposerData> = {}): ComposerS
     shape: "rest",
     offline: false,
     ...init,
+    setTarget: (target) => set((s) => (s.target === target ? s : { target })),
     setText: (text) => set((s) => (s.text === text ? s : { text, active: -1 })),
     // The old open flag drives the shape too: opening is a focus, closing a blur (a send has its own event).
     setOpen: (open) =>
@@ -220,6 +230,7 @@ export function createComposerStore(init: Partial<ComposerData> = {}): ComposerS
     sent: (prompt) =>
       set({
         text: "",
+        comments: null,
         lastPrompt: prompt,
         goTo: false,
         stash: "",
@@ -230,7 +241,8 @@ export function createComposerStore(init: Partial<ComposerData> = {}): ComposerS
         skill: null,
         menu: null,
       }),
-    clear: () => set((s) => (s.goTo ? { goTo: false, text: s.stash, stash: "", active: -1 } : { text: "", active: -1 })),
+    clear: () => set((s) => (s.goTo ? { goTo: false, text: s.stash, stash: "", active: -1 } : { text: "", comments: null, active: -1 })),
+    setComments: (comments) => set({ comments }),
     addAttachment: (a) => set((s) => ({ attachments: [...s.attachments, a] })),
     patchAttachment: (id, p) =>
       set((s) => ({

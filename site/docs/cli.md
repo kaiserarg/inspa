@@ -1,6 +1,8 @@
 ---
 title: Commands
-description: What inspa can do from the terminal.
+description: What Inspa can do from the terminal.
+section: Reference
+order: 20
 ---
 `inspa` here stands for `node /path/to/inspa/packages/cli/bin/inspa.js`, unless you [gave it a short name](install.html#in-your-browser). Add `--help` to any command for all it takes.
 
@@ -11,8 +13,9 @@ description: What inspa can do from the terminal.
 | `inspa doctor` | Checks your computer and this project, and says how to fix what's missing |
 | `inspa init` | Adds the [build plugin](supported-apps.html#the-build-plugin). With `--agent`, connects [your own agent](mcp.html) |
 | `inspa mcp` | The server your own agent talks to |
-| `inspa check` | Finds new colors and sizes in your changes that bypass your own |
+| `inspa check` | Finds new colors and sizes in your changes that [bypass your own](design-system.html#check-the-work) |
 | `inspa open <pull request>` | Gets a GitHub pull request's branch and opens it, once you confirm |
+| `inspa review <file>` | Opens a design that came as one file, to look around in. You don't need its project, and nothing is installed |
 | `inspa where` | How the command is reached on this computer |
 
 For a folder of HTML and CSS there are two more: `inspa export --zip` writes the site as a zip, and `inspa handoff "<title>"` makes a package for engineers.
@@ -25,7 +28,7 @@ These go with `inspa canvas`, and most with `inspa` too.
 | --- | --- |
 | `--url <address>` | Use an app that's already running. Nothing is detected or started |
 | `--app <name>` | Which app to open, in a repository with several |
-| `-p`, `--port <port>` | The port for inspa. 4400 if you don't say, or the next free one |
+| `-p`, `--port <port>` | The port for Inspa. 4400 if you don't say, or the next free one |
 | `--no-open` | Print the address and don't open the browser |
 | `--no-proxy` | Open your app directly. For apps that have the build plugin |
 | `--keep-headers` | Leave your app's security headers exactly as they are |

@@ -1,10 +1,12 @@
 /** This editor as a tab of Inspa's window: it says what it shows, and hears when it is closed. */
 import { LIBRARY } from "@inspa/protocol";
 import { isLive, originalName, showInLibrary, type RunsStore, type SessionStore } from "@inspa/editor";
+import { asSize, readSize, writeSize } from "@inspa/editor/settings";
 import { useEffect } from "react";
 import { getAppearance, setAppearance } from "../kit/appearance.js";
 import { IN_LIBRARY, tabKeyOf, type TabAbout, type TabLink } from "../shell/tabLink.js";
 import { saved } from "./hostInspector.js";
+import { draftsSaved } from "./keptDrafts.js";
 
 export function aboutOf(store: SessionStore, runs: Pick<RunsStore, "getState">, library = IN_LIBRARY): TabAbout {
   const { project, designs, agent } = store.getState();
@@ -32,13 +34,16 @@ export function useTab(link: TabLink | null, store: SessionStore, runs: Pick<Run
       store.subscribe(say),
       runs.subscribe(say),
       link.on((m) => {
-        if (m.type === "inspa:window-close") void saved().finally(() => link.send({ type: "inspa:tab-ready-to-close" }));
+        if (m.type === "inspa:window-close") void Promise.all([saved(), draftsSaved()]).finally(() => link.send({ type: "inspa:tab-ready-to-close" }));
         if (m.type === "inspa:window-theme" && m.theme !== getAppearance()) setAppearance(m.theme);
+        if (m.type === "inspa:window-size") writeSize(asSize(m.size));
         if (m.type === "inspa:window-library") showInLibrary(m.component);
       }),
     ];
     const themed = new MutationObserver(() => link.send({ type: "inspa:tab-theme", theme: getAppearance() }));
     themed.observe(document.documentElement, { attributeFilter: ["data-theme"] });
+    const sized = new MutationObserver(() => link.send({ type: "inspa:tab-size", size: readSize() }));
+    sized.observe(document.documentElement, { attributeFilter: ["data-ui-size"] });
     const onKey = (e: KeyboardEvent) => {
       const key = tabKeyOf(e);
       if (!key) return;
@@ -50,6 +55,7 @@ export function useTab(link: TabLink | null, store: SessionStore, runs: Pick<Run
     return () => {
       for (const off of offs) off();
       themed.disconnect();
+      sized.disconnect();
       window.removeEventListener("keydown", onKey, true);
     };
   }, [link, store, runs]);

@@ -71,7 +71,7 @@ export function srcFile(src: string): string {
 }
 
 /**
- * SR-3's runtime fallback (research screen-routing.md §3.2), for a route discovery gave no page: the screen's **shell**
+ * SR-3's runtime fallback, for a route discovery gave no page: the screen's **shell**
  * is the files every live screen draws (with one screen, the files that declare routes and their layouts); its **own**
  * files are the rest of what it draws. Its page is the own file named for the screen (`/invoices` → InvoicesPage.tsx),
  * then one named as a page, then the first in document order (a component only this screen uses, such as a Button,

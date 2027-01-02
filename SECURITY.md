@@ -19,7 +19,7 @@ an attacker who already runs code as the editor's OS user (they can read the fil
 
 ## 1. Local server surface
 
-`npx inspa` starts one HTTP server that serves the Inspa UI and its API (`packages/cli/src/server.ts`).
+`inspa` starts one HTTP server that serves the Inspa UI and its API (`packages/cli/src/server.ts`).
 
 - **Loopback only.**
   It binds to `127.0.0.1` by default, so other devices on the network can't connect.
@@ -49,6 +49,7 @@ The Claude adapter (`packages/core/src/agent/claude.ts`) runs the Claude Agent S
   Nothing else.
 - **Disabled outright:** `Bash`, `BashOutput`, `KillShell` (no shell), `WebFetch`, `WebSearch` (no web access by the agent's tools), `Task` (no sub-agents), `NotebookEdit` (`DISALLOWED_TOOLS`).
 - **MCP servers the person added:** only theirs, never a project's own (`packages/cli/src/mcp-servers.ts`). They start with the tools that say they only read (`mayUseExtra` in `packages/agents/src/extra-servers.ts`), and are left out of guests' runs. Keys are in `mcp-servers.json` (0600) in the person's settings folder and reach the agent through its environment, never a command line. A server that is a program runs with the person's own rights.
+- **Keys of libraries:** a key given in Add a library is in `registry-keys.json` (0600) in the same folder. It is sent over https to the library's own site and folder only (`packages/cli/src/registry-keys.ts`), never along a redirect out of it, and is taken out of what the library answers. The project's `components.json` names a variable in its place, which Inspa never looks up. The agent doesn't get it.
 - **Paths checked against the project.**
   Every tool call goes through `checkToolUse`, which denies any `file_path` / `path` / `notebook_path` that resolves outside the project directory (`cwd`), including via `..`.
   Unknown tools are denied too, so a tool the SDK adds later is off until we allow it.
@@ -70,111 +71,70 @@ The Claude adapter (`packages/core/src/agent/claude.ts`) runs the Claude Agent S
 | Traffic | When | Credentials |
 | --- | --- | --- |
 | The agent's own traffic to its provider (e.g. Claude Code → Anthropic): your prompt, the selected element's source context, the project's tokens, and the files the agent chooses to read | Each point-and-prompt edit or variant | The editor's own Claude Code login. Inspa holds no API key. |
-| `git push` of the handoff branch to **your** remote, and `gh pr create --draft` with before/after screenshots and the designer's notes | Only when the editor picks a variant and hands it off | The editor's own git and `gh` credentials |
-
+| The comments on your open pull request | While a design with an open pull request is open | Your own `gh` sign-in |
+| A Figma frame's address | You import a Figma design | Your Figma token |
+| What the agent sends to an [MCP server](site/docs/mcp-servers.md), which can include parts of your project | You added that server, and the agent uses it | The key you gave that server, if any |
+| **Sign-in to Inspa Cloud** (`packages/cli/src/cloud-auth.ts`): this computer's name, so the token can be told apart | You sign in | Returns a token, kept in `credentials.json` (0600) in your settings folder |
+| **Share** (`packages/cli/src/share.ts`): a build of the app with sample data (section 4), the names, addresses and sizes of the pages you pick, the project's name (see below), and the link's name, password, comments setting and note | You press **Create link** or **Update link** | The Inspa Cloud token |
+| What you do with your links: the project's name to list them, your answers to comments, and changes to a link's settings | While you are signed in and use the Share menu | The Inspa Cloud token |
+| **Keep in Inspa Cloud** (`packages/cli/src/context-cloud.ts`): a copy of one piece of context, with its file name, title, kind, size and SHA-256, and the project's name. A video goes with the picture of its moments | You choose it on that piece | The Inspa Cloud token |
+| The project's name, to list what you keep there | While you are signed in and look at your context | The Inspa Cloud token |
+| `git push` of the handoff branch to **your** remote, and `gh pr create --draft` with before/after screenshots, the designer's notes and, if they tick **Add the share link**, the link's address, version and note (never its password) | Only when the editor picks a variant and hands it off | The editor's own git and `gh` credentials |
+| **Report a problem** (`packages/editor/src/help/report.ts`): the words shown under **Your report**, which are what you wrote and, unless you untick them, lines about Inspa and your computer and your app's log (home folder names are taken out of the log) | You press **Continue on GitHub**. Inspa first asks GitHub whether it takes reports, then opens the report there in your browser. It is public once you post it | Your own GitHub account, in your browser |
 | The desktop app asks GitHub for the newest release's `latest.json`, and downloads that version if it is newer. GitHub sees the computer's address, as with any download; nothing about you or your projects is sent | 8 s after it opens and every 4 hours after that, in a build that carries an update key | None |
 
-That's all.
+Inspa also fetches what you ask it for: a link you save as context, a project you clone, a package you install, a sign-in.
+Your app does what it always does, so if it calls your servers, it still does on the canvas.
 Inspa has **no telemetry**, no analytics and no crash reporting.
 An update is installed only when the person presses **Restart and update**, and only if its signature matches the public key built into the app (`apps/desktop/src-tauri/src/updater.rs`).
 It never merges a PR; engineers review and merge in GitHub as usual.
 
-## 4. Inspa Cloud (Milestone 2, in progress)
+The project's name in Inspa Cloud is the folder's name and a short tag, so that two folders of one name stay apart. The tag is a hash of the repository's address, or random where there is none; the address itself is not sent. It is kept in `.inspa/cloud-project.json`.
 
-Inspa Cloud is being built in `cloud`:
-GitHub sign-in and sessions, workspaces with roles and invites, the GitHub webhook receiver and PR summary comment, a review-comments API, Stripe billing, guest review links and review packets.
-It does not host your app or read your hosts' preview deploys:
-the preview viewer and hosted projects went with whole-project hosting (the [No project hosting](https://inspa.app/docs/no-project-hosting.html) docs page).
-What it does today is in the [Inspa Cloud (early)](https://inspa.app/docs/cloud.html) docs page;
-what it stores is in the [Security and data](https://inspa.app/docs/security.html) docs page.
-Inspa Cloud will **never store customer source code** (mission principle 4).
-It reads through a GitHub App with minimal permissions, and stores only metadata, comments and screenshots.
-Tests use a mocked GitHub.
+## 4. Share links and Inspa Cloud
 
-### GitHub App permissions
+Inspa Cloud is a separate service, and its code is not in this repository.
+This section covers what Inspa on your computer sends to it and reads back, which you can check here.
+It is used only for **Share** and **Keep in Inspa Cloud**, and needs an account.
 
-The App's permissions, events and URLs are defined in one place, the manifest `cloud/src/github/manifest.ts` (#1071), which the one-click registration page (`/admin/github-app/register`) sends to GitHub.
-`cloud/test/github-app-manifest.test.ts` fails if this table or the event list below drifts from it.
-This is exactly what the webhook receiver (`POST /webhooks/github`, `cloud/src/github/webhook.ts`, #172, #567), the PR summary comment (`cloud/src/github/pr-sync.ts`, #576) and variant pick comments (#933) need;
-a later feature that needs more adds it to the manifest and here first.
-GitHub shows the same list on its install screen.
+### What a share link holds
 
-| Permission | Access | Why |
-| --- | --- | --- |
-| Metadata | Read | Required by GitHub for every App; lists the repos the App is installed on. |
-| Pull requests | Read & write | Read: list open PRs (especially `inspa/*` handoffs): number, title, head branch and SHA, state. Write (#576): keep one Inspa summary comment on each PR that has review threads (create it, then edit that same comment in place). |
-| Issues | Read & write | GitHub's REST API stores PR conversation comments as *issue* comments (`POST /repos/:o/:r/issues/:pr/comments`, `PATCH /repos/:o/:r/issues/comments/:id`), which need `Issues: write`. Inspa only creates and edits its own summary comment; it never reads, edits or closes anyone else's issues or comments. |
-| Contents | **Not requested** | Reviewing works on handoffs and review packets, not on source. If a later feature (editing from the browser) needs it, it will be requested separately and documented here. |
+Inspa builds the app on your computer and sends the built files (`packages/core/src/pages/snapshot.ts` and `build.ts`).
 
-One account permission, which each person grants for their own account when they sign in (#1398):
+- **The build, not only the pages you pick.**
+  A Vite, React Router or TanStack Start app's link holds what its build makes, whichever pages you pick.
+  A Next.js app's holds every page it exports, unless the build is big: then the other pages are left out, and the scripts stay.
+  An HTML/CSS project is not built: its web files go as they are written.
+  Dotted names (such as `.env` and `.git`), `node_modules`, package manifests and the top-level `inspa/` folder are not copied from it.
+  Source map files are left out.
+- **Sample data.**
+  The project's saved data files go with the link, also those you or the agent wrote.
+  Data recorded from a real API is left out, and so is a file that looks like it holds a key (`packages/cli/src/share-data.ts`).
+- **Data loaded during the build.**
+  For Next.js, React Router and TanStack Start apps, pages are made while the app is built.
+  Whatever they load then is in the link, and it can be real data. The Share menu says so.
+- **A check for keys.**
+  Before anything is sent, every file is searched for text shaped like a key or token, and for the values of the
+  variables a build puts into browser code (such as `VITE_*` and `NEXT_PUBLIC_*`) (`packages/core/src/pages/scan.ts`).
+  A match stops the share.
+  It finds nothing else: personal or business data in a page is not noticed.
 
-| Account permission | Access | Why |
-| --- | --- | --- |
-| Email addresses | Read | Sign-in reads the user's primary verified email when their GitHub profile email is private (`GET /user/emails`, `cloud/src/auth/github.ts`). Email-bound invites and notification emails need an address. Sign-in goes through the App's client id, where GitHub applies the App's permissions instead of OAuth scopes, so without this permission the lookup is refused and such a user has no email in Inspa. Only that one address is stored; the list is not kept. |
+### Who can open a link, and what comes back
 
-Not requested:
-Administration, Actions, Checks, Commit statuses,
-Deployments (no longer: Inspa does not read hosted app previews, the [No project hosting](https://inspa.app/docs/no-project-hosting.html) docs page),
-Secrets, Workflows, Members, any other account permission, or any organisation-level permission.
+Anyone with the link can open it. You can give it a password, or turn it off.
+If comments are allowed, people who open it can leave them.
+Inspa reads the link back: each comment with its author's name, its words, its page and the words of the element it is on,
+how many people opened it, and who said it looks good or wants changes (`packages/protocol/src/commands/share.ts`).
+A comment reaches your agent only when you press **Ask Inspa** on it and send the message.
 
-**Webhook events:** `pull_request`, plus `installation` and `installation_repositories` (GitHub sends those to every App).
-Every delivery must carry a valid `X-Hub-Signature-256` (HMAC-SHA256 of the raw body with the App's webhook secret, compared in constant time);
-missing or bad signatures are rejected before the body is parsed.
-The receiving route is `POST /webhooks/github` (`cloud/src/routes/webhooks.ts`, #567):
-it checks the signature over the exact raw request bytes, answers `401` without touching the database when it fails,
-and is **exempt from the CSRF same-origin check** because it is authenticated by the signature,
-not by a session cookie (GitHub sends no `Origin`).
-With `GITHUB_WEBHOOK_SECRET` unset the route is off (`404`); an empty secret never verifies anything.
-Logs record only the delivery id, event name and outcome, never the payload.
+**Deleting a link deletes its comments**, together with its versions. Turning it off deletes nothing.
 
-**What is posted to GitHub** (`cloud/src/github/pr-sync.ts`, #576):
-one comment per PR listing its open review threads (element label from the anchor's component name or visible text, the first comment cut to 140 characters, reply count, author name) and the resolved count.
-Never source code or source paths;
-`@mentions` and HTML in reviewers' comments are neutralised so the summary can't ping people or inject markup.
-GitHub errors are logged with status and path only and never fail the reviewer's request.
+### What Keep in Inspa Cloud holds
 
-**What is stored** (`cloud/migrations/0004_github.sql`): installation and repo ids and names;
-per PR its number, title, head branch and SHA, state, draft flag, URL and author login;
-per deployment its SHA, ref, environment, preview URL and state (only rows stored before deployments stopped being read).
-PR bodies, diffs, file names and file contents are never read from the payload or stored.
-
-**Review packets** (`cloud/migrations/0012_review_packets.sql`, #662):
-when a designer shares a design session, Cloud stores the packet's **prompts, the agent's prose summaries, designer notes,
-element/component labels** (e.g. `PricingCard · src/Pricing.tsx:42`),
-**Design Check counts** and **screenshots** (PNG, JPEG or WebP, ≤ 5 MB each, type sniffed from the bytes; bytes in the `packet_blobs` table by default).
-Never file contents, diffs or source:
-the manifest is validated against an allow-list of fields and any `diff`, `patch`, `source`, `files`, `code`, `html`... field anywhere is refused with a 400.
-Only members of the workspace can read a packet; only editors can upload one.
-Free-plan links expire after 7 days (410 afterwards).
-Images are served with their sniffed type, `nosniff` and a `default-src 'none'; sandbox` CSP.
-
-**Product analytics events** (`cloud/migrations/0025_events.sql`, #663): Cloud's own `events` table, no third-party tracker.
-Each row is an allow-listed event name (`workspace.created`, `invite.created`, `invite.accepted`, `thread.created`, `preview.opened`, `github.connected`),
-the workspace and user **ids** it concerns, a timestamp,
-and at most 8 props that must be short ids or enums (≤ 64 chars of letters, digits and `_ . : -`):
-emails, URLs, paths and free text are rejected and the event is dropped (the rejected value is never logged).
-Deleting a workspace or user clears its id from these rows.
-The same migration stores each GitHub user's **login** (`users.github_login`) so `INSPA_ADMIN_USERS` can name admins by login.
-Only those admins can read the aggregate counts (`GET /api/admin/metrics`, 404 for everyone else).
-Self-hosters can set `ANALYTICS=off` to record nothing.
-
-### Preview URLs and presence
-
-Cloud no longer frames hosted preview builds of your app (the preview viewer, `GET /w/:slug/preview`, is gone: the [No project hosting](https://inspa.app/docs/no-project-hosting.html) docs page).
-Preview URLs still appear in two places, a guest link's "Open the preview" and a variant option's frame on the variant board, and the rules for them stay:
-
-- **Which previews.**
-  Only `http(s)` URLs without credentials, whose host is on `PREVIEW_HOST_ALLOWLIST` (exact hosts or `*.domain` for subdomains; `cloud/src/preview-hosts.ts`).
-  Default: `localhost`, `127.0.0.1`, `[::1]` in development, nothing in production.
-- **The variant board** frames options with a strict CSP (nonce'd inline script and style only, `frame-src` = the options' origins, `frame-ancestors 'none'`),
-  sandboxed frames, and trusts a frame's message only from that frame's own origin and window.
-- **Presence on a preview (#739).**
-  `GET /w/:slug/presence` and its heartbeat POSTs need a session and `preview.view` in the workspace (#228):
-  signed out 401, non-member or unknown workspace one 403.
-  Rooms exist only for allowlisted previews;
-  each member gets a random token at join and only that token can move its cursor (wrong token → 410).
-  POSTs pass the CSRF same-origin check.
-  The server validates cursors (finite numbers, short `src`) and views (URL must stay on the preview's origin).
+Only the pieces of context you pick, one at a time, each a copy of the file: a link's saved excerpt, pasted text,
+a chat, a picture, a video or another file.
+Nothing goes there by itself, and a change on your computer is not sent until you choose it again.
+They are in your own account, not on any link, and you can take each one out.
 
 ## Reporting a vulnerability
 
@@ -185,70 +145,3 @@ what an attacker could do with it. If that link doesn't work (the setting may no
 public issue titled **"security contact request"** with no details, and we'll reach out to arrange a private
 channel. We'll acknowledge the report, fix it on a branch, and credit you if you'd like.
 Inspa is pre-release, so fixes land on `main`; there are no older versions to patch.
-
-### Inspa Cloud: sign-in, sessions and CSRF (#171)
-
-- **GitHub OAuth.**
-  `GET /auth/github` sends the user to GitHub with a random `state`, also kept in a 10-minute HttpOnly cookie (`inspa_oauth_state`, `Path=/auth`);
-  the callback refuses a missing or different state.
-  Scopes: `read:user user:email` only.
-  When sign-in uses the GitHub App's client id, GitHub ignores scopes and applies the App's permissions:
-  the private-email lookup then relies on the App's "Email addresses: read" account permission (above).
-  The access token is used once to read the profile and is **never stored**.
-  After sign-in the user lands on `next`, which must be a same-site path (`/…`, never `//host` or a URL).
-- **Sessions.**
-  The `inspa_session` cookie holds a random 256-bit id: `HttpOnly`, `SameSite=Lax`, `Secure` when `NODE_ENV=production`, 30-day lifetime.
-  The `sessions` table stores only its SHA-256, the user and the expiry; expired rows are refused and deleted.
-  `POST /auth/signout` deletes the row.
-- **CSRF.**
-  Every POST/PUT/PATCH/DELETE that uses the session (and sign-out, dev-login) must be same-origin:
-  if the browser sends `Origin` it must equal `PUBLIC_URL`'s origin (or the request's own host when unset);
-  otherwise `Sec-Fetch-Site`, when present, must be `same-origin` or `none`.
-  Cross-site requests get `403 csrf_failed`.
-  Combined with `SameSite=Lax`, a third-party site can't make a signed-in browser mutate.
-- **Roles.**
-  Every API route goes through `requireUser` (401) and `requireRole(workspace, action)` (403, also for non-members), which use the single `can(role, action)` table.
-- **Dev login.**
-  `INSPA_DEV_LOGIN=1` adds `POST /auth/dev-login` (signs in as a seed user without GitHub).
-  The server refuses to start with it when `NODE_ENV=production`.
-
-### Inspa Cloud: guest review links (#740)
-
-- **What a link opens.**
-  An owner creates a guest link for one repo + PR (or branch).
-  Its token (192 random bits) is shown once; only its SHA-256 is stored.
-  Holding it lets anyone join as a guest with a name (email optional).
-- **Guest sessions are not user sessions.**
-  Joining sets an `inspa_guest` cookie (HttpOnly, SameSite=Lax, Secure in production; only its SHA-256 is stored).
-  It never resolves to a user, so every `/api/workspaces/...` route (repos, PRs, members, invites, other previews) answers 401.
-  Guest routes read only their own link's workspace + repo + PR/branch; another link's token or another PR's thread is 401/404.
-  Guests are never members and never seats.
-  Guest emails are never returned by any route.
-  Guest posts pass the same CSRF check.
-- **Revoke, expire, clean up.**
-  Owners revoke a link (every guest of it loses access at once, `410`), and delete guest comments.
-  Links expire per plan (Free 7 days, Team never).
-  Guest posting is rate limited per guest and joining per address (`429` with `Retry-After`; in-memory, per process).
-
-### Inspa Cloud: personal access tokens (#660)
-
-For the CLI (`inspa login`, `inspa share`), which has no browser cookie (`cloud/src/auth/tokens.ts`, `cloud/src/routes/tokens.ts`).
-
-- **Storage.**
-  A token's secret is `inp_` + 256 random bits (base64url).
-  It is returned once, in the `POST /api/tokens` response (`Cache-Control: no-store`), and never again:
-  the `api_tokens` table (`cloud/migrations/0011_api_tokens.sql`) stores only its SHA-256, a name, the owner and timestamps.
-  Request logs record the path, never headers, so the secret isn't logged.
-- **Scope.**
-  `Authorization: Bearer inp_...` on `/api/*` acts as the token's user, with **exactly that user's rights** (the same `requireRole` checks as a session).
-  It grants **no repo or GitHub access**: Cloud holds no GitHub user token to hand out.
-  Browser pages (`/w/...`, `/invite/...`) ignore it.
-- **No CSRF check for bearer requests.**
-  Browsers never attach an `Authorization` header on their own, so a cross-site page can't ride on a token.
-  Cookie requests keep the same-origin check.
-- **Failure is loud.**
-  An unknown, revoked or malformed `Authorization` header is `401`, with no fallback to a cookie.
-- **Tokens can't make tokens.**
-  Creating, listing and revoking tokens requires a browser session; a bearer request to `/api/tokens` gets `403`.
-  `DELETE /api/tokens/:id` revokes immediately (only your own; others' are `404`).
-  `last_used_at` is updated at most once a minute per token.

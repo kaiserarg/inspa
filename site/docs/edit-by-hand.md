@@ -1,6 +1,8 @@
 ---
 title: Edit by hand
 description: Click it, change it. No AI, and no waiting for one.
+section: Design
+order: 20
 ---
 ![A heading in a flower shop app is made bigger and its last word rewritten](film:hand)
 
@@ -8,20 +10,54 @@ Choose **Edit** at the bottom, or press [[E]], and click anything on a page.
 
 ## Rewrite words
 
-Double-click the words and type. Click somewhere else when you're done.
+Double-click the words to put a caret in them, and type. [[↵]] saves, [[Esc]] cancels, and a click anywhere else saves too.
 
 ## Change how it looks
 
-The **Design** tab on the right shows what the thing you picked has: layout and size, corners, font, weight, text size and color, background, stroke, shadow and motion. For a picture there is **Swap**.
+The **Design** tab on the right shows what the thing you picked has: layout and size, corners, font, weight, text size and color, background, stroke, shadow and motion. For a picture there is **Swap**. Less common settings are under **More**.
 
 Where your app has its own colors, text styles and spacing, they're offered first.
+
+## Hover, pressed and focus
+
+Pick one thing. Above its settings are **Default**, **Hover**, **Pressed** and **Focus**. Choose one and the page holds it that way, so you see what you're changing. Focus is how it looks when someone reaches it with the keyboard.
+
+A fill, text color, stroke, shadow, corners or opacity you change now is for that state only, at every screen size and in both themes. The other settings are faded: they are the same in every state.
+
+A yellow dot marks what the state sets itself. Click it to take that back. A border that shows only in one state would move what is around it, so Inspa offers **Use an inside line** instead.
+
+## Keep it or take it back
+
+When you change something by hand, a bar appears at the bottom. Click the number of changes to see each one, and undo any of them.
+
+- **Undo all** takes all of them back.
+- **Review in chat** adds them to a message to your AI, so it can check them. Nothing is sent until you send it.
+- **Keep** clears the list. The changes stay, and you can still find them in [History](designs.html#history).
+
+[[⌘Z]] undoes one step, [[⌘⇧Z]] does it again.
+
+Some changes can't go straight to the code, for example a style that is worked out in code, so there is no one value to replace. The bar says they need the chat. **Review in chat** hands those to your AI too.
+
+## The small bar
+
+A small bar sits next to what you picked:
+
+- **Ask about this** puts it in the chat, so your next message is about it.
+- **Comment** leaves a note on it.
+- **Lock from agents** ([[L]]) stops your AI from changing it until you unlock it.
+- **More** has copy, cut, duplicate and delete.
 
 ## Pick the right thing
 
 - [[↵]] goes inside what you picked, [[⇧↵]] goes back out.
 - [[Tab]] goes to the next thing beside it.
-- [[⌘⇧A]] picks everything like it.
 - Hold [[⌥]] to measure the distance to something else.
+
+## Several at once
+
+[[⇧]]-click to pick more than one, or press [[⌘⇧A]] to pick everything like what you have. A change is for all of them.
+
+Where they differ, a field says **Mixed**. Choose or type a value to give it to all of them. **Selection colors** lists the colors they use: change one, and it changes everywhere in what you picked.
 
 ## Move, copy and delete
 
@@ -35,10 +71,9 @@ Where your app has its own colors, text styles and spacing, they're offered firs
 
 The pasted copy is picked next, so copy a badge and press [[⌘V]] three times for a row of four. A copy taken out of a list keeps the words it showed.
 
-## Where the change goes
+## One screen size, or all
 
-Into the line of code that made it look that way: a Tailwind class, a rule in your CSS, or an inline style. The **Code** tab shows you, and [[⌘O]] opens the file in your code editor.
-
+A change goes to every screen size unless you say otherwise. [Screen sizes and themes](sizes-and-themes.html) shows how to change only phones, or only dark.
 
 ## One of them, or all of them
 
@@ -53,10 +88,16 @@ With several things picked, a change is for just those.
 
 The items of a list your code repeats are one instance: they change together.
 
-## What waits for the chat
+## Variants and properties
 
-Some changes can't go straight to the code, for example a style that is worked out in code, so there is no one value to replace. They wait in the bar at the bottom, marked **Needs the chat**, and nothing goes to your AI until you press **Review in chat**.
+A component with variants, such as a primary and a secondary button, shows them under **Variants** in the **Design** tab. Choosing one changes only the one you picked, even when the switch says **Component**. **+ variant** asks your AI to add a new one: give it a name and say how it should look.
 
-## Take it back
+To change a component's own properties, such as the title of a page header, pick the whole component ([[⇧↵]] goes out to it), open **More** and look under **Props**. One that your code works out says **set in code**.
 
-[[⌘Z]] undoes, [[⌘⇧Z]] does it again. When you change something by hand, a bar shows your changes. From there you can see each one, undo any or all of them, send them to the chat in one message, or press **Keep** to put the bar away. [History](designs.html#history) has everything.
+## Motion
+
+Under **Motion**, press **+** to choose how something **Appears**, **Leaves**, reacts **On hover** and **Changes smoothly**. **Replay** plays it again. Where a choice can't work, the panel says why.
+
+## Where the change goes
+
+Into the line of code that made it look that way: a Tailwind class, a rule in your CSS, or an inline style. The **Code** tab shows you, and [[⌘O]] opens the file in your code editor.

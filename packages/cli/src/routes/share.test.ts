@@ -1,12 +1,14 @@
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createLinkCommand, readLinkCommand, shareStateCommand, type ShareState } from "@inspa/protocol";
+import { createLinkCommand, designLinkCommand, readLinkCommand, shareStateCommand, type ShareState } from "@inspa/protocol";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { type FakeCloud, LINK, startFakeCloud } from "../../../../e2e/fake-cloud.js";
+import { designLink } from "../design-link.js";
 import { shareRoutes } from "./share.js";
 import type { RouteContext } from "./types.js";
 
@@ -59,6 +61,29 @@ async function signIn(): Promise<void> {
 const page = (route: string, name = "Home") => ({ name, route, width: 1280, height: 800 });
 
 describe("share links", () => {
+  it("keeps two folders of one name to their own links, and shows both the ones made by name alone", async () => {
+    await signIn();
+    await call("POST", "/links", { pages: [page("/")] });
+    const other = join(dir, "elsewhere", "shop");
+    mkdirSync(other, { recursive: true });
+    const route = shareRoutes({ env: { INSPA_CONFIG_DIR: join(dir, "config"), INSPA_CLOUD_URL: cloud.url } })({ projectRoot: other } as RouteContext);
+    const second = createServer((req, res) => void (route(req, res, req.url!.split("?")[0]!) || res.writeHead(404).end()));
+    await new Promise<void>((r) => second.listen(0, "127.0.0.1", r));
+    const theirs = async () =>
+      shareStateCommand.response.parse(await (await fetch(`http://127.0.0.1:${(second.address() as AddressInfo).port}/api/share`)).json());
+    try {
+      expect((await state()).links).toMatchObject([{ id: LINK }]);
+      expect((await state()).links[0]!.byNameOnly).toBeUndefined();
+      expect(await theirs()).toMatchObject({ project: "shop", links: [] });
+      // As one made before: kept under the folder's name.
+      cloud.versions[0]!.project = "shop";
+      for (const links of [(await state()).links, (await theirs()).links]) expect(links).toMatchObject([{ id: LINK, byNameOnly: true }]);
+      expect((await call("GET", `/links/${LINK}`)).json.byNameOnly).toBe(true);
+    } finally {
+      second.close();
+    }
+  }, 120_000);
+
   it("signs in on Cloud's own page, and the token never leaves the daemon", async () => {
     expect(await state()).toEqual({ project: "shop", buildsWithData: false, account: null, waiting: null, problem: null, links: [] });
     const started = await call("POST", "/sign-in", { action: "start" });
@@ -84,7 +109,8 @@ describe("share links", () => {
     expect(leftOut).toEqual(["Gone"]);
     const [version] = cloud.versions;
     expect(version).toMatchObject({
-      project: "shop",
+      // The folder's name, and a tag that is its own.
+      project: expect.stringMatching(/^shop #[0-9a-f]{10}$/),
       kind: "pages",
       pages: [
         { name: "Home", src: "app/index.html" },
@@ -101,6 +127,30 @@ describe("share links", () => {
     expect(cloud.blobs.size).toBe(3);
     expect(cloud.published[1]).toEqual({ share: LINK, note: "Warmer" });
     expect((await state()).links).toHaveLength(1);
+  });
+
+  it("remembers which pages each version was made of, and takes Cloud's word for one made elsewhere", async () => {
+    await signIn();
+    const pagesNow = async () => readLinkCommand.response.parse((await call("GET", `/links/${LINK}`)).json).pages;
+    expect(await pagesNow()).toBeUndefined();
+    const made = createLinkCommand.response.parse((await call("POST", "/links", { pages: [page("/about?state=x", "About"), page("/gone", "Gone")] })).json);
+    // The choice is kept, also the page the link couldn't hold.
+    const chosen = [
+      { name: "About", route: "/about?state=x" },
+      { name: "Gone", route: "/gone" },
+    ];
+    expect([made.link.pages, await pagesNow()]).toEqual([chosen, chosen]);
+    // A version this computer didn't make.
+    cloud.published.push({});
+    expect(await pagesNow()).toBeUndefined();
+    cloud.pages = [{ name: "Home", route: "/", width: 1280 }];
+    expect(await pagesNow()).toEqual([{ name: "Home", route: "/" }]);
+    cloud.pages = "nonsense";
+    expect(await pagesNow()).toBeUndefined();
+    cloud.published.pop();
+    expect(await pagesNow()).toEqual(chosen);
+    await call("DELETE", `/links/${LINK}`);
+    expect(await pagesNow()).toBeUndefined();
   });
 
   it("says why a design can't be shared, and sends nothing", async () => {
@@ -130,4 +180,85 @@ describe("share links", () => {
     cloud.token = "another";
     expect(await state()).toMatchObject({ account: null, problem: "You've been signed out of Inspa Cloud. Sign in again." });
   });
+
+  it("sends what people should look at, and an update that says nothing keeps it", async () => {
+    await signIn();
+    cloud.about = "";
+    const made = await call("POST", "/links", { pages: [page("/")], about: "The checkout" });
+    expect(made.json.link).toMatchObject({ about: "The checkout" });
+    expect(cloud.published[0]).toMatchObject({ about: "The checkout" });
+    await call("POST", "/links", { pages: [page("/")], link: LINK, note: "Warmer" });
+    expect(cloud.published[1]).not.toHaveProperty("about");
+    expect((await state()).links[0]!.about).toBe("The checkout");
+    expect((await call("PATCH", `/links/${LINK}`, { about: "" })).json.about).toBe("");
+    expect(cloud.changed).toEqual([{ about: "" }]);
+    expect((await call("PATCH", `/links/${LINK}`, { about: "x".repeat(301) })).status).toBe(400);
+  });
+
+  it("hears nothing of it from a server that keeps none", async () => {
+    await signIn();
+    const made = await call("POST", "/links", { pages: [page("/")] });
+    expect(made.json.link).not.toHaveProperty("about");
+    expect(cloud.published[0]).not.toHaveProperty("about");
+  });
+});
+
+describe("the design's link, for its pull request", () => {
+  const git = (...args: string[]) =>
+    execFileSync("git", args, {
+      cwd: root,
+      env: { ...process.env, GIT_AUTHOR_NAME: "a", GIT_AUTHOR_EMAIL: "a@b", GIT_COMMITTER_NAME: "a", GIT_COMMITTER_EMAIL: "a@b" },
+    });
+  const ask = async () => designLinkCommand.response.parse((await call("GET", "/design-link")).json);
+  beforeEach(() => {
+    git("init", "-q");
+    git("add", "-A");
+    git("commit", "-qm", "start");
+  });
+
+  it("offers nothing without a sign-in or a link", async () => {
+    expect(await ask()).toEqual({ link: null, add: false });
+    await signIn();
+    expect(await ask()).toEqual({ link: null, add: false });
+  });
+
+  it("offers the link made from this design, says when the design is newer, and forgets it when it is off", async () => {
+    await signIn();
+    await call("POST", "/links", { pages: [page("/")], note: "First" });
+    expect((await ask()).link).toMatchObject({ id: LINK, url: `${cloud.url}/p/${LINK}`, version: 1, note: "First", password: false, stale: false });
+    // Inspa's own files go into no link.
+    mkdirSync(join(root, "inspa"), { recursive: true });
+    writeFileSync(join(root, "inspa", "canvas.json"), "{}");
+    expect((await ask()).link!.stale).toBe(false);
+    writeFileSync(join(root, "new.html"), "<!doctype html><title>New</title>");
+    expect((await ask()).link!.stale).toBe(true);
+    await call("POST", "/links", { pages: [page("/")], link: LINK });
+    expect((await ask()).link).toMatchObject({ version: 2, note: null, stale: false });
+    await call("PATCH", `/links/${LINK}`, { off: true });
+    expect((await ask()).link).toBeNull();
+    await call("PATCH", `/links/${LINK}`, { off: false });
+    await call("POST", "/sign-in", { action: "sign-out" });
+    expect((await ask()).link).toBeNull();
+  }, 60_000);
+
+  it("keeps another design's link to itself, and remembers the choice for the project", async () => {
+    await signIn();
+    await call("POST", "/links", { pages: [page("/")] });
+    expect((await call("POST", "/design-link", { add: true })).json).toEqual({ ok: true });
+    const other = join(dir, "shop", ".inspa", "worktrees", "green");
+    mkdirSync(other, { recursive: true });
+    const deps = { env: { INSPA_CONFIG_DIR: join(dir, "config"), INSPA_CLOUD_URL: cloud.url } };
+    expect(await designLink(deps, other)).toBeNull();
+    expect(await designLink(deps, root)).toMatchObject({ id: LINK });
+    expect((await ask()).add).toBe(true);
+    await call("POST", "/design-link", { add: false });
+    expect((await ask()).add).toBe(false);
+  }, 60_000);
+
+  it("offers nothing when Cloud doesn't answer", async () => {
+    await signIn();
+    await call("POST", "/links", { pages: [page("/")] });
+    cloud.close();
+    expect((await ask()).link).toBeNull();
+  }, 60_000);
 });

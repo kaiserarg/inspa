@@ -1,6 +1,8 @@
 ---
 title: Shortcuts
-description: Every key, in one place. Press ? in inspa to see them there.
+description: Every key, in one place. Press ? in Inspa to see them there.
+section: Reference
+order: 10
 ---
 On Windows and Linux, [[⌘]] is [[Ctrl]] and [[⌥]] is [[Alt]].
 
@@ -23,7 +25,8 @@ On Windows and Linux, [[⌘]] is [[Ctrl]] and [[⌥]] is [[Alt]].
 | Zoom to 100% | [[⌘0]] |
 | See all pages | [[⇧1]] |
 | See what is picked | [[⇧2]] |
-| Open one page | [[F]] |
+| Open one page, with a page picked | [[F]] |
+| Zoom to an area | hold [[Z]] and drag a box; click to zoom in, [[⌥]]-click to zoom out |
 | Map | [[M]] |
 | Next or previous state | [[→]] [[←]] |
 | Spread a page's states | [[⇧S]] |
@@ -44,9 +47,40 @@ On Windows and Linux, [[⌘]] is [[Ctrl]] and [[⌥]] is [[Alt]].
 | Duplicate | [[⌘D]] |
 | Delete | [[⌫]] |
 | Make a component | [[⌥⌘K]] |
-| Lock it from the AI | [[L]] |
+| Lock it from the AI, with something picked | [[L]] |
 | Undo, redo | [[⌘Z]] [[⌘⇧Z]] |
 | Open in your code editor | [[⌘O]] |
+
+## Drawing
+
+The letters that pick a drawing tool work anywhere on the canvas, without choosing Draw first. Two of them do something else while no drawing tool is in hand: [[F]] opens the page you have picked, and [[L]] locks what you have picked in your app. [[N]] is the note tool.
+
+| | |
+| --- | --- |
+| New screen | [[F]] |
+| Rectangle, circle | [[R]] [[O]] |
+| Arrow, line | [[L]] [[⇧L]] |
+| Pencil, highlighter, eraser | [[P]] [[⇧P]] [[⇧E]] |
+| Text | [[T]] |
+| Keep the tool in hand | [[Q]] |
+
+While you draw or drag:
+
+| | |
+| --- | --- |
+| Straight, square or in line | hold [[⇧]] |
+| From the center, or move a copy | hold [[⌥]] |
+| No snapping | hold [[⌘]] |
+| Move what you are drawing | hold [[Space]] |
+
+With a drawing picked:
+
+| | |
+| --- | --- |
+| Copy, paste its look | [[⌥⌘C]] [[⌥⌘V]] |
+| Forward, backward | [[⌘]]] [[⌘[]] |
+| Group, ungroup | [[⌘G]] [[⇧⌘G]] |
+| See-through, from 10% to solid | [[1]] to [[0]] |
 
 ## Chat
 
@@ -69,9 +103,10 @@ On Windows and Linux, [[⌘]] is [[Ctrl]] and [[⌥]] is [[Alt]].
 | Close the side panel | [[\]] |
 | Hide all panels | [[⌘\]] |
 | History | [[⇧H]] |
-| Next part of the window | [[F6]] |
+| Next, previous part of the window | [[F6]] [[⇧F6]] |
 | Next tab, previous tab | [[⌃⇥]], [[⌃⇧⇥]] |
 | Close the tab | [[⌘W]] |
 | Home | [[⌘⇧H]] |
 | Settings | [[⌘,]] |
+| Close a menu or sheet, put a tool down | [[Esc]] |
 | All shortcuts | [[?]] |

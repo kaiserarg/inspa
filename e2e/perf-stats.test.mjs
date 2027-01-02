@@ -73,7 +73,7 @@ describe("e2e/perf-stats.mjs: a metric is the median of its rounds against the b
     expect(roundsVerdict([Infinity, Infinity], 50, 3)).toBe("over"); // rounds with no samples
   });
 
-  const limits = { maxLoadPerCore: 1.5, maxBenchRatio: 1.3, reference: { benchMs: 40 } };
+  const limits = { maxOthersShare: 0.2, maxLoadPerCore: 1.5, maxBenchRatio: 1.3, reference: { benchMs: 40 } };
 
   it("the machine is fit by load per core and by the CPU benchmark, and says why when it is not", () => {
     expect(fitness({ loadPerCore: 0.4, benchMs: 41 }, limits)).toEqual({ fit: true, why: [] });
@@ -82,6 +82,19 @@ describe("e2e/perf-stats.mjs: a metric is the median of its rounds against the b
     expect(fitness({ loadPerCore: 0.2, benchMs: 60 }, limits)).toEqual({ fit: false, why: ["CPU benchmark ×1.50 of the quiet reference (limit ×1.3)"] });
     expect(fitness({ loadPerCore: 6, benchMs: 90 }, limits).why).toHaveLength(2);
     expect(fitness({ loadPerCore: 0.2, benchMs: 20 }, limits).fit).toBe(true); // a faster machine is fit
+  });
+
+  it("the product's own load does not make the machine busy, so a slowdown that causes it still fails", () => {
+    const alone = fitness({ loadPerCore: 2.4, benchMs: 41, othersShare: 0.03 }, limits);
+    expect(alone).toEqual({ fit: true, why: [] });
+    expect(finalVerdict("over", [alone, alone])).toBe("over");
+    expect(fitness({ loadPerCore: 0.4, benchMs: 41, othersShare: 0.2 }, limits).fit).toBe(true); // at the limit
+    expect(fitness({ loadPerCore: 0.4, benchMs: 41, othersShare: 0.5 }, limits)).toEqual({
+      fit: false,
+      why: ["other programs took 50% of the CPU (limit 20%)"],
+    });
+    // Where the share can't be read, the load average still decides.
+    expect(fitness({ loadPerCore: 2.4, benchMs: 41, othersShare: null }, limits).fit).toBe(false);
   });
 
   it("over budget counts only on a fit machine; a busy machine never turns over into a pass", () => {
@@ -103,6 +116,8 @@ describe("e2e/perf-stats.mjs: a metric is the median of its rounds against the b
     expect(config.fitness.reference.recorded).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(config.fitness.reference.loadPerCore).toBeGreaterThanOrEqual(0);
     expect(config.fitness.maxLoadPerCore).toBeGreaterThan(0);
+    expect(config.fitness.maxOthersShare).toBeGreaterThan(0);
+    expect(config.fitness.maxOthersShare).toBeLessThanOrEqual(0.25);
     expect(config.fitness.maxBenchRatio).toBeGreaterThan(1);
     // Nothing in the file can scale a budget; the one allowance is CI's 20% runner-noise tolerance (#4).
     expect(JSON.stringify(config)).not.toMatch(/"(scale|factor|maxFactor|calibration)"/);

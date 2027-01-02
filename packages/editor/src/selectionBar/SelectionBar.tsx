@@ -11,6 +11,7 @@
  * as ⇧↵); ⌥Tab moves into the bar; inside it Tab, ⇧Tab and the arrows walk the controls (one tab stop), Esc leaves it and a
  * second Esc is the canvas's own (it clears the selection).
  */
+import { shownKeys } from "../singleKeys.js";
 import { commentTargetOf, sameTarget } from "../people/target.js";
 import { keyText } from "../keyText.js";
 import { compose } from "../composer/compose.js";
@@ -61,6 +62,7 @@ import {
   RETURN_MS,
   type Rect,
 } from "./barModel.js";
+import { toChrome, uiScale } from "../settings/interfaceSize.js";
 
 export interface SelectionBarProps {
   store: OverlayStore;
@@ -307,7 +309,7 @@ export function SelectionBar(props: SelectionBarProps) {
     let flipTimer: ReturnType<typeof setTimeout> | undefined;
     // Placed at once, never sliding from one selection to the next, on a transform with whole pixels.
     const placeBarAt = (b: HTMLElement, x: number, y: number) => {
-      b.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+      b.style.transform = `translate(${Math.round(toChrome(x))}px, ${Math.round(toChrome(y))}px)`;
     };
     const draw = () => {
       raf = 0;
@@ -336,7 +338,9 @@ export function SelectionBar(props: SelectionBarProps) {
       const s = canvasSafeArea(canvas);
       const f = t.source === "live" ? framesRef.current.find((x) => x.id === t.els[0]?.frameId) : undefined;
       const frame = f ? { x: cam.x + f.x * cam.zoom, y: cam.y + f.y * cam.zoom, w: f.w * cam.zoom, h: f.h * cam.zoom } : undefined;
-      const p = placeBar(a, { w: b.offsetWidth, h: b.offsetHeight }, { w: W, h: H }, cam.zoom, {
+      // The bar is zoomed inside the canvas: its size on the canvas, in screen px.
+      const size = { w: b.offsetWidth * uiScale(), h: b.offsetHeight * uiScale() };
+      const p = placeBar(a, size, { w: W, h: H }, cam.zoom, {
         safe: { top: s.top, left: s.left, right: W - s.right, bottom: H - s.bottom },
         ...(frame && f ? { frame, header: headerLaneOnScreen(f, cam) } : {}),
         // #1793: a drawn mark's bar keeps off every frame's name strip too.
@@ -344,7 +348,7 @@ export function SelectionBar(props: SelectionBarProps) {
       });
       b.hidden = !p.visible;
       // #1793: where the bar lands, for the overlay's tab to keep off it without reading layout every frame.
-      b.dataset.rect = `${Math.round(p.x)},${Math.round(p.y)},${b.offsetWidth},${b.offsetHeight}`;
+      b.dataset.rect = `${Math.round(p.x)},${Math.round(p.y)},${Math.round(size.w)},${Math.round(size.h)}`;
       const key =
         t.source === "live"
           ? `${t.els.map((e) => `${e.frameId}|${e.src}|${e.nth}`).join(";")}|${curLikeAll ? "like" : "one"}`
@@ -1278,7 +1282,7 @@ function Pick({
             >
               {o.swatch && <i className="ed-sbar-sw ed-sbar-sw--opt" style={{ background: o.swatch }} aria-hidden="true" />}
               {o.label}
-              {id === "more" && o.value && <span className="k2">{keyText(o.value)}</span>}
+              {id === "more" && shownKeys(o.value) && <span className="k2">{keyText(o.value!)}</span>}
             </button>
           ))}
         </div>

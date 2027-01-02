@@ -52,6 +52,7 @@ import { CommentsTab } from "../people/CommentsTab.js";
 import { useThreads } from "../people/threads.js";
 import { useLiquid } from "../useLiquid.js";
 import { useFoldOrder } from "../windowSize.js";
+import { chromeRect, chromeWindow, toChrome, uiScale } from "../settings/interfaceSize.js";
 
 export interface InspectorProps {
   /** The widths the project's CSS declares (the host reads `/api/breakpoints`); none: Tailwind's default screens. */
@@ -122,7 +123,7 @@ export function Inspector({ breakpoints, snapshots = NO_SNAPSHOTS }: InspectorPr
   useEffect(() => {
     const panels = panelLink(view);
     const was = panels?.getState().open;
-    if (!reading || !panels || !was || window.innerWidth >= 1680) return;
+    if (!reading || !panels || !was || chromeWindow().width >= 1680) return;
     panels.getState().setFold(null, was);
     return () => {
       const { open, folded, setFold } = panels.getState();
@@ -153,7 +154,10 @@ export function Inspector({ breakpoints, snapshots = NO_SNAPSHOTS }: InspectorPr
     if (!vw || !vh) return;
     const v = view.getState();
     const cam = v.camera;
-    const panel = panelRect(vw, vh, code ? CODE_WIDTH : store.getState().width);
+    // The panel is laid out in the chrome's px, the canvas and what is picked in the screen's.
+    const k = uiScale();
+    const at = panelRect(vw / k, vh / k, code ? CODE_WIDTH : store.getState().width);
+    const panel = { left: at.left * k, right: at.right * k, top: at.top * k, bottom: at.bottom * k };
     // The open page, whole on screen but wider than the room both panels leave: fit it between them.
     const page = frames.find((f) => f.id === v.focusedFrame);
     if (page) {
@@ -166,7 +170,7 @@ export function Inspector({ breakpoints, snapshots = NO_SNAPSHOTS }: InspectorPr
       }
     }
     // Never under what is open on the left either: the start of what was picked stays in sight.
-    const edge = Math.max(RAIL_EDGE, canvasSafeArea(canvas!).left - CLEAR / 2);
+    const edge = Math.max(RAIL_EDGE * k, canvasSafeArea(canvas!).left - CLEAR / 2);
     let dx: number;
     if (what.kind === "frame") {
       // Every selected frame, not only the first (#1157): the canvas yields when any of them is covered.
@@ -341,7 +345,7 @@ function WidthGrip() {
   const onMove = (e: ReactPointerEvent<HTMLDivElement>) => {
     const d = drag.current;
     if (!d || d.id !== e.pointerId) return;
-    store.getState().setWidth(d.w + (d.x - e.clientX));
+    store.getState().setWidth(d.w + toChrome(d.x - e.clientX));
   };
   const onUp = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (drag.current?.id !== e.pointerId) return;
@@ -565,13 +569,21 @@ function ScopeMenu({
   const ref = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
-  const [at, setAt] = useState<{ left: number; top: number } | null>(null);
-  // Under the chip, inside the window (the inspector clips what overflows it, so the menu sits outside it).
+  const [at, setAt] = useState<{ left: number; top: number; transformOrigin: string } | null>(null);
+  // Under the chip, or above it where there is no room below, and always inside the window (the inspector clips what
+  // overflows it, so the menu sits outside it).
   useLayoutEffect(() => {
-    const a = anchor.current?.getBoundingClientRect();
+    const a = anchor.current && chromeRect(anchor.current);
     if (!a) return;
+    const view = chromeWindow();
     const w = ref.current?.offsetWidth || 248;
-    setAt({ left: Math.max(12, Math.min(a.left, window.innerWidth - 12 - w)), top: a.bottom + 4 });
+    const h = ref.current?.offsetHeight ?? 0;
+    const above = a.bottom + 4 + h > view.height - 12 && a.top - 4 - h >= 12;
+    setAt({
+      left: Math.max(12, Math.min(a.left, view.width - 12 - w)),
+      top: above ? a.top - 4 - h : Math.max(12, Math.min(a.bottom + 4, view.height - 12 - h)),
+      transformOrigin: above ? "0 100%" : "0 0",
+    });
   }, [anchor]);
   // docs/polish.md, Menus: scale .97 to 1 and fade, from the kit's start pose.
   useLayoutEffect(() => {
@@ -628,7 +640,7 @@ function ScopeMenu({
       role="menu"
       aria-label="Apply this edit to"
       data-testid="editor-inspector-scope-menu"
-      style={at ? { left: at.left, top: at.top } : { visibility: "hidden" }}
+      style={at ?? { visibility: "hidden" }}
       onKeyDown={onKey}
     >
       <div role="group" aria-label="Sizes">

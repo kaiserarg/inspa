@@ -17,7 +17,7 @@
 // The machine that runs this is often busy, and a busy machine is not a slow product (#1601,
 // e2e/perf-fitness.ts). A budget is never scaled: each metric is measured in rounds and the MEDIAN of
 // three rounds' p95 is held to the budget as written, with no retry of the test. An over-budget metric
-// fails the test only when the machine was fit to measure on (load average per core and a fixed CPU
+// fails the test only when the machine was fit to measure on (the CPU other programs took and a fixed CPU
 // benchmark in a Node worker, read outside the page before, between and after the rounds); on a busy
 // machine the run says "perf not measured: machine busy" and the test is skipped, not passed.
 //
@@ -50,6 +50,8 @@ const config = JSON.parse(readFileSync(join(product, "e2e", "perf-budgets.json")
 const { warmup: WARMUP, samples: SAMPLES } = config;
 /** `frame40x8` (#126, #416): the canvas holds this many frames of the demo while it pans and zooms. */
 const MANY_SCREENS = 40;
+/** The budget rows of the canvas and daemon test; every other row of perf-budgets.json is the editor test's. */
+const CANVAS_AND_DAEMON = ["frame40x8", "longTask40x8", "daemonStart", "devToCanvas"];
 /** `devToCanvas` (#126): each sample is a whole start of `inspa`, so there are few of them and their median is judged. */
 const DEV_WARMUP = 1;
 const DEV_STARTS = 5;
@@ -656,11 +658,8 @@ async function centre(l: Locator) {
   return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
 }
 
-test("the editor, the daemon and the edit loop stay within the speed budgets", async ({ browser, page }) => {
-  // Up to `rounds` rounds of every metric.
-  test.setTimeout(420_000 * rules.rounds);
-  await page.setViewportSize({ width: 1440, height: 900 });
-  const results: Result[] = [];
+/** The reader of one test's budget rows: each call measures one and adds it to `results`. */
+function budgetReader(results: Result[]) {
   /**
    * Measure the budget `key`: rounds of `sample`, each one's p95 (or `stat`: devToCanvas has too few samples for a
    * p95 and takes their median); the median of the rounds is judged.
@@ -698,6 +697,15 @@ test("the editor, the daemon and the edit loop stay within the speed budgets", a
       ),
     );
   };
+  return metric;
+}
+
+test("the editor, the daemon and the edit loop stay within the speed budgets", async ({ browser, page }) => {
+  // Up to `rounds` rounds of every metric.
+  test.setTimeout(420_000 * rules.rounds);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const results: Result[] = [];
+  const metric = budgetReader(results);
 
   // SY-6's rows on the editor (#416; master doc › E14-System › SY-6, E03-Canvas › Done when): the hover outline (ms and
   // frames), any click to a visible change and the longest task during hover and drag. On this file's `inspa` and demo
@@ -1290,6 +1298,21 @@ test("the editor, the daemon and the edit loop stay within the speed budgets", a
     });
   }
 
+  // Every budget of this test was measured: a metric that is in the file and in neither test's run is a hole. The cold
+  // rows run only where INSPA_PERF_COLD is set (main-e2e), so a PR-tier run doesn't expect them (#1490).
+  const cold = new Set(["firstFrameCold", "whiteBoxCold"]);
+  const expected = Object.keys(config.budgets).filter((k) => !CANVAS_AND_DAEMON.includes(k) && (process.env.INSPA_PERF_COLD || !cold.has(k)));
+  expect(results.map((r) => r.key).sort()).toEqual(expected.sort());
+  await conclude("perf budgets (#742):", results, test.info());
+});
+
+// The rows that start their own demo copy and `inspa`, so they read nothing the test above leaves behind: a test of
+// their own, which ci.yml's `perf` runs on a second runner (by this title) to keep a landing's check short.
+test("the canvas of 40 frames and the daemon's start stay within the speed budgets", async ({ browser }) => {
+  test.setTimeout(420_000 * rules.rounds);
+  const results: Result[] = [];
+  const metric = budgetReader(results);
+
   // Pan and zoom with 40 frames, 8 live, at 60 fps, and no task over 50 ms during a camera move (#416, master doc ›
   // E14-System › SY-6; E03-Canvas › Done when, both bullets of its first column): the new editor, whose
   // level of detail (SH-3) keeps at most 8 frames live, on its own `inspa` and copy of the demo seeded with the same 40
@@ -1461,12 +1484,8 @@ test("the editor, the daemon and the edit loop stay within the speed budgets", a
     }
   });
 
-  // Every budget in the file was measured: a metric that is in the file and not in the run is a hole. The cold rows run
-  // only where INSPA_PERF_COLD is set (main-e2e), so a PR-tier run doesn't expect them (#1490).
-  const cold = new Set(["firstFrameCold", "whiteBoxCold"]);
-  const expected = Object.keys(config.budgets).filter((k) => process.env.INSPA_PERF_COLD || !cold.has(k));
-  expect(results.map((r) => r.key).sort()).toEqual(expected.sort());
-  await conclude("perf budgets (#742):", results, test.info());
+  expect(results.map((r) => r.key).sort()).toEqual([...CANVAS_AND_DAEMON].sort());
+  await conclude("perf budgets, canvas and daemon (#742):", results, test.info());
 });
 
 /** T-MO-08's budget (master doc › V3-01 Motion › Tests): no main-thread task over 50 ms. */
@@ -1497,6 +1516,55 @@ const motionLongTask = (name: string, round: () => Promise<number>): Promise<Res
       return { value, samples: 1, ...(a ? { detail: { line: `owned ${value} ms; ${attributionLine(a)}`, data: a } } : {}) };
     },
   );
+
+/** `editorStarted`: how long the page must have kept still, and the longest it is waited for. */
+const STILL_MS = 500;
+const START_CAP_MS = 15_000;
+/**
+ * The editor has started, so what T-MO-08 reads next is the surface it opens and not the page still loading: the canvas
+ * has made its first fit, every live screen has loaded its app, and for STILL_MS the first screen's header has stayed
+ * where it is and no frame took over 50 ms. Only before a reading, never inside one.
+ * Before the first fit (up to 0.6 s after the screens arrive) the screen lies at the window's corner with its header
+ * above the edge, and can keep still there for 300 ms, so stillness alone is not enough: a right-click on that header
+ * met nothing and its menu never opened.
+ * Long frames that never end don't fail here: they are said in the log, and the reading that follows judges them.
+ */
+const editorStarted = async (page: Page) => {
+  const busy = await page.evaluate(
+    ([stillMs, capMs]) =>
+      new Promise<boolean>((resolve, reject) => {
+        const began = performance.now();
+        let box = "";
+        let moved = began;
+        let worked = began;
+        const take = (entries: PerformanceEntry[]) => {
+          for (const e of entries) worked = Math.max(worked, e.startTime + e.duration);
+        };
+        const obs = new PerformanceObserver((list) => take(list.getEntries()));
+        obs.observe({ type: "long-animation-frame" });
+        const look = () => {
+          const now = performance.now();
+          take(obs.takeRecords());
+          const r = document.querySelector('[data-testid="editor-frame-header"]')?.getBoundingClientRect();
+          const at = r ? [r.x, r.y, r.width, r.height].join() : "";
+          const apps = Array.from(document.querySelectorAll("iframe.ed-app"));
+          const placed = !!document.querySelector('[data-testid="editor-canvas"][data-placed]');
+          const loaded = apps.length > 0 && apps.every((a) => a.hasAttribute("data-loaded"));
+          if (!at || at !== box || !placed || !loaded) moved = now;
+          box = at;
+          const still = now - moved >= stillMs;
+          const quiet = now - worked >= stillMs;
+          if (!(still && quiet) && now - began < capMs) return void requestAnimationFrame(look);
+          obs.disconnect();
+          if (still) resolve(!quiet);
+          else reject(new Error(`the editor did not start in ${capMs} ms: first fit ${placed}, apps loaded ${loaded}, header at ${at || "none"}`));
+        };
+        look();
+      }),
+    [STILL_MS, START_CAP_MS] as const,
+  );
+  if (busy) console.log(`T-MO-08: frames over 50 ms went on for ${START_CAP_MS} ms after the editor opened; reading all the same`);
+};
 
 // T-MO-08 (master doc › V3-01 Motion › Tests): no long task over 50 ms while opening and closing the side panel and the
 // inspector five times, motion on. Each is opened once before the watch, so the first render of its body (not motion)
@@ -1547,8 +1615,8 @@ test("T-MO-08: opening and closing the side panel and the inspector five times r
         },
       },
     ];
-    // The first-run welcome toast leaves 5 s after mount: let it go first so its exit doesn't land in the first round.
-    await expect(page.getByTestId("editor-toasts")).toHaveCount(0, { timeout: 15_000 });
+    // Loading the page is not motion: let it end first, so that it doesn't land in the first round.
+    await editorStarted(page);
     // Chat is open to begin with.
     await page.getByTestId("rail-chat").click();
     await expect(panel).toHaveCount(0);
@@ -1666,7 +1734,7 @@ test("T-MO-08: opening and closing the frame menu, History and a sheet five time
         [testId, state] as const,
       );
     // A bare point of the frame's header for the right-click, found once (a locator click's checks are protocol work too),
-    // after the canvas has settled: the first fit is redone when the chrome's top inset arrives (V3-02 safe-area fit).
+    // once the editor has started: before the canvas's first fit the header is above the window's edge.
     let header = { x: 0, y: 0, width: 0, height: 0 };
     const surfaces: Array<{
       name: string;
@@ -1708,14 +1776,11 @@ test("T-MO-08: opening and closing the frame menu, History and a sheet five time
         },
       },
     ];
+    // Loading the page is not the first surface's work, and the header is not in its place before the first fit.
+    await editorStarted(page);
     // Keys go to the canvas, not a field: one click on bare canvas first.
     await page.mouse.click(430, 860);
-    // The first-run welcome toast (C01) leaves 5 s after the editor mounts: let it go first, so its exit is not read as
-    // the first surface's.
-    await expect(page.getByTestId("editor-toasts")).toHaveCount(0, { timeout: 15_000 });
     header = (await page.getByTestId("editor-frame-header").first().boundingBox())!;
-    // The first-run welcome toast leaves 5 s after mount: let it go first so its exit doesn't land in the first round.
-    await expect(page.getByTestId("editor-toasts")).toHaveCount(0, { timeout: 15_000 });
     for (const s of surfaces) {
       await s.open();
       await s.close();
@@ -1791,7 +1856,8 @@ test("T-MO-08: opening and closing History on a long History (130 turns) five ti
     }
     await page.goto(api("/"));
     await expect(page.getByTestId("editor-frame").first()).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByTestId("editor-toasts")).toHaveCount(0, { timeout: 15_000 });
+    // Drawing the long chat for the first time is the page loading, not History opening.
+    await editorStarted(page);
     // Keys go to the canvas, not a field: one click on bare canvas first.
     await page.mouse.click(430, 860);
     await expect(page.getByTestId("composer-input")).not.toBeFocused();
@@ -1802,10 +1868,64 @@ test("T-MO-08: opening and closing History on a long History (130 turns) five ti
         timeout: 10_000,
       });
     const count = HISTORY_TURNS;
+    // Whatever the machine's speed (1): a key press draws a screenful of rows, not all of them (the rest come in the
+    // frames after), and none of the chat's messages again. Read from the press to the frame after it, so that news
+    // from the daemon, which does draw the chat, isn't taken for it.
+    await page.evaluate(() => {
+      const presses: { rows: number; messages: number; unread: number; redrawn: number }[] = [];
+      (window as unknown as { __presses: typeof presses }).__presses = presses;
+      // React keeps an element's props on it, a new object each time the element is drawn.
+      const props = (e: Element) => (e as unknown as Record<string, unknown>)[Object.keys(e).find((k) => k.startsWith("__reactProps$")) ?? ""];
+      const press = (e: KeyboardEvent) => {
+        if (e.code !== "KeyH") return;
+        const messages = Array.from(document.querySelectorAll('[data-testid="chat-entry"]'));
+        const before = messages.map(props);
+        requestAnimationFrame(() => {
+          presses.push({
+            rows: document.querySelectorAll('[data-testid="history-entry"]').length,
+            messages: messages.length,
+            unread: before.filter((p) => !p).length,
+            redrawn: messages.filter((m, i) => !m.isConnected || props(m) !== before[i]).length,
+          });
+          if (presses.length === 2) window.removeEventListener("keydown", press, true);
+        });
+      };
+      window.addEventListener("keydown", press, true);
+    });
     await page.keyboard.press("Shift+H");
     await listed(count);
+    // Whatever the machine's speed (2): only what is in view is laid out, in History and in the chat behind it. Laying out
+    // all of both was the long task.
+    const laidOut = (items: string) =>
+      page.evaluate(async (items) => {
+        // What is in view is known once a frame has been drawn.
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        const all = Array.from(document.querySelectorAll(items));
+        return { all: all.length, laidOut: all.filter((e) => e.firstElementChild?.checkVisibility({ contentVisibilityAuto: true })).length };
+      }, items);
+    const rows = await laidOut('li:has(> [data-testid="history-entry"])');
+    expect(rows.all).toBeGreaterThanOrEqual(count);
+    expect(rows.laidOut, "History rows laid out").toBeGreaterThan(0);
+    expect(rows.laidOut, "History rows laid out").toBeLessThan(count / 2);
     await page.keyboard.press("Shift+H");
     await listed(0);
+    const presses = await page.evaluate(
+      () => (window as unknown as { __presses: { rows: number; messages: number; unread: number; redrawn: number }[] }).__presses,
+    );
+    expect(presses, "opening History, then going back").toHaveLength(2);
+    expect(presses[0]!.rows, "History rows drawn by the key press").toBeGreaterThan(0);
+    expect(presses[0]!.rows, "History rows drawn by the key press").toBeLessThan(count / 2);
+    for (const p of presses) {
+      expect(p.messages).toBeGreaterThanOrEqual(count);
+      expect(p.unread, "chat messages without React's props: this check can't see them").toBe(0);
+      expect(p.redrawn, "chat messages drawn again by the key press").toBe(0);
+    }
+    const messages = await laidOut('[data-testid="chat-entry"]');
+    expect(messages.all).toBeGreaterThanOrEqual(count);
+    expect(messages.laidOut, "chat messages laid out").toBeGreaterThan(0);
+    expect(messages.laidOut, "chat messages laid out").toBeLessThan(count / 2);
+    // The chat still opens at its end.
+    expect(await page.getByTestId("chat-body").evaluate((e) => e.scrollHeight - e.scrollTop - e.clientHeight)).toBeLessThan(2);
     const result = await motionLongTask(`History with ${count} turns opened and closed five times`, async () => {
       const ms: number[] = [];
       for (let i = 0; i < 5; i++) {

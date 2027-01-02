@@ -44,6 +44,7 @@ import { DATA_RUN_EVENT, type DataRunDetail, generateAsRun } from "./dataCommand
 import { STALE_SOURCE } from "../api/http.js";
 import type { PrototypeInfo } from "../api/prototypes.js";
 import { createHostChats, type HostChats } from "./hostChats.js";
+import { pageDrafts } from "./keptDrafts.js";
 import { addedRoutes, type ListedRoute } from "../modes/screenPages.js";
 
 /** The window event a prompt arrives on until the composer sends it (#609). */
@@ -447,6 +448,7 @@ export function createRunsController(
       triedFix: undefined,
       held: undefined,
       failKind: undefined,
+      limitEnds: undefined,
       failReason: undefined,
       stopping: undefined,
       // V3-09 RN-3: the run's four steps (plan, edit, check, land); it starts planning.
@@ -548,8 +550,12 @@ export function createRunsController(
             if (step !== cur) patch(run.id, { step });
             // RN-10: the failure the step was held back with; `triedFix` says the agent already tried its one fix.
             if (e.type === "error") {
-              const { agentErrorKind, reason } = e as { agentErrorKind?: string; reason?: string };
-              patch(run.id, { ...(agentErrorKind ? { failKind: agentErrorKind } : {}), ...(reason ? { failReason: reason } : {}) });
+              const { agentErrorKind, reason, limitEnds } = e as { agentErrorKind?: string; reason?: string; limitEnds?: string };
+              patch(run.id, {
+                ...(agentErrorKind ? { failKind: agentErrorKind } : {}),
+                ...(limitEnds ? { limitEnds } : {}),
+                ...(reason ? { failReason: reason } : {}),
+              });
               const f = (e as { failure?: { triedFix?: unknown; choices?: unknown } }).failure;
               if (f && typeof f === "object" && f.triedFix === true) triedFix = true;
               // The step was held back (its files are back as they were); Fix it can start from it.
@@ -1277,7 +1283,7 @@ export function screenOf(v: unknown): { screen: NonNullable<PromptDetail["screen
 
 export function useHostRuns(api: InspaApi, session: SessionStore, draftFile?: () => boolean): RunsHost {
   const [controller] = useState(() => {
-    const chats = createHostChats(session);
+    const chats = Object.assign(createHostChats(session), { drafts: pageDrafts() });
     return { ...createRunsController(api, session, undefined, undefined, draftFile, chats), chats };
   });
   useEffect(() => {

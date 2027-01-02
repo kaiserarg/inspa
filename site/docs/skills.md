@@ -1,12 +1,14 @@
 ---
 title: Skills
 description: Instructions your AI follows, like how your brand writes or how a form should behave.
+section: Your AI
+order: 20
 ---
 ![Skills and MCP servers: the libraries and MCP servers on the left, the skills on the right](app-skills)
 
 Press **Skills and MCP servers**, the plug in the left panel.
 
-On the left are the libraries your pages are built from, and which one new screens use. On the right are your project's skills. Below the libraries are your [MCP servers](mcp-servers.html).
+On the left are the libraries your pages are built from, and which one new pages use. On the right are your project's skills. Below the libraries are your [MCP servers](mcp-servers.html).
 
 ## Use a skill
 

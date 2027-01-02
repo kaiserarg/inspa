@@ -2,6 +2,7 @@
  * Play: click through a prototype in the whole window. The pages and screens run for real; over each part a link starts
  * from lies a clear button that goes where the link says, so nothing in the app has to know about the prototype.
  */
+import { singleKeysOn } from "../singleKeys.js";
 import { PROTOCOL_VERSION, type PrototypeLink } from "@inspa/protocol";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useDoc, useView } from "../stores.js";
@@ -90,7 +91,9 @@ function Player({ proto: { slug, doc } }: { proto: Prototype }) {
     (bridge, type, m) => {
       // The app runs as it is: no outlines, and the arrows and Esc come here.
       if (type === "inspa:ready") bridge.post({ type: "inspa:present", version: PROTOCOL_VERSION, on: true });
-      if (type === "inspa:key") key.current((m as { key: string }).key);
+      // The page's keys don't pass the editor's gate: N, alone, is switched off here.
+      const k = type === "inspa:key" ? (m as { key: string }).key : undefined;
+      if (k !== undefined && (k.length > 1 || singleKeysOn())) key.current(k);
     },
   );
 

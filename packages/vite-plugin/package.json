@@ -15,8 +15,8 @@
       "import": "./dist/index.js"
     },
     "./transform": {
-      "types": "./dist/transform.d.ts",
-      "import": "./dist/transform.js"
+      "types": "./dist/transform-entry.d.ts",
+      "import": "./dist/transform-entry.js"
     },
     "./preview-env": {
       "types": "./dist/preview-env.d.ts",

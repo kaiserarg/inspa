@@ -16,6 +16,7 @@ import { besidePin, offBar, rightEdge, spotOfNote, useFrameLoop } from "./place.
 import { mentionsIn } from "./mentions.js";
 import { authorsOf, useThreads } from "./threads.js";
 import { useYou } from "./useRole.js";
+import { chromeRect, toChrome } from "../settings/interfaceSize.js";
 
 const WIDTH = 272;
 
@@ -61,10 +62,11 @@ export function InlineComment() {
     const host = el.parentElement;
     if (!host) return;
     const h = el.offsetHeight;
-    const b = document.querySelector('[data-testid="editor-selbar"]')?.getBoundingClientRect();
-    const o = host.getBoundingClientRect();
+    const barEl = document.querySelector('[data-testid="editor-selbar"]');
+    const b = barEl ? chromeRect(barEl) : null;
+    const o = chromeRect(host);
     const bar = b ? { x: b.x - o.x, y: b.y - o.y, w: b.width, h: b.height } : null;
-    const at = besidePin(host, spot, WIDTH, h);
+    const at = besidePin(host, { x: toChrome(spot.x), y: toChrome(spot.y) }, WIDTH, h);
     const { x: left, y: top } = offBar({ ...at, w: WIDTH, h }, bar, { w: host.clientWidth, h: host.clientHeight }, rightEdge(host, WIDTH));
     const d = clampOffset({ x: left, y: top }, off.current, { w: WIDTH, h: el.offsetHeight }, { w: host.clientWidth, h: host.clientHeight });
     el.style.transform = `translate(${Math.round(left + d.x)}px, ${Math.round(top + d.y)}px)`;

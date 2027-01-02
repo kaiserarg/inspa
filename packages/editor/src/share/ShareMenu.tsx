@@ -3,7 +3,7 @@
  * answering what people wrote on it, which can go into the chat as the next thing to do.
  */
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { LINK_PASSWORD_MIN, type LinkComment, type SharedLink, type SharedLinkDetail, type ShareState } from "@inspa/protocol";
+import { ABOUT_MAX, LINK_PASSWORD_MIN, type LinkComment, type SharedLink, type SharedLinkDetail, type ShareState } from "@inspa/protocol";
 import { useStore } from "zustand";
 import { compose } from "../composer/compose.js";
 import { Seg } from "../designs/Seg.js";
@@ -13,7 +13,9 @@ import { openOutside } from "../openOutside.js";
 import { goToPage } from "../runs/RunBlast.js";
 import { useCommands, useDoc, useSession, useViewApi, type LinkChange, type ShareCommands } from "../stores.js";
 import { toast } from "../surfaces/toasts.js";
-import { copyLink, keep, loadShare, makeLink, pageOf, sharePages, shareStore, show, whyNot } from "./store.js";
+import { askAbout, askedStore, forget, workedOn } from "./askComments.js";
+import { newsStore, watchComments } from "./news.js";
+import { copyLink, holdsAbout, keep, linkPicks, loadShare, makeLink, pageOf, sharePages, shareStore, show, whyNot } from "./store.js";
 import "./share.css";
 
 const SIGN_IN_MS = 1500;
@@ -112,6 +114,7 @@ function SignIn({ cmd, state }: { cmd: ShareCommands; state: ShareState }) {
 
 function Links({ cmd, state }: { cmd: ShareCommands; state: ShareState }) {
   const { account, links, problem } = state;
+  const fresh = useStore(newsStore, (s) => s.fresh);
   const signOut = () =>
     cmd.signIn("sign-out").then(
       (next) => shareStore.setState({ state: next }),
@@ -128,6 +131,7 @@ function Links({ cmd, state }: { cmd: ShareCommands; state: ShareState }) {
               <b>{l.title}</b>
               <span className="ex-why">{about(l)}</span>
             </span>
+            {fresh[l.id] ? <span className="sh-count">New</span> : null}
             {l.changes ? <span className="sh-count">Needs changes</span> : null}
             {l.openComments ? <span className="sh-count">{plural(l.openComments, "comment")}</span> : null}
           </button>
@@ -157,6 +161,16 @@ function NewLink({ cmd, state }: { cmd: ShareCommands; state: ShareState }) {
   const pages = sharePages(useDoc((s) => s.frames));
   const design = useSession((s) => s.designs?.designs.find((d) => d.slug === s.designs?.open)?.name);
   const error = useStore(shareStore, (s) => s.error);
+  const asksAbout = useStore(shareStore, (s) => s.asksAbout);
+  const [lookAt, setLookAt] = useState("");
+  // The list may not say what a link's own details do: one is read to learn whether to ask.
+  const first = state.links[0]?.id;
+  useEffect(() => {
+    if (first && !shareStore.getState().asksAbout)
+      cmd.read(first).then(keep, () => {
+        // Not asking is all that a failed look costs.
+      });
+  }, [cmd, first]);
   const [who, setWho] = useState<"anyone" | "password">("anyone");
   const [password, setPassword] = useState("");
   const [comments, setComments] = useState(true);
@@ -174,6 +188,7 @@ function NewLink({ cmd, state }: { cmd: ShareCommands; state: ShareState }) {
         title: (design ?? state.project).slice(0, 100),
         comments,
         ...(who === "password" ? { password: password.trim() } : {}),
+        ...(asksAbout && lookAt.trim() ? { about: lookAt.trim() } : {}),
       },
       () => view.getState().popover === "share",
     );
@@ -220,21 +235,26 @@ function NewLink({ cmd, state }: { cmd: ShareCommands; state: ShareState }) {
               ]}
             />
             {which === "some" ? (
-              <div className="ds-pages">
-                {pages.map((p) => (
-                  <label key={p.id}>
-                    <input
-                      type="checkbox"
-                      checked={!left.includes(p.id)}
-                      onChange={(e) => setLeft((l) => (e.target.checked ? l.filter((x) => x !== p.id) : [...l, p.id]))}
-                    />
-                    {p.name}
-                    <span className="ed-mono">{p.route}</span>
-                  </label>
-                ))}
-              </div>
+              <PageList
+                pages={pages}
+                checked={(id) => !left.includes(id)}
+                onCheck={(id, on) => setLeft((l) => (on ? l.filter((x) => x !== id) : [...l, id]))}
+              />
             ) : null}
           </div>
+        ) : null}
+        {asksAbout ? (
+          <label className="ds-lab">
+            What should people look at? (optional)
+            <input
+              className="ds-in"
+              value={lookAt}
+              maxLength={ABOUT_MAX}
+              autoComplete="off"
+              onChange={(e) => setLookAt(e.target.value)}
+              data-testid="share-about"
+            />
+          </label>
         ) : null}
         <label className="sh-tick">
           <input type="checkbox" checked={comments} onChange={(e) => setComments(e.target.checked)} />
@@ -255,10 +275,32 @@ function NewLink({ cmd, state }: { cmd: ShareCommands; state: ShareState }) {
   );
 }
 
+function PageList({
+  pages,
+  checked,
+  onCheck,
+}: {
+  pages: ReturnType<typeof sharePages>;
+  checked: (id: string) => boolean;
+  onCheck: (id: string, on: boolean) => void;
+}) {
+  return (
+    <div className="ds-pages">
+      {pages.map((p) => (
+        <label key={p.id}>
+          <input type="checkbox" checked={checked(p.id)} onChange={(e) => onCheck(p.id, e.target.checked)} />
+          {p.name}
+          <span className="ed-mono">{p.route}</span>
+        </label>
+      ))}
+    </div>
+  );
+}
+
 type Act = (work: Promise<SharedLinkDetail>) => Promise<void>;
 
 function OneLink({ cmd, id }: { cmd: ShareCommands; id: string }) {
-  const { link, error, leftOut } = useStore(shareStore);
+  const { link, error, leftOut, state } = useStore(shareStore);
   const [failed, setFailed] = useState<string | null>(null);
   const [tab, setTab] = useState<"comments" | "versions" | "settings">("comments");
   useEffect(() => {
@@ -308,8 +350,14 @@ function OneLink({ cmd, id }: { cmd: ShareCommands; id: string }) {
           </button>
         </div>
         <p className="ds-quiet">{about(link)}</p>
+        {link.byNameOnly ? (
+          <p
+            className="ds-quiet"
+            data-testid="share-by-name"
+          >{`An earlier link: every folder called ${state?.project} lists it, so check it is this project's before you update it.`}</p>
+        ) : null}
         <Verdicts link={link} />
-        <Update cmd={cmd} link={link} />
+        <Update key={link.version} cmd={cmd} link={link} />
         <Seg
           label="About this link"
           value={tab}
@@ -352,20 +400,69 @@ function Verdicts({ link }: { link: SharedLinkDetail }) {
   );
 }
 
+/** Sends the pages the link has. New ones are left unticked, and when Inspa can't tell which it has, it asks first. */
 function Update({ cmd, link }: { cmd: ShareCommands; link: SharedLinkDetail }) {
   const view = useViewApi();
   const pages = sharePages(useDoc((s) => s.frames));
+  const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
+  const [open, setOpen] = useState(false);
+  const match = link.pages ? linkPicks(pages, link.pages) : null;
+  // With one page there is nothing to choose.
+  const several = pages.length > 1;
+  const known = !!match && !match.lost;
+  const ticked = picked ?? match?.chosen ?? new Set<string>();
+  const chosen = several ? pages.filter((p) => ticked.has(p.id)) : pages;
+  const ask = several && !known && !open;
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (ask) return setOpen(true);
+    if (!chosen.length) return;
     const note = String(new FormData(e.currentTarget).get("note")).trim();
-    void makeLink(cmd, { link: link.id, pages: pages.map(({ id: _, ...p }) => p), ...(note ? { note } : {}) }, () => view.getState().popover === "share");
+    void makeLink(cmd, { link: link.id, pages: chosen.map(({ id: _, ...p }) => p), ...(note ? { note } : {}) }, () => view.getState().popover === "share");
   };
   return (
-    <form className="sh-line" onSubmit={submit}>
-      <input className="ds-in" name="note" aria-label="What changed" placeholder="What changed? (optional)" autoComplete="off" maxLength={300} />
-      <button type="submit" className="ip-kit-btn" disabled={!pages.length} title="Update the link to match the design now" data-testid="share-update">
-        Update link
-      </button>
+    <form className="sh-update" onSubmit={submit}>
+      {several && (known || open) ? (
+        <div className="sh-line">
+          <span className="ds-quiet" data-testid="share-update-count">{`${chosen.length} of ${pages.length} pages`}</span>
+          <button type="button" className="ds-ghost" aria-expanded={open} onClick={() => setOpen(!open)} data-testid="share-update-pages">
+            {open ? "Hide pages" : "Choose pages"}
+          </button>
+        </div>
+      ) : null}
+      {several && open ? (
+        <>
+          {known ? null : (
+            <p className="ds-quiet" role="status">
+              {match?.lost
+                ? "The link has a page that isn't on the canvas now. Check the pages, then update."
+                : "Inspa doesn't know which pages this link has. Tick the ones to send, then update."}
+            </p>
+          )}
+          <PageList
+            pages={pages}
+            checked={(id) => ticked.has(id)}
+            onCheck={(id, on) => {
+              const next = new Set(ticked);
+              if (on) next.add(id);
+              else next.delete(id);
+              setPicked(next);
+            }}
+          />
+        </>
+      ) : null}
+      <div className="sh-line">
+        <input className="ds-in" name="note" aria-label="What changed" placeholder="What changed? (optional)" autoComplete="off" maxLength={300} />
+        <button
+          type="submit"
+          className="ip-kit-btn"
+          disabled={!ask && !chosen.length}
+          title="Update the link to match the design now"
+          data-testid="share-update"
+        >
+          Update link
+        </button>
+      </div>
     </form>
   );
 }
@@ -374,9 +471,58 @@ function Comments({ link, act, cmd }: { link: SharedLinkDetail; act: Act; cmd: S
   const threads = link.thread.filter((c) => !c.parent);
   const open = threads.filter((c) => !c.resolved);
   const done = threads.filter((c) => c.resolved);
-  const row = (c: LinkComment) => <Comment key={c.id} comment={c} answers={link.thread.filter((a) => a.parent === c.id)} link={link} act={act} cmd={cmd} />;
+  const view = useViewApi();
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => watchComments(link), [link]);
+  // One marked done or deleted meanwhile is no longer picked.
+  const chosen = open.filter((c) => picked.has(c.id));
+  const pick = (id: string, on: boolean) => {
+    const next = new Set(picked);
+    if (on) next.add(id);
+    else next.delete(id);
+    setPicked(next);
+  };
+  const askPicked = () => {
+    view.getState().open(null);
+    setPicked(new Set());
+    compose({ ...askAbout(link.id, chosen, link.thread), where: "app" });
+  };
+  const row = (c: LinkComment) => (
+    <Comment
+      key={c.id}
+      comment={c}
+      answers={link.thread.filter((a) => a.parent === c.id)}
+      picked={picked.has(c.id)}
+      onPick={pick}
+      link={link}
+      act={act}
+      cmd={cmd}
+    />
+  );
   return (
     <section className="sh-talk" aria-label="Comments" data-testid="share-comments">
+      <Worked link={link} act={act} cmd={cmd} />
+      {open.length ? (
+        <div className="sh-line sh-picks">
+          <label className="sh-tick">
+            <input
+              type="checkbox"
+              checked={chosen.length === open.length}
+              ref={(box) => {
+                if (box) box.indeterminate = chosen.length > 0 && chosen.length < open.length;
+              }}
+              onChange={(e) => setPicked(new Set(e.target.checked ? open.map((c) => c.id) : []))}
+              data-testid="share-pick-all"
+            />
+            Pick all
+          </label>
+          {chosen.length ? (
+            <button type="button" className="ip-kit-btn ip-kit-btn--primary" onClick={askPicked} data-testid="share-ask-picked">
+              {`Ask Inspa about ${plural(chosen.length, "comment")}`}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       {open.map(row)}
       {open.length ? null : <p className="ds-quiet">{!link.comments ? "Comments are off." : done.length ? "All comments are done." : "No comments yet."}</p>}
       {done.length ? (
@@ -386,6 +532,44 @@ function Comments({ link, act, cmd }: { link: SharedLinkDetail; act: Act; cmd: S
         </details>
       ) : null}
     </section>
+  );
+}
+
+/** After a run took the comments: they stay open until the person marks them done. */
+function Worked({ link, act, cmd }: { link: SharedLinkDetail; act: Act; cmd: ShareCommands }) {
+  const sent = useStore(askedStore, (s) => s.sent);
+  const [marking, setMarking] = useState(false);
+  const ids = workedOn(sent, link.id);
+  const left = link.thread.filter((c) => !c.parent && !c.resolved && ids.has(c.id));
+  if (!left.length) return null;
+  const mark = async () => {
+    setMarking(true);
+    // One at a time, so that the link shown is the last answer; one that fails stays offered.
+    await act(
+      (async () => {
+        let now = link;
+        for (const c of left) {
+          now = await cmd.resolve(link.id, c.id, true);
+          keep(now);
+          forget(link.id, new Set([c.id]));
+        }
+        return now;
+      })(),
+    );
+    setMarking(false);
+  };
+  return (
+    <div className="sh-note" role="status" data-testid="share-worked">
+      <span>{`Inspa finished working on ${plural(left.length, "comment")}. Check the design first.`}</span>
+      <div className="sh-line">
+        <button type="button" className="ds-ghost" disabled={marking} onClick={() => forget(link.id, ids)} data-testid="share-worked-not-now">
+          Not now
+        </button>
+        <button type="button" className="ip-kit-btn ip-kit-btn--primary" disabled={marking} onClick={() => void mark()} data-testid="share-worked-done">
+          {`Mark ${left.length} as done`}
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -442,6 +626,9 @@ function Settings({ link, act, cmd, setFailed }: { link: SharedLinkDetail; act: 
   const rename = (title: string) => {
     if (title.trim() && title.trim() !== link.title) change({ title: title.trim() });
   };
+  const lookAt = (text: string) => {
+    if (text.trim() !== link.about) change({ about: text.trim() });
+  };
   return (
     <div className="sh-body sh-settings" data-testid="share-settings">
       <label className="ds-lab">
@@ -457,6 +644,22 @@ function Settings({ link, act, cmd, setFailed }: { link: SharedLinkDetail; act: 
           }}
         />
       </label>
+      {holdsAbout(link) ? (
+        <label className="ds-lab">
+          What should people look at? (optional)
+          <input
+            className="ds-in"
+            defaultValue={link.about}
+            maxLength={ABOUT_MAX}
+            autoComplete="off"
+            onBlur={(e) => lookAt(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") lookAt(e.currentTarget.value);
+            }}
+            data-testid="share-about"
+          />
+        </label>
+      ) : null}
       <label className="ds-lab">
         Expires (optional)
         <input
@@ -539,12 +742,16 @@ const placeOf = (c: LinkComment) => [c.place?.what, c.page].filter(Boolean).join
 function Comment({
   comment: c,
   answers,
+  picked,
+  onPick,
   link,
   act,
   cmd,
 }: {
   comment: LinkComment;
   answers: LinkComment[];
+  picked: boolean;
+  onPick: (id: string, on: boolean) => void;
   link: SharedLinkDetail;
   act: Act;
   cmd: ShareCommands;
@@ -568,7 +775,20 @@ function Comment({
   };
   return (
     <article className="sh-comment" data-testid="share-comment">
-      <Said c={c} />
+      <Said
+        c={c}
+        pick={
+          c.resolved ? null : (
+            <input
+              type="checkbox"
+              checked={picked}
+              onChange={(e) => onPick(c.id, e.target.checked)}
+              aria-label={`Pick ${c.author}'s comment`}
+              data-testid="share-pick"
+            />
+          )
+        }
+      />
       {answers.map((a) => (
         <div key={a.id} className="sh-answer">
           <Said c={a} />
@@ -612,9 +832,10 @@ function Comment({
   );
 }
 
-const Said = ({ c }: { c: LinkComment }) => (
+const Said = ({ c, pick }: { c: LinkComment; pick?: ReactNode }) => (
   <>
     <header>
+      {pick}
       <b>{c.author}</b>
       <span className="ds-quiet">{relativeTime(c.at)}</span>
     </header>

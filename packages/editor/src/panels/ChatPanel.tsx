@@ -4,15 +4,18 @@
  * (nothing picked, one page open, pages picked, the library, or drawing). What messages are about, while that is one page
  * or one part of the library, is a note over the message box, in a new chat or a long one.
  */
+import { ChatHint } from "../hints/HintCards.js";
+import { setPageNote } from "../hints/hints.js";
 import { ORIGINAL_APP } from "@inspa/protocol";
 import { startsDesign } from "../designs/model.js";
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import { flushSync } from "react-dom";
 import { ThumbsContext } from "../inspector/thumbs.js";
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 import { Composer } from "../composer/Composer.js";
 import { beforeCompose, compose } from "../composer/compose.js";
+import { keepBox, type BoxDrafts } from "../composer/drafts.js";
 import { createComposerStore, type ComposerStore } from "../composer/store.js";
 import { NewPrototype } from "../drafts/PrototypeCard.js";
 import { prototypeOfChat, usePrototypes } from "../drafts/prototypes.js";
@@ -115,7 +118,8 @@ export function chatWords(s: {
 const NO_RUNS: RunsHost = { store: createRunsStore(), commands: {} };
 const NO_CHATS = createStore<ChatsData>(() => ({ original: false, list: [], openId: null, title: null, messages: [], error: null }));
 
-export function ChatPanel({ runs = NO_RUNS, snapshots }: { runs?: RunsHost; snapshots?: SnapshotSource }) {
+/** It stays mounted behind the other parts (Rail.tsx): `memo`, so going to one and back draws none of its messages again. */
+export const ChatPanel = memo(function ChatPanel({ runs = NO_RUNS, snapshots }: { runs?: RunsHost; snapshots?: SnapshotSource }) {
   const [listing, setListing] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const role = useRole();
@@ -126,6 +130,8 @@ export function ChatPanel({ runs = NO_RUNS, snapshots }: { runs?: RunsHost; snap
   const said = useStore(runs.store, (s) => s.said);
   const [composer] = useState(() => createComposerStore());
   const where = useStore(composer, (s) => s.where);
+  const lastPrompt = useStore(composer, (s) => s.lastPrompt);
+  useChatDraft(composer, chats, data);
   // A chat that made a prototype keeps changing it.
   const proto = usePrototypes((s) => prototypeOfChat(s.list, data.openId));
   const about = proto?.doc.title;
@@ -225,6 +231,7 @@ export function ChatPanel({ runs = NO_RUNS, snapshots }: { runs?: RunsHost; snap
         )}
       </div>
       <AboutNote composer={composer} />
+      <ChatHint messages={items.length + (lastPrompt ? 1 : 0)} />
       {(can(role, "prompt") || can(role, "comment")) && (
         <Composer
           store={composer}
@@ -236,6 +243,34 @@ export function ChatPanel({ runs = NO_RUNS, snapshots }: { runs?: RunsHost; snap
       )}
     </>
   );
+});
+
+/** The message box holds the open chat's draft. */
+function useChatDraft(composer: ComposerStore, chats: RunsHost["chats"], data: ChatsData): void {
+  const design = useSession((s) => s.designs?.open);
+  const keeper = chats?.drafts;
+  const box = useRef<BoxDrafts | null>(null);
+  const was = useRef<{ key: string; list: ChatsData["list"] } | null>(null);
+  useLayoutEffect(() => {
+    if (!keeper) return;
+    box.current = keepBox(composer, keeper);
+    return () => {
+      box.current?.stop();
+      box.current = null;
+      was.current = null;
+    };
+  }, [composer, keeper]);
+  // Before paint, and inside the flush that opens a new chat for words from elsewhere.
+  useLayoutEffect(() => {
+    // Until the design is known, a new chat has no name to keep its draft under.
+    if (!box.current || data.loading || (data.openId === null && design === undefined)) return;
+    const key = data.openId ?? `new:${design ?? ""}`;
+    const before = was.current;
+    // A new chat gets its id with its first message, and the first change makes its design: the same chat still.
+    const carry = !!before?.key.startsWith("new:") && (data.openId === null || !before.list.some((c) => c.id === data.openId));
+    was.current = { key, list: data.list };
+    box.current.show(key, carry);
+  }, [composer, keeper, data.openId, data.loading, data.list, design]);
 }
 
 function NewChat({ onNew }: { onNew: () => void }) {
@@ -313,7 +348,19 @@ function AboutNote({ composer }: { composer: ComposerStore }) {
   // A prototype is made beside the page, and with the page's chip taken off a message is about the whole app.
   const prototype = useStore(composer, (c) => c.where === "prototype");
   const wholeApp = useStore(composer, (c) => c.targetCleared) && !library;
-  if (!name || closed === key || wholeApp) return null;
+  const up = !!name && closed !== key && !wholeApp;
+  // Before paint, so a hint never shows for a moment beside the note.
+  useLayoutEffect(() => {
+    if (!up) return;
+    setPageNote(true);
+    return () => setPageNote(false);
+  }, [up]);
+  if (!up) return null;
+  // Closing by keyboard leaves the keyboard on the message box, which the note was about.
+  const close = (e: MouseEvent) => {
+    setClosed(key);
+    if (e.detail === 0) document.querySelector<HTMLElement>('[data-testid="composer"] textarea')?.focus();
+  };
   return (
     <div className="ed-chat-about" role="status" data-testid="chat-about">
       <span>
@@ -331,7 +378,7 @@ function AboutNote({ composer }: { composer: ComposerStore }) {
           </>
         )}
       </span>
-      <button type="button" className="v-ib" aria-label="Close this note" data-testid="chat-about-close" onClick={() => setClosed(key)}>
+      <button type="button" className="v-ib" aria-label="Close this note" data-testid="chat-about-close" onClick={close}>
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
           <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" />
         </svg>

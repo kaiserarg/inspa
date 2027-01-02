@@ -7,6 +7,7 @@
  * prompt per target. Without `prompt` (no agent connected), commands and Go to still work and the prompt row says how
  * to connect, in place. Classes are the kit's (@inspa/kit/composer.css); composer.css only places it.
  */
+import { shownKeys } from "../singleKeys.js";
 import { onCompose } from "./compose.js";
 import { keyText } from "../keyText.js";
 import { Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent } from "react";
@@ -23,6 +24,7 @@ import { driftOf, OverlayContext, type ElementRef } from "../overlay/selection.j
 import { runView, type RunView } from "../runs/checkView.js";
 import { useCommands, useDoc, useView, useViewApi } from "../stores.js";
 import { viewingPlaceholder } from "../history/readOnly.js";
+import { askedSent, ownWords, stillAsked } from "../share/askComments.js";
 import { editsSent, type HandEditsSent, setForChat, takeOutEdits, useHandSet } from "../inspector/handSet.js";
 import { attachedIn, drawings, drawingPicture, drawingsSent, drawnContext, saysDrawing, useDrawings } from "../scene/message.js";
 import { canvasScene } from "../scene/canvasScene.js";
@@ -69,6 +71,7 @@ import { useRole, useYou } from "../people/useRole.js";
 import { tip } from "../surfaces/tips.js";
 import { focusCanvas, pulseSelection } from "../regions.js";
 import { proposes, REVIEWER_PLACEHOLDER, reviewerHint, reviewerNotes, reviewerSendLabel } from "./review.js";
+import { uiScale } from "../settings/interfaceSize.js";
 
 /** The editor's root (`.ed`), which the composer is placed in: its parent is the default chrome's `display: contents` wrapper (#1192), which has no box. */
 const editorRoot = (el: HTMLElement | null | undefined): HTMLElement | null => el?.closest<HTMLElement>(".ed") ?? el?.parentElement ?? null;
@@ -386,7 +389,8 @@ export function Composer({
   // ⌫ on an element chip sends the prompt to its screen; on a screen chip, to no target.
   // In draw mode the composer shows only the drawn layers' chips: no screen or element targets.
   const drawing = useView((v) => v.draw !== null);
-  const [composeTarget, setComposeTarget] = useState<PromptTarget | null>(null);
+  const composeTarget = s.target;
+  const setComposeTarget = useCallback((t: PromptTarget | null) => store.getState().setTarget(t), [store]);
   // The library in place of the pages: messages are about the part of it that is open, not a page picked before.
   const topic = useLibraryTopic();
   const [offTopic, setOffTopic] = useState<Mention | null>(null);
@@ -398,12 +402,12 @@ export function Composer({
   const inLibrary = !!topic && topic.mention?.kind !== "token";
   const targets = useMemo(
     () =>
-      inLibrary || drawing || (s.targetCleared && !elements.length)
+      inLibrary || drawing || s.comments || (s.targetCleared && !elements.length)
         ? []
         : elements.length || selection.length || !composeTarget
           ? targetsFor(selection, frames, elements, s.targetCleared)
           : [composeTarget],
-    [selection, frames, elements, s.targetCleared, drawing, composeTarget, inLibrary],
+    [selection, frames, elements, s.targetCleared, drawing, composeTarget, inLibrary, s.comments],
   );
   // CM-6 (#1515): the marks drawn over the target's screen (nothing selected: over the live screens) go with the prompt;
   // their chip counts them, and follows the drawing.
@@ -519,7 +523,10 @@ export function Composer({
     () =>
       onCompose((r) => {
         const st = store.getState();
-        if (r.text !== undefined) st.setText(r.text);
+        if (r.text !== undefined) {
+          st.setText(r.text);
+          st.setComments(r.comments ?? null);
+        }
         if (r.skill !== undefined) st.setSkill(r.skill);
         for (const m of r.mentions ?? []) if (!st.mentions.some((x) => x.kind === m.kind && x.id === m.id)) st.addMention(m);
         setComposeTarget(r.target ?? null);
@@ -552,8 +559,8 @@ export function Composer({
   const fly = useCallback(
     (f: Frame) => {
       const host = editorRoot(wrapRef.current);
-      const w = host?.clientWidth || window.innerWidth;
-      const h = host?.clientHeight || window.innerHeight;
+      const w = host?.clientWidth ? host.clientWidth * uiScale() : window.innerWidth;
+      const h = host?.clientHeight ? host.clientHeight * uiScale() : window.innerHeight;
       view.getState().select(f.id);
       createPanelCamera(view, () => ({ w, h })).fly(flyTarget(view.getState().camera, f, w, h, null));
     },
@@ -655,7 +662,9 @@ export function Composer({
       const typed = st.text.trim() || (design && !reviewer ? BUILD_DESIGN : "");
       if (typed && reviewer) return void comment(typed);
       if (!typed || viewingAt) return;
-      const keep = commands.context && !st.skill && !design ? saveRequest(typed) : null;
+      // Quoted comments are a reviewer's words: nothing in them counts as the person asking for it.
+      const own = st.comments ? ownWords(typed) : typed;
+      const keep = commands.context && !st.skill && !design && !st.comments ? saveRequest(typed) : null;
       const attached = mentions.flatMap((m) => (m.kind === "context" ? [m.label] : []));
       if (keep && (attached.length || keep.links.length || keep.text || st.attachments.length)) {
         if (saving.current || st.attachments.some((a) => a.status === "uploading")) return;
@@ -669,7 +678,7 @@ export function Composer({
         if (all && store.getState().text.trim() === typed) store.getState().sent(typed);
         return;
       }
-      const linked = takeFigmaLink(typed);
+      const linked = st.comments ? null : takeFigmaLink(typed);
       if (linked) {
         st.setText(linked.rest);
         return readFigma(linked.link);
@@ -684,7 +693,7 @@ export function Composer({
       const text = said + drawnContext(scene, with_) + st.attachments.map((a) => (a.figma ? figmaNote(a.figma) : "")).join("");
       const picture = with_.length ? drawingPicture(scene, with_) : null;
       // Nothing picked, and what is drawn is on one page: the message is about that page, unless it is about the drawing.
-      const on = targets.length || saysDrawing(typed) ? [] : frames.filter((f) => marksFor([{ frameId: f.id }], frames, scene, with_).length);
+      const on = targets.length || st.comments || saysDrawing(own) ? [] : frames.filter((f) => marksFor([{ frameId: f.id }], frames, scene, with_).length);
       // Hand edits can be on many pages: their message goes once, and says where each one is.
       const byHand = handEdits.inChat ? setForChat(handEdits) : null;
       const to: PromptTarget[] = byHand
@@ -695,7 +704,7 @@ export function Composer({
             ? [{ frameId: on[0]!.id, name: on[0]!.name }]
             : [{ frameId: null, name: "" }];
       // Frozen now, one per target: a queued prompt keeps the selection, mode and agent it was sent with.
-      const several = asksForSeveral(typed) ? "asked" : three ? "three" : undefined;
+      const several = asksForSeveral(own) ? "asked" : three ? "three" : undefined;
       // One message for all that is picked: one each would make that many times the pages.
       const ps: ComposerPrompt[] = (several ? to.slice(0, 1) : to).map((target) => ({
         text,
@@ -720,6 +729,7 @@ export function Composer({
       const words = inputRef.current?.getBoundingClientRect() ?? null;
       setComposeTarget(null);
       st.sent(typed);
+      if (st.comments) askedSent(st.comments.link, stillAsked(st.comments, typed), text);
       if (byHand) editsSent();
       if (with_.length) {
         drawingsSent(with_);
@@ -1573,11 +1583,11 @@ function SuggestionRow({ id, row, on, onPick }: { id: string; row: Suggestion; o
       <div
         {...props}
         data-testid={`composer-row-command-${row.command.name}`}
-        title={row.command.key ? `${row.command.description} (${keyText(row.command.key)})` : undefined}
+        title={shownKeys(row.command.key) ? `${row.command.description} (${keyText(row.command.key!)})` : undefined}
       >
         <span>/{row.command.name}</span>
         <span className="ed-sdesc">{row.command.description}</span>
-        {row.command.key && <span className="k2">{keyText(row.command.key)}</span>}
+        {shownKeys(row.command.key) && <span className="k2">{keyText(row.command.key!)}</span>}
       </div>
     );
   }

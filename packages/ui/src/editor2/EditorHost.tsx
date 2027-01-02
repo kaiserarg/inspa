@@ -351,6 +351,14 @@ export function EditorHost({ api: apiProp, search, go = defaultGo, store: storeP
   /** The window this editor is a tab of. */
   const [link] = useState(() => tabLink());
   const [agentSetup, setAgentSetup] = useState<AgentSetup | null>(null);
+  // Also after a switch to another agent: everything that names the agent reads it from the session.
+  const hearAgent = useCallback(
+    ({ agent, signIn }: AgentSetup) => {
+      store.getState().mirror({ facts: { ...store.getState().facts, agent: agent || null } });
+      setAgentSetup({ agent, signIn });
+    },
+    [store],
+  );
 
   // Reloading or closing the tab while a change is on its way to the code would lose it: the browser asks first.
   useEffect(() => {
@@ -398,9 +406,8 @@ export function EditorHost({ api: apiProp, search, go = defaultGo, store: storeP
     api.getSetup?.().then(
       (s) => {
         if (!live) return;
-        store.getState().mirror({ facts: { ...facts(), agent: s.agent || null } });
         // The composer's connected state (#609) comes from this one request, not a second one of its own.
-        setAgentSetup({ agent: s.agent, signIn: s.signIn });
+        hearAgent(s);
         // Setup notices (SF-6): the screenshot browser downloading or missing.
         store.getState().mirror({ banners: { ...store.getState().banners, setup: setupNotices(s)[0]?.text ?? null } });
       },
@@ -416,7 +423,7 @@ export function EditorHost({ api: apiProp, search, go = defaultGo, store: storeP
     return () => {
       live = false;
     };
-  }, [api, query, store]);
+  }, [api, query, store, hearAgent]);
 
   // SH-8: the mark winds while an agent works. No run feed reaches this host until the protocol client (#18), so it
   // listens for `inspa:agent` window events ({ detail: "working" | "idle" }) that whatever runs an agent here sends.
@@ -518,14 +525,7 @@ export function EditorHost({ api: apiProp, search, go = defaultGo, store: storeP
   }, [api, runs.store, store]);
   // The composer (#609, CM-10): prompts into the runs queue while an agent is connected, and the @ list's tokens.
   // "Check again" after signing in: read the setup fresh (GET /api/setup) and let the composer connect.
-  const recheckAgent = useCallback(
-    () =>
-      void api.getSetup?.().then(
-        (r) => setAgentSetup({ agent: r.agent, signIn: r.signIn }),
-        () => undefined,
-      ),
-    [api],
-  );
+  const recheckAgent = useCallback(() => void api.getSetup?.().then(hearAgent, () => undefined), [api, hearAgent]);
   const reviews = useHostReviews(api, store, runs);
   const composer = useHostComposer(api, doc, runs, agentSetup, recheckAgent, store);
 
