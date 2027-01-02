@@ -5,9 +5,20 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { PNG as Png } from "pngjs";
 import { ScreenshotsUnavailableError } from "@inspa/core";
 import type { CanvasShotRequest, ShotOption } from "./canvas-shot-api.js";
-import { createCanvasShotApi, PAGE_NOTE, PAGE_READY, parseShotQuery, prune, scaledShot, SHOT_CACHE_DIR, sourceFingerprint } from "./canvas-shot-api.js";
+import {
+  createCanvasShotApi,
+  createPlaywrightCanvasShooter,
+  PAGE_NOTE,
+  PAGE_READY,
+  parseShotQuery,
+  prune,
+  SHOT_CACHE_DIR,
+  sourceFingerprint,
+  thumbViewport,
+} from "./canvas-shot-api.js";
 import { startInspaServer, type InspaServer } from "./server.js";
 
 const fakeUi = fileURLToPath(new URL("../test/fixtures/fake-ui/", import.meta.url));
@@ -558,33 +569,55 @@ describe("PAGE_READY", () => {
   });
 });
 
-describe("scaledShot", () => {
-  /** A browser that multiplies a clip's scale by `pixels`. */
-  const browser = (pixels: number) => {
-    const taken: number[] = [];
-    const send = async (_: string, p?: object) => {
-      const { clip } = p as { clip: { width: number; height: number; scale: number } };
-      const png = Buffer.alloc(24);
-      png.writeUInt32BE(Math.round(clip.width * clip.scale * pixels), 16);
-      png.writeUInt32BE(Math.round(clip.height * clip.scale * pixels), 20);
-      taken.push(png.readUInt32BE(16));
-      return { data: png.toString("base64") };
-    };
-    return { taken, page: { context: () => ({ newCDPSession: async () => ({ send, detach: async () => undefined }) }) } };
-  };
-  const to = { width: 264, height: 180 };
-  const size = (png: Buffer) => [png.readUInt32BE(16), png.readUInt32BE(20)];
+const browserThere = await import("playwright-core").then(
+  ({ chromium }) => existsSync(chromium.executablePath()),
+  () => false,
+);
 
-  it.each([1, 2])("gives the size asked for in a browser that multiplies the scale by %i", async (pixels) => {
-    const { page, taken } = browser(pixels);
-    // Two at once, as the state menu asks: both learn the same scale.
-    const both = await Promise.all([scaledShot(page, 1280, 873, to), scaledShot(page, 1280, 873, to)]);
-    expect(both.map(size)).toEqual([
-      [264, 180],
-      [264, 180],
-    ]);
-    taken.length = 0;
-    expect(size(await scaledShot(page, 1280, 873, to))).toEqual([264, 180]);
-    expect(taken).toEqual([264]); // The next one is right the first time.
-  });
+describe.skipIf(!browserThere)("createPlaywrightCanvasShooter (real browser)", () => {
+  // Red, green, blue and yellow quarters: a picture of only a part of the page has other colours in its corners.
+  const QUARTERS = `<!doctype html><body style="margin:0;height:100vh;display:grid;grid-template:1fr 1fr/1fr 1fr">
+    <i style="background:#f00">Text, or the page counts as blank</i><i style="background:#0f0"></i><i style="background:#00f"></i><i style="background:#ff0"></i>`;
+  const look = (buf: Buffer) => {
+    const { width, height, data } = Png.sync.read(buf);
+    const at = (x: number, y: number) => {
+      const i = (Math.floor(height * y) * width + Math.floor(width * x)) * 4;
+      return [...data.subarray(i, i + 3)].map((v) => (v > 127 ? "1" : "0")).join("");
+    };
+    return `${width}x${height} ${[at(0.25, 0.25), at(0.75, 0.25), at(0.25, 0.75), at(0.75, 0.75)].join(" ")}`;
+  };
+
+  it("shows the whole page in every picture, with thumbnails and pictures of other sizes taken at the same time", async () => {
+    const app = createServer((_, res) => res.setHeader("content-type", "text/html").end(QUARTERS));
+    await new Promise<void>((r) => app.listen(0, "127.0.0.1", r));
+    const { shoot, close } = createPlaywrightCanvasShooter(60_000, 4);
+    try {
+      const sizes = [
+        [1280, 800],
+        [390, 844],
+        [768, 1024],
+        [1280, 1600],
+      ] as const;
+      const thumbs = [396, 770, 1276, 1606].map((w) => thumbViewport(w));
+      const to = { width: 264, height: 180 };
+      let next = 0;
+      const wrong: string[] = [];
+      const one = async () => {
+        for (let n = next++; n < 64; n = next++) {
+          const small = n % 2 === 1;
+          const at = (n >> 1) % 4;
+          const [width, height] = small ? [thumbs[at]!.width, thumbs[at]!.height] : sizes[at]!;
+          const url = `http://127.0.0.1:${(app.address() as AddressInfo).port}/${n}`;
+          const got = look(await shoot({ url, width, height, theme: null, ...(small ? { scaleTo: to } : {}) }));
+          const size = small ? "264x180" : `${width * 2}x${height * 2}`;
+          if (got !== `${size} 100 010 001 110`) wrong.push(`${n}: ${size}, got ${got}`);
+        }
+      };
+      await Promise.all([one(), one(), one(), one()]);
+      expect(wrong).toEqual([]);
+    } finally {
+      await close();
+      await new Promise((r) => app.close(r));
+    }
+  }, 180_000);
 });

@@ -77,7 +77,7 @@ export interface CanvasShotRequest {
   /** A pinned state's recipe (#440): replayed in the page after it loads, before the shot. */
   recipe?: StateRecipe;
   /**
-   * A state thumbnail (#1456): the shot of `width` × `height` scaled down to this size (same aspect) in the browser,
+   * A state thumbnail (#1456): the shot of `width` × `height` scaled down to this size (same aspect) after it is taken,
    * so the page is laid out at the frame's own width, never at a phone's.
    */
   scaleTo?: { width: number; height: number };
@@ -104,6 +104,8 @@ export const SHOT_NOTE_HEADER = "x-inspa-picture";
 export const SHOT_THEME_HEADER = "x-inspa-theme";
 /** Device pixels to a CSS pixel in every picture, so one stays sharp on a dense screen and zoomed in. */
 const SHOT_SCALE = 2;
+/** Part of every picture's key. Raise it when pictures kept by an older version may be wrong, so they are taken again. */
+const SHOT_VERSION = 2;
 
 /** What a shooter read from a page it loaded (#1873): its `window.__INSPA__.dataStates`, unparsed, and its {@link ShotNote}. */
 export type PageFacts = (url: string, facts: { dataStates: unknown; note?: ShotNote; theme?: string }) => void;
@@ -601,7 +603,7 @@ export function createCanvasShotApi(opts: CanvasShotApiOptions): CanvasShotApi {
     recipe?: StateRecipe,
   ) => {
     // A pinned state's recipe is part of the key: a re-recorded pin never shows the old picture.
-    const key = JSON.stringify([`${SHOT_SCALE}x`, url, width, height, theme, scheme, v, source, ...(recipe ? [recipe] : [])]);
+    const key = JSON.stringify([`${SHOT_SCALE}x`, SHOT_VERSION, url, width, height, theme, scheme, v, source, ...(recipe ? [recipe] : [])]);
     return {
       key,
       etag: createHash("sha1").update(key).digest("hex").slice(0, 24),
@@ -868,37 +870,25 @@ function withState(url: string, state: string | null): string {
   return u.href;
 }
 
-/** What this browser multiplies a clip's scale by, as the last picture showed. */
-let clipPixels = 1;
+/** Runs in a blank page: the PNG in `data` (base64) at `width` × `height`, as base64 again (string script: no DOM types). */
+const SHRINK = `async ({ data, width, height }) => {
+  const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+  const small = await createImageBitmap(new Blob([bytes], { type: "image/png" }), { resizeWidth: width, resizeHeight: height, resizeQuality: "high" });
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  canvas.getContext("2d").drawImage(small, 0, 0);
+  small.close();
+  return canvas.toDataURL("image/png").split(",")[1];
+}`;
 
 /**
- * The viewport scaled down to `to` by the browser itself (#1456): CDP's `Page.captureScreenshot` with a clip scale, so
- * a thumbnail is the frame's own layout in small, not a narrow page. `to` has the viewport's aspect. It is up to
- * the browser whether the page's device pixels ({@link SHOT_SCALE}) multiply the clip's scale (Chrome 159 doesn't), so
- * a picture that comes out at another size is taken again at the scale that gives `to`.
+ * The picture `png` scaled down to `to`, drawn by `page`, a blank one (#1456). Never by a clip scale on
+ * `Page.captureScreenshot`: Chrome then mixes up the sizes of the pages open beside it, and a picture taken at that
+ * moment, this one or another page's, can come out as the page's top-left part, repeated.
  */
-export async function scaledShot(
-  page: { context(): { newCDPSession(p: unknown): Promise<{ send(m: string, p?: object): Promise<unknown>; detach(): Promise<void> }> } },
-  width: number,
-  height: number,
-  to: { width: number; height: number },
-): Promise<Buffer> {
-  const cdp = await page.context().newCDPSession(page);
-  try {
-    const take = async (pixels: number) => {
-      const clip = { x: 0, y: 0, width, height, scale: to.width / width / pixels };
-      const out = (await cdp.send("Page.captureScreenshot", { format: "png", clip })) as { data: string };
-      return Buffer.from(out.data, "base64");
-    };
-    const used = clipPixels;
-    const png = await take(used);
-    const got = png.readUInt32BE(16);
-    if (Math.abs(got - to.width) <= 1) return png;
-    clipPixels = (used * got) / to.width;
-    return await take(clipPixels);
-  } finally {
-    await cdp.detach().catch(() => undefined);
-  }
+export async function shrinkShot(page: { evaluate(script: string): Promise<unknown> }, png: Buffer, to: { width: number; height: number }): Promise<Buffer> {
+  return Buffer.from((await page.evaluate(`(${SHRINK})(${JSON.stringify({ data: png.toString("base64"), ...to })})`)) as string, "base64");
 }
 
 /** How long the headless page waits for the overlay's `inspa:state-restored` (its own waits are 4 s per step). */
@@ -1061,6 +1051,8 @@ export function createPlaywrightCanvasShooter(idleMs = 60_000, pages = 1): { sho
   type Page = Awaited<ReturnType<Context["newPage"]>>;
   /** One context for every page: they share the HTTP cache, so only the first page loads the app's modules. */
   let context: Promise<Context> | undefined;
+  /** A blank page of that context, which scales thumbnails down. */
+  let blank: Promise<Page> | undefined;
   /**
    * A page, and the app it runs when its server sends every address the same document (`doc`, with the app's source):
    * its other pictures are taken by going there inside the app, which costs a fraction of loading it all again.
@@ -1150,6 +1142,7 @@ export function createPlaywrightCanvasShooter(idleMs = 60_000, pages = 1): { sho
     timer = undefined;
     const c = context;
     context = undefined;
+    blank = undefined;
     free.length = 0;
     apps.clear();
     wake();
@@ -1241,7 +1234,18 @@ export function createPlaywrightCanvasShooter(idleMs = 60_000, pages = 1): { sho
       if (recipe) await replayState(page, recipe);
       // The dev server's own error screen and corner button are not the app's.
       await page.evaluate(HIDE_DEV_OVERLAY).catch(() => undefined);
-      const png = scaleTo ? await scaledShot(page, width, height, scaleTo) : await page.screenshot({ type: "png", animations: "disabled" });
+      let png = await page.screenshot({ type: "png", animations: "disabled" });
+      if (scaleTo) {
+        const by = (blank ??= c.newPage());
+        try {
+          png = await shrinkShot(await by, png, scaleTo);
+        } catch (e) {
+          // Its page may be gone: the next thumbnail opens another.
+          if (blank === by) blank = undefined;
+          void by.then((p) => p.close()).catch(() => undefined);
+          throw e;
+        }
+      }
       // The replayed state stays in the page. So does the theme, but only pages asked for in it go on from there.
       if (recipe) leave(tab);
       if (free.length < pages) free.push(tab);
