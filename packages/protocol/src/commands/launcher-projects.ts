@@ -654,6 +654,8 @@ export const PullDescriptionSchema = z.object({
   trusted: z.boolean(),
   /** `short` only for a trusted repository whose pull request GitHub confirmed is not from a fork. */
   warning: z.enum(["full", "short"]),
+  /** Its built pages are kept beside it in the repository: it can be reviewed without the project. */
+  design: z.boolean(),
 });
 
 export const describePullCommand = defineCommand({
@@ -664,6 +666,36 @@ export const describePullCommand = defineCommand({
   summary: "What opening a pull request's branch would do, for the confirmation. Clones, fetches, installs and runs nothing.",
   request: PullLinkRequest,
   response: PullDescriptionSchema,
+});
+
+export const reviewPullCommand = defineCommand({
+  name: "launcher.reviewPull",
+  group: "launcher",
+  method: "POST",
+  path: "/api/launcher/pull/review",
+  summary: "Get only the built pages kept beside a pull request, and open them in reviewer mode at `url`. Clones, installs and runs nothing of the project.",
+  request: PullLinkRequest,
+  response: z.object({ url: z.string(), title: z.string() }),
+});
+
+export const openReviewsCommand = defineCommand({
+  name: "launcher.openReviews",
+  group: "launcher",
+  method: "GET",
+  path: "/api/launcher/pull/review",
+  summary: "The addresses of the designs that are open in reviewer mode.",
+  request: NoRequestSchema,
+  response: z.object({ open: z.array(z.string()) }),
+});
+
+export const closeReviewCommand = defineCommand({
+  name: "launcher.closeReview",
+  group: "launcher",
+  method: "DELETE",
+  path: "/api/launcher/pull/review",
+  summary: "Close the design that is open in reviewer mode at `url`.",
+  request: z.object({ url: z.string() }),
+  response: z.object({ closed: z.boolean() }),
 });
 
 /** One line of the prepare stream (cli `PullStep`): steps, then `done` with `path` and `sha`, or `failed` with `message`. */
@@ -757,6 +789,9 @@ export const launcherProjectCommands = [
   cloneCommand,
   cancelCloneCommand,
   describePullCommand,
+  reviewPullCommand,
+  openReviewsCommand,
+  closeReviewCommand,
   preparePullCommand,
   trustPullRepoCommand,
   openLauncherCommand,

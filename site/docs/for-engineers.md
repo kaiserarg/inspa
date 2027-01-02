@@ -73,7 +73,7 @@ In the app, press **Clone from GitHub** on Home to get the repository. To open o
 inspa open https://github.com/owner/repo/pull/12
 ```
 
-It shows who made the pull request and from where. Once you press **Open**, it gets the branch in a folder of its own, installs, starts the app and opens the editor. This runs the project's code, so check who it is from.
+It shows who made the pull request and from where. <!-- before 0.2.30 -->Once you press **Open**, it<!-- end --><!-- from 0.2.30 -->If the design is [kept beside it on GitHub](share.html#keep-it-in-your-own-github), press **Review** to look around in it without the project. Once you press **Edit**, it<!-- end --> gets the branch in a folder of its own, installs, starts the app and opens the editor. This runs the project's code, so check who it is from.
 
 ## Ask for changes
 

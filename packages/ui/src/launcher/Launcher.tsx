@@ -270,6 +270,18 @@ export function Launcher({ steps = foundSteps, api: givenApi, navigate, pickFold
     },
     [open, dispatch],
   );
+  /** A pull request's design in reviewer mode, in a tab of its own; the one it has already when there is one. */
+  const review = (pull: string, project: string, design?: { url: string; title: string }): boolean => {
+    const there = tabOn(tabsNow.current, pull, undefined);
+    if (!there && !design) return false;
+    setOver(null);
+    if (there) dispatch({ do: "show", id: there.id });
+    else if (design) {
+      const id = newId();
+      dispatch({ do: "open", tab: { id, root: pull, url: tabUrl(design.url, id), project, slug: null, name: design.title, review: design.url } });
+    }
+    return true;
+  };
   const go = (from: Tab, to: TabTarget, tell: (tab: string, message: ToTab) => void) => {
     if (to.to === "home") return dispatch({ do: "show", id: null });
     if (to.to === "project") return to.folder ? start(to.folder) : void openFolder();
@@ -544,7 +556,7 @@ export function Launcher({ steps = foundSteps, api: givenApi, navigate, pickFold
         ) : over === "agents" ? (
           <AgentsDialog api={setup} project={current?.name ?? null} onClose={home} />
         ) : over && "pull" in over ? (
-          <OpenPull link={over.pull} onOpen={start} onClose={home} />
+          <OpenPull link={over.pull} onReview={review} onEdit={start} onClose={home} />
         ) : over && "context" in over ? (
           <ProjectContext project={over.context} onClose={home} />
         ) : over ? (
