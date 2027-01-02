@@ -3,6 +3,7 @@ import { useState } from "react";
 import { compose } from "../composer/compose.js";
 import type { Frame } from "../doc.js";
 import { isUndone } from "../history/restore.js";
+import { namedAgent } from "../history/turns.js";
 import type { ChatMessage } from "../runs/chats.js";
 import { useCommands, useDoc, useSession } from "../stores.js";
 import { toast } from "../surfaces/toasts.js";
@@ -195,10 +196,11 @@ export function prototypeIdeas(frames: readonly Frame[]): { text: string; page: 
 
 /** The empty chat with Prototype picked. */
 export function NewPrototype({ frames }: { frames: readonly Frame[] }) {
+  const agent = useSession((s) => s.facts.agent);
   return (
     <>
       <b>What should we try?</b>
-      <p>Say what people should be able to do. Claude builds it with your components, on top of your real pages.</p>
+      <p>Say what people should be able to do. {namedAgent(agent, "start")} builds it with your components, on top of your real pages.</p>
       <div className="ed-chat-try" data-testid="new-prototype">
         {prototypeIdeas(frames).map(({ text, page }) => (
           <button

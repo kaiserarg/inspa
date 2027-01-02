@@ -371,7 +371,7 @@ export function Launcher({ steps = foundSteps, api: givenApi, navigate, pickFold
     setClosing((all) => [...all, p.path]);
     await go(false).then(done, async (e: unknown) => {
       if (!(e instanceof LauncherApiError) || e.status !== 409) return failed(e);
-      const body = "Claude is still working in this project and will stop.";
+      const body = "The AI is still working in this project and will stop.";
       if (await confirm({ title: `Stop and close ${p.name}?`, body, action: "Stop and close", danger: true, opener })) await go(true).then(done, failed);
     });
     await load();
@@ -415,7 +415,7 @@ export function Launcher({ steps = foundSteps, api: givenApi, navigate, pickFold
     setDeleting((all) => [...all, p.path]);
     await go(false).then(done, async (e: unknown) => {
       if (!(e instanceof LauncherApiError) || e.status !== 409) return failed(e);
-      const body = "Claude is still working in this design and will stop.";
+      const body = "The AI is still working in this design and will stop.";
       if (await confirm({ title: `Stop and delete ${d.name}?`, body, action: "Stop and delete", danger: true, opener })) await go(true).then(done, failed);
     });
     await load();

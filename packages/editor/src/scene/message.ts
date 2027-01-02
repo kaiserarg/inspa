@@ -85,7 +85,7 @@ export const attachedIn = (scene: Scene, ids: readonly string[]): string[] => id
 /** What is drawn, by its own name, else the first words in it. */
 export function drawingName(scene: Scene, l: Layer): string {
   if (l.kind !== "frame" || (l.name && l.name !== "Frame")) return l.name || l.kind;
-  return wordsIn(scene, l.id) ?? "New screen";
+  return wordsIn(scene, l.id) ?? "New page";
 }
 function wordsIn(scene: Scene, id: string): string | undefined {
   for (const k of scene.children[id] ?? []) {

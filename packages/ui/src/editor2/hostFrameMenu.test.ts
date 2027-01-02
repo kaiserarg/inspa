@@ -17,7 +17,7 @@ const doc = () => {
   d.getState().mirror({
     frames: [
       { id: "s1", name: "Dashboard", route: "/dashboard", x: 0, y: 0, w: 1280, h: 800, src: "http://127.0.0.1:5173/dashboard" },
-      { id: "d1", name: "New screen", route: "", x: 0, y: 900, w: 1280, h: 800, src: null, draft: true },
+      { id: "d1", name: "New page", route: "", x: 0, y: 900, w: 1280, h: 800, src: null, draft: true },
     ],
   });
   return d;

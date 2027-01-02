@@ -74,10 +74,10 @@ function Libraries({ onOpen }: { onOpen: () => void }) {
           <span className="st-muted">{line}</span>
         </div>
         {on ? (
-          <span className="st-ok">For new screens</span>
+          <span className="st-ok">For new pages</span>
         ) : known && libraryEdits ? (
-          <button type="button" className="st-btn st-btn--sm" disabled={busy} onClick={() => use(id)} aria-label={`Use ${name} for new screens`}>
-            Use for new screens
+          <button type="button" className="st-btn st-btn--sm" disabled={busy} onClick={() => use(id)} aria-label={`Use ${name} for new pages`}>
+            Use for new pages
           </button>
         ) : null}
       </div>
