@@ -3,6 +3,14 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/kaiserarg/inspa/releases/latest"><img src="https://img.shields.io/github/v/release/kaiserarg/inspa?label=release&amp;color=1f3fff" alt="Newest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/kaiserarg/inspa?label=license&amp;color=1f3fff" alt="License: Apache 2.0"></a>
+  <a href="https://inspa.app/docs/install.html"><img src="https://img.shields.io/badge/runs%20on-Windows%20%7C%20Mac-1f3fff" alt="Runs on Windows and Mac"></a>
+  <a href="https://inspa.app/docs/supported-apps.html"><img src="https://img.shields.io/badge/works%20with-React%20%7C%20Next.js%20%7C%20Vite-1f3fff" alt="Works with React, Next.js and Vite"></a>
+  <a href="https://inspa.app/docs/mcp.html"><img src="https://img.shields.io/badge/MCP-server-1f3fff" alt="Inspa is an MCP server"></a>
+</p>
+
+<p align="center">
   <b><a href="https://github.com/kaiserarg/inspa/releases/latest">Download for Windows and Mac</a></b>
   &nbsp;·&nbsp; <a href="https://inspa.app">Website</a>
   &nbsp;·&nbsp; <a href="https://inspa.app/docs/index.html">Docs</a>
