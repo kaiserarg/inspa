@@ -22,7 +22,7 @@ Inspa also fetches things when you ask for them: a project you clone, a package 
 
 The desktop app doesn't look for updates yet: you [download a newer one yourself](install.html#update).
 
-That's all. Inspa sends no analytics and no crash reports. You only need an account to keep links or context on Inspa Cloud, and those are by invitation for now.
+That's all. Inspa sends no analytics and no crash reports. You only need an account to keep links or context on Inspa Cloud, and those are by invitation for now. You can [join the waitlist on the sign-in page]({{cloud}}#waitlist).
 
 <!-- from 0.2.30 -->
 To rule out Inspa Cloud for a project, for everyone who works on it, see [Allow GitHub only](share.html#allow-github-only).
