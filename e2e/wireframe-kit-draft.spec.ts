@@ -1,6 +1,6 @@
 // Playwright project `wireframe-kit-draft` (derived from this file, see e2e/projects.mjs): a draft that imports the wireframe kit renders in a fixture Vite app with a single React instance (#653)
 //
-// Master doc › Decisions › Wireframe kit; Terms › Wireframe kit ("a component library bundled with inspa"). The fixture
+// The wireframe kit is a component library bundled with inspa. The fixture
 // is laid out the way a packaged inspa meets a user's app:
 //   - the kit is in inspa's own bundle: a `node_modules/@inspa/kit` in one temp folder, with no React next to it;
 //   - the app is another temp folder, outside this repo, with its own copy of React and no @inspa/kit;

@@ -1,4 +1,4 @@
-// V3-01 Motion (master doc › Canvas screens › V3-01 Motion), the e2e half of the motion law: T-MO-05 to T-MO-07.
+// V3-01 Motion, the e2e half of the motion law: T-MO-05 to T-MO-07.
 // Every surface that enters or exits runs on the kit's `liquid` recipes, which own the DOM contract: data-state
 // (opening | open | closing | closed) and data-motion (snap | glide | soft | camera | fade).
 //

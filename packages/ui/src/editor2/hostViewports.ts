@@ -1,5 +1,5 @@
 /**
- * The size and theme chips' host half (FR-5, FR-6, #560; master doc › E04 Frames): the `FrameCommands` slots the v2
+ * The size and theme chips' host half (FR-5, FR-6, #560): the `FrameCommands` slots the v2
  * editor's size and theme chips call, added on top of `useHostFrames`'s (which already feeds `app.viewports` and
  * saves `resize`).
  *

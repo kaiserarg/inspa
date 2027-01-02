@@ -1,5 +1,5 @@
 // Playwright project `editor-no-routes` (derived from this file, see e2e/projects.mjs): the first open of an app with
-// no routes (#1543, master doc › E03 Canvas SH-6, "No routes: the card, centred on the canvas. Never a blank window").
+// no routes (#1543).
 // examples/ledgerly with no saved canvas, and `GET /api/routes` answered as a single-page app with no router
 // ({ router: "none", routes: [] }, what /api/routes says for e2e/fixtures/no-router-app):
 //   1. The app's one screen, `/`, is on the canvas, and the no-routes card is centred over it: "One page found in …",

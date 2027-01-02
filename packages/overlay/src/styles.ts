@@ -335,8 +335,7 @@ export interface StyleScope {
 }
 
 /**
- * Whether the rules that style `el` differ across sizes or themes (#1800, master doc › V3-07: the scope
- * chip shows only when they matter). Walks every rule of the readable stylesheets, inside every `@media`,
+ * Whether the rules that style `el` differ across sizes or themes (#1800). Walks every rule of the readable stylesheets, inside every `@media`,
  * matched or not:
  *  - `size`: a rule matching `el` sits in a width `@media` (min-/max-width or a width range), or `el` has
  *    a Tailwind size variant class (`md:px-4`, `max-lg:…`, `min-[900px]:…`);

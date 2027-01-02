@@ -1,5 +1,5 @@
 /**
- * The Layers panel's tree (master doc › E08 Panels, PN-4): the selected screen's `inspa:tree` (LayerNode in
+ * The Layers panel's tree: the selected screen's `inspa:tree` (LayerNode in
  * @inspa/protocol) turned into the rows the panel draws. Pure; unit-tested in tree.test.ts.
  *
  * - `flatten` walks the tree in document order and keeps a node's children only when it is open, each row with its

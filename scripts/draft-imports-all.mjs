@@ -5,8 +5,7 @@
 //
 // Finds every project root with an `inspa/` folder (examples/, e2e fixtures, scripts/compat fixtures, ...) and runs
 // drafts' command on each (#392, `node packages/core/dist/draft-imports-cli.js <root>`): a draft imports only what
-// the app could, and the app never imports a draft (master doc › MODE-Drafts › "Rules that keep drafts honest":
-// "lint enforces both directions"). Prints every finding as `file:line specifier (rule: why)`, the file relative to
+// the app could, and the app never imports a draft. Prints every finding as `file:line specifier (rule: why)`, the file relative to
 // the repo root, and how many roots it checked (also when that is 0). Exits 0 clean, 1 on any finding, 2 when it
 // can't run (no `packages/core/dist`: run `npm run build` first; the CLI refused a root or crashed).
 //

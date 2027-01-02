@@ -1,4 +1,4 @@
-// V3-02 Canvas and frames (master doc › Canvas screens › V3-02), the e2e half: T-CV-05 to T-CV-11 on the ledgerly demo
+// V3-02 Canvas and frames, the e2e half: T-CV-05 to T-CV-11 on the ledgerly demo
 // with the fake agent. The unit half is T-CV-01/02 (camera.test.ts), T-CV-03 (frames/header.test.ts) and T-CV-04
 // (lod.test.ts); T-CV-12 is perf.spec.ts's camera budget.
 //

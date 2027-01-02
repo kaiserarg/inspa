@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// #314, for the editor's OV-14 Interact mode and OV-2 handles (master doc › E06): in mode off the app's frame has the
+// #314, for the editor's OV-14 Interact mode and OV-2 handles: in mode off the app's frame has the
 // keyboard and the clicks, so the overlay forwards V (back to Select) and ⇧⌘S (pin this state), and turns a ⌘/Ctrl-click
 // into `inspa:click` for the editor to select at that point, without the app seeing it. `position` joins the styles.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";

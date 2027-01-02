@@ -3,7 +3,7 @@
  * project's design system in one read-only call, so it reuses tokens and
  * shared components instead of inventing values. Discovery is `@inspa/core`.
  *
- * `list_tokens` is in the master doc's set (#143): its input schema comes from `@inspa/protocol`.
+ * `list_tokens` is in the protocol's tool set (#143): its input schema comes from `@inspa/protocol`.
  * `list_components` is outside the set and keeps its own schema.
  */
 import { countUsages, discoverComponents, loadConfig, readTokenModel, type TokenModelEntry, tokenUsageCounts } from "@inspa/core";

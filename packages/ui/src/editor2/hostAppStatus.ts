@@ -1,5 +1,5 @@
 /**
- * The app's status for the new editor (#1432, master doc › V3-11 Surfaces › SF-8): the host reads `GET /api/app/status`
+ * The app's status for the new editor (#1432): the host reads `GET /api/app/status`
  * (@inspa/protocol `app.status`, #1356) with the session poll and whenever the tab comes back, and mirrors it into the
  * session's `app`: `stopped` → App stopped on the island and the SF-8 error banner with Restart app; `running` → back to
  * Running. A request that can't connect at all means inspa itself is gone: the island says Disconnected.

@@ -49,7 +49,7 @@ export function parseArgs(argv) {
   return opts;
 }
 
-/** The fake agent only: a real agent costs a key and money, and is the founder's call (#513). */
+/** The fake agent only: a real agent needs a key and costs money (#513). */
 export function checkAgentEnv(env = process.env) {
   const name = env.INSPA_AGENT;
   if (name !== undefined && name !== "" && !/^fake(:|$)/.test(name))

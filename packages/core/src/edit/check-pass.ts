@@ -1,6 +1,5 @@
 /**
- * The check pass and the on-system score (#444, master doc › Canvas screens › E15 › RN-11 Check pass, RN-12 On-system
- * score). After an agent step writes files, before it lands, inspa looks at what changed; a blocking finding sends the
+ * The check pass and the on-system score (#444). After an agent step writes files, before it lands, inspa looks at what changed; a blocking finding sends the
  * agent back once with the findings (and the screenshots, once frames are rendered). The second result lands either
  * way, marked when it still fails. Never a loop. The shapes are `@inspa/protocol`'s (`CheckResultSchema`,
  * `StepCheckSchema`, `OnSystemScoreSchema`); this is how a step is looked at, scored and sent back.
@@ -467,7 +466,7 @@ export function stepCheck(first: CheckResult, retry?: CheckResult): StepCheck {
   return { result: retry, first, retried: true, marked: !retry.passed };
 }
 
-/** Simple mode (master doc › E15 › RN-11 › Simple): "Checked" or "Needs a look"; no score. */
+/** Simple mode: "Checked" or "Needs a look"; no score. */
 export function checkStatus(c: StepCheck): "Checked" | "Needs a look" {
   return c.marked ? "Needs a look" : "Checked";
 }

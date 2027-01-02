@@ -1,7 +1,7 @@
 /**
  * The editor's pure rules, with no React and no styles, for the classic canvas the editor is folded into (#312):
- * `@inspa/editor/pure`. The camera's range, presets and bounds, the grid, the level of detail and the minimap's map
- * (master doc › E03 SH-1 to SH-5), so the classic canvas moves, steps and fits the way this one does.
+ * `@inspa/editor/pure`. The camera's range, presets and bounds, the grid, the level of detail and the minimap's map,
+ * so the classic canvas moves, steps and fits the way this one does.
  */
 export {
   boundCamera,

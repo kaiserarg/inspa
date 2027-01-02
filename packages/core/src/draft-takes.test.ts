@@ -195,7 +195,7 @@ describe("pickTake and draftPick", () => {
     const text = readFileSync(path.join(draftDir(root, "welcome"), "intent.md"), "utf8");
     expect(text).toMatch(/^status: picked B$/m);
     expect(text).toMatch(/^draft: welcome$/m);
-    // Every take on disk gets a line, as in the master doc's three-line Takes.
+    // Every take on disk gets a line, as in the design's three-line Takes.
     expect(readIntent(root, "welcome")!.takes.map((t) => [t.letter, t.note])).toEqual([
       ["A", "rejected"],
       ["B", "picked"],
@@ -209,7 +209,11 @@ describe("pickTake and draftPick", () => {
     const twin = mkdtempSync(path.join(tmpdir(), "inspa-takes-twin-"));
     try {
       const reasons = { why: "3 votes\n to 1", rejected: { A: "too busy", C: "weak on phone" } };
-      recordDraftTakes(twin, "welcome", ["A", "B", "C"].map((letter) => ({ letter, summary: "" })));
+      recordDraftTakes(
+        twin,
+        "welcome",
+        ["A", "B", "C"].map((letter) => ({ letter, summary: "" })),
+      );
       const expected = recordDraftPick(twin, "welcome", "B", reasons);
       const got = pickTake(root, "welcome", "B", reasons);
       expect(got.source).toBe(expected.source);

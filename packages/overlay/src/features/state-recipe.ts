@@ -1,5 +1,5 @@
 /**
- * Pinned states inside the app's frame (#440; master doc › Canvas screens › E04 Frames › FR-10 Pinned state): records
+ * Pinned states inside the app's frame (#440): records
  * the clicks and keys since the page loaded, answers `inspa:capture-state` with a recipe (the route the steps start on,
  * the fixture state the frame shows, the steps), and `inspa:restore-state` by replaying one once the app has drawn.
  *

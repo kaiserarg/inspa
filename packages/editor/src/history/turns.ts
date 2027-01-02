@@ -1,5 +1,5 @@
 /**
- * History and changes (master doc › Canvas screens › C11, E12 SF-10): the session's steps laid out as the
+ * History and changes: the session's steps laid out as the
  * conversation. Pure reads only: which entries there are, who made them, the filters and search, the day groups and
  * the header's one-line summary.
  *
