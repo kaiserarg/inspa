@@ -81,7 +81,7 @@ export interface MotionAnimPatch {
   delay?: number;
 }
 
-export type MotionRefusal = "invalid" | "not-found" | "library" | "no-rule" | "ambiguous" | "unsupported" | "unchanged";
+export type MotionRefusal = "invalid" | "not-found" | "library" | "no-rule" | "ambiguous" | "unsupported" | "unchanged" | "hidden";
 
 export class MotionError extends Error {
   readonly reason: MotionRefusal;

@@ -151,16 +151,6 @@ function hoverPresetOf(effect: readonly StyleDecl[]): MotionHover["preset"] {
   return hit || "custom";
 }
 
-/** The state rules of `.cls`, as written. */
-export function readCssStates(css: string, cls: string): Partial<Record<MotionState, StyleDecl[]>> {
-  const out: Partial<Record<MotionState, StyleDecl[]>> = {};
-  for (const s of MOTION_STATES) {
-    const decls = declsIn(css, ruleFor(topLevelRules(css), `.${cls}${STATE_PSEUDO[s]}`)).map(({ prop, value }) => ({ prop, value }));
-    if (decls.length) out[s] = decls;
-  }
-  return out;
-}
-
 // ---------------------------------------------------------------------------------------------
 // Writing
 
@@ -185,12 +175,12 @@ function setDecl(body: string, prop: string, value: string | null): string {
   return body.slice(0, start) + body.slice(end).replace(/^ /, "");
 }
 
-function editRule(css: string, r: TopRule, edit: (body: string) => string): string {
+export function editRule(css: string, r: TopRule, edit: (body: string) => string): string {
   return css.slice(0, r.bodyStart) + edit(css.slice(r.bodyStart, r.close)) + css.slice(r.close);
 }
 
 /** `css` without the rule whose body is `r`, and the blank line before it. */
-function removeRule(css: string, r: TopRule): string {
+export function removeRule(css: string, r: TopRule): string {
   const open = css.lastIndexOf("{", r.bodyStart);
   const start = css.lastIndexOf(r.selector, open);
   return css.slice(0, start).replace(/\s*$/, "\n") + css.slice(r.close + 1).replace(/^[ \t]*\n/, "");
@@ -205,7 +195,7 @@ function afterRules(css: string, cls: string): number {
   return own.at(-1)!.close + 1;
 }
 
-const block = (selector: string, decls: readonly StyleDecl[], pad = "") =>
+export const block = (selector: string, decls: readonly StyleDecl[], pad = "") =>
   `${pad}${selector} {\n${decls.map((d) => `${pad}  ${d.prop}: ${d.value};`).join("\n")}\n${pad}}`;
 
 /** Sets (or, for null, removes) the rule for `selector` in the "motion is fine" media query. */

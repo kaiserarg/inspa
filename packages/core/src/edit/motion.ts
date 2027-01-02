@@ -25,15 +25,17 @@ import { detectTailwind, type TailwindInfo } from "../tailwind/theme.js";
 import { tokenSourceFiles } from "../token-refs.js";
 import { buildFileDiff, type FileDiff } from "./diff.js";
 import {
+  block,
+  editRule,
+  removeRule,
+  STATE_PSEUDO,
   type CssFacets,
   type HiddenState,
   hoverProperty,
   readCssFacets,
-  readCssStates,
   writeCssEnter,
   writeCssExit,
   writeCssHover,
-  writeCssStates,
   writeCssTransition,
 } from "./motion-css.js";
 import {
@@ -51,6 +53,7 @@ import {
   writeTailwindHover,
   writeTailwindTransition,
 } from "./motion-tailwind.js";
+import { beatenBy, type OnPage, placeOf, removeFromBody, setInBody, setters, type StateRule, stateDecls, stateRules } from "./state-cascade.js";
 import {
   dropUnusedKeyframes,
   HOVER_PRESETS,
@@ -94,6 +97,8 @@ export {
   type StyleDecl,
 } from "./motion-values.js";
 
+export { type OnPage, parseOnPage } from "./state-cascade.js";
+
 export type MotionSystem = "css" | "css-module" | "tailwind" | "library" | "none";
 
 export interface MotionRead {
@@ -132,6 +137,8 @@ export interface MotionTarget {
   definition?: string;
   /** The change is for every use, so a shared class may take it. */
   all?: boolean;
+  /** The element on the page: its classes decide which rules a hover, pressed or focus look comes from. */
+  on?: OnPage;
 }
 
 export interface MotionEditRequest extends MotionTarget {
@@ -486,11 +493,11 @@ const STRING = /(["'`])(?:\\.|(?!\1)[^\\\n])*\1/g;
 const CLASS_ATTR = /\bclass=(["'])([^"']*)\1/g;
 
 /** How many elements are given `cls` in the code: a mapped row counts once. */
-function usesOf(root: string, cls: string): number {
+function usesOf(root: string, cls: string, outside?: string): number {
   const word = new RegExp(`(?<=^|[\\s"'\`])${cls.replace(/[^\w-]/g, "\\$&")}(?=$|[\\s"'\`])`, "g");
   let n = 0;
   for (const f of tokenSourceFiles(root)) {
-    if (/\.(?:css|scss|less|json|md)$/i.test(f.rel) || !f.text.includes(cls)) continue;
+    if (f.rel === outside || /\.(?:css|scss|less|json|md)$/i.test(f.rel) || !f.text.includes(cls)) continue;
     for (const [text] of f.text.matchAll(MARKUP.test(f.rel) ? CLASS_ATTR : STRING)) n += text.match(word)?.length ?? 0;
   }
   return n;
@@ -525,7 +532,7 @@ function spotsOf(root: string, p: Place, sheets: Sheet[], classes: string[], all
 
 type Plan =
   | { system: "library" | "none"; read: MotionRead; p: Place }
-  | { system: "css" | "css-module"; read: MotionRead; p: Place; spots: Spot[]; sheets: Sheet[]; base: string[]; all: boolean }
+  | { system: "css" | "css-module"; read: MotionRead; p: Place; spots: Spot[]; sheets: Sheet[]; base: string[]; all: boolean; cascade: Cascade }
   | {
       system: "tailwind";
       read: MotionRead;
@@ -590,6 +597,35 @@ function drawnOnce(root: string, tag: string): boolean {
   return n === 1;
 }
 
+/** The sheets that can style the element in a state, and which of their rules are its own to change. */
+interface Cascade {
+  on: OnPage;
+  sheets: Sheet[];
+  /** The element's classes as that sheet writes them. */
+  classes: (sheet: Sheet) => string[];
+  /** Whether a change to a rule of these classes changes only what was picked. */
+  writable: (compound: readonly string[], sheet: Sheet, own: string | null) => boolean;
+}
+
+function cascadeOf(root: string, p: Place, sheets: Sheet[], base: string[], t: MotionTarget): Cascade {
+  const written = words(p.classes);
+  const page = t.on?.classes.length ? t.on.classes : [...new Set([...base, ...written])];
+  const key = p.module?.key;
+  const tag = t.on?.tag ?? (/^[a-z][a-z0-9]*$/.test(p.tag) ? p.tag : undefined);
+  const globals = p.module ? sheetsOf(root, p) : [];
+  return {
+    on: { ...t.on, ...(tag ? { tag } : {}), classes: page },
+    sheets: [...sheets, ...globals],
+    classes: (sheet) => (key && /\.module\.css$/i.test(sheet.rel) ? [key] : page),
+    writable: (compound, sheet, own) => {
+      if (key && /\.module\.css$/i.test(sheet.rel)) return true;
+      // Every use: the classes the component writes, and its variants' (`btn--primary`), which no other file says.
+      if (t.all) return compound.every((c) => base.includes(c) || written.includes(c) || usesOf(root, c, p.loc.file) === 0);
+      return compound.some((c) => c === own || (written.includes(c) && usesOf(root, c) <= 1));
+    },
+  };
+}
+
 async function cssPlan(
   root: string,
   p: Place,
@@ -629,9 +665,19 @@ async function cssPlan(
     top?.hidden ??
     hiddenOf(p, "", "x");
   const exit = found("exit")?.facets.exit;
+  const cascade = cascadeOf(root, p, sheets, base, t);
   const states: MotionRead["states"] = {};
-  for (const s of spots)
-    for (const [k, v] of Object.entries(readCssStates(s.sheet.text, s.cls))) states[k as MotionState] = [...(states[k as MotionState] ?? []), ...v];
+  for (const s of MOTION_STATES) {
+    const decls = stateDecls(
+      stateRules(
+        cascade.sheets.map((x) => ({ text: x.text, classes: cascade.classes(x) })),
+        cascade.on,
+        s,
+      ),
+      s,
+    );
+    if (decls.length) states[s] = decls;
+  }
   const stateProps: MotionRead["stateProps"] = {};
   for (const [k, decls] of Object.entries(states)) stateProps[k as MotionState] = statePropsOfDecls(decls.map((d) => d.prop));
   const enterAt = found("enter");
@@ -644,6 +690,7 @@ async function cssPlan(
     sheets,
     base,
     all: !!t.all,
+    cascade,
     read: {
       transition: inline ?? found("transition")?.facets.transition ?? [],
       states,
@@ -944,10 +991,14 @@ function cssWrites(root: string, pl: Extract<Plan, { system: "css" | "css-module
       throw new MotionError("unsupported", "Other parts of the app share this hover effect, so it can't be taken off here alone.");
     write(at, (css, cls) => writeCssHover(css, cls, patch.hover!));
   }
-  if (patch.states) {
-    const at = spotFor("hover");
-    write(at, (css, cls) => writeCssStates(css, cls, patch.states!));
-  }
+  if (patch.states)
+    writeStates(
+      pl.cascade,
+      patch.states,
+      texts,
+      () => spotFor("hover"),
+      () => (own as { name: string } | null)?.name ?? null,
+    );
   if (patch.transition) {
     const at = spotFor("transition");
     write(at, (css, cls) => writeCssTransition(css, cls, patch.transition!, at.over));
@@ -975,6 +1026,115 @@ function cssWrites(root: string, pl: Extract<Plan, { system: "css" | "css-module
   writes.push({ file: p.loc.file, abs: p.loc.abs, before: p.code, after: code });
   for (const [s, text] of texts) if (!s.at) writes.push({ file: s.rel, abs: s.abs, before: s.text, after: text });
   return { writes, moved: code.length - placed };
+}
+
+/**
+ * Each declaration of a state goes where the page will show it: into the rule that sets that look in that state
+ * when it is the element's to change, else the element's own state rule, placed to win. When neither can, nothing
+ * is written. An empty value takes back what the state's rules say about the property.
+ */
+function writeStates(
+  cascade: Cascade,
+  states: NonNullable<MotionPatch["states"]>,
+  texts: Map<Sheet, string>,
+  spot: () => { sheet: Sheet; cls: string },
+  ownName: () => string | null,
+): void {
+  const textOf = (s: Sheet) => texts.get(s) ?? s.text;
+  const at = (s: Sheet) => cascade.sheets.findIndex((x) => x === s);
+  // `also`: classes the rule being tried is for, which the page may not have on just now (`.tab.is-open`).
+  const rulesFor = (state: MotionState, sheet?: Sheet, text?: string, also: string[] = []) => {
+    const name = ownName();
+    const more = name ? [...also, name] : also;
+    return stateRules(
+      cascade.sheets.map((s) => ({ text: s === sheet ? text! : textOf(s), classes: [...cascade.classes(s), ...more] })),
+      cascade.on,
+      state,
+    );
+  };
+  const mayChange = (r: StateRule) => r.single && !!r.compound && cascade.writable(r.compound, cascade.sheets[r.sheet]!, ownName());
+  const shadowed = (r: StateRule | null) =>
+    new MotionError(
+      "hidden",
+      r ? `${r.selector} sets this here and wins, so the change wouldn't show. Describe it in chat.` : "The change wouldn't show. Describe it in chat.",
+    );
+
+  for (const state of MOTION_STATES) {
+    const pseudo = STATE_PSEUDO[state];
+    for (const d of states[state] ?? []) {
+      if (!d.value) {
+        let kept: StateRule | null;
+        let removed = false;
+        // One rule at a time: what is taken out moves what comes after it.
+        for (;;) {
+          const saying = rulesFor(state).filter((r) => r.pseudos.includes(pseudo) && r.decls.some((x) => x.prop === d.prop));
+          kept = saying.find((r) => !mayChange(r)) ?? null;
+          const r = saying.find(mayChange);
+          if (!r) break;
+          const sheet = cascade.sheets[r.sheet]!;
+          let out = editRule(textOf(sheet), r.rule, (body) => removeFromBody(body, [d.prop]));
+          const left = topLevelRules(out).find((x) => x.bodyStart === r.rule.bodyStart);
+          if (left && !out.slice(left.bodyStart, left.close).trim()) out = removeRule(out, left);
+          texts.set(sheet, out);
+          removed = true;
+        }
+        if (kept && !removed) throw shadowed(kept);
+        continue;
+      }
+
+      const now = rulesFor(state);
+      const setting = setters(now, d.prop);
+      const wins = (r: StateRule) => !beatenBy(now, d.prop, placeOf(r.selector, r.sheet, r.rule.bodyStart));
+      const winner = setting.find((r) => r.pseudos.includes(pseudo) && wins(r));
+      if (winner && mayChange(winner)) {
+        const sheet = cascade.sheets[winner.sheet]!;
+        texts.set(
+          sheet,
+          editRule(textOf(sheet), winner.rule, (body) => setInBody(body, d.prop, d.value)),
+        );
+        continue;
+      }
+
+      const { sheet, cls } = spot();
+      // A page with no style yet gets one made for it here.
+      if (at(sheet) < 0) cascade.sheets.push(sheet);
+      const selector = `.${cls}${pseudo}`;
+      const text = textOf(sheet);
+      const has = topLevelRules(text).some((r) => r.selector === selector);
+      const added = (css: string, end: number) => `${css.slice(0, end)}\n\n${block(selector, [d])}${css.slice(end)}`;
+      const tries = [
+        () =>
+          withBase(text, cls, (css) => {
+            const own = topLevelRules(css).find((r) => r.selector === selector);
+            if (own) return editRule(css, own, (body) => setInBody(body, d.prop, d.value));
+            return added(css, topLevelRules(css).find((r) => r.selector === `.${cls}`)!.close + 1);
+          }),
+        // Nothing of its own yet: after the last rule that sets it in this file, which wins a tie.
+        () => {
+          const ends = setters(rulesFor(state), d.prop)
+            .filter((r) => r.sheet === at(sheet))
+            .map((r) => mediaBlocks(text).find((b) => r.rule.bodyStart >= b.bodyStart && r.rule.close <= b.close)?.close ?? r.rule.close);
+          return has || !ends.length ? null : added(text, Math.max(...ends) + 1);
+        },
+      ];
+      let lost: StateRule | null = winner ?? null;
+      let next: string | null = null;
+      for (const attempt of tries) {
+        const out = attempt();
+        if (out === null) continue;
+        const rules = rulesFor(state, sheet, out, cls.split("."));
+        const mine = rules.filter((r) => r.sheet === at(sheet) && r.selector === selector).at(-1);
+        const beat = mine ? beatenBy(rules, d.prop, placeOf(selector, mine.sheet, mine.rule.bodyStart)) : null;
+        if (mine && !beat) {
+          next = out;
+          break;
+        }
+        lost = beat ?? lost;
+      }
+      if (next === null) throw shadowed(lost);
+      texts.set(sheet, next);
+    }
+  }
 }
 
 /** A new `<style>` in the head has an empty span: its tags are written with its first rule. */
