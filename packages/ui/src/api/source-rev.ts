@@ -96,10 +96,53 @@ let picked: string | null | undefined;
  * other location a request names is proven without (see `proveLocations`).
  */
 export function notePicked(src: string | null): void {
+  // With nothing picked, no place is known anew.
+  if (src !== null) pickedAt = ++clock;
   if (src === picked) return;
   picked = src;
   // Held only as a place around an earlier pick: proven again with the next request, which selects it in the page.
   if (src !== null && src !== selectedSrc) tokens.delete(src);
+}
+
+/** Orders what is pressed, picked and written: each gets the next number. */
+let clock = 0;
+/** When the editor last said what is picked: its places are the ones on the page by then. */
+let pickedAt = 0;
+/** The hand edits still on their way to the code, by when each was made. */
+const handEdits = new Set<number>();
+
+/**
+ * A hand edit as it is made, until it is saved or refused: it names places as they were then, and can wait for its turn
+ * while an earlier edit moves them.
+ */
+export function noteHandEdit(made: Promise<unknown>): void {
+  const at = ++clock;
+  handEdits.add(at);
+  const over = () => void handEdits.delete(at);
+  made.then(over, over);
+}
+
+/**
+ * Places an edit may have given to another element, by when it was written: the page ran the new text and never said
+ * that the same element is still there. Asked afresh, it would prove whatever stands there now.
+ */
+const lost = new Map<string, number>();
+const lostListeners = new Set<(src: string) => void>();
+
+/** Tells `hear` of a place that is lost while the editor still has what it picked there before. Returns the undo. */
+export function onPlaceLost(hear: (src: string) => void): () => void {
+  lostListeners.add(hear);
+  return () => void lostListeners.delete(hear);
+}
+
+/** Whether the page may be asked for `src`: not while the place can still be meant as it was before it was lost. */
+function mayAsk(src: string): boolean {
+  const at = lost.get(src);
+  if (at === undefined) return true;
+  // Picked again since, and nothing made before that is still to be written.
+  if (pickedAt < at || [...handEdits].some((made) => made < pickedAt)) return false;
+  lost.delete(src);
+  return true;
 }
 
 /** The locations being asked for now, each with how many requests wait for it (see `proveLocations`). */
@@ -349,6 +392,10 @@ function ownEditOf(location: string, token: string): boolean {
 export function resetSelection(): void {
   runtimePages = false;
   behind.clear();
+  wroteAt.clear();
+  lost.clear();
+  handEdits.clear();
+  pickedAt = 0;
   tokens = new Map();
   selectionSource = null;
   tokenPaths.clear();
@@ -405,7 +452,12 @@ const pathOf = (input: RequestInfo | URL): string => {
  * record the text they run and each stamp's mark).
  */
 export function withSelection(fetchImpl: typeof fetch, catchUpMs = CATCH_UP_MS, ownEditMs = OWN_EDIT_CATCH_UP_MS): typeof fetch {
-  const once = sendOnce(fetchImpl);
+  /** The tokens held when the direct edit under way went, those proven for it included. */
+  let atEdit = new Map<string, string>();
+  const once = sendOnce((input, init) => {
+    if (DIRECT_EDITS.test(pathOf(input)) && init?.method?.toUpperCase() === "POST") atEdit = new Map(tokens);
+    return fetchImpl(input, init);
+  });
   let edit: Promise<unknown> | null = null;
   return (input, init) => {
     if (DIRECT_EDITS.test(pathOf(input)) && init?.method?.toUpperCase() === "POST") {
@@ -425,8 +477,8 @@ export function withSelection(fetchImpl: typeof fetch, catchUpMs = CATCH_UP_MS, 
   };
   /** A direct edit: the tokens it leaves behind are of the text before it, for the locations in the files it wrote. */
   async function sendEdit(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
-    const before = new Map(tokens);
     const res = await send(input, init);
+    const before = atEdit;
     if (!res.ok || typeof res.clone !== "function") return res;
     const answer: unknown = await res
       .clone()
@@ -434,7 +486,12 @@ export function withSelection(fetchImpl: typeof fetch, catchUpMs = CATCH_UP_MS, 
       .catch(() => null);
     const files = isObject(answer) ? [answer.file, ...(Array.isArray(answer.files) ? answer.files : [])] : [];
     const wrote = new Set(files.filter((f): f is string => typeof f === "string").map(plainFile));
-    for (const [location, token] of before) if (wrote.has(fileOf(location)) && tokens.get(location) === token) behind.set(location, token);
+    const at = ++clock;
+    for (const [location, token] of before)
+      if (wrote.has(fileOf(location)) && tokens.get(location) === token) {
+        behind.set(location, token);
+        wroteAt.set(location, at);
+      }
     return res;
   }
   async function send(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
@@ -444,9 +501,13 @@ export function withSelection(fetchImpl: typeof fetch, catchUpMs = CATCH_UP_MS, 
       const text = `${typeof input === "string" ? decodeUrl(input) : ""}\n${typeof init?.body === "string" ? init.body : ""}`;
       for (const [location, token] of [...behind]) {
         if (!text.includes(location) || (await newTokenFor(location, token, ownEditMs))) continue;
-        // The page never proved it (nothing is selected there now): an old token would only be refused.
+        // The page never proved it (nothing is selected there now, or another element is): an old token would only be refused.
+        if (behind.get(location) !== token) continue; // another request that waited has seen to it
+        const at = wroteAt.get(location) ?? ++clock;
+        lost.set(location, at);
         behind.delete(location);
         tokens.delete(location);
+        if (pickedAt < at) for (const hear of [...lostListeners]) hear(location);
       }
     }
     const sent = new Map(tokens);
@@ -489,6 +550,8 @@ export function withSelection(fetchImpl: typeof fetch, catchUpMs = CATCH_UP_MS, 
 
 /** Tokens held for a location in a file a direct edit has just written, until the page proves the location again. */
 const behind = new Map<string, string>();
+/** When that edit was written. */
+const wroteAt = new Map<string, number>();
 
 const decodeUrl = (url: string): string => {
   try {
@@ -605,6 +668,8 @@ async function proveLocations(locations: Set<string>): Promise<boolean> {
       proven.set(src, given);
       continue;
     }
+    // It goes as it is, and the server refuses it: the change is not made to another element.
+    if (!mayAsk(src)) continue;
     // Typing may have begun while an earlier location was proven: what is left is not asked (it would end the typing).
     if (typingInFrame()) break;
     const keep = picked !== undefined && src !== picked;
