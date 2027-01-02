@@ -148,6 +148,7 @@ describe("launcher project commands", () => {
       worktree: "/Users/dana/.inspa/pull-requests/acme/site/pr-12",
       trusted: true,
       warning: "short",
+      design: true,
     };
     const { response } = cmd("POST", "/api/launcher/pull/describe");
     expect(response.safeParse(description).success).toBe(true);
