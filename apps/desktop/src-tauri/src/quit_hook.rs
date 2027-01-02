@@ -54,6 +54,14 @@ fn sel(name: &CStr) -> *mut c_void {
     unsafe { sel_registerName(name.as_ptr()) }
 }
 
+/// `[NSApp sendAction:to:nil from:nil]`: a standard menu action (`undo:`, `performClose:`) for whatever has the focus.
+pub fn send_action(action: &CStr) {
+    unsafe {
+        let send: unsafe extern "C" fn(*mut c_void, *mut c_void, *mut c_void, *mut c_void, *mut c_void) -> i8 = std::mem::transmute(objc_msgSend as unsafe extern "C" fn());
+        send(ns_app(), sel(c"sendAction:to:from:"), sel(action), std::ptr::null_mut(), std::ptr::null_mut());
+    }
+}
+
 fn ns_app() -> *mut c_void {
     unsafe {
         let send: unsafe extern "C" fn(*mut c_void, *mut c_void) -> *mut c_void = std::mem::transmute(objc_msgSend as unsafe extern "C" fn());
