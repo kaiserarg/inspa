@@ -56,7 +56,7 @@ An earlier chat can be context as well: in the list of chats, open its menu and 
 
 ### Keep it in Inspa Cloud
 
-Context stays on your computer, out of your code, your pull requests and your shared links. To have a piece on your other computers too, open its menu and choose **Keep in Inspa Cloud**. Only that piece is copied, to your own account, and only you can see it.
+This is optional. Context stays on your computer, out of your code, your pull requests and your shared links. To have a piece on your other computers too, open its menu and choose **Keep in Inspa Cloud**. Only that piece is copied, to your own account, and only you can see it.
 
 Inspa Cloud takes up to 25 MB a file, and 100 MB and 200 files a project. Take a piece out from the same menu, or on the **Context** page of your account.
 

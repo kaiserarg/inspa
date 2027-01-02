@@ -26,6 +26,12 @@ Nothing. Inspa is free and its source is public, under the [Functional Source Li
 
 Inspa has no AI of its own. The chat uses yours, on your plan or your key.
 
+## Inspa Cloud is optional
+
+Inspa runs on your computer and needs no Inspa account. You can design, chat and [hand over your work](export.html) without ever using Inspa Cloud.
+
+Inspa Cloud is a separate service for two things: [sharing a design as a link](share.html), and [keeping a piece of context](chat.html#keep-it-in-inspa-cloud) for your other computers. Nothing goes there unless you choose it.
+
 ## Where it stands
 
 Inspa is new. Version {{version}} is the first one to download, [for Windows and Mac](install.html), and things still change from week to week. If something breaks, [report it](https://github.com/kaiserarg/inspa/issues).

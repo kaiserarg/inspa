@@ -4,6 +4,8 @@ description: <!-- before 0.2.30 -->Send your design as a link. People click thro
 section: Work with your team
 order: 20
 ---
+> __Sharing by link is optional, and so is Inspa Cloud.__ Everything else in Inspa works without it. To hand over your work another way, [export it](export.html) as a pull request, a patch or a zip.
+
 <!-- before 0.2.30 -->
 **Share** is at the top right. It puts the design that is open at a link on Inspa Cloud. People need only a browser to open it.
 
