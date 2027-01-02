@@ -34,7 +34,7 @@ Opening a project changes none of its files.
 3. Pick another weight or color in the panel on the right.
 4. Double-click the words to rewrite them.
 
-![A heading in a flower shop app is made bigger and its last word rewritten](film:hand)
+![The title of a task board is made bigger and its first word rewritten, by hand](film:hand)
 
 Your first change starts a **design**: a copy to work in. Your original app stays as it is.
 

@@ -3,7 +3,7 @@
   "version": "0.2.0",
   "private": true,
   "description": "inspa design-system kit: the inspa tokens (design system and motion, light and dark), the Studio fonts and the canvas kit (selection, chips, spark, cursors, pins) and the editor islands (island, panel, sheet, scrim), the fidelity layer drawn in app frames and the wireframe kit for drafts, today; the Base UI components follow (docs/architecture.md).",
-  "license": "SEE LICENSE IN LICENSE",
+  "license": "Apache-2.0",
   "scripts": {
     "test": "vitest run --root ../.. packages/kit"
   },

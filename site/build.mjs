@@ -5,7 +5,9 @@ import { createRequire } from "node:module";
 import { dirname, join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Marked } from "marked";
-import { build as buildShop } from "vite";
+import { build as buildSample } from "vite";
+import { SAMPLES } from "./embed/rules.js";
+import { embed } from "./embed/vite.config.mjs";
 import { ABOUT, docData, homeData, llms, plainMarkdown, robots } from "./machines.mjs";
 import { menuOf } from "./menu.mjs";
 import { forVersion, VERSION, withDownloads } from "./release.mjs";
@@ -20,7 +22,7 @@ const require = createRequire(import.meta.url);
 /** Where the site is served. The deploy passes the real address, which GitHub gives as http until its certificate is there. */
 const SITE_URL = `${(process.env.SITE_URL || "https://inspa.app").replace(/^http:/, "https:").replace(/\/+$/, "")}/`;
 const REPO = "https://github.com/kaiserarg/inspa";
-/** Opens sign-in, or your shared links when you are signed in. Accounts are by invitation. */
+/** Opens sign-in, or your shared links when you are signed in. Accounts are by invitation. Only the docs link to it. */
 const CLOUD = "https://cloud.inspa.app/";
 
 /** The docs' sections, in reading order. Each file names its own and its place in it, above its title. */
@@ -167,7 +169,6 @@ function page({ path, title, description, body, bodyClass, root, head = "" }) {
     url: SITE_URL + path.replace(/index\.html$/, ""),
     site: SITE_URL,
     repo: REPO,
-    cloud: CLOUD,
     body: body.replaceAll("{{repo}}", REPO).replaceAll("{{root}}", root),
     bodyClass,
     root,
@@ -179,7 +180,8 @@ rmSync(OUT, { recursive: true, force: true });
 mkdirSync(join(OUT, "docs"), { recursive: true });
 mkdirSync(join(OUT, "fonts"));
 cpSync(at("media"), join(OUT, "media"), { recursive: true });
-for (const file of ["site.css", "site.js", "home.css", "home.js", "docs.js", "search.js", "open.js", "open-link.js"]) cpSync(at("src", file), join(OUT, file));
+for (const file of ["site.css", "site.js", "home.css", "home.js", "sky.js", "download.js", "docs.js", "search.js", "open.js", "open-link.js"])
+  cpSync(at("src", file), join(OUT, file));
 for (const file of ["inspa-logo.svg", "inspa-logo-on-dark.svg", "favicon.svg"]) cpSync(join(BRAND, file), join(OUT, file));
 for (const font of [
   "instrument-sans-latin-400-normal",
@@ -195,7 +197,7 @@ for (const font of [
 // GitHub Pages would otherwise run the files through Jekyll.
 writeFileSync(join(OUT, ".nojekyll"), "");
 
-await buildShop({ configFile: at("shop/vite.config.js") });
+for (const sample of Object.keys(SAMPLES)) await buildSample(embed(sample));
 const home = read("src/home.html")
   .replaceAll("{{downloads}}", withDownloads(read("src/downloads.html").trim()))
   .replace("{{lockup}}", lockup())
@@ -211,6 +213,22 @@ writeFileSync(
     body: home,
     bodyClass: "home",
     head: `\n<link rel="stylesheet" href="home.css">${homeData({ site: SITE_URL, repo: REPO, version: VERSION })}`,
+    root: "",
+  })
+    .replace("<html ", '<html data-theme="light" ')
+    .replace(/<script>try.*<\/script>\n/, ""),
+);
+
+// Where every Download button leads: the files, and how to get past the warnings. Its colors are the home page's.
+writeFileSync(
+  join(OUT, "download.html"),
+  page({
+    path: "download.html",
+    title: "Download Inspa for Mac and Windows",
+    description: "Download Inspa for Mac or Windows, for free, and see how to install it.",
+    body: withDownloads(read("src/download.html")),
+    bodyClass: "download",
+    head: '\n<link rel="stylesheet" href="home.css">',
     root: "",
   })
     .replace("<html ", '<html data-theme="light" ')
@@ -313,6 +331,7 @@ writeFileSync(
   join(OUT, "sitemap.xml"),
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[
     "",
+    "download.html",
     ...order.map((f) => (f === "index" ? "docs/" : `docs/${f}.html`)),
   ]
     .map((u) => `  <url><loc>${SITE_URL}${u}</loc></url>`)
@@ -327,7 +346,7 @@ writeFileSync(
 writeFileSync(join(OUT, "llms-full.txt"), order.map(markdownOf).join("\n---\n\n"));
 
 // The check: every relative link, picture and film exists, and so does the part of the page it points at.
-const pages = ["index.html", "404.html", "open.html", ...[...docs.keys()].map((f) => `docs/${f}.html`)];
+const pages = ["index.html", "download.html", "404.html", "open.html", ...[...docs.keys()].map((f) => `docs/${f}.html`)];
 const ids = new Map(pages.map((p) => [p, new Set([...readFileSync(join(OUT, p), "utf8").matchAll(/ id="([^"]+)"/g)].map((m) => m[1]))]));
 const broken = [];
 for (const p of pages) {

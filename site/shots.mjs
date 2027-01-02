@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Takes the website's screenshots (media/app-*.webp) again: opens the flower shop (./shop) in the built app with the fake
+// Takes the website's screenshots (media/app-*.webp) again: opens the task board (samples/lanewise) in the built app with the fake
 // agent and a stand-in Inspa Cloud, on a throwaway copy with its own home folder, so nothing of yours is in a picture.
 //
 //   npm run build && (cd site && npm ci) && node site/shots.mjs [name ...]
@@ -9,7 +9,7 @@
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { startFakeCloud } from "../e2e/fake-cloud.ts";
 import { git } from "../e2e/inspa-process.ts";
 import { loadPlaywright, startInspa, stopInspa } from "../scripts/compat/lib/measure.mjs";
@@ -21,7 +21,7 @@ const WIDTH = 2400;
 // --- the copy -------------------------------------------------------------------------------------------------------
 
 const home = mkdtempSync(join(tmpdir(), "inspa-shots-"));
-const dir = join(home, "pollen");
+const dir = join(home, "lanewise");
 
 function write(file, text) {
   mkdirSync(join(dir, file, ".."), { recursive: true });
@@ -29,121 +29,54 @@ function write(file, text) {
 }
 const change = (file, from, to) => write(file, readFileSync(join(dir, file), "utf8").replaceAll(from, to));
 
-function makeShop() {
-  cpSync(at("shop"), dir, { recursive: true });
-  // The home page's copy keeps its pages in memory; here each has an address, so the canvas finds them.
-  change("src/main.jsx", "MemoryRouter", "BrowserRouter");
-  // Orders come from a server here, so the page has states to look at.
+function makeApp() {
+  cpSync(at("samples/lanewise"), dir, { recursive: true, filter: (from) => !/[\\/](node_modules|dist|\.inspa)$/.test(from) });
+  // The tasks come from a server here, so the pages that show them have states to look at.
+  change("src/data/useTasks.jsx", "{ createContext, useContext, useState }", "{ createContext, useContext, useEffect, useState }");
+  change("src/data/useTasks.jsx", 'import { TASKS } from "./tasks.js";\n', "");
   change(
-    "src/pages/Orders.jsx",
-    'import Nav from "../components/Nav.jsx";',
-    'import { useEffect, useState } from "react";\nimport Nav from "../components/Nav.jsx";',
-  );
-  change(
-    "src/pages/Orders.jsx",
-    "export default function Orders() {\n",
-    `export default function Orders() {
-  const [orders, setOrders] = useState(null);
-  const [error, setError] = useState(false);
+    "src/data/useTasks.jsx",
+    "useState(TASKS);\n",
+    `useState([]);
+  const [state, setState] = useState("loading");
   useEffect(() => {
-    fetch("/api/orders")
+    fetch("/api/tasks")
       .then((r) => (r.ok ? r.json() : Promise.reject(r)))
-      .then(setOrders, () => setError(true));
+      .then(
+        (loaded) => {
+          setTasks(loaded);
+          setState("ready");
+        },
+        () => setState("error"),
+      );
   }, []);
-  if (error) return <p className="page">Couldn't load your orders.</p>;
-  if (!orders) return <p className="page">Loading your orders…</p>;
-  if (orders.length === 0) return <p className="page">No orders yet.</p>;
 `,
   );
-  change("src/pages/Orders.jsx", "{ROWS.map(", "{orders.map(");
-  const rows = /const ROWS = (\[[\s\S]*?\n\]);/.exec(readFileSync(join(dir, "src/pages/Orders.jsx"), "utf8"))[1];
-  change("src/pages/Orders.jsx", `const ROWS = ${rows};\n\n`, "");
+  change("src/data/useTasks.jsx", "loading: false, error: false", 'loading: state === "loading", error: state === "error"');
   write(
     "vite.config.js",
     `import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+import { TASKS } from "./src/data/tasks.js";
 
-const ORDERS = ${rows};
-
-const orders = {
-  name: "orders",
+const tasks = {
+  name: "tasks",
   configureServer: (server) => {
-    server.middlewares.use("/api/orders", (_, res) => res.setHeader("content-type", "application/json").end(JSON.stringify(ORDERS)));
+    server.middlewares.use("/api/tasks", (_, res) => res.setHeader("content-type", "application/json").end(JSON.stringify(TASKS)));
   },
 };
 
-export default defineConfig({ plugins: [react(), orders] });
+export default defineConfig({ plugins: [react(), tasks] });
 `,
-  );
-  const { dependencies, devDependencies } = JSON.parse(readFileSync(at("package.json"), "utf8"));
-  const pick = (...names) => Object.fromEntries(names.map((n) => [n, devDependencies?.[n] ?? dependencies[n]]));
-  write(
-    "package.json",
-    JSON.stringify(
-      {
-        name: "pollen",
-        private: true,
-        type: "module",
-        scripts: { dev: "vite" },
-        dependencies: pick("react", "react-dom", "react-router-dom"),
-        devDependencies: pick("vite", "@vitejs/plugin-react"),
-      },
-      null,
-      2,
-    ),
   );
   const skill = (name, description) => write(`.claude/skills/${name}/SKILL.md`, `---\nname: ${name}\ndescription: ${description}\n---\n${description}.\n`);
   skill("forms", "How a form should look and behave: labels above, one column, errors next to the field");
   skill("our-voice", "When you write or change words on a page");
-  write(".gitignore", "node_modules\n.inspa\n");
   symlinkSync(at("node_modules"), join(dir, "node_modules"), "junction");
-  writeFileSync(join(home, ".gitconfig"), "[user]\n  name = Pollen\n  email = shop@pollen.invalid\n");
+  writeFileSync(join(home, ".gitconfig"), "[user]\n  name = Lanewise\n  email = team@lanewise.invalid\n");
   git(dir, "init", "-q", "-b", "main");
   git(dir, "add", "-A");
-  git(dir, "commit", "-qm", "The flower shop", "--no-gpg-sign");
-}
-
-/** The fake agent, taught the one request the pictures show: three versions of the home page, each a page of its own. */
-function teachAgent() {
-  const fake = pathToFileURL(at("../packages/core/dist/agent/fake.js")).href;
-  const file = join(home, "agent.mjs");
-  writeFileSync(
-    file,
-    `import { readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { FakeAgent } from ${JSON.stringify(fake)};
-
-const VERSIONS = [
-  ["Sunny", "sun", "Sow something sunny"],
-  ["Pink", "pink", "Flowers that show off"],
-  ["Sky", "sky", "Blue skies, loud beds"],
-];
-const run = FakeAgent.prototype.run;
-FakeAgent.prototype.run = async function (task, opts) {
-  if (!task.prompt.includes("three versions of the home page")) return run.call(this, task, opts);
-  const changed = [];
-  const put = (file, text) => {
-    opts.beforeWrite?.(file);
-    writeFileSync(join(opts.cwd, file), text);
-    opts.onEvent?.({ type: "file-changed", message: "Wrote " + file, file });
-    changed.push(file);
-  };
-  const read = (file) => readFileSync(join(opts.cwd, file), "utf8");
-  for (const [name, color, title] of VERSIONS) {
-    const page = read("src/pages/Home.jsx").replace("function Home()", "function " + name + "()");
-    put("src/pages/" + name + ".jsx", page.replace("page-green", "page-" + color).replace("Grow something loud", title));
-  }
-  let main = read("src/main.jsx");
-  for (const [name] of VERSIONS) {
-    main = 'import ' + name + ' from "./pages/' + name + '.jsx";\\n' + main;
-    main = main.replace('<Route path="/seeds"', '<Route path="/' + name.toLowerCase() + '" element={<' + name + ' />} />\\n        <Route path="/seeds"');
-  }
-  put("src/main.jsx", main);
-  return { changedFiles: changed, summary: "Here are three versions of the home page: Sunny, Pink and Sky. Your home page is as it was.", mode: "open", announced: true };
-};
-`,
-  );
-  return pathToFileURL(file).href;
+  git(dir, "commit", "-qm", "The task board", "--no-gpg-sign");
 }
 
 // --- the pictures ---------------------------------------------------------------------------------------------------
@@ -249,20 +182,20 @@ const SCENES = [
     names: ["comment"],
     width: 800,
     async run({ page, t, take, wait }) {
-      const orders = await page.locator('[data-testid="editor-frame"][aria-label$=", /orders"] [data-testid="editor-frame-body"]').boundingBox();
+      const tasks = await page.locator('[data-testid="editor-frame"][aria-label$=", /my-tasks"] [data-testid="editor-frame-body"]').boundingBox();
       await t("composer-tool-comment").click();
-      await page.mouse.click(orders.x + orders.width * 0.3, orders.y + orders.height * 0.35);
+      await page.mouse.click(tasks.x + tasks.width * 0.4, tasks.y + tasks.height * 0.165);
       await wait(800);
-      await page.keyboard.type("Can the newest order sit on top, with its flowers?");
+      await page.keyboard.type("Can the most urgent task sit on top?");
       await wait(800);
-      await take("comment", [{ boundingBox: async () => orders }]);
+      await take("comment", [{ boundingBox: async () => tasks }]);
     },
   },
   {
     names: ["states"],
     width: 960,
     async run({ page, t, take, wait }) {
-      await page.locator('[data-testid="editor-frame"][aria-label$=", /orders"] [data-testid="editor-frame-expand"]').click();
+      await page.locator('[data-testid="editor-frame"][aria-label$=", /my-tasks"] [data-testid="editor-frame-expand"]').click();
       await wait(2500);
       await t("open-page-state").click();
       await page.getByText("New state").waitFor();
@@ -296,19 +229,19 @@ const SCENES = [
     width: 1200,
     async run({ page, t, take, wait }) {
       await t("composer-input").click();
-      await page.keyboard.type("Try three versions of the home page");
+      await page.keyboard.type("Try three versions of the board");
       await page.keyboard.press("Enter");
       await page.getByText("Here are three versions").waitFor({ timeout: 60_000 });
-      await page.locator('[data-testid="editor-frame"][aria-label$=", /sky"]').waitFor({ timeout: 60_000 });
+      await page.locator('[data-testid="editor-frame"][aria-label$=", /next-up"]').waitFor({ timeout: 60_000 });
       // A fresh look at the canvas lays every page out in view.
       await page.reload();
-      await page.locator('[data-testid="editor-frame"][aria-label$=", /sky"]').waitFor({ timeout: 60_000 });
+      await page.locator('[data-testid="editor-frame"][aria-label$=", /next-up"]').waitFor({ timeout: 60_000 });
       await wait(15_000);
       await page.keyboard.press("Shift+1");
       await wait(3000);
       await take("versions");
       await t("editor-session").click();
-      await page.getByText("Designs in Pollen").waitFor();
+      await page.getByText("Designs in Lanewise").waitFor();
       await wait(1500);
       await take("designs", [t("editor-session"), page.getByRole("button", { name: "Delete" })]);
       await page.keyboard.press("Escape");
@@ -329,7 +262,7 @@ const SCENES = [
       await wait(2000);
       await t("composer-tool-edit").click();
       await wait(2000);
-      await page.locator('[data-testid="editor-frame"] iframe.ed-app').first().contentFrame().locator(".hero-title").click({ force: true });
+      await page.locator('[data-testid="editor-frame"] iframe.ed-app').first().contentFrame().locator(".board-title").click({ force: true });
       await t("editor-sizes").waitFor();
       await wait(1500);
       await take("sizes");
@@ -344,23 +277,24 @@ const SCENES = [
       await t("editor-session").click();
       await page.getByText("As it is on main").click();
       await wait(8000);
-      const journal = await page.locator('[data-testid="editor-frame"][aria-label$=", /journal"] [data-testid="editor-frame-body"]').boundingBox();
-      const spot = { x: journal.x + journal.width * 0.71, y: journal.y + journal.height * 0.5 };
+      const reports = await page.locator('[data-testid="editor-frame"][aria-label$=", /reports"] [data-testid="editor-frame-body"]').boundingBox();
+      const spot = { x: reports.x + reports.width * 0.895, y: reports.y + reports.height * 0.62 };
+      const [RX, RY] = [reports.width * 0.07, reports.height * 0.24];
       await page.keyboard.press("d");
       await t("composer-draw-strip").waitFor();
-      await page.mouse.move(spot.x + 44, spot.y);
+      await page.mouse.move(spot.x + RX, spot.y);
       await page.mouse.down();
-      for (let a = 0; a <= 6.5; a += 0.25) await page.mouse.move(spot.x + 44 * Math.cos(a), spot.y + 44 * Math.sin(a));
+      for (let a = 0; a <= 6.5; a += 0.25) await page.mouse.move(spot.x + RX * Math.cos(a), spot.y + RY * Math.sin(a));
       await page.mouse.up();
       await t("composer-draw-done").click();
-      await page.mouse.click(spot.x + 44, spot.y);
+      await page.mouse.click(spot.x + RX, spot.y);
       const add = t("drawing-add");
       await add.waitFor();
       await wait(800);
-      await take("draw", [add, { boundingBox: async () => journal }]);
+      await take("draw", [add, { boundingBox: async () => reports }]);
       await add.click();
       await t("composer-input").click();
-      await page.keyboard.type("Make this one a cornflower");
+      await page.keyboard.type("Say why this week was better");
       await page.keyboard.press("Escape");
       await wait(800);
       await take("composer", [t("composer")]);
@@ -400,7 +334,7 @@ let inspa;
 let browser;
 let cloud;
 try {
-  makeShop();
+  makeApp();
   cloud = await startFakeCloud();
   inspa = await startInspa(dir, {
     env: {
@@ -408,7 +342,7 @@ try {
       INSPA_CONFIG_DIR: join(home, "config"),
       INSPA_CLOUD_URL: cloud.url,
       INSPA_SKIP_BROWSER_CHECK: "0",
-      NODE_OPTIONS: `--import=${teachAgent()}`,
+      NODE_OPTIONS: `--import=${new URL("filming/agent.mjs", import.meta.url).href}`,
     },
   });
   browser = await loadPlaywright().chromium.launch();
@@ -445,6 +379,7 @@ try {
       await scene.run({ page, t, take, wait, cloud });
     } catch (err) {
       console.error(`${scene.names.join(", ")}: ${String(err.message ?? err).split("\n")[0]}`);
+      if (process.env.DBG) await context.pages()[0].screenshot({ path: "/tmp/w/fail.png" });
     } finally {
       await context.close();
     }

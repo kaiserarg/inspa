@@ -4,7 +4,7 @@ description: <!-- before 0.2.30 -->Send your design as a link. People click thro
 section: Work with your team
 order: 20
 ---
-> __Sharing by link is optional, and so is Inspa Cloud.__ Everything else in Inspa works without it. To hand over your work another way, [export it](export.html) as a pull request, a patch or a zip.
+> __Inspa Cloud is coming.__ It isn't open to everyone yet: accounts are by invitation for now. Sharing by link is optional, and everything else in Inspa works without it. To hand over your work another way, [export it](export.html) as a pull request, a patch or a zip.
 
 <!-- before 0.2.30 -->
 **Share** is at the top right. It puts the design that is open at a link on Inspa Cloud. People need only a browser to open it.
@@ -27,7 +27,7 @@ The next parts are about Inspa Cloud. For the other one, see [Keep it in your ow
 <!-- end -->
 ## Sign in once
 
-The first time<!-- from 0.2.30 --> you use Inspa Cloud<!-- end -->, press **Sign in to Inspa Cloud**, allow it on the page that opens in your browser, and come back. Accounts are by invitation for now. You can [join the waitlist on the sign-in page]({{cloud}}#waitlist).
+The first time<!-- from 0.2.30 --> you use Inspa Cloud<!-- end -->, press **Sign in to Inspa Cloud**, allow it on the page that opens in your browser, and come back. Inspa Cloud is coming: until it opens, you need an invitation to sign in.
 
 ## Make a link, with a password or without
 

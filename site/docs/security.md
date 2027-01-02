@@ -24,7 +24,7 @@ Inspa also fetches things when you ask for them: a project you clone, a package 
 
 The desktop app doesn't look for updates yet: you [download a newer one yourself](install.html#update).
 
-That's all. Inspa sends no analytics and no crash reports. You only need an account to keep links or context on Inspa Cloud, and those are by invitation for now. You can [join the waitlist on the sign-in page]({{cloud}}#waitlist).
+That's all. Inspa sends no analytics and no crash reports. You only need an account for links or context on Inspa Cloud, which is coming and not open to everyone yet.
 
 <!-- from 0.2.30 -->
 To rule out Inspa Cloud for a project, for everyone who works on it, see [Allow GitHub only](share.html#allow-github-only).
@@ -34,7 +34,7 @@ Your app itself does what it always does. If it calls your servers, it still cal
 
 ## On a shared link
 
-This is about links on Inspa Cloud.
+This is about links on Inspa Cloud, which is coming and not open to everyone yet.
 
 - Comments, answers and the names on them can be read by everyone who opens the link. A comment a team member marks __Team only__ is for the team.
 - A comment or answer sent from the link page keeps the size the design was shown at, and the browser and system in words. Only the person who shared the design, and their team, see them.

@@ -1,0 +1,349 @@
+@import "@fontsource-variable/schibsted-grotesk";
+
+:root {
+  --ink: #2a1a20;
+  --quiet: #75616a;
+  --berry: #7d1d46;
+  --blush: #f8e3e6;
+  --paper: #fffdfb;
+  --line: #ead9d6;
+  --radius: 14px;
+  --space: 40px;
+}
+
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: "Schibsted Grotesk Variable", system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.45;
+}
+h1,
+h2,
+p,
+ul {
+  margin: 0;
+  padding: 0;
+}
+button,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+.page {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  min-height: 100vh;
+}
+.page-inbox {
+  grid-template-columns: 96px 372px minmax(0, 1fr);
+}
+.rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 18px 8px;
+  background: var(--berry);
+}
+.brand {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 14px;
+  border-radius: 50% 50% 50% 12px;
+  background: #ffc8b8;
+  color: var(--berry);
+  font-size: 22px;
+  font-weight: 800;
+}
+.rail a {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 10px 0;
+  border-radius: 10px;
+  color: #f3d5dd;
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+}
+.rail a.active {
+  background: #96325c;
+  color: #ffffff;
+}
+.title {
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+.list {
+  padding: 28px 16px;
+  background: var(--blush);
+}
+.list .title {
+  margin: 0 12px 20px;
+}
+.ticket {
+  display: grid;
+  gap: 5px;
+  width: 100%;
+  margin-bottom: 4px;
+  padding: 14px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.ticket:hover {
+  background: #f3d4d9;
+}
+.ticket-open,
+.ticket-open:hover {
+  background: #ffffff;
+}
+.ticket-from {
+  display: flex;
+  justify-content: space-between;
+  color: #6b525c;
+  font-size: 15px;
+}
+.ticket-subject {
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.state,
+.mood {
+  justify-self: start;
+  padding: 2px 10px;
+  border-radius: 99px;
+  background: #e4dcf5;
+  font-size: 13px;
+  font-weight: 600;
+}
+.state-urgent,
+.mood-unhappy {
+  background: #ffc2ad;
+}
+.state-waiting,
+.mood-fine {
+  background: #f7e0a0;
+}
+.mood-happy {
+  background: #c9e8c9;
+}
+.talk {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 24px;
+  padding: 28px var(--space);
+}
+.talk-head {
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--line);
+  color: var(--quiet);
+}
+.subject {
+  color: var(--ink);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+}
+.messages {
+  display: grid;
+  align-content: start;
+  gap: 18px;
+}
+.message {
+  max-width: 480px;
+}
+.message p {
+  padding: 15px 19px;
+  border-radius: 4px var(--radius) var(--radius) var(--radius);
+  background: #f4efec;
+  font-size: 17px;
+}
+.message span {
+  display: block;
+  margin-top: 5px;
+  color: var(--quiet);
+  font-size: 14px;
+}
+.message-ours {
+  justify-self: end;
+  text-align: right;
+}
+.message-ours p {
+  border-radius: var(--radius) 4px var(--radius) var(--radius);
+  background: var(--berry);
+  color: #ffffff;
+  text-align: left;
+}
+.answer {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid #cdb5b4;
+  border-radius: var(--radius);
+}
+.answer textarea {
+  flex: 1;
+  min-height: 62px;
+  padding: 4px 6px;
+  border: 0;
+  outline: 0;
+  background: none;
+  resize: none;
+}
+.button {
+  padding: 11px 20px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--berry);
+  color: #ffffff;
+  font-weight: 600;
+  cursor: pointer;
+}
+.main {
+  padding: 32px var(--space) var(--space);
+}
+.main .title {
+  font-size: 44px;
+}
+.title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.customers {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+  margin-top: 30px;
+}
+.customer {
+  display: grid;
+  align-content: start;
+  min-height: 250px;
+  padding: 24px;
+  border-radius: var(--radius);
+  background: var(--blush);
+  color: #6b525c;
+  font-size: 17px;
+}
+.customer h2 {
+  margin: 62px 0 6px;
+  color: var(--ink);
+  font-size: 25px;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.week {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  gap: 20px;
+  margin-top: 28px;
+}
+.first-answer {
+  align-content: end;
+  display: grid;
+  padding: 28px;
+  border-radius: var(--radius);
+  background: var(--berry);
+  color: #ffffff;
+  font-size: 20px;
+}
+.first-answer strong {
+  font-size: 84px;
+  line-height: 1;
+  letter-spacing: -0.05em;
+}
+.panel {
+  padding: 26px 28px;
+  border-radius: var(--radius);
+  background: #f4efec;
+}
+.panel h2 {
+  margin-bottom: 14px;
+  font-size: 22px;
+  letter-spacing: -0.02em;
+}
+.panel-wide {
+  grid-column: 1 / -1;
+}
+.days {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  align-items: end;
+  gap: 14px;
+  height: 222px;
+  text-align: center;
+}
+.days i {
+  display: block;
+  margin: 4px 0 8px;
+  border-radius: 6px;
+  background: #e07a8b;
+}
+.about {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr) 40px;
+  align-items: center;
+  height: 40px;
+  font-size: 17px;
+}
+.about i {
+  height: 20px;
+  border-radius: 5px;
+  background: #e07a8b;
+}
+.articles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 32px 56px;
+  margin-top: 36px;
+}
+.articles h2 {
+  padding-bottom: 12px;
+  border-bottom: 2px solid var(--berry);
+  font-size: 24px;
+  letter-spacing: -0.02em;
+}
+.articles ul {
+  list-style: none;
+}
+.articles li {
+  padding: 15px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 18px;
+}
+:focus-visible {
+  outline: 3px solid #e07a8b;
+  outline-offset: 2px;
+}
+@media (max-width: 760px) {
+  :root { --space: 16px; }
+  .page, .page-inbox { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .rail { flex-direction: row; gap: 2px; padding: 8px; }
+  .brand { display: none; }
+  .list { padding: 18px 8px 10px; }
+  .list .title { margin-bottom: 10px; }
+  .ticket:not(.ticket-open) { display: none; }
+  .main .title { font-size: 34px; }
+  .customers, .week, .articles { grid-template-columns: minmax(0, 1fr); }
+  .customer { min-height: 0; }
+  .customer h2 { margin-top: 18px; }
+  .about { grid-template-columns: 110px minmax(0, 1fr) 34px; font-size: 15px; }
+  .days { gap: 6px; font-size: 13px; }
+}

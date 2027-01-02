@@ -246,7 +246,7 @@ export function build(outDir) {
   const initDir = mkdtempSync(join(tmpdir(), "inspa-plugin-init-"));
   const shimDir = makeInspaShimDir();
   try {
-    const files = assemblePlugin(runInit(initDir, shimDir), { version, license: license.startsWith("SEE LICENSE") ? "FSL-1.1-ALv2" : license });
+    const files = assemblePlugin(runInit(initDir, shimDir), { version, license });
     const pluginDir = join(outDir, PLUGIN_NAME);
     rmSync(pluginDir, { recursive: true, force: true });
     writeTree(pluginDir, files);

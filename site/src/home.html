@@ -15,9 +15,9 @@
 <div class="pin"><div class="box">
 <div class="world">
   <svg class="lines" aria-hidden="true"></svg>
-  <section class="spot s-shop" data-name="The real app">
+  <section class="spot s-sample" data-name="The real app">
     <h2>Not a picture of an app. The&nbsp;app.</h2>
-    <div class="shop"><iframe src="shop/index.html" title="Pollen, a small flower shop app that really runs in this page"></iframe></div>
+    <div class="sample"><iframe src="samples/lanewise/index.html" title="Lanewise, a sample task board that really runs in this page"></iframe><svg class="ghost" viewBox="0 0 26 30" aria-hidden="true"><path d="M3 2v19l5.3-4.6 3.3 7.4 3.5-1.5-3.2-7.3H19z"/></svg></div>
     <div class="frame" aria-hidden="true"><i></i><i></i><i></i><i></i><u></u></div>
   </section>
 
@@ -36,18 +36,18 @@
   </section>
 
   <section class="spot s-hand" data-name="Edit">
-    <div class="words"><h2>Change it by hand</h2><p>Click it and change it. Two edits here, two lines in the code.</p><pre class="diff"><span class="del">- font-size: 92px;</span><span class="add">+ font-size: 108px;</span><span class="del">- Grow something loud</span><span class="add">+ Grow something wild</span></pre></div>
-    {{film:hand A heading in a flower shop app is made bigger and its last word rewritten, by hand}}
+    <div class="words"><h2>Change it by hand</h2><p>Click it and change it. Two edits here, two lines in the code.</p><pre class="diff"><span class="del">- font-size: 34px;</span><span class="add">+ font-size: 48px;</span><span class="del">- Spring launch</span><span class="add">+ Summer launch</span></pre></div>
+    {{film:hand The title of a task board is made bigger and rewritten, by hand}}
   </section>
 
   <section class="spot s-ask" data-name="Chat">
-    {{film:ask The chat is asked to show the flowers next to each order, and the Orders page changes}}
+    {{film:ask The chat is asked to show who owns each deal, and the sales pipeline changes}}
     <div class="words"><h2>Or just ask</h2><p>Your own AI edits the real app, with the components it already has. Every answer is one undo.</p></div>
   </section>
 
   <section class="spot s-three" data-name="Versions">
     <div class="words"><h2>Get three. Keep any.</h2><p>Three new pages of the real app, each at its own address. Click around in them. The taste is yours.</p></div>
-    {{film:versions Three new versions of a home page appear beside the original, one is opened and one is deleted}}
+    {{film:versions Three new versions of a task board appear beside the original, one is opened and one is deleted}}
   </section>
 
   <section class="spot s-pr" data-name="Pull request">
@@ -57,10 +57,11 @@
 
 </div>
 
-<div class="tool" role="group" aria-label="Try it on the flower shop">
-  <p class="tool-say">This flower shop is running right here. Use it, or edit it.</p>
+<div class="tool" role="group" aria-label="Try it on a sample app">
+  <p class="tool-say">These sample apps run right here. Use them, or edit them.</p>
+  <div class="seg" role="group" aria-label="Sample app"><button type="button" data-sample="lanewise" aria-pressed="true">Tasks</button><button type="button" data-sample="dealfold" aria-pressed="false">Sales</button><button type="button" data-sample="deskfern" aria-pressed="false">Support</button></div>
   <div class="seg" role="group" aria-label="What a click does"><button type="button" data-mode="use" aria-pressed="true">Use it</button><button type="button" data-mode="edit" aria-pressed="false">Edit it</button></div>
-  <div class="tool-edit" hidden><p class="tool-name" role="status"></p><div class="tool-fields"></div><pre class="tool-code" tabindex="0" aria-label="The rule in the shop's code"></pre><button type="button" class="btn tool-undo" disabled>Undo</button></div>
+  <div class="tool-edit" hidden><p class="tool-name" role="status"></p><div class="tool-fields"></div><pre class="tool-code" tabindex="0" aria-label="The rule in the sample's code"></pre><button type="button" class="btn tool-undo" disabled>Undo</button></div>
 </div>
 <nav class="mini" aria-label="Pages on the canvas"></nav>
 </div></div>
@@ -77,10 +78,8 @@
 </section>
 
 <section class="works cloud">
-  <h2>Inspa Cloud is&nbsp;optional</h2>
-  <div><p>Everything on this page works without it, and without an Inspa account. Hand your work over as a pull request, a patch or a zip.</p>
-  <p>If you want to send a design as a link that opens in any browser, for people to click through and comment on, Inspa Cloud can keep it for you. Nothing goes there unless you send it.</p>
-  <p><a class="more" href="docs/share.html">How sharing works</a></p></div>
+  <h2>Inspa Cloud is&nbsp;coming</h2>
+  <p>Send a design as a link that opens in any browser, for people to click through and comment on. Everything else on this page works today, without it.</p>
 </section>
 
 <section class="yours">
@@ -92,5 +91,4 @@
   <p class="filmed">The films show the real app. The AI's replies were prepared in advance.</p></div>
 </section>
 </main>
-<div class="get-pop" popover aria-label="Download Inspa"><p class="get-title">Download Inspa</p><div class="get">{{downloads}}</div></div>
 <script type="module" src="home.js"></script>

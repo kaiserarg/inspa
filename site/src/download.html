@@ -1,0 +1,44 @@
+<main id="main">
+<section class="get-top">
+  <canvas class="sky" aria-hidden="true"></canvas>
+  <h1>Download Inspa</h1>
+  <p>Version {{version}}, free, no account needed.</p>
+</section>
+<div class="get-sheet">
+<div class="systems">
+  <section class="system" id="mac">
+    <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>Mac</h2>
+    <p>macOS 12 or later. To see which chip yours has, open the Apple menu and choose About This Mac.</p>
+    <div class="files">
+      <a class="file" href="{{mac-apple}}"><span>Apple chip<small>M1 or later</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg></a>
+      <a class="file" href="{{mac-intel}}"><span>Intel chip<small>Most Macs from before 2021</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg></a>
+    </div>
+    <h3>Then install it</h3>
+    <ol>
+      <li>Open the file and drag Inspa to Applications.</li>
+      <li>Open Inspa. When macOS blocks it, close the message.</li>
+      <li>Open System Settings, then Privacy &amp; Security. Scroll down and choose Open Anyway.</li>
+    </ol>
+  </section>
+  <section class="system" id="windows">
+    <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 1h10.4v10.4H1zM12.6 1H23v10.4H12.6zM1 12.6h10.4V23H1zM12.6 12.6H23V23H12.6z"/></svg>Windows</h2>
+    <p>64-bit Windows. Most computers have it.</p>
+    <div class="files">
+      <a class="file" href="{{windows}}"><span>Windows installer<small>64-bit</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg></a>
+    </div>
+    <h3>Then install it</h3>
+    <ol>
+      <li>Open the file you downloaded.</li>
+      <li>If you see "Windows protected your PC", choose More info, then Run anyway.</li>
+      <li>Follow the installer, then open Inspa from the Start menu.</li>
+    </ol>
+  </section>
+</div>
+<section class="get-also" aria-label="Before you install">
+  <div><h2>Why the warning?</h2><p>Inspa isn't signed with an Apple or Microsoft certificate yet, so your computer doesn't know who made it. Only go past the warning for a file from this page.</p></div>
+  <div><h2>What else you need</h2><p>Git, which Inspa helps you get if it's missing. For the chat, <a href="docs/agents.html">your own AI</a>.</p></div>
+  <div><h2>More ways</h2><p><a href="docs/install.html">Update, remove or run it from the source</a>. <a href="{{repo}}/releases/tag/v{{version}}">What's in this version</a>.</p></div>
+</section>
+</div>
+</main>
+<script type="module" src="download.js"></script>

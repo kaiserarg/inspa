@@ -3,7 +3,7 @@
   "version": "0.2.0",
   "private": true,
   "description": "Inspa core: agent adapter interface, context builder, variants/worktrees, handoff.",
-  "license": "SEE LICENSE IN LICENSE",
+  "license": "Apache-2.0",
   "type": "module",
   "engines": {
     "node": ">=20.19.0"

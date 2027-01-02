@@ -2,7 +2,7 @@
   "name": "@inspa/next",
   "version": "0.2.0",
   "description": "Next.js integration for Inspa: stamps JSX elements with their source location and loads the Inspa overlay in development.",
-  "license": "SEE LICENSE IN LICENSE",
+  "license": "Apache-2.0",
   "type": "module",
   "engines": {
     "node": ">=20.19.0"
