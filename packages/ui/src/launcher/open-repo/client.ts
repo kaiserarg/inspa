@@ -95,13 +95,17 @@ export async function request<T>(method: "GET" | "POST" | "DELETE", path: string
   return (await res.json().catch(() => null)) as T;
 }
 
+/** `POST /api/launcher/clone`, step by step ({@link stepStream}). */
+export const cloneStream = (fullName: string, onStep: (step: CloneStep) => void, signal?: AbortSignal): Promise<CloneStep | null> =>
+  stepStream("/api/launcher/clone", { fullName }, onStep, signal);
+
 /**
- * `POST /api/launcher/clone`: calls `onStep` for every line as it arrives and resolves with the last one
- * (`done` or `failed`), or null when the stream ended without either (the launcher went away).
+ * A route that answers one JSON object per line: calls `onStep` for every line as it arrives and resolves with the
+ * last one (`done` or `failed`), or null when the stream ended without either (the launcher went away).
  */
-export async function cloneStream(fullName: string, onStep: (step: CloneStep) => void, signal?: AbortSignal): Promise<CloneStep | null> {
-  const res = await send("POST", "/api/launcher/clone", { fullName }, signal);
-  const seen: { last: CloneStep | null } = { last: null };
+export async function stepStream<T extends { phase: string }>(path: string, body: unknown, onStep: (step: T) => void, signal?: AbortSignal): Promise<T | null> {
+  const res = await send("POST", path, body, signal);
+  const seen: { last: T | null } = { last: null };
   let rest = "";
   const take = (chunk: string) => {
     const lines = (rest + chunk).split("\n");
@@ -109,7 +113,7 @@ export async function cloneStream(fullName: string, onStep: (step: CloneStep) =>
     for (const line of lines) {
       if (!line.trim()) continue;
       try {
-        const step = JSON.parse(line) as CloneStep;
+        const step = JSON.parse(line) as T;
         if (step && typeof step.phase === "string") onStep((seen.last = step));
       } catch {
         /* a line that is not JSON is not a step */
