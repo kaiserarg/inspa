@@ -11,6 +11,8 @@ export interface FakeCloud {
   allowed: boolean;
   off: boolean;
   token: string;
+  /** Every request it got, `GET /api/me`. */
+  asked: string[];
   blobs: Map<string, Buffer>;
   versions: Array<Record<string, unknown>>;
   published: Array<Record<string, unknown>>;
@@ -33,6 +35,7 @@ export async function startFakeCloud(): Promise<FakeCloud> {
     allowed: false,
     off: false,
     token: `t-${Date.now()}`,
+    asked: [],
     blobs: new Map(),
     versions: [],
     published: [],
@@ -82,6 +85,7 @@ export async function startFakeCloud(): Promise<FakeCloud> {
     const send = (status: number, body?: unknown) =>
       res.writeHead(status, { "content-type": "application/json" }).end(body === undefined ? "" : JSON.stringify(body));
     const at = `${req.method} ${req.url!.split("?")[0]}`;
+    cloud.asked.push(at);
     if (at.startsWith("PUT /api/blobs/")) {
       cloud.blobs.set(at.slice("PUT /api/blobs/".length), raw);
       return send(204);

@@ -11,7 +11,7 @@ order: 40
 | Your message, and the parts of your code and pictures of pages the AI reads, with the [context](chat.html#context) you saved | You ask in the chat, or make a change that needs the AI | The AI you set up |
 | What the AI sends to an [MCP server](mcp-servers.html), which can include parts of your project | You added that server, and the AI uses it | That server |
 | The address of a Figma frame, with your Figma token | You import a Figma design | Figma |
-| A build of your app with sample data. Data recorded from a real API is left out. For Next.js, React Router and TanStack Start apps, the build also holds data its pages load while it is built, which can be real. Check for anything private first | You press **Share** and make a link | Inspa Cloud |
+| A build of your app with sample data. Data recorded from a real API is left out. For Next.js, React Router and TanStack Start apps, the build also holds data its pages load while it is built, which can be real. Check for anything private first | You press **Share** and make a link | Where you chose to keep it: Inspa Cloud, or your own repository on GitHub |
 | A piece of [context](chat.html#context) | You choose **Keep in Inspa Cloud** on it | Your own account on Inspa Cloud |
 | A branch, pictures of before and after and, if you tick it, your share link | You create a pull request | Your own repository on GitHub |
 | What you write and, unless you untick them, lines about Inspa and your computer and your app's log. **Your report** shows the exact words | You press **Continue on GitHub** in **Report a problem** | GitHub. It is public once you post it |
@@ -22,7 +22,7 @@ Inspa also fetches things when you ask for them: a project you clone, a package 
 
 The desktop app asks GitHub if there is a newer Inspa, when it opens and every few hours, and downloads it. It sends nothing about you or your projects, and it installs an update only when you press **Restart and update**.
 
-That's all. Inspa sends no analytics and no crash reports. You only need an account to share links or keep context on Inspa Cloud, and those are by invitation for now.
+That's all. Inspa sends no analytics and no crash reports. You only need an account to keep links or context on Inspa Cloud, and those are by invitation for now.
 
 Your app itself does what it always does. If it calls your servers, it still calls them on the canvas.
 

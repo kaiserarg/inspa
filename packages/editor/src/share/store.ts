@@ -115,6 +115,44 @@ export async function makeLink(cmd: ShareCommands, opts: Parameters<ShareCommand
   }
 }
 
+/**
+ * Keeps the design in the project's GitHub. `copy`: its address goes to the clipboard once it is there, unless the
+ * person went on to something else.
+ */
+export async function sendToGithub(cmd: ShareCommands, opts: Parameters<ShareCommands["sendGithub"]>[0], copy: boolean, watched: () => boolean): Promise<void> {
+  if (shareStore.getState().busy) return;
+  set({ busy: copy ? "Creating your link" : "Updating the link", error: null, leftOut: [] });
+  const sent = cmd.sendGithub(opts);
+  const address = sent.then(({ share }) => {
+    if (!share.link || !watched()) throw new Error("Nothing to copy");
+    return share.link.url;
+  });
+  const copied = copy ? copyWhenThere(address) : address.then(() => false).catch(() => false);
+  try {
+    const { share, leftOut } = await sent;
+    const url = share.link?.url;
+    set({ busy: null, leftOut });
+    if (await copied) toast("Copied the link");
+    else if (!watched())
+      toast(copy ? "Your link is ready" : "Updated the link", url ? { action: { label: "Copy link", run: () => void copyLink(url) } } : undefined);
+  } catch (e) {
+    set({ busy: null, error: whyNot(e) });
+    if (!watched()) toast(copy ? "Couldn't create the link" : "Couldn't update the link");
+  }
+}
+
+/** Some browsers let a page copy only at a press, so the clipboard is asked right away and given the address later. */
+async function copyWhenThere(address: Promise<string>): Promise<boolean> {
+  const text = address.then((url) => new Blob([url], { type: "text/plain" }));
+  text.catch(() => {}); // the caller hears of it from the send itself
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ "text/plain": text })]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export const copyLink = (url: string) =>
   navigator.clipboard.writeText(url).then(
     () => toast("Copied the link"),

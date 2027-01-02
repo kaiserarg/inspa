@@ -69,7 +69,13 @@ export const SharedLinkDetailSchema = SharedLinkSchema.extend({
 });
 export type SharedLinkDetail = z.infer<typeof SharedLinkDetailSchema>;
 
+/** Where a project's designs are kept for other people: on Inspa Cloud, or in its own GitHub repository. */
+export const SharePlaceSchema = z.enum(["cloud", "github"]);
+export type SharePlace = z.infer<typeof SharePlaceSchema>;
+
 export const ShareStateSchema = z.object({
+  /** What the person chose for this project; absent until then. With `github`, Inspa Cloud isn't asked anything. */
+  place: SharePlaceSchema.optional(),
   /** What a new link is called: the project's folder. */
   project: z.string().min(1),
   /** Its pages are made while the app is built, with whatever data they load then: that is in the link too. */
@@ -130,6 +136,16 @@ export const shareStateCommand = defineCommand({
   path: "/api/share",
   summary: "Who is signed in to Inspa Cloud, a sign-in that is waiting, and this project's links.",
   request: NoRequestSchema,
+  response: ShareStateSchema,
+});
+
+export const sharePlaceCommand = defineCommand({
+  name: "share.place",
+  group: "share",
+  method: "POST",
+  path: "/api/share/place",
+  summary: "Remember, for this project, where its designs are kept: on Inspa Cloud or in its own GitHub repository.",
+  request: z.object({ place: SharePlaceSchema }),
   response: ShareStateSchema,
 });
 
@@ -251,6 +267,7 @@ export const resolveCommentCommand = defineCommand({
 
 export const shareCommands = [
   shareStateCommand,
+  sharePlaceCommand,
   shareSignInCommand,
   designLinkCommand,
   chooseDesignLinkCommand,

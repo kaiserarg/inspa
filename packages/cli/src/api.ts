@@ -103,6 +103,7 @@ import { handoffIdProblem } from "./handoff-body.js";
 import type { GithubAccount } from "./github-account.js";
 import { githubPrReader, githubReviewReader, githubRunner } from "./github-runner.js";
 import { createReviews } from "./reviews-api.js";
+import { createGithubShare } from "./share-github.js";
 import { createHandoffStatus } from "./handoff-status.js";
 import { createProjectChecks } from "./project-checks.js";
 import type { CloudDeps } from "./cloud-auth.js";
@@ -1312,11 +1313,12 @@ export function createVariantsApi(options: VariantsApiOptions): VariantsApi {
     return { fromPr, baseRef: fromPr?.baseBranch && !fromPr.existingPr ? fromPr.baseBranch : await sessionBaseRef() };
   }
 
+  const prReader = opts.prReader === undefined ? githubPrReader() : opts.prReader;
   const handoffStatus = createHandoffStatus({
     root: opts.root,
     session: () => opts.session?.current() ?? undefined,
     into: async () => (await handoffTarget()).baseRef,
-    prReader: opts.prReader === undefined ? githubPrReader() : opts.prReader,
+    prReader,
     ...(opts.github ? { github: opts.github } : {}),
   });
 
@@ -1330,6 +1332,15 @@ export function createVariantsApi(options: VariantsApiOptions): VariantsApi {
     session: () => opts.session?.current() ?? undefined,
     openedFrom: async () => (await pullRequestOfBranch())?.existingPr?.url,
     read: opts.reviewReader ?? (opts.prReader === null ? null : githubReviewReader()),
+  });
+
+  const githubShare = createGithubShare({
+    root: opts.root,
+    env: opts.cloud?.env,
+    run: githubRunner,
+    session: () => opts.session?.current() ?? undefined,
+    openedFrom: async () => (await pullRequestOfBranch())?.existingPr?.url,
+    prReader,
   });
 
   /** The base branch a session handoff targets: `opts.baseRef`, else the checked-out branch, else `main`. */
@@ -1499,7 +1510,7 @@ export function createVariantsApi(options: VariantsApiOptions): VariantsApi {
       await sendShot(path, res);
       return true;
     }
-    if ((await handoffStatus.handle(req, res, path)) || (await projectChecks.handle(req, res, path)) || (await reviews.handle(req, res, path))) return true;
+    for (const part of [handoffStatus, projectChecks, reviews, githubShare]) if (await part.handle(req, res, path)) return true;
     const handlers: Record<string, (body: Record<string, unknown>) => Promise<unknown>> = {
       "/api/session/handoff": postSessionHandoff,
       "/api/variants": postVariants,

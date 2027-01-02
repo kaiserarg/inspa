@@ -208,3 +208,13 @@ export async function openAssets(page: Page, name = "Button"): Promise<Locator> 
 export function libraryUrl(baseUrl: string, tab = "e2e-library"): string {
   return new URL(`/?file=library&tab=${tab}`, baseUrl).toString();
 }
+
+/** Answers the first question of Share for a spec about Inspa Cloud: the project's designs are kept there. */
+export async function keepOnCloud(url: string): Promise<void> {
+  const res = await fetch(new URL("/api/share/place", url), {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: new URL(url).origin },
+    body: JSON.stringify({ place: "cloud" }),
+  });
+  if (!res.ok) throw new Error(`Choosing Inspa Cloud failed: ${res.status} ${await res.text()}`);
+}
