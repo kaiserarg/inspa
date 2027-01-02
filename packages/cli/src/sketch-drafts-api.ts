@@ -1,5 +1,5 @@
 /**
- * "Make this" on the canvas (#449, master doc › Product features › Explore without Figma, P0-12; E06 › OV-12):
+ * "Make this" on the canvas (#449):
  * the designer selects sketch marks and notes and asks for a lo-fi draft built from the project's own components.
  *
  *   GET  /api/sketch-drafts/library                 → { components: [{ name, importPath, textProp? }] }

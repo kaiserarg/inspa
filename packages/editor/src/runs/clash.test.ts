@@ -1,4 +1,4 @@
-// RN-7 (master doc › E11 Runs, Merge card: "Yours · Maya's · Keep yours · Keep Maya's · Combine").
+// RN-7.
 import { describe, expect, it } from "vitest";
 import { clashLabels } from "./clash.js";
 

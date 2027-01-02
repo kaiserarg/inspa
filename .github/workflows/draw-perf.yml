@@ -1,4 +1,4 @@
-# Draw perf budgets (#1348; master doc › E16 Draw › DR-11): e2e/draw-perf.spec.ts on a draft with 2,000 drawn layers,
+# Draw perf budgets (#1348): e2e/draw-perf.spec.ts on a draft with 2,000 drawn layers,
 # alone on its runner, against e2e/draw-perf-budgets.json (judged as the `perf` job is: e2e/perf-fitness.ts, the median
 # of three rounds, and a busy runner reads "not measured", never red). It runs nightly on main and on pull requests that
 # change the draft host's drawing code (packages/editor/src/scene/) or the spec itself.

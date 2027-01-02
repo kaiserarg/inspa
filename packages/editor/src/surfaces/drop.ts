@@ -1,5 +1,5 @@
 /**
- * SF-8 drop (master doc › E12 Surfaces): what a drop on the window does, decided from where it lands (while dragging,
+ * SF-8 drop: what a drop on the window does, decided from where it lands (while dragging,
  * the browser only says "Files"; whether one is a folder is known at the drop). Free of React so it is tested alone.
  */
 

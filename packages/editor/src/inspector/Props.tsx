@@ -1,9 +1,9 @@
 /**
- * IN-5 Props (#547, master doc › E09 Inspector): a component instance's props, from the component's TypeScript types.
+ * IN-5 Props (#547): a component instance's props, from the component's TypeScript types.
  * An enum is a menu, a boolean a toggle, a string text, a number a stepper (↑ ↓, ⇧ by 10), a slot reads "2 children",
  * and a value computed in code is read-only and says "set in code". The props that pick a look (`variant`, `size`) are
  * in Variants instead, at the top of Design (Variants.tsx). Each edit is optimistic: the row shows the new value at once, the host writes the call site's attribute,
- * then the rows are read again; a failed write springs back with a note. No Simple depth (Decisions 29 Nov).
+ * then the rows are read again; a failed write springs back with a note. No Simple depth.
  *
  * Shown for one component instance only (IN-15: several things show no props).
  */

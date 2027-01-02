@@ -1,5 +1,5 @@
 /**
- * The eyedropper's fallback (master doc › E09 Inspector, Colour › Pick): where the browser has no `EyeDropper`, the
+ * The eyedropper's fallback: where the browser has no `EyeDropper`, the
  * frame's own overlay picks (`inspa:eyedropper`, #382): the frame takes the pointer (Interact), outlines the element
  * under it and answers a click with that element's computed colours. Resolves with the colour as `#rrggbb`, or null
  * when Esc, a click off any element, or the time ran out.

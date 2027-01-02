@@ -1,4 +1,4 @@
-// Connectors on the editor's canvas (master doc › E05 Flow, FR-12; #742), on the Ledgerly demo with INSPA_AGENT=fake:
+// Connectors on the editor's canvas (#742), on the Ledgerly demo with INSPA_AGENT=fake:
 //   1. A connector is routed round a frame in its way (orthogonal, with rounded corners), from a dot on its source.
 //   2. Strength: 35% until its frame is selected, then full. They are off by default; ⇧C (or the canvas menu) shows and hides them.
 //   3. Below 15% zoom it is straight, frame to frame, with no dot.

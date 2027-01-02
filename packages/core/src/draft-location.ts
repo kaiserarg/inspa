@@ -1,6 +1,6 @@
 /**
- * Where drafts live (#393), the Settings choice from the master doc's drafts rules ("Teams that
- * don't want the folder in main pick a side branch (inspa/workspace) or this computer only"):
+ * Where drafts live (#393), a Settings choice: teams that
+ * don't want the folder in main pick a side branch (inspa/workspace) or this computer only.
  *
  * - `project` (the default): `inspa/drafts/` is committed with the project, as `docs/drafts.md` says.
  * - `side-branch`: a team choice, kept in the committed `inspa/settings.json` (`{ "drafts": "side-branch" }`).

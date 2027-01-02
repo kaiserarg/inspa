@@ -1,4 +1,4 @@
-/** The rail's glyphs (master doc › E01 Editor, E08 Panels): 16 px, 1.5 px strokes in currentColor, as icons.tsx. */
+/** The rail's glyphs: 16 px, 1.5 px strokes in currentColor, as icons.tsx. */
 import type { ReactNode } from "react";
 import { Clock } from "../icons.js";
 import type { PanelId } from "./store.js";

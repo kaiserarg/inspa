@@ -1,5 +1,5 @@
 /**
- * C07's canvas note (#1413, master doc › C07-HtmlCss): the first time a shared section is selected in a project, a
+ * C07's canvas note (#1413): the first time a shared section is selected in a project, a
  * quiet note (SF-6, `.v-banner--quiet`, top centre like the Interact banner) says it is a shared section and that an
  * edit changes every page that has it. It shows once per project (sectionNoteModel.ts remembers it) and goes when the
  * selection leaves the section or on Got it.

@@ -1,5 +1,5 @@
 /**
- * Frame snapshots and the live-frame lease (#439, the engine half of SH-3 Level of detail; master doc › E03 Canvas).
+ * Frame snapshots and the live-frame lease (#439, the engine half of SH-3 Level of detail).
  *
  * The canvas shows a frame three ways by zoom: a block, a **snapshot tile** from its last load, or the **live** app in
  * an iframe. How many real apps run at once is the budget (8 at most, the focused one plus 4 warm fit in it); everything

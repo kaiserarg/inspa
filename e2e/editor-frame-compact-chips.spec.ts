@@ -1,6 +1,6 @@
 // Playwright project `editor-frame-compact-chips` (derived from this file, see e2e/projects.mjs): at low zoom a frame's
 // header keeps every chip inside its own frame, and the size and theme it gave up stay one click away in ⋯ (#1412,
-// AU-4; master doc › E04 FR-2, FR-5, FR-6, FR-11, V3-02 › Header chips) on examples/ledgerly, behind ?editor=2,
+// AU-4) on examples/ledgerly, behind ?editor=2,
 // INSPA_AGENT=fake:
 //   1. at 24%, light and dark, a phone-width frame (390 px, 94 px on screen) beside desktop frames: no chip box of the phone or the compact desktop header crosses its frame's right edge
 //      or the next frame's header (boxes measured, selected: the islands are the widest the chips get);

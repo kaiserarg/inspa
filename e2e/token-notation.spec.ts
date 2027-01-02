@@ -1,5 +1,4 @@
-// Playwright project `token-notation` (derived from this file, see e2e/projects.mjs): TK-5 (#1692, master doc ›
-// PM-Specs-TK). A colour token edited in the editor is written back in the notation and precision the tokens file
+// Playwright project `token-notation` (derived from this file, see e2e/projects.mjs): TK-5 (#1692). A colour token edited in the editor is written back in the notation and precision the tokens file
 // already uses. ledgerly's tokens.css gets an oklch accent, an out-of-sRGB oklch success colour and an hsl danger
 // colour; the Library's value field is given what a colour picker sends, hex or rgb():
 //   1. A hex edit of the oklch token writes oklch with the same three decimals; only that line changes.

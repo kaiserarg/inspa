@@ -1,5 +1,5 @@
 /**
- * Where each token is used (TK-3, #1608; master doc › PM-Specs-TK, V3-07 Inspector "Used on").
+ * Where each token is used (TK-3, #1608).
  *
  * `GET /api/tokens/usage?token=--color-accent` answers {@link TokenUsageSchema}: every place in the project's source that
  * uses the token, with the component that place belongs to and the app routes (screens) that draw it. A use is
