@@ -5,7 +5,9 @@ import {
   bindUrl,
   ignoreFrameWindow,
   noteFrameMessage,
+  noteFollowed,
   noteHandEdit,
+  noteFoundAgain,
   notePicked,
   onPlaceLost,
   noteTextAt,
@@ -1189,6 +1191,81 @@ describe("a pick without the build plugin: only what was picked is selected in t
         expect(page.selected).toEqual([]);
         notePicked(THREE);
         expect((await style(send, THREE)).status).toBe(200);
+      });
+    }, 2000);
+
+    describe("one picked below while it was being written, that the editor followed to its new place", () => {
+      /** FOUR is at THREE's place once TWO is gone. */
+      const FOUR = `${FILE}:9:7`;
+      const follow = (told = true) => {
+        noteFoundAgain(THREE, [THREE]);
+        if (told) noteFollowed([THREE]);
+      };
+
+      it("is edited at once there, and nothing else is", async () => {
+        await deleted(async (page, send) => {
+          const removing = remove(send);
+          notePicked(FOUR);
+          await removing;
+          follow();
+          expect((await style(send, THREE)).status).toBe(200);
+          expect(page.selected).toEqual([THREE]);
+          // Where it was before is another element's.
+          expect((await style(send, FOUR)).status).toBe(409);
+          expect((await style(send, TWO)).status).toBe(409);
+        });
+      }, 2000);
+
+      it("isn't known there until the delete is written, when the page draws that first", async () => {
+        await deleted(async (_page, send) => {
+          const removing = remove(send);
+          notePicked(FOUR);
+          follow(false);
+          await removing;
+          expect((await style(send, THREE)).status).toBe(409);
+          noteFollowed([THREE]);
+          expect((await style(send, THREE)).status).toBe(200);
+        });
+      }, 2000);
+
+      it("doesn't let an edit through that was made before, for what was at either place then", async () => {
+        await deleted(async (page, send) => {
+          let over = () => {};
+          const removing = remove(send);
+          noteHandEdit(new Promise<void>((done) => (over = done)));
+          notePicked(FOUR);
+          const early = [style(send, FOUR), style(send, THREE)];
+          await removing;
+          follow();
+          expect((await Promise.all(early)).map((r) => r.status)).toEqual([409, 409]);
+          expect([...page.selected, ...page.kept]).toEqual([]);
+          over();
+          await Promise.resolve();
+          expect((await style(send, FOUR)).status).toBe(409);
+          expect((await style(send, THREE)).status).toBe(200);
+        });
+      }, 2000);
+
+      it("stays known when a later edit moves it on", async () => {
+        await deleted(async (_page, send) => {
+          const removing = remove(send);
+          notePicked(FOUR);
+          await removing;
+          follow();
+          noteFoundAgain(`${FILE}:12:7`, [`${FILE}:12:7`]);
+          expect((await style(send, `${FILE}:12:7`)).status).toBe(200);
+          expect((await style(send, THREE)).status).toBe(409);
+        });
+      }, 2000);
+    });
+
+    it("being found again at the same place is no pick", async () => {
+      await deleted(async (_page, send) => {
+        const removing = remove(send);
+        notePicked(THREE);
+        await removing;
+        noteFoundAgain(THREE, [THREE]);
+        expect((await style(send, THREE)).status).toBe(409);
       });
     }, 2000);
 
